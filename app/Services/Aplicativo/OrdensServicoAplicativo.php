@@ -237,6 +237,8 @@ class OrdensServicoAplicativo
         unset($acoes['cancelar'], $acoes['reabrir'], $acoes['iniciar']); // cancelar/reabrir: só no portal; iniciar = apontamento
         $meu = $m ? $os->apontamentos->first(fn ($a) => (int) $a->mantenedor_id === (int) $m->id && $a->fim === null) : null;
         $aberta = $os->estaAberta();
+        $this->fluxo->garantirChecklistDoPlano($os); // o checklist cadastrado na preventiva (inclusive itens novos do plano)
+        $plano = $os->plano_preventiva_id ? $os->plano()->first() : null;
         $naOs = $os->mantenedoresAtribuidos();
         $disponiveis = $aberta && $podeExecutar
             ? AcessoOs::mantenedoresDaArea($os)->reject(fn ($mt) => $naOs->contains('id', (int) $mt->id))->values() : collect();
@@ -260,6 +262,11 @@ class OrdensServicoAplicativo
                 'respondido_por' => $i->respondidoPor?->nome, 'respondido_em' => $this->hora($i->respondido_em, $fuso),
             ])->values()->all(),
             'respostas_checklist' => $this->opcoes(ChecklistOs::RESPOSTAS),
+            // De qual preventiva (PAMP) a OS veio; preventiva sem plano ou plano sem itens: o app explica por que não há checklist.
+            'plano' => $plano ? trim($plano->codigo.' — '.$plano->descricao) : null,
+            'checklist_aviso' => $os->tipo !== 'preventiva' || $os->checklist()->exists() ? null
+                : ($plano ? "A preventiva {$plano->codigo} não tem itens de checklist cadastrados (Ordens de serviço › Preventivas)."
+                    : 'Esta OS preventiva foi aberta por uma solicitação, sem plano de preventiva: não há checklist cadastrado.'),
             'pode_responder_checklist' => $aberta && $podeExecutar,
             // Mantenedores da OS e os que este mantenedor pode incluir ("Adicionar mantenedor").
             'mantenedores' => $naOs->map(fn ($mt) => ['id' => (int) $mt->id, 'nome' => $mt->nomeExibicao(),

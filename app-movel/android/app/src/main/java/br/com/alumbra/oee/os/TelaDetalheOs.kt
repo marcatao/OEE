@@ -109,6 +109,7 @@ fun TelaDetalheOs(
                 Info("Solicitante", d.solicitante)
                 Info("Aberta em", d.abertura)
                 Info("Tipo", d.tipo)
+                Info("Preventiva", d.plano)
                 Info("Responsável", d.responsavel)
                 if (d.totalMinutos > 0) Info("Horas apontadas", duracao(d.totalMinutos.toLong()))
                 if (!d.solucao.isNullOrBlank()) Info("Solução", d.solucao)
@@ -136,6 +137,8 @@ fun TelaDetalheOs(
                 CartaoChecklist(d.checklist, d.respostasChecklist, d.podeResponderChecklist, ocupado) { alterados ->
                     executar({ repositorio.responderChecklist(d.id, alterados) })
                 }
+            } else if (d.checklistAviso != null) {
+                Aviso(d.checklistAviso, Situacao.ALERTA, titulo = "Checklist da preventiva")
             }
 
             TituloSecao("Mantenedores")

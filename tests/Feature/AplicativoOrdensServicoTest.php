@@ -11,11 +11,14 @@ use App\Models\Manutencao\ChecklistOs;
 use App\Models\Manutencao\HistoricoOs;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
+use App\Models\Manutencao\PlanoPreventiva;
+use App\Models\Manutencao\PlanoPreventivaItem;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Maquina;
 use App\Models\Planta;
 use App\Models\Usuario;
 use App\Services\Aplicativo\LoginAplicativo;
+use App\Services\Manutencao\GeradorPreventivas;
 use App\Support\AcessoOs;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -311,6 +314,31 @@ class AplicativoOrdensServicoTest extends TestCase
         // Agora o Pedro também responde e conclui.
         $this->api($this->pedro, 'POST', "ordens/{$os->id}/acao", ['acao' => 'concluir'])->assertOk()->assertJsonPath('status', 'concluida');
         $this->api($this->pedro, 'POST', "ordens/{$os->id}/checklist", ['respostas' => [['id' => $oleo->id, 'resposta' => 'na']]])->assertStatus(422);
+    }
+
+    public function test_preventiva_no_app_mostra_o_checklist_cadastrado_no_plano(): void
+    {
+        $plano = PlanoPreventiva::create(['codigo' => 'PRV-LUB', 'descricao' => 'Lubrificação', 'area_executante_id' => $this->mecanica->id,
+            'maquina_id' => $this->injetora->id, 'responsavel_id' => $this->mJoao->id, 'periodicidade' => 'meses', 'proxima_em' => now()->addDays(2)->format('Y-m-d')]);
+        $oleo = PlanoPreventivaItem::create(['plano_preventiva_id' => $plano->id, 'ordem' => 10, 'descricao' => 'Verificar nível de óleo']);
+        $os = app(GeradorPreventivas::class)->gerar()[0];
+        $this->assertSame(1, $os->checklist()->count());
+
+        // Item incluído no plano depois da OS gerada: aparece na OS aberta (sem duplicar o que ela já tem).
+        PlanoPreventivaItem::create(['plano_preventiva_id' => $plano->id, 'ordem' => 20, 'descricao' => 'Lubrificar guias']);
+        PlanoPreventivaItem::create(['plano_preventiva_id' => $plano->id, 'ordem' => 30, 'descricao' => 'Item desativado', 'ativo' => false]);
+        $this->api($this->joao, 'GET', "ordens/{$os->id}")->assertOk()
+            ->assertJsonPath('plano', 'PRV-LUB — Lubrificação')->assertJsonPath('checklist_aviso', null)
+            ->assertJsonCount(2, 'checklist')->assertJsonPath('checklist.0.descricao', 'Verificar nível de óleo')
+            ->assertJsonPath('checklist.1.descricao', 'Lubrificar guias');
+        $this->api($this->joao, 'GET', "ordens/{$os->id}")->assertJsonCount(2, 'checklist');
+        $this->assertSame([$oleo->id], ChecklistOs::where('ordem_servico_id', $os->id)->where('descricao', 'Verificar nível de óleo')->pluck('plano_item_id')->map(fn ($i) => (int) $i)->all());
+
+        // Preventiva aberta por SS (sem plano): o app explica que não há checklist.
+        $semPlano = OrdemServico::create(['unidade' => 'manutencao', 'tipo' => 'preventiva', 'titulo' => 'Revisão', 'area_executante_id' => $this->mecanica->id,
+            'prioridade' => 'baixa', 'descricao' => 'x', 'status' => 'aberta', 'responsavel_id' => $this->mJoao->id]);
+        $this->api($this->joao, 'GET', "ordens/{$semPlano->id}")->assertOk()->assertJsonPath('plano', null)
+            ->assertJsonCount(0, 'checklist')->assertJsonPath('checklist_aviso', 'Esta OS preventiva foi aberta por uma solicitação, sem plano de preventiva: não há checklist cadastrado.');
     }
 
     /** PNG válido com mais de 100 bytes (uma imagem 20x20). */

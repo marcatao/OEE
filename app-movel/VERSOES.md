@@ -1,5 +1,13 @@
 # Versões do aplicativo
 
+## 0.16.1 (build 31)
+
+- OS preventiva: o detalhe mostra de qual **preventiva** (plano da PAMP) a OS veio, e o checklist é sempre o
+  cadastrado naquele plano — itens incluídos no plano depois da OS gerada também aparecem enquanto ela está aberta (o
+  portal copia os que faltam ao abrir a OS; nada já respondido muda).
+- Preventiva sem checklist: aviso explicando o motivo (OS aberta por solicitação, sem plano; ou plano sem itens), no
+  detalhe e na tela do cronômetro.
+
 ## 0.16.0 (build 30)
 
 - Ordens de serviço, OS **preventiva**: o **checklist** do plano aparece no detalhe da OS e na tela travada do

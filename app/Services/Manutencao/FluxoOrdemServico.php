@@ -7,6 +7,7 @@ use App\Models\Manutencao\ChecklistOs;
 use App\Models\Manutencao\HistoricoOs;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
+use App\Models\Manutencao\PlanoPreventivaItem;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Usuario;
 use App\Support\AcessoOs;
@@ -42,6 +43,27 @@ final class FluxoOrdemServico
             'observacao' => $obs !== null ? mb_substr($obs, 0, 1000) : null,
             'usuario_id' => $usuario?->id,
         ]);
+    }
+
+    /**
+     * Checklist da OS = o cadastrado no plano da preventiva dela (regra única: geração da PAMP, tela da OS no portal e
+     * detalhe no aplicativo). Copia para a OS os itens ATIVOS do plano que ainda não estão nela — na geração, todos;
+     * depois, os incluídos no plano enquanto a OS está aberta. Nunca apaga nem muda item que a OS já tem (nem respostas).
+     * OS sem plano (ex.: preventiva aberta por SS) ou já encerrada: nada a fazer. Devolve quantos itens entraram.
+     */
+    public function garantirChecklistDoPlano(OrdemServico $os): int
+    {
+        if (! $os->plano_preventiva_id || ! $os->estaAberta()) {
+            return 0;
+        }
+        $jaTem = $os->checklist()->whereNotNull('plano_item_id')->pluck('plano_item_id')->map(fn ($i) => (int) $i)->all();
+        $faltam = PlanoPreventivaItem::where('plano_preventiva_id', (int) $os->plano_preventiva_id)->where('ativo', true)
+            ->orderBy('ordem')->orderBy('id')->get()->reject(fn ($item) => in_array((int) $item->id, $jaTem, true));
+        foreach ($faltam as $item) {
+            ChecklistOs::create(['ordem_servico_id' => $os->id, 'plano_item_id' => $item->id, 'ordem' => $item->ordem, 'descricao' => $item->descricao]);
+        }
+
+        return $faltam->count();
     }
 
     /**

@@ -2,7 +2,6 @@
 
 namespace App\Services\Manutencao;
 
-use App\Models\Manutencao\ChecklistOs;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\PlanoPreventiva;
 use App\Models\Manutencao\SolicitacaoServico;
@@ -89,9 +88,7 @@ final class GeradorPreventivas
             if ($plano->responsavel_id) {
                 $os->incluirMantenedor((int) $plano->responsavel_id);
             }
-            foreach ($plano->itens as $item) {
-                ChecklistOs::create(['ordem_servico_id' => $os->id, 'plano_item_id' => $item->id, 'ordem' => $item->ordem, 'descricao' => $item->descricao]);
-            }
+            $this->fluxo->garantirChecklistDoPlano($os); // o checklist cadastrado no plano
             $this->fluxo->registrar($os, null, 'gerada_preventiva', null, 'aberta', "Gerada pela PAMP para {$data->format('d/m/Y')}", null);
 
             return $os;

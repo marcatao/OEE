@@ -123,7 +123,10 @@ fun ChecklistDaOs(repositorio: RepositorioOs, osId: Int) {
         }
     }
     val d = os ?: return
-    if (d.checklist.isEmpty()) return
+    if (d.checklist.isEmpty()) {
+        d.checklistAviso?.let { Aviso(it, Situacao.ALERTA, titulo = "Checklist da preventiva") }
+        return
+    }
     Column {
         if (erro != null) Aviso(erro!!, Situacao.ERRO, Modifier.padding(bottom = 8.dp))
         CartaoChecklist(d.checklist, d.respostasChecklist, d.podeResponderChecklist, salvando) { alterados ->

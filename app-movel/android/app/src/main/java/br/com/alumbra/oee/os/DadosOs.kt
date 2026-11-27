@@ -78,6 +78,10 @@ data class OsApp(
     val checklist: List<ItemChecklist> = emptyList(),
     val respostasChecklist: List<Opcao> = emptyList(),
     val podeResponderChecklist: Boolean = false,
+    /** Preventiva (PAMP) de onde a OS veio: "COD — descrição". */
+    val plano: String? = null,
+    /** OS preventiva sem checklist: o motivo (sem plano, ou plano sem itens). */
+    val checklistAviso: String? = null,
     val mantenedores: List<MantenedorOs> = emptyList(),
     val mantenedoresDisponiveis: List<MantenedorOs> = emptyList(),
 )
@@ -150,6 +154,8 @@ fun osDe(j: JSONObject) = OsApp(
     },
     respostasChecklist = j.optJSONArray("respostas_checklist").lista { Opcao(it.optString("valor"), it.optString("rotulo")) },
     podeResponderChecklist = j.optBoolean("pode_responder_checklist"),
+    plano = j.texto("plano"),
+    checklistAviso = j.texto("checklist_aviso"),
     mantenedores = j.optJSONArray("mantenedores").lista { MantenedorOs(it.optInt("id"), it.optString("nome"), it.optBoolean("principal")) },
     mantenedoresDisponiveis = j.optJSONArray("mantenedores_disponiveis").lista { MantenedorOs(it.optInt("id"), it.optString("nome")) },
 )

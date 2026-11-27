@@ -118,6 +118,7 @@ class OrdemServicoController extends Controller
         // Pedidos de compra da OS, com a situação lida agora na tabela muro do Protheus.
         $pedidos = PedidoCompra::with(['itens', 'criadoPor'])->where('ordem_servico_id', $os->id)->orderByDesc('id')->get();
         $muroOk = app(PedidoCompraMuro::class)->atualizarSemFalhar($pedidos);
+        $this->fluxo->garantirChecklistDoPlano($os); // itens incluídos no plano depois que a OS foi gerada
         $adminDaUnidade = AcessoOs::ehAdminDa($u, $os->unidade);
 
         return view('manutencao.ordens.show', [
