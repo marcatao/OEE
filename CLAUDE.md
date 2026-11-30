@@ -435,8 +435,20 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   conexão `intranet` (só leitura; `INTRANET_DB_*`, padrão = servidor/usuário do portal, banco INTRANET), mantém o ID da
   Intranet (IDENTITY_INSERT), nunca duplica (ID; PORT002 pelo NOME; PORT006 pela entrada), pessoas pelo De-Para
   (`portaria_de_para_usuarios`, planilha `database/dados/portaria_de_para_usuarios.csv` + códigos incluídos na tela;
-  sem De-Para = vazio, 0 nos NOT NULL; importar de novo completa só as vazias), datas locais → UTC (1900-01-01 fica),
-  visita com STATUS 0 e entrada antes de hoje = saída igual à entrada e STATUS 1; execuções em `portaria_importacoes`.
+  sem De-Para = vazio, 0 nos NOT NULL; importar de novo completa só as vazias), datas locais → UTC, visita com STATUS 0
+  e entrada antes de hoje = saída igual à entrada e STATUS 1; registro NÃO em andamento com a saída vazia ou
+  1900-01-01 = saída igual à entrada (`fim` de cada tabela no config); em andamento (STATUS 0) fica como está;
+  execuções em `portaria_importacoes`.
+  **Regras das telas novas (aceitas pelo usuário em 30/11/2026):** movimento só com TODOS os cadastros escolhidos do
+  sistema (visita = visitante + empresa + funcionário visitado + motivo existentes; nada digitado solto) e sem duplicar
+  (visitante pelo RG/nome, empresa pelo nome, visitante ou veículo ou gestor já "na empresa"/"fora" não entra de novo);
+  cadastro de visitante exige nome e documento e avisa o que já existe; campos no tamanho do banco (50). Melhorias
+  aceitas: busca única (RG, nome, empresa), "Na empresa agora" com tempo e atualização a cada minuto, foto pela webcam
+  do navegador (reduzida), Frotas em cartões por veículo, Gestores que detectam dentro/fora e trazem veículo/placa,
+  placa antiga e Mercosul, NF pela chave de 44 dígitos (leitor do DANFE, DV conferido, número e CNPJ tirados da
+  chave, várias NFs por entrada), registro de quem deu entrada e saída numa tabela própria (as PORT não mudam),
+  relatórios no padrão do portal (mês atual, filtros salvos, paginação, permanência, totais, CSV) e consultas no
+  assistente.
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no
   `.env`). Só responde sobre o portal e só com os dados do usuário logado: as consultas ficam em

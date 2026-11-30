@@ -17,7 +17,8 @@
       importados ganham a pessoa.</li>
     <li><strong>Como está no histórico:</strong> os dados vêm do jeito que foram gravados na Intranet (horários convertidos
       para o padrão do portal). Visita antiga sem saída (entrada antes de hoje) recebe a saída igual à entrada; as de hoje
-      continuam na empresa até alguém dar a saída.</li>
+      continuam na empresa até alguém dar a saída. Registro encerrado com a saída vazia na Intranet (1900-01-01) também
+      recebe a saída igual à entrada.</li>
     <li><strong>Faça a última importação antes de começar a usar as telas novas da Portaria</strong>: depois disso, um
       registro novo da Intranet com um número já usado no portal não entra (a tela avisa).</li>
   </ul>

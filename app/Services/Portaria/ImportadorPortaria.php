@@ -185,7 +185,7 @@ class ImportadorPortaria
         $progresso = [];
         foreach ($this->tabelas() as $tabela => $cfg) {
             $progresso[$tabela] = ['ultimo_id' => 0, 'lidos' => 0, 'novos' => 0, 'ja_existiam' => 0, 'completados' => 0,
-                'duplicados' => 0, 'sem_de_para' => 0, 'visitas_encerradas' => 0, 'codigos' => [], 'terminou' => false];
+                'duplicados' => 0, 'sem_de_para' => 0, 'visitas_encerradas' => 0, 'saidas_preenchidas' => 0, 'codigos' => [], 'terminou' => false];
         }
 
         return ImportacaoPortaria::create([
@@ -332,6 +332,16 @@ class ImportadorPortaria
             }
         }
 
+        // Registro encerrado com a saída "vazia" da Intranet (1900-01-01 ou em branco): saída = entrada (pedido do
+        // usuário em 30/11/2026). O que ainda está em andamento (STATUS 0) fica como está, visível até dar a saída.
+        foreach ($cfg['fim'] ?? [] as $fim => $inicio) {
+            $emAndamento = $linha['STATUS'] !== null && (int) $linha['STATUS'] === 0;
+            if (! $emAndamento && $this->saidaVazia($linha[$fim]) && ! $this->saidaVazia($linha[$inicio])) {
+                $linha[$fim] = $linha[$inicio];
+                $p['saidas_preenchidas'] = ($p['saidas_preenchidas'] ?? 0) + 1;
+            }
+        }
+
         foreach ($cfg['datas'] as $campo) {
             $linha[$campo] = $this->dataUtc($linha[$campo]);
         }
@@ -438,6 +448,9 @@ class ImportadorPortaria
         if ($soma('visitas_encerradas')) {
             $partes[] = number_format($soma('visitas_encerradas'), 0, ',', '.').' visitas antigas sem saída receberam saída = entrada';
         }
+        if ($soma('saidas_preenchidas')) {
+            $partes[] = number_format($soma('saidas_preenchidas'), 0, ',', '.').' registros encerrados com a saída vazia na Intranet (1900-01-01) receberam saída = entrada';
+        }
         if ($soma('sem_de_para')) {
             $partes[] = 'ATENÇÃO: '.number_format($soma('sem_de_para'), 0, ',', '.').' registros com pessoa sem De-Para ficaram sem a pessoa — inclua os códigos no De-Para e importe de novo para completar';
         }
@@ -448,6 +461,12 @@ class ImportadorPortaria
     private function fuso(): string
     {
         return config('portaria.fuso_origem', 'America/Sao_Paulo');
+    }
+
+    /** Data vazia ou a "data zero" da Intranet (1900-01-01, gravada quando o campo ia em branco). */
+    private function saidaVazia(mixed $valor): bool
+    {
+        return $this->dataVazia($valor) || str_starts_with(trim((string) $valor), '1900-01-01');
     }
 
     private function dataVazia(mixed $valor): bool

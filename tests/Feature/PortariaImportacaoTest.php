@@ -71,6 +71,9 @@ class PortariaImportacaoTest extends TestCase
             // Visita de hoje, ainda na empresa: continua aberta.
             ['ID' => 32, 'ID_VISITANTE' => 47, 'ID_EMPRESA' => 10, 'ID_RESPONSAVEL' => 2812, 'DT_IN' => '2026-11-30 08:30:00.000',
                 'DT_OUT' => '1900-01-01 00:00:00.000', 'STATUS' => 0, 'RESPONSAVEL' => 1050, 'DT_ULT_ALTERACAO' => '2026-11-30 08:30:00.000', 'MOTIVO' => 'Coleta de mercadoria'],
+            // Visita encerrada com a saída vazia da Intranet (1900-01-01): saída = entrada.
+            ['ID' => 34, 'ID_VISITANTE' => 47, 'ID_EMPRESA' => 10, 'ID_RESPONSAVEL' => 2812, 'DT_IN' => '2019-03-04 10:15:00.000',
+                'DT_OUT' => '1900-01-01 00:00:00.000', 'STATUS' => 1, 'RESPONSAVEL' => 2812, 'DT_ULT_ALTERACAO' => '2019-03-04 10:15:00.000', 'MOTIVO' => 'Outros'],
         ]);
         $this->intranet('PORT004', [['ID' => 3, 'NOME' => 'SPRINTER', 'PLACA' => 'EIA-6895', 'STATUS' => 0, 'RESPONSAVEL' => 2812,
             'DT_ULT_ALT' => '2025-09-29 14:56:04.000', 'FOTO' => '/9j/xyz']]);
@@ -120,7 +123,12 @@ class PortariaImportacaoTest extends TestCase
         $this->assertNull($antiga->ID_RESPONSAVEL); // 9999 sem De-Para
         $hoje = DB::table('PORT003')->where('ID', 32)->first();
         $this->assertSame(0, (int) $hoje->STATUS);
-        $this->assertSame('1900-01-01 00:00:00', $hoje->DT_OUT); // a data "vazia" da Intranet fica igual
+        $this->assertSame('1900-01-01 00:00:00', $hoje->DT_OUT); // em andamento: fica como está até dar a saída
+        // Encerrada com a saída vazia (1900-01-01): saída = entrada (em UTC).
+        $encerrada = DB::table('PORT003')->where('ID', 34)->first();
+        $this->assertStringStartsWith('2019-03-04 13:15:00', $encerrada->DT_OUT);
+        $this->assertSame($encerrada->DT_IN, $encerrada->DT_OUT);
+        $this->assertSame(1, (int) $r->progresso['PORT003']['saidas_preenchidas']);
 
         // Campo obrigatório sem De-Para vira 0; empresa com o mesmo nome (chave) não duplica.
         $this->assertSame(0, (int) DB::table('PORT005')->where('ID', 33)->value('ID_FUNCIONARIO'));
@@ -172,7 +180,7 @@ class PortariaImportacaoTest extends TestCase
             $r = $this->postJson(route('admin.portaria.importar.etapa'), ['id' => $r['id']])->assertOk()->json();
         }
         $this->assertSame('sucesso', $r['situacao']);
-        $this->assertSame(2, DB::table('PORT003')->count());
+        $this->assertSame(3, DB::table('PORT003')->count());
 
         $outro = Usuario::create(['entra_oid' => 'oid-prod', 'nome' => 'Adm Produção', 'email' => 'prod@alumbra.com.br']);
         $outro->definirPerfis(['admin_producao']);

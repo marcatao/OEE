@@ -24,7 +24,8 @@ return [
 
     // Tabelas na ORDEM da importação (cadastros antes dos movimentos). "pessoas" = campos com o código da pessoa
     // (CD_FUNC na Intranet, usuarios.id no portal); "obrigatorias" = os NOT NULL (sem De-Para ficam com 0); "datas" =
-    // campos convertidos para UTC; "lote" = registros lidos por vez (as tabelas com FOTO, menos).
+    // campos convertidos para UTC; "fim" = campo de saída/retorno => campo de
+    // início (saída vazia no histórico = igual ao início); "lote" = registros lidos por vez (as tabelas com FOTO, menos).
     'tabelas' => [
         'PORT002' => [
             'descricao' => 'Empresas dos visitantes',
@@ -52,6 +53,7 @@ return [
             'colunas' => ['ID', 'ID_VISITANTE', 'ID_EMPRESA', 'ID_RESPONSAVEL', 'DT_IN', 'DT_OUT', 'STATUS', 'RESPONSAVEL', 'DT_ULT_ALTERACAO', 'MOTIVO'],
             'pessoas' => ['ID_RESPONSAVEL', 'RESPONSAVEL'],
             'datas' => ['DT_IN', 'DT_OUT', 'DT_ULT_ALTERACAO'],
+            'fim' => ['DT_OUT' => 'DT_IN'],
             'lote' => 1000,
         ],
         'PORT005' => [
@@ -60,6 +62,7 @@ return [
             'pessoas' => ['ID_FUNCIONARIO', 'RESPONSAVEL'],
             'obrigatorias' => ['ID_FUNCIONARIO'],
             'datas' => ['DT_OUT', 'DT_IN', 'DT_ULT_ALTERACAO'],
+            'fim' => ['DT_IN' => 'DT_OUT'],
             'lote' => 1000,
         ],
         'PORT006' => [
@@ -68,6 +71,7 @@ return [
             'pessoas' => ['ID_FUNC', 'RESPONSAVEL'],
             'obrigatorias' => ['ID_FUNC'],
             'datas' => ['DT_IN', 'DT_OUT', 'DT_ULT_ALT'],
+            'fim' => ['DT_OUT' => 'DT_IN'],
             'lote' => 1000,
         ],
         'PORT007' => [
@@ -76,6 +80,7 @@ return [
                 'FORNECEDOR', 'RESPONSAVEL', 'NR_NF', 'CHAVE_NFE', 'MATERIAL_DEVOLVIDO', 'STATUS', 'CNPJ', 'CD_FORNECEDOR'],
             'pessoas' => ['USER_IN', 'USER_ALT'],
             'datas' => ['DATA_IN', 'DATA_OUT'],
+            'fim' => ['DATA_OUT' => 'DATA_IN'],
             'lote' => 1000,
         ],
     ],
