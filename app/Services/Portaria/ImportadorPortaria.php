@@ -227,7 +227,12 @@ class ImportadorPortaria
             } while (microtime(true) < $limite);
 
             if ($registro->tabela_atual === null) {
-                $registro->fill(['situacao' => 'sucesso', 'concluido_em' => now(), 'mensagem' => $this->resumo($progresso)])->save();
+                // Cadastro de motoristas (com os veículos de cada um) montado das notas fiscais importadas.
+                $m = app(CadastroMotoristas::class)->doHistorico();
+                $mensagem = $this->resumo($progresso).' Cadastro de motoristas a partir das notas: '
+                    .number_format($m['motoristas'], 0, ',', '.').' motoristas e '.number_format($m['veiculos'], 0, ',', '.').' veículos novos'
+                    .($m['sem_rg'] ? ' ('.number_format($m['sem_rg'], 0, ',', '.').' notas sem RG do motorista ficaram de fora)' : '').'.';
+                $registro->fill(['situacao' => 'sucesso', 'concluido_em' => now(), 'mensagem' => $mensagem])->save();
             }
         } catch (Throwable $e) {
             report($e);

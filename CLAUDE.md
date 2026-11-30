@@ -442,7 +442,13 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   **Cadastros** (usuário, 30/11/2026): visitante (`PORT001`, SEMPRE ligado a uma empresa pelo `ID_EMPRESA`), empresa
   (`PORT002`) e veículo da frota (`PORT004`) são cadastrados SÓ nas tabelas da Portaria; de `usuarios` vêm apenas o
   gestor (`PORT006.ID_FUNC`), o responsável pela visita (`PORT003.ID_RESPONSAVEL`) e quem registrou (porteiro logado:
-  `RESP`, `RESPONSAVEL`, `USER_IN`, `USER_ALT`). Na importação, gestores sem De-Para (0) sem entrada (`DT_IN` vazio)
+  `RESP`, `RESPONSAVEL`, `USER_IN`, `USER_ALT`). **Motorista da nota fiscal** = cadastro da Portaria
+  (`portaria_motoristas` + `portaria_motorista_veiculos`, tabelas NOVAS; `Motorista`/`VeiculoMotorista`; regra única
+  `App\Services\Portaria\CadastroMotoristas`): RG (único, sem pontuação) + nome e UM OU MAIS veículos (descrição +
+  placa antiga ou Mercosul; carreta = duas placas com "/"); veículo tirado = desativado; escolher motorista + veículo
+  na NF preenche os textos da PORT007 (RG_MOTO, NOME_MOTORISTA, VEICULO, PLACA_VEICULO). No fim de cada importação o
+  cadastro é montado das notas (`doHistorico`: um motorista por RG, nome mais recente, placas usadas; só acrescenta).
+  Na importação, gestores sem De-Para (0) sem entrada (`DT_IN` vazio)
   repetem a chave `GESTOR_ENTRADA_DUP` e são pulados (contados em "duplicados").
   **Regras das telas novas (aceitas pelo usuário em 30/11/2026):** movimento só com TODOS os cadastros escolhidos do
   sistema (visita = visitante + empresa + funcionário visitado + motivo existentes; nada digitado solto) e sem duplicar

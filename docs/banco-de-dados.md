@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **90** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **92** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1020,6 +1020,31 @@ erDiagram
         datetime sinal_em
         datetime concluido_em
     }
+    portaria_motorista_veiculos {
+        bigint id PK
+        bigint motorista_id FK
+        nvarchar(50) veiculo
+        nvarchar(50) placa
+        nvarchar(50) placa_normalizada
+        bit ativo
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    portaria_motoristas {
+        bigint id PK
+        nvarchar(50) rg
+        nvarchar(50) rg_normalizado UK
+        nvarchar(50) nome
+        nvarchar(50) telefone
+        bit ativo
+        nvarchar(20) origem
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
     produtos {
         bigint id PK
         nvarchar(40) codigo UK
@@ -1463,6 +1488,7 @@ erDiagram
     usuarios |o--o{ perdas_op : "excluido_por_id"
     usuarios ||--o{ portaria_de_para_usuarios : "usuario_id"
     usuarios |o--o{ portaria_importacoes : "usuario_id"
+    portaria_motoristas ||--o{ portaria_motorista_veiculos : "motorista_id"
     usuarios |o--o{ registros_login : "usuario_id"
     usuarios |o--o{ sincronizacoes : "usuario_id"
     usuarios ||--o{ solicitacoes_material : "solicitante_id"
@@ -1630,6 +1656,8 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`plantas`](#plantas) | Sistema | `id` | 9 | 2 |
 | [`portaria_de_para_usuarios`](#portaria_de_para_usuarios) | Sistema | `id` | 8 | 3 |
 | [`portaria_importacoes`](#portaria_importacoes) | Sistema | `id` | 9 | 1 |
+| [`portaria_motorista_veiculos`](#portaria_motorista_veiculos) | Sistema | `id` | 10 | 3 |
+| [`portaria_motoristas`](#portaria_motoristas) | Sistema | `id` | 11 | 2 |
 | [`produtos`](#produtos) | Sistema | `id` | 8 | 2 |
 | [`produtos_protheus`](#produtos_protheus) | Protheus | `id` | 13 | 0 |
 | [`registros_login`](#registros_login) | Sistema | `id` | 8 | 1 |
@@ -3231,6 +3259,45 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `concluido_em` | `datetime` | sim |  |  |
 
 **Índices:** `portaria_importacoes_situacao_iniciado_em_index` (situacao, iniciado_em)
+
+### portaria_motorista_veiculos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `motorista_id` | `bigint` | não |  | FK → `portaria_motoristas.id` |
+| `veiculo` | `nvarchar(50)` | não |  |  |
+| `placa` | `nvarchar(50)` | não |  |  |
+| `placa_normalizada` | `nvarchar(50)` | não |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `portaria_motorista_veiculos_motorista_id_placa_normalizada_unique` único (motorista_id, placa_normalizada) · `portaria_motorista_veiculos_placa_normalizada_index` (placa_normalizada)
+
+### portaria_motoristas
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `rg` | `nvarchar(50)` | não |  |  |
+| `rg_normalizado` | `nvarchar(50)` | não |  |  |
+| `nome` | `nvarchar(50)` | não |  |  |
+| `telefone` | `nvarchar(50)` | sim |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `origem` | `nvarchar(20)` | não | `'portal'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `portaria_motoristas_rg_normalizado_unique` único (rg_normalizado) · `portaria_motoristas_nome_index` (nome)
 
 ### produtos
 
