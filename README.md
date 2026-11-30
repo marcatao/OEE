@@ -106,6 +106,9 @@ das máquinas ficam no banco do portal.
    (`php artisan usuarios:importar-entra`, 04:47), adicione a permissão de **aplicativo** `User.Read.All`
    (Microsoft Graph › Permissões de aplicativo) e clique em **Conceder consentimento do administrador**. As contas
    novas chegam **inativas e sem perfil** (bloqueadas); quem já existe no portal não é alterado.
+   Para os **grupos de segurança** (botão **Importar grupos do Entra ID** em Segurança › Grupos e a importação diária
+   `php artisan grupos:importar-entra`, 04:57), adicione também a permissão de **aplicativo** `GroupMember.Read.All` e
+   conceda o consentimento. Os membros são mantidos no Entra; no portal se escolhem as páginas e os perfis de cada grupo.
 7. Recomendado: em **Aplicativos empresariais** > `OEE Alumbra` > **Propriedades**, ative **Atribuição necessária** e
    atribua os usuários ou grupos que podem entrar.
 

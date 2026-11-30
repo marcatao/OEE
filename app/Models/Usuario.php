@@ -80,9 +80,34 @@ class Usuario extends Authenticatable
      */
     public function perfisAcesso(): array
     {
-        if ($this->perfisCache !== null) {
-            return $this->perfisCache;
+        // Os do próprio usuário + os que os grupos ATIVOS dele dão (ex.: gp_portaria → Portaria).
+        return $this->perfisCache ??= array_values(array_intersect(array_keys(self::perfisDisponiveis()),
+            array_unique(array_merge($this->perfisProprios(), $this->perfisDosGrupos()))));
+    }
+
+    /** @return list<string> perfis que vêm dos grupos ativos do usuário (marcados no grupo pelo administrador) */
+    public function perfisDosGrupos(): array
+    {
+        if (! $this->exists) {
+            return [];
         }
+        $perfis = [];
+        foreach (DB::table('grupos')->join('grupo_usuario', 'grupo_usuario.grupo_id', '=', 'grupos.id')
+            ->where('grupo_usuario.usuario_id', $this->id)->where('grupos.ativo', true)->whereNotNull('grupos.perfis')
+            ->pluck('grupos.perfis') as $json) {
+            array_push($perfis, ...(array) (json_decode((string) $json, true) ?: []));
+        }
+
+        return array_values(array_unique($perfis));
+    }
+
+    /**
+     * Perfis marcados no PRÓPRIO usuário (sem os dos grupos). Sem perfis gravados, segue a coluna antiga "perfil".
+     *
+     * @return list<string>
+     */
+    public function perfisProprios(): array
+    {
         $validos = array_keys(self::perfisDisponiveis());
         $gravados = $this->exists ? DB::table('usuario_perfis')->where('usuario_id', $this->id)->pluck('perfil')->all() : [];
         if (! $gravados) {
@@ -93,7 +118,7 @@ class Usuario extends Authenticatable
             };
         }
 
-        return $this->perfisCache = array_values(array_intersect($validos, $gravados));
+        return array_values(array_intersect($validos, $gravados));
     }
 
     /** Grava os perfis (troca os que tinha) e ajusta a coluna antiga "perfil" (sem_acesso, operador ou admin). */

@@ -9,6 +9,7 @@ use App\Services\Assistente\ClienteClaude;
 use App\Services\Assistente\DiagnosticoErro;
 use App\Services\Compras\PedidoCompraMuro;
 use App\Services\HorarioApontamento;
+use App\Services\ImportadorGruposEntra;
 use App\Services\ImportadorUsuariosEntra;
 use App\Services\InfoBanco;
 use App\Services\Manutencao\GeradorPreventivas;
@@ -231,6 +232,13 @@ Artisan::command('usuarios:importar-entra', function (ImportadorUsuariosEntra $i
     $this->info("Entra ID: {$r['lidos']} contas lidas, {$r['criados']} cadastradas bloqueadas, {$r['existentes']} já existiam, {$r['ignorados']} ignoradas.");
 })->purpose('Cadastra todas as contas do Entra ID que ainda não estão no portal, bloqueadas até a liberação');
 Schedule::command('usuarios:importar-entra')->dailyAt('04:47')->withoutOverlapping()->runInBackground();
+
+// Grupos de SEGURANÇA do Entra ID e os membros ("Entra manda": inclusão e exclusão só no Entra); depois dos usuários.
+Artisan::command('grupos:importar-entra', function (ImportadorGruposEntra $importador) {
+    $r = $importador->importar();
+    $this->info("Entra ID: {$r['grupos']} grupos de segurança, {$r['novos']} novos, {$r['desativados']} desativados, {$r['incluidos']} membros incluídos, {$r['removidos']} removidos, {$r['ativados']} usuários desbloqueados.");
+})->purpose('Copia os grupos de segurança do Entra ID e os membros de cada um (as páginas e os perfis são do portal)');
+Schedule::command('grupos:importar-entra')->dailyAt('04:57')->withoutOverlapping()->runInBackground();
 
 // Retenção do registro de páginas abertas (Segurança › Acesso às páginas): apaga SÓ as linhas de `acessos_paginas` mais
 // antigas que oee.acessos_paginas.dias_retencao (0 = guarda para sempre), em lotes. Nenhuma outra tabela é tocada.

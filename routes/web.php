@@ -367,6 +367,8 @@ Route::middleware('auth')->group(function () {
         Route::post('usuarios/{usuario}/celulares/{token}/revogar', [UsuarioController::class, 'revogarCelular'])->whereNumber('token')->name('usuarios.revogar-celular');
 
         Route::get('grupos', [GrupoController::class, 'index'])->name('grupos.index');
+        // Grupos de segurança do Entra ID (membros mantidos no Entra).
+        Route::post('grupos/importar-entra', [GrupoController::class, 'importarEntra'])->name('grupos.importar-entra');
         Route::get('grupos/novo', [GrupoController::class, 'create'])->name('grupos.create');
         Route::post('grupos', [GrupoController::class, 'store'])->name('grupos.store');
         Route::get('grupos/{grupo}/editar', [GrupoController::class, 'edit'])->name('grupos.edit');

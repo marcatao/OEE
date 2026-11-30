@@ -136,7 +136,10 @@ class UsuarioController extends Controller
                 'id_protheus' => ($v = trim((string) ($dados['id_protheus'] ?? ''))) !== '' ? $v : null,
             ]);
             $usuario->definirPerfis($perfis, $request->user());
-            $usuario->grupos()->sync($dados['grupos'] ?? []);
+            // Grupos do Entra ID: os membros são mantidos no Entra (a importação copia); aqui só os criados no portal.
+            $doEntra = $usuario->grupos()->whereNotNull('entra_id')->pluck('grupos.id')->all();
+            $manuais = Grupo::whereNull('entra_id')->whereIn('id', $dados['grupos'] ?? [])->pluck('id')->all();
+            $usuario->grupos()->sync(array_merge($doEntra, $manuais));
             $usuario->definirPermissoesDiretas($dados['permissoes'] ?? [], $request->user());
         });
 

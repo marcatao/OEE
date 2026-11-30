@@ -365,6 +365,9 @@ erDiagram
         bigint criado_por_id FK
         datetime atualizado_em
         bigint atualizado_por_id FK
+        nvarchar(36) entra_id
+        datetime entra_sincronizado_em
+        nvarchar(max) perfis
     }
     legendas {
         bigint id PK
@@ -1638,7 +1641,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`filtros_usuarios`](#filtros_usuarios) | Sistema | `id` | 8 | 1 |
 | [`grupo_permissoes`](#grupo_permissoes) | Sistema | `grupo_id, permissao` | 2 | 1 |
 | [`grupo_usuario`](#grupo_usuario) | Sistema | `grupo_id, usuario_id` | 2 | 2 |
-| [`grupos`](#grupos) | Sistema | `id` | 8 | 2 |
+| [`grupos`](#grupos) | Sistema | `id` | 11 | 2 |
 | [`job_batches`](#job_batches) | Infra | `id` | 10 | 0 |
 | [`jobs`](#jobs) | Infra | `id` | 7 | 0 |
 | [`legendas`](#legendas) | Sistema | `id` | 16 | 3 |
@@ -2279,8 +2282,11 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 | `atualizado_em` | `datetime` | sim |  |  |
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `entra_id` | `nvarchar(36)` | sim |  |  |
+| `entra_sincronizado_em` | `datetime` | sim |  |  |
+| `perfis` | `nvarchar(max)` | sim |  |  |
 
-**Índices:** `grupos_nome_unique` único (nome)
+**Índices:** `grupos_nome_unique` único (nome) · `grupos_entra_id_index` (entra_id)
 
 ### job_batches
 

@@ -15,7 +15,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   administrador de cada área — `solicitante_manutencao|tecnologia|ferramentaria`, `mantenedor_producao|tecnologia|
   ferramentaria`, `admin_producao|tecnologia|ferramentaria`; mapas `oee.admins_area` e `oee.mantenedores_area`; cada
   perfil com unidades e permissões de página) + **grupos** (somam páginas, `grupo_permissoes`, catálogo em
-  `config('oee.permissoes')`). Usuário sem linhas em `usuario_perfis` segue a coluna antiga `perfil` (admin = todos os
+  `config('oee.permissoes')`, e, se o administrador marcar, PERFIS: `grupos.perfis` JSON; `Usuario::perfisAcesso()` =
+  `perfisProprios()` + `perfisDosGrupos()` dos grupos ATIVOS; o cadastro do usuário mostra "pelo grupo" e grava só os
+  próprios). **Grupos do Entra ID** (pedido do usuário em 30/11/2026): só GRUPOS DE SEGURANÇA (Microsoft 365/Unified
+  fora), `App\Services\ImportadorGruposEntra` (botão em Segurança › Grupos + `grupos:importar-entra` diário 04:57;
+  permissão de APLICATIVO `GroupMember.Read.All`); "Entra manda": membros (transitivos) só no Entra, copiados a cada
+  importação (`grupos.entra_id`; nome/descrição do Entra; grupo que some = inativo e sem membros, nunca apagado); no
+  portal o administrador só escolhe situação, páginas e perfis; quem ENTRA num grupo ativo que dá perfil (ou quando o
+  administrador marca perfil no grupo) é desbloqueado (`ativo`); o cadastro do usuário não mexe nos grupos do Entra. Usuário sem linhas em `usuario_perfis` segue a coluna antiga `perfil` (admin = todos os
   perfis, operador = operador). Administrador de Tecnologia abre todas as PÁGINAS e é o único na aba **Segurança**
   (usuários, grupos, banco, aplicativo: `perfil:admin_tecnologia`; controle de acessos por permissão restrita, ver abaixo), mas DADOS só da Tecnologia: ninguém vê unidade que
   não está habilitada nos perfis dele (cadastros, filtros, listas, SS/OS, app; `AcessoOs::unidadesHabilitadas` =

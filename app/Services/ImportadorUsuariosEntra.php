@@ -81,6 +81,12 @@ class ImportadorUsuariosEntra
         return $resumo;
     }
 
+    /** Cliente do Microsoft Graph com o token do próprio aplicativo (também usado pela importação dos grupos). */
+    public function clienteGraph()
+    {
+        return $this->http($this->tokenDoAplicativo());
+    }
+
     private function tokenDoAplicativo(): string
     {
         $tenant = (string) config('services.azure.tenant');

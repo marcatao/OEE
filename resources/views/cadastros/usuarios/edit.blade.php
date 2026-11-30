@@ -30,7 +30,8 @@
         o usuário enxerga as máquinas, plantas, mantenedores e solicitações das unidades dos perfis dele, e os cadastros marcados como
         <strong>Todas</strong>. Para dar acesso a mais de uma unidade, marque perfis em cada uma. Só quem é <strong>Solicitante</strong>
         (ou administrador) de uma área abre solicitações de serviço (SS) para ela.</p>
-      @php($perfisMarcados = old('perfis', $usuario->perfisAcesso()))
+      @php($perfisMarcados = old('perfis', $usuario->perfisProprios()))
+      @php($perfisDosGrupos = $usuario->perfisDosGrupos())
       <div class="perfis-areas">
       @foreach (['manutencao' => 'Manutenção (produção)', 'tecnologia' => 'Tecnologia', 'ferramentaria' => 'Ferramentaria', 'portaria' => 'Portaria'] as $area => $tituloArea)
         <fieldset class="perfis-area">
@@ -39,7 +40,7 @@
             @continue(($perfil['area'] ?? 'manutencao') !== $area)
             <label class="opcao">
               <input type="checkbox" name="perfis[]" value="{{ $valor }}" @checked(in_array($valor, $perfisMarcados, true))>
-              <span><strong>{{ $perfil['rotulo'] }}</strong><small>{{ $perfil['descricao'] }}</small></span>
+              <span><strong>{{ $perfil['rotulo'] }}</strong>@if (in_array($valor, $perfisDosGrupos, true)) <span class="etiqueta sinc-sucesso">pelo grupo</span>@endif<small>{{ $perfil['descricao'] }}</small></span>
             </label>
           @endforeach
         </fieldset>
@@ -55,12 +56,13 @@
 
     <fieldset>
       <legend>Grupos</legend>
+      <p class="suave">Grupos marcados <strong>Entra ID</strong>: a inclusão e a exclusão de membros são feitas no Entra ID (a importação copia). Aqui só os grupos criados no portal. Perfis com <strong>pelo grupo</strong> vêm de um grupo do usuário.</p>
       @php($marcados = old('grupos', $usuario->grupos->pluck('id')->all()))
       <div class="grade-opcoes">
       @forelse ($grupos as $grupo)
         <label class="opcao">
-          <input type="checkbox" name="grupos[]" value="{{ $grupo->id }}" @checked(in_array($grupo->id, $marcados))>
-          <span>{{ $grupo->nome }} @unless ($grupo->ativo)<small>(grupo inativo)</small>@endunless
+          <input type="checkbox" name="grupos[]" value="{{ $grupo->id }}" @checked(in_array($grupo->id, $marcados)) @disabled($grupo->doEntra())>
+          <span>{{ $grupo->nome }} @if ($grupo->doEntra())<span class="etiqueta">Entra ID</span>@endif @unless ($grupo->ativo)<small>(grupo inativo)</small>@endunless
             @if ($grupo->descricao)<small>{{ $grupo->descricao }}</small>@endif</span>
         </label>
       @empty
