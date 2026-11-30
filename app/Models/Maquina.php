@@ -33,13 +33,15 @@ class Maquina extends Model
         'situacao', 'situacao_desde', 'situacao_legenda_id', 'ordem_producao_id',
         // Calendário de dias úteis e jornada (dias da semana ISO "12345", HH:MM). Obrigatórios para ativar.
         'calendario_id', 'dias_semana', 'jornada_inicio', 'jornada_fim', 'horarios_semana', 'turnos_semana',
+        // Máquina do Protheus: com SIM aparece para abrir SS mesmo inativa (campo do portal; nasce SIM).
+        'liberado_ss',
     ];
 
     public const SITUACOES = ['produzindo' => 'Produzindo', 'parada' => 'Parada'];
 
     protected function casts(): array
     {
-        return ['ativo' => 'boolean', 'ciclo_ideal_s' => 'float', 'micro_parada_s' => 'integer', 'macro_parada_s' => 'integer',
+        return ['ativo' => 'boolean', 'liberado_ss' => 'boolean', 'ciclo_ideal_s' => 'float', 'micro_parada_s' => 'integer', 'macro_parada_s' => 'integer',
             'micro_parada_ms' => 'integer', 'macro_parada_ms' => 'integer',
             'r_e_c_n_o_' => 'integer', 'sincronizado_em' => 'datetime', 'excluida_protheus_em' => 'datetime',
             'situacao_desde' => 'datetime'];

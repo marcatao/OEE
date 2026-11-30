@@ -372,6 +372,7 @@ erDiagram
         int micro_parada_ms
         int macro_parada_ms
         nvarchar(1000) turnos_semana
+        bit liberado_ss
     }
     metas_producao {
         bigint id PK
@@ -1461,7 +1462,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`legendas`](#legendas) | Sistema | `id` | 16 | 3 |
 | [`linhas`](#linhas) | Sistema | `id` | 10 | 3 |
 | [`maos_de_obra`](#maos_de_obra) | Sistema | `id` | 8 | 2 |
-| [`maquinas`](#maquinas) | Mista | `id` | 45 | 9 |
+| [`maquinas`](#maquinas) | Mista | `id` | 46 | 9 |
 | [`metas_producao`](#metas_producao) | Sistema | `id` | 10 | 0 |
 | [`metas_producao_horas`](#metas_producao_horas) | Sistema | `id` | 10 | 2 |
 | [`motivos_parada`](#motivos_parada) | Sistema | `id` | 10 | 2 |
@@ -2124,6 +2125,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `micro_parada_ms` | `int` | sim |  |  |
 | `macro_parada_ms` | `int` | sim |  |  |
 | `turnos_semana` | `nvarchar(1000)` | sim |  |  |
+| `liberado_ss` | `bit` | não | `'1'` |  |
 
 **Índices:** `maquinas_codigo_unique` único (codigo) · `maquinas_centro_custo_index` (centro_custo) · `maquinas_hb_filial_r_e_c_n_o__index` (hb_filial, r_e_c_n_o_) · `maquinas_unidade_index` (unidade)
 

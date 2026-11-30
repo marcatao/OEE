@@ -55,7 +55,7 @@ class RelatorioManutencaoController extends Controller
             'de' => $de, 'ate' => $ate, 'filtros' => $filtros,
             'totalNormais' => (int) $linhas->sum('minutos_normais'),
             'totalExtras' => (int) $linhas->sum('minutos_extras'),
-            'maquinas' => AcessoOs::maquinas(),
+            'maquinas' => AcessoOs::maquinasParaChamado(),
             'mantenedores' => AcessoOs::mantenedores(),
             'centros' => AcessoOs::centrosCusto(),
             'unidades' => AcessoOs::unidadesHabilitadas($request->user()),

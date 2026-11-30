@@ -175,6 +175,14 @@
       <label class="opcao"><input type="radio" name="ativo" value="0" @checked(old('ativo', (int) $maquina->ativo) == 0)> <span>Inativa <small>sai dos painéis e da timeline, mas o histórico continua</small></span></label>
     </fieldset>
 
+    @if ($maquina->doProtheus())
+      <fieldset class="opcoes-linha">
+        <legend>Liberado para SS</legend>
+        <label class="opcao"><input type="radio" name="liberado_ss" value="1" @checked(old('liberado_ss', (int) ($maquina->liberado_ss ?? true)) == 1)> <span>Sim <small>aparece para abrir chamado (SS) mesmo se estiver inativa</small></span></label>
+        <label class="opcao"><input type="radio" name="liberado_ss" value="0" @checked(old('liberado_ss', (int) ($maquina->liberado_ss ?? true)) == 0)> <span>Não <small>inativa, não aparece para abrir chamado</small></span></label>
+      </fieldset>
+    @endif
+
     <div class="acoes">
       <button class="botao" type="submit">Salvar</button>
       <a class="botao secundario" href="{{ route('admin.maquinas.index') }}">Cancelar</a>

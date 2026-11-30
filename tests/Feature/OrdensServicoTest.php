@@ -126,6 +126,29 @@ class OrdensServicoTest extends TestCase
         $this->get('/ordens-de-servico/ordens')->assertOk()->assertSee('MOLDE TAMPA 28MM');
     }
 
+    public function test_maquina_inativa_do_protheus_liberada_para_ss_aparece_para_abrir_chamado(): void
+    {
+        $protheus = Maquina::forceCreate(['codigo' => 'SHB-77', 'nome' => 'Prensa Protheus', 'ativo' => false, 'centro_custo' => '1001', 'r_e_c_n_o_' => 77, 'unidade' => 'manutencao']);
+        $this->assertTrue($protheus->fresh()->liberado_ss); // nasce Sim
+        $doPortal = Maquina::forceCreate(['codigo' => 'POR-01', 'nome' => 'Bancada do portal', 'ativo' => false, 'unidade' => 'manutencao']);
+        $sol = $this->usuario(['solicitante_manutencao'], 'sol-lib@empresa.com', '1001');
+
+        $this->actingAs($sol)->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Prensa Protheus (inativa)')->assertDontSee('Bancada do portal');
+        $ss = $this->abrirSs($sol, ['maquina_id' => $protheus->id]);
+        $this->assertSame($protheus->id, (int) $ss->maquina_id);
+        $this->post('/ordens-de-servico/solicitacoes', ['unidade' => 'manutencao', 'titulo' => 'x', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
+            'prioridade' => 'baixa', 'descricao' => 'x', 'maquina_id' => $doPortal->id])->assertSessionHasErrors('maquina_id');
+
+        // Administrador marca "Não": some da abertura de SS e o servidor recusa.
+        $protheus->forceFill(['liberado_ss' => false])->save();
+        $this->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertDontSee('Prensa Protheus');
+        $this->post('/ordens-de-servico/solicitacoes', ['unidade' => 'manutencao', 'titulo' => 'x', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
+            'prioridade' => 'baixa', 'descricao' => 'x', 'maquina_id' => $protheus->id])->assertSessionHasErrors('maquina_id');
+        // Excluída no Protheus nunca aparece.
+        $protheus->forceFill(['liberado_ss' => true, 'd_e_l_e_t_' => '*'])->save();
+        $this->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertDontSee('Prensa Protheus');
+    }
+
     public function test_fluxo_completo_da_corretiva(): void
     {
         $operador = $this->usuario(['operador', 'solicitante_manutencao', 'solicitante_tecnologia'], 'operador@empresa.com');

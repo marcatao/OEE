@@ -177,4 +177,17 @@ class MaquinaCadastroTest extends TestCase
         $this->assertSame('INJECAO PLASTICA', $cc->refresh()->ctt_desc01);
         $this->assertSame(2, CentroCusto::count());
     }
+
+    public function test_liberado_para_ss_so_nas_maquinas_do_protheus(): void
+    {
+        $m = Maquina::forceCreate(['codigo' => 'SHB-9', 'nome' => 'Do Protheus', 'ativo' => false, 'r_e_c_n_o_' => 9, 'unidade' => 'manutencao']);
+        $this->get("/admin/maquinas/{$m->id}/editar")->assertOk()->assertSee('Liberado para SS');
+        $this->put("/admin/maquinas/{$m->id}", $this->dados(['ativo' => '0', 'liberado_ss' => '0']))->assertSessionDoesntHaveErrors();
+        $this->assertFalse($m->refresh()->liberado_ss);
+        $this->put("/admin/maquinas/{$m->id}", $this->dados(['ativo' => '0', 'liberado_ss' => '1']))->assertSessionDoesntHaveErrors();
+        $this->assertTrue($m->refresh()->liberado_ss);
+
+        $doPortal = Maquina::forceCreate(['codigo' => 'P-9', 'nome' => 'Do portal', 'ativo' => false, 'unidade' => 'manutencao']);
+        $this->get("/admin/maquinas/{$doPortal->id}/editar")->assertOk()->assertDontSee('Liberado para SS');
+    }
 }

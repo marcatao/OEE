@@ -91,7 +91,7 @@ class OrdemServicoController extends Controller
                 ->paginate(30)->withQueryString(),
             'f' => $f,
             'totais' => $totais,
-            'maquinas' => AcessoOs::maquinas(),
+            'maquinas' => AcessoOs::maquinasParaChamado(),
             'mantenedores' => AcessoOs::mantenedores(),
             'unidades' => $unidades,
         ]);

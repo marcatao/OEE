@@ -307,7 +307,19 @@ final class AcessoOs
     /** Máquinas ativas das unidades do usuário logado (e as de "Todas"). */
     public static function maquinas(): Collection
     {
-        return self::daUnidadeDoUsuario(Maquina::withoutGlobalScope('unidade'))->where('ativo', true)->orderBy('codigo')->get(['id', 'codigo', 'nome', 'centro_custo', 'unidade']);
+        return self::daUnidadeDoUsuario(Maquina::withoutGlobalScope('unidade'))->where('ativo', true)->orderBy('codigo')->get(['id', 'codigo', 'nome', 'centro_custo', 'unidade', 'ativo']);
+    }
+
+    /**
+     * Máquinas para abrir chamado (e para os filtros das telas de SS/OS): as ativas + as do Protheus INATIVAS com
+     * "Liberado para SS" = SIM (nunca as excluídas no Protheus).
+     */
+    public static function maquinasParaChamado(): Collection
+    {
+        return self::daUnidadeDoUsuario(Maquina::withoutGlobalScope('unidade'))
+            ->where(fn ($q) => $q->where('ativo', true)->orWhere(fn ($i) => $i->whereNotNull('r_e_c_n_o_')
+                ->where('liberado_ss', true)->where(fn ($d) => $d->whereNull('d_e_l_e_t_')->orWhere('d_e_l_e_t_', '<>', '*'))))
+            ->orderBy('codigo')->get(['id', 'codigo', 'nome', 'centro_custo', 'unidade', 'ativo']);
     }
 
     /** Ferramentas/moldes (SH4) válidas das unidades do usuário logado que abrem chamado (`oee.os_unidades_ferramenta`) e as de "Todas". */
@@ -344,10 +356,10 @@ final class AcessoOs
     {
         $unidades = $areas->pluck('unidade')->unique()->values()->all();
         if (in_array('ambos', $unidades, true)) {
-            return self::maquinas();
+            return self::maquinasParaChamado();
         }
 
-        return self::maquinas()->filter(fn ($m) => in_array($m->unidade, [...$unidades, 'ambos'], true))->values();
+        return self::maquinasParaChamado()->filter(fn ($m) => in_array($m->unidade, [...$unidades, 'ambos'], true))->values();
     }
 
     /** Áreas executantes ativas das unidades do usuário logado (e as de "Todas"). */

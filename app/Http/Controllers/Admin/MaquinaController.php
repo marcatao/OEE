@@ -165,6 +165,7 @@ class MaquinaController extends Controller
             'micro_parada_s' => ['nullable', 'numeric', 'decimal:0,3', 'min:0.001', 'max:86400'],
             'macro_parada_s' => ['nullable', 'numeric', 'decimal:0,3', 'min:0.001', 'max:86400'],
             'ativo' => ['required', 'boolean'],
+            'liberado_ss' => ['nullable', 'boolean'],
             'situacao' => ['nullable', Rule::in(array_keys(Maquina::SITUACOES))],
             // Calendário e jornada: obrigatórios para ativar (conferido abaixo).
             'calendario_id' => ['nullable', 'integer'],
@@ -219,6 +220,12 @@ class MaquinaController extends Controller
         }
 
         $dados = $request->validate($regras, $mensagens);
+        // "Liberado para SS" é só das máquinas do Protheus (nas do portal fica como está).
+        if ($maquina->doProtheus()) {
+            $dados['liberado_ss'] = (bool) ($dados['liberado_ss'] ?? true);
+        } else {
+            unset($dados['liberado_ss']);
+        }
         if ($maquina->excluidaNoProtheus() && $dados['ativo']) {
             throw ValidationException::withMessages(['ativo' => 'Esta máquina foi excluída no Protheus e não pode ser ativada.']);
         }

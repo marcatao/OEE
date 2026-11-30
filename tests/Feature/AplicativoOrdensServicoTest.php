@@ -103,7 +103,9 @@ class AplicativoOrdensServicoTest extends TestCase
         $this->api($this->solicitante, 'GET', 'resumo')->assertForbidden();
         $this->api($this->solicitante, 'GET', 'formulario')->assertForbidden();
 
-        // Mantenedor que também é solicitante abre SS pelo app, com as regras do portal (CC da máquina).
+        // Mantenedor que também é solicitante abre SS pelo app, com as regras do portal (CC da máquina). A injetora é
+        // inativa: só aparece para chamado por ser do Protheus com "Liberado para SS" = Sim (padrão).
+        $this->injetora->forceFill(['r_e_c_n_o_' => 501])->save();
         $this->joao->definirPerfis(['mantenedor_producao', 'solicitante_manutencao']);
         $this->api($this->joao->fresh(), 'GET', 'formulario')->assertOk()->assertJsonPath('areas.0.nome', 'Mecânica');
         $this->api($this->joao->fresh(), 'POST', 'solicitacoes', [

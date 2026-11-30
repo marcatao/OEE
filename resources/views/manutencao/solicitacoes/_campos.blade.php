@@ -62,7 +62,7 @@
           <select name="maquina_id" id="ss-maquina" data-busca="Buscar máquina por código ou nome…">
             <option value="" data-cc="">Sem máquina (serviço geral)</option>
             @foreach ($maquinas as $m)
-              <option value="{{ $m->id }}" data-cc="{{ trim((string) $m->centro_custo) }}" data-unidade="{{ $m->unidade }}" @selected((int) old('maquina_id', $ss->maquina_id) === $m->id)>{{ $m->codigo }} — {{ $m->nome }}</option>
+              <option value="{{ $m->id }}" data-cc="{{ trim((string) $m->centro_custo) }}" data-unidade="{{ $m->unidade }}" @selected((int) old('maquina_id', $ss->maquina_id) === $m->id)>{{ $m->codigo }} — {{ $m->nome }}{{ $m->ativo ? '' : ' (inativa)' }}</option>
             @endforeach
           </select>
           <small id="ss-maquina-info" class="suave"></small>
