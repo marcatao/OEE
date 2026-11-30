@@ -185,6 +185,24 @@ class PortariaImportacaoTest extends TestCase
         $this->assertSame(2, (int) $r->progresso['PORT006']['duplicados']);
     }
 
+    public function test_chave_repetida_que_a_conferencia_nao_pega_so_pula_o_registro(): void
+    {
+        // Uma chave única que a conferência não conhece: o bloco esbarra nela e a importação grava um a um.
+        Schema::table('PORT006', fn (Blueprint $t) => $t->unique('PLACA_IN', 'teste_placa_unica'));
+        $linha = fn (int $id, string $entrada) => ['ID' => $id, 'ID_FUNC' => 2812, 'VEICULO_IN' => 'GOL', 'PLACA_IN' => 'ABC-1234',
+            'DT_IN' => $entrada, 'VEICULO_OUT' => '', 'PLACA_OUT' => '', 'DT_OUT' => null, 'RESPONSAVEL' => 2812, 'DT_ULT_ALT' => null, 'STATUS' => 1];
+        $this->intranet('PORT006', [$linha(1, '2024-01-10 08:00:00.000'), $linha(2, '2024-01-11 08:00:00.000')]);
+        $this->intranet('PORT007', [['ID' => 9, 'DATA_IN' => '2024-01-10 08:00:00.000', 'STATUS' => 1]]);
+
+        $r = $this->importar();
+
+        $this->assertSame('sucesso', $r->situacao, (string) $r->mensagem);
+        $this->assertSame([1], DB::table('PORT006')->pluck('ID')->map(fn ($id) => (int) $id)->all());
+        $this->assertSame(1, (int) $r->progresso['PORT006']['duplicados']);
+        $this->assertSame(1, (int) $r->progresso['PORT006']['novos']);
+        $this->assertSame(1, DB::table('PORT007')->count()); // seguiu para as tabelas seguintes
+    }
+
     public function test_tela_confere_e_importa_em_etapas_so_para_o_administrador_de_tecnologia(): void
     {
         $this->historico();

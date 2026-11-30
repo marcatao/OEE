@@ -6,6 +6,7 @@ use App\Models\Portaria\DeParaUsuarioPortaria;
 use App\Models\Portaria\ImportacaoPortaria;
 use App\Models\Usuario;
 use Illuminate\Database\Connection;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -286,10 +287,10 @@ class ImportadorPortaria
             }
         }
         $novas = $this->semDuplicados($tabela, $novas, $p);
-        $this->inserir($tabela, $novas);
+        $gravadas = $this->inserir($tabela, $novas, $p);
 
         $p['lidos'] += count($linhas);
-        $p['novos'] += count($novas);
+        $p['novos'] += $gravadas;
         $p['ultimo_id'] = max($ids);
 
         return $lidas->count() < $cfg['lote'];
@@ -372,7 +373,10 @@ class ImportadorPortaria
         try {
             DB::table($tabela)->where('ID', (int) $atual->ID)->update($mudar);
             $p['completados']++;
-        } catch (UniqueConstraintViolationException) {
+        } catch (QueryException $e) {
+            if (! $this->chaveRepetida($e)) {
+                throw $e;
+            }
             $p['duplicados']++; // o gestor já tem outra entrada no mesmo instante: fica como estava
         }
     }
@@ -421,28 +425,72 @@ class ImportadorPortaria
     }
 
     /** Grava mantendo o ID da Intranet (IDENTITY_INSERT no SQL Server), em blocos dentro do limite de parâmetros. */
-    private function inserir(string $tabela, array $linhas): void
+    /**
+     * Se um bloco esbarrar numa chave única (registro que a conferência não pegou), grava esse bloco um a um e só pula
+     * o repetido (conta em "duplicados") — a importação nunca para por isso.
+     *
+     * @return int quantos foram gravados
+     */
+    private function inserir(string $tabela, array $linhas, array &$p): int
     {
         if ($linhas === []) {
-            return;
+            return 0;
         }
         $colunas = count($linhas[0]);
         $porBloco = in_array('FOTO', array_keys($linhas[0]), true) ? 20 : max(1, intdiv(2000, $colunas));
         $sqlsrv = DB::getDriverName() === 'sqlsrv';
-        DB::transaction(function () use ($tabela, $linhas, $porBloco, $sqlsrv) {
-            if ($sqlsrv) {
-                DB::unprepared("SET IDENTITY_INSERT [{$tabela}] ON");
-            }
-            try {
-                foreach (array_chunk($linhas, $porBloco) as $bloco) {
+        $gravadas = 0;
+        // IDENTITY_INSERT vale para a sessão (a mesma conexão); sem transação em volta, para um registro recusado não
+        // desfazer os outros.
+        if ($sqlsrv) {
+            DB::unprepared("SET IDENTITY_INSERT [{$tabela}] ON");
+        }
+        try {
+            foreach (array_chunk($linhas, $porBloco) as $bloco) {
+                try {
                     DB::table($tabela)->insert($bloco);
-                }
-            } finally {
-                if ($sqlsrv) {
-                    DB::unprepared("SET IDENTITY_INSERT [{$tabela}] OFF");
+                    $gravadas += count($bloco);
+                } catch (QueryException $e) {
+                    if (! $this->chaveRepetida($e)) {
+                        throw $e;
+                    }
+                    foreach ($bloco as $linha) {
+                        try {
+                            DB::table($tabela)->insert($linha);
+                            $gravadas++;
+                        } catch (QueryException $e) {
+                            if (! $this->chaveRepetida($e)) {
+                                throw $e;
+                            }
+                            $p['duplicados']++;
+                        }
+                    }
                 }
             }
-        });
+        } finally {
+            if ($sqlsrv) {
+                DB::unprepared("SET IDENTITY_INSERT [{$tabela}] OFF");
+            }
+        }
+
+        return $gravadas;
+    }
+
+    /**
+     * Erro de chave única/primária repetida. No SQL Server a CONSTRAINT UNIQUE (ex.: GESTOR_ENTRADA_DUP) responde
+     * "Violation of UNIQUE KEY constraint" (2627), que o Laravel não reconhece como UniqueConstraintViolationException.
+     */
+    private function chaveRepetida(QueryException $e): bool
+    {
+        if ($e instanceof UniqueConstraintViolationException) {
+            return true;
+        }
+        $codigo = (int) ($e->errorInfo[1] ?? 0);
+
+        return in_array($codigo, [2627, 2601], true)
+            || str_contains($e->getMessage(), 'Violation of UNIQUE KEY constraint')
+            || str_contains($e->getMessage(), 'Violation of PRIMARY KEY constraint')
+            || str_contains($e->getMessage(), 'UNIQUE constraint failed');
     }
 
     /** Texto final com os avisos (aparece na tela e no histórico de importações). */
