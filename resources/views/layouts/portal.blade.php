@@ -29,7 +29,7 @@
 
         {{-- Seções recolhíveis: o título abre e fecha a lista (o navegador lembra). A seção da página atual fica aberta. --}}
         @if ($u->pode('dashboard_maquina') || $u->pode('timeline') || $u->pode('producao_hora'))
-          <div class="menu-bloco" data-bloco="dashboards">
+          <div class="menu-bloco" data-bloco="dashboards" @if (request()->routeIs(['dashboard.*', 'timeline*', 'producao-hora*'])) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Dashboards'])
             <div class="menu-itens">
               @if ($u->pode('dashboard_maquina'))
@@ -46,7 +46,7 @@
         @endif
 
         @if ($u->pode('apontamentos') || $u->pode('apontamentos_producao') || $u->pode('empenhos_op') || $u->pode('falta_produtos') || $u->pode('ordens_producao') || $u->pode('estruturas') || $u->pode('roteiros') || $u->pode('ferramentas') || $u->pode('mao_obra') || $u->pode('calculadora') || $u->ehAdmin())
-          <div class="menu-bloco" data-bloco="producao">
+          <div class="menu-bloco" data-bloco="producao" @if (request()->routeIs(['apontamentos.*', 'apontamentos-producao.*', 'empenhos-op.*', 'falta-produtos.*', 'ordens-producao.*', 'estruturas.*', 'roteiros.*', 'ferramentas.*', 'mao-de-obra.*', 'admin.legendas.*', 'calculadora*'])) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Produção'])
             <div class="menu-itens">
               @if ($u->pode('apontamentos'))
@@ -87,7 +87,7 @@
         @endif
 
         @if ($u->pode('faturamento_pedidos') || $u->pode('faturamento_etapas'))
-          <div class="menu-bloco" data-bloco="faturamento">
+          <div class="menu-bloco" data-bloco="faturamento" @if (request()->routeIs(['faturamento.*'])) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Faturamento'])
             <div class="menu-itens">
               @if ($u->pode('faturamento_pedidos'))
@@ -101,7 +101,7 @@
         @endif
 
         @if ($u->pode('os_painel') || $u->pode('os_material') || $u->pode('os_solicitar') || $u->pode('os_aprovar') || $u->pode('solicitacoes_manutencao') || $u->pode('os_almoxarifado') || $u->pode('os_preventivas') || $u->pode('os_relatorios') || $u->ehAdmin())
-          <div class="menu-bloco" data-bloco="ordens-servico">
+          <div class="menu-bloco" data-bloco="ordens-servico" @if (request()->routeIs(['os.*'])) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Ordens de serviço'])
             <div class="menu-itens">
               @if ($u->pode('os_painel'))
@@ -140,7 +140,7 @@
 
         @php($temMeusEquipamentos = rescue(fn () => \App\Services\InventarioTi\TermosResponsabilidade::temEquipamentos($u), false, false))
         @if ($u->pode('inventario_ti') || $temMeusEquipamentos)
-          <div class="menu-bloco" data-bloco="tecnologia">
+          <div class="menu-bloco" data-bloco="tecnologia" @if (request()->routeIs(['inventario-ti.*'])) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Tecnologia'])
             <div class="menu-itens">
               @if ($u->pode('inventario_ti'))
@@ -154,7 +154,7 @@
         @endif
 
         @if ($u->ehAdmin())
-          <div class="menu-bloco" data-bloco="administracao">
+          <div class="menu-bloco" data-bloco="administracao" @if (request()->routeIs(['admin.maquinas.*', 'admin.centros-custo.*', 'admin.estrutura*', 'admin.iot.*', 'admin.calendarios.*'])) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Administração'])
             <div class="menu-itens">
               @include('layouts.partials.menu-link', ['rota' => 'admin.maquinas.index', 'rotulo' => 'Máquinas', 'icone' => 'maquina', 'ativo' => 'admin.maquinas.*'])
@@ -167,7 +167,7 @@
         @endif
 
         @if ($u->podeSeguranca() || $u->podeControleAcessos())
-          <div class="menu-bloco" data-bloco="seguranca">
+          <div class="menu-bloco" data-bloco="seguranca" @if (request()->routeIs(['cadastros.*', 'admin.banco*', 'admin.aplicativo*', 'admin.portaria.*'])) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Segurança'])
             <div class="menu-itens">
               @if ($u->podeSeguranca())
@@ -197,20 +197,21 @@
         @endif
       </nav>
       <script>
-        // Seções do menu: fecha as que o usuário fechou (lembrado no navegador); a da página atual sempre abre.
+        // Seções do menu (pedido do usuário em 30/11/2026): na página inicial todas fechadas; nas outras telas só a
+        // seção do módulo da tela atual aberta. Abrir uma seção pelo clique fecha as outras (acordeão); nada é lembrado.
         (function () {
-          var fechadas = [];
-          try { fechadas = JSON.parse(localStorage.getItem('oee-menu-secoes') || '[]'); } catch (e) {}
-          document.querySelectorAll('.menu-bloco').forEach(function (bloco) {
-            var botao = bloco.querySelector('.menu-secao');
-            var aplicar = function (aberto) { bloco.classList.toggle('fechado', !aberto); botao.setAttribute('aria-expanded', String(aberto)); };
-            aplicar(bloco.querySelector('a.ativo') !== null || fechadas.indexOf(bloco.dataset.bloco) === -1);
-            botao.addEventListener('click', function () {
-              var aberto = bloco.classList.contains('fechado');
-              aplicar(aberto);
-              fechadas = fechadas.filter(function (b) { return b !== bloco.dataset.bloco; });
-              if (!aberto) fechadas.push(bloco.dataset.bloco);
-              try { localStorage.setItem('oee-menu-secoes', JSON.stringify(fechadas)); } catch (e) {}
+          try { localStorage.removeItem('oee-menu-secoes'); } catch (e) {} // escolha antiga de seções fechadas
+          var blocos = Array.prototype.slice.call(document.querySelectorAll('.menu-bloco'));
+          var aplicar = function (bloco, aberto) {
+            bloco.classList.toggle('fechado', !aberto);
+            bloco.querySelector('.menu-secao').setAttribute('aria-expanded', String(aberto));
+          };
+          blocos.forEach(function (bloco) {
+            // Seção do módulo atual: tem o link da tela ou as rotas do módulo (data-modulo-atual, telas internas sem link).
+            aplicar(bloco, bloco.querySelector('a.ativo') !== null || bloco.hasAttribute('data-modulo-atual'));
+            bloco.querySelector('.menu-secao').addEventListener('click', function () {
+              var abrir = bloco.classList.contains('fechado');
+              blocos.forEach(function (b) { aplicar(b, b === bloco && abrir); });
             });
           });
         })();
