@@ -1672,8 +1672,6 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `RESP` | `int` | sim |  |  |
 | `DT_ULT_ATUIALIZAO` | `datetime` | sim |  |  |
 
-**Índices:** `port001_rg_index` (RG) · `port001_nome_index` (NOME)
-
 ### PORT002
 
 **Origem:** Sistema OEE · **Chave primária:** `NOME`
@@ -1701,8 +1699,6 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `RESPONSAVEL` | `int` | sim |  |  |
 | `DT_ULT_ALTERACAO` | `datetime` | sim |  |  |
 | `MOTIVO` | `varchar(50)` | sim |  |  |
-
-**Índices:** `port003_status_index` (STATUS) · `port003_dt_in_index` (DT_IN)
 
 ### PORT004
 
@@ -1733,8 +1729,6 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `RESPONSAVEL` | `int` | sim |  |  |
 | `DT_ULT_ALTERACAO` | `datetime` | sim |  |  |
 
-**Índices:** `port005_status_index` (STATUS) · `port005_dt_out_index` (DT_OUT)
-
 ### PORT006
 
 **Origem:** Sistema OEE · **Chave primária:** `ID`
@@ -1753,7 +1747,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `DT_ULT_ALT` | `datetime` | sim |  |  |
 | `STATUS` | `int` | sim |  |  |
 
-**Índices:** `GESTOR_ENTRADA_DUP` único (ID_FUNC, DT_IN) · `port006_status_index` (STATUS) · `port006_dt_in_index` (DT_IN)
+**Índices:** `GESTOR_ENTRADA_DUP` único (ID_FUNC, DT_IN)
 
 ### PORT007
 
@@ -1778,8 +1772,6 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `STATUS` | `int` | sim |  |  |
 | `CNPJ` | `nvarchar(50)` | sim |  |  |
 | `CD_FORNECEDOR` | `int` | sim |  |  |
-
-**Índices:** `port007_status_index` (STATUS) · `port007_data_in_index` (DATA_IN)
 
 ### acessos_paginas
 

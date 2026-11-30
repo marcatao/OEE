@@ -38,28 +38,15 @@ return new class extends Migration
             "CNPJ" nvarchar(50) null, "CD_FORNECEDOR" int null',
     ];
 
-    /** Índices para as telas e os relatórios (consultas por período e "quem está na empresa"); não mudam os dados. */
-    private const INDICES = [
-        'PORT001' => [['RG'], ['NOME']],
-        'PORT003' => [['STATUS'], ['DT_IN']],
-        'PORT005' => [['STATUS'], ['DT_OUT']],
-        'PORT006' => [['STATUS'], ['DT_IN']],
-        'PORT007' => [['STATUS'], ['DATA_IN']],
-    ];
-
     public function up(): void
     {
         if (DB::getDriverName() === 'sqlsrv') {
+            // Estrutura IDÊNTICA aos scripts das tabelas da Intranet enviados pelo usuário (sem índices a mais).
             foreach (self::TABELAS as $tabela => $colunas) {
                 DB::statement('create table "'.$tabela.'" ('.preg_replace('/\s+/', ' ', $colunas).')');
             }
             // Mesma regra do banco antigo: o gestor não entra duas vezes no mesmo instante.
-            DB::statement('create unique index "GESTOR_ENTRADA_DUP" on "PORT006" ("ID_FUNC", "DT_IN")');
-            foreach (self::INDICES as $tabela => $indices) {
-                foreach ($indices as $colunas) {
-                    DB::statement('create index "'.strtolower($tabela.'_'.implode('_', $colunas)).'_index" on "'.$tabela.'" ("'.implode('", "', $colunas).'")');
-                }
-            }
+            DB::statement('alter table "PORT006" add constraint "GESTOR_ENTRADA_DUP" unique nonclustered ("ID_FUNC", "DT_IN")');
         } else {
             $this->criarNoSqlite();
         }

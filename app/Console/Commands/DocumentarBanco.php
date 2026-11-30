@@ -105,6 +105,9 @@ class DocumentarBanco extends Command
                 }
             } elseif (preg_match('/^alter table "(\w+)" add constraint "\w+" foreign key \("(\w+)"\) references "(\w+)" \("(\w+)"\)/', $sql, $m)) {
                 $t[$m[1]]['fks'][$m[2]] = [$m[3], $m[4]];
+            } elseif (preg_match('/^alter table "(\w+)" add constraint "(\w+)" unique(?: nonclustered)? \((.*)\)/', $sql, $m)) {
+                // Constraint UNIQUE escrita à mão (ex.: tabelas copiadas da Intranet com a estrutura original).
+                $t[$m[1]]['unicos'][$m[2]] = $this->listaColunas($m[3]);
             } elseif (preg_match('/^alter table "(\w+)" add constraint "\w+" primary key \((.*)\)/', $sql, $m)) {
                 $t[$m[1]]['pk'] = $this->listaColunas($m[2]);
             } elseif (preg_match('/^create (unique )?index "(\w+)" on "(\w+)" \((.*)\)/', $sql, $m)) {
