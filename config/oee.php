@@ -127,6 +127,8 @@ return [
     // tudo de tudo, inclusive a Segurança.
     // Unidades em que a SS/OS pode ser aberta para uma FERRAMENTA/MOLDE (SH4) no lugar da máquina.
     'os_unidades_ferramenta' => ['manutencao', 'ferramentaria'],
+    // Unidades em que a SS/OS pode ser aberta para um ATIVO NÃO PRODUTIVO (Ordens de serviço › Ativos) no lugar da máquina.
+    'os_unidades_ativo' => ['manutencao'],
     // Unidades em que a SS/OS pode ser aberta para um ITEM DO INVENTÁRIO DE TI no lugar da máquina.
     'os_unidades_item_ti' => ['tecnologia'],
 

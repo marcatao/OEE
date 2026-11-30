@@ -60,7 +60,7 @@ class SolicitacaoServico extends Model
 
     protected $table = 'solicitacoes_servico';
 
-    protected $fillable = ['titulo', 'unidade', 'solicitante_id', 'tipo', 'maquina_id', 'ferramenta_id', 'item_ti_id', 'area_executante_id', 'centro_custo',
+    protected $fillable = ['titulo', 'unidade', 'solicitante_id', 'tipo', 'maquina_id', 'ferramenta_id', 'item_ti_id', 'ativo_manutencao_id', 'area_executante_id', 'centro_custo',
         'centro_custo_solicitante', 'prioridade', 'maquina_parada', 'descricao', 'status', 'analisado_por_id',
         'analisado_em', 'motivo_rejeicao', 'apontamento_estado_id', 'ordem_producao_id', 'risco_integridade', 'automatica', 'origem_iot'];
 
@@ -116,6 +116,12 @@ class SolicitacaoServico extends Model
     public function ferramenta(): BelongsTo
     {
         return $this->belongsTo(Ferramenta::class, 'ferramenta_id')->withoutGlobalScopes();
+    }
+
+    /** Ativo não produtivo do chamado (no lugar da máquina; só Manutenção — Ordens de serviço › Ativos). */
+    public function ativoManutencao(): BelongsTo
+    {
+        return $this->belongsTo(AtivoManutencao::class, 'ativo_manutencao_id')->withoutGlobalScopes();
     }
 
     /** Item do inventário de TI do chamado (no lugar da máquina; só Tecnologia). */

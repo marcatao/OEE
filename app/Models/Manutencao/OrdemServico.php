@@ -44,7 +44,7 @@ class OrdemServico extends Model
 
     protected $table = 'ordens_servico';
 
-    protected $fillable = ['avaliacao', 'titulo', 'unidade', 'solicitacao_id', 'plano_preventiva_id', 'prevista_para', 'tipo', 'maquina_id', 'ferramenta_id', 'item_ti_id',
+    protected $fillable = ['avaliacao', 'titulo', 'unidade', 'solicitacao_id', 'plano_preventiva_id', 'prevista_para', 'tipo', 'maquina_id', 'ferramenta_id', 'item_ti_id', 'ativo_manutencao_id',
         'area_executante_id', 'centro_custo', 'centro_custo_solicitante', 'prioridade', 'maquina_parada', 'descricao',
         'solicitante_id', 'aprovado_por_id', 'responsavel_id', 'status', 'iniciada_em', 'concluida_em', 'solucao',
         'aceite_por_id', 'aceite_em', 'aceite_observacao', 'cancelamento_motivo', 'ordem_producao_id',
@@ -136,6 +136,12 @@ class OrdemServico extends Model
     public function ferramenta(): BelongsTo
     {
         return $this->belongsTo(Ferramenta::class, 'ferramenta_id')->withoutGlobalScopes();
+    }
+
+    /** Ativo não produtivo do chamado (no lugar da máquina; só Manutenção — Ordens de serviço › Ativos). */
+    public function ativoManutencao(): BelongsTo
+    {
+        return $this->belongsTo(AtivoManutencao::class, 'ativo_manutencao_id')->withoutGlobalScopes();
     }
 
     /** Item do inventário de TI do chamado (no lugar da máquina; só Tecnologia). */

@@ -30,6 +30,7 @@ use App\Http\Controllers\FerramentaController;
 use App\Http\Controllers\InventarioTi\InventarioTiController;
 use App\Http\Controllers\InventarioTi\TermoResponsabilidadeController;
 use App\Http\Controllers\Manutencao\ApontamentoHorasController;
+use App\Http\Controllers\Manutencao\AtivoManutencaoController;
 use App\Http\Controllers\Manutencao\CadastroManutencaoController;
 use App\Http\Controllers\Manutencao\InteracaoController;
 use App\Http\Controllers\Manutencao\MaterialController;
@@ -265,6 +266,12 @@ Route::middleware('auth')->group(function () {
             Route::post('equipamentos', [CadastroManutencaoController::class, 'salvarFerramenta'])->name('ferramentas.store');
             Route::get('equipamentos/{ferramenta}/editar', [CadastroManutencaoController::class, 'ferramenta'])->whereNumber('ferramenta')->name('ferramentas.edit');
             Route::put('equipamentos/{ferramenta}', [CadastroManutencaoController::class, 'salvarFerramenta'])->whereNumber('ferramenta')->name('ferramentas.update');
+            // Ativos não produtivos (ar-condicionado, compressor…): chamado na SS da Manutenção no lugar da máquina.
+            Route::get('ativos', [AtivoManutencaoController::class, 'index'])->name('ativos');
+            Route::get('ativos/novo', [AtivoManutencaoController::class, 'form'])->name('ativos.create');
+            Route::post('ativos', [AtivoManutencaoController::class, 'salvar'])->name('ativos.store');
+            Route::get('ativos/{ativo}/editar', [AtivoManutencaoController::class, 'form'])->whereNumber('ativo')->name('ativos.edit');
+            Route::put('ativos/{ativo}', [AtivoManutencaoController::class, 'salvar'])->whereNumber('ativo')->name('ativos.update');
             Route::get('sugestoes', [CadastroManutencaoController::class, 'sugestoes'])->name('sugestoes');
             Route::post('sugestoes', [CadastroManutencaoController::class, 'salvarSugestao'])->name('sugestoes.store');
             Route::put('sugestoes/{sugestao}', [CadastroManutencaoController::class, 'salvarSugestao'])->whereNumber('sugestao')->name('sugestoes.update');

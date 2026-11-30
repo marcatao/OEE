@@ -6,6 +6,7 @@ use App\Models\CentroCusto;
 use App\Models\Ferramenta;
 use App\Models\InventarioTi\ItemTi;
 use App\Models\Manutencao\AreaExecutante;
+use App\Models\Manutencao\AtivoManutencao;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Maquina;
@@ -343,6 +344,14 @@ final class AcessoOs
             ->orderBy('descricao')->orderBy('id')
             ->get(['id', 'patrimonio', 'descricao', 'categoria', 'linha_numero', 'unidade', 'centro_custo', 'responsavel_id'])
             ->sortBy(fn ($i) => $u && (int) $i->responsavel_id === (int) $u->id ? 0 : 1)->values();
+    }
+
+    /** Ativos não produtivos ATIVOS das unidades do usuário logado que abrem chamado para ativo (`oee.os_unidades_ativo`) e os de "Todas". */
+    public static function ativosManutencao(): Collection
+    {
+        return self::daUnidadeDoUsuario(AtivoManutencao::withoutGlobalScopes())->ativos()
+            ->whereIn('unidade', [...config('oee.os_unidades_ativo'), 'ambos'])
+            ->orderBy('codigo')->get(['id', 'codigo', 'descricao', 'tipo', 'local', 'centro_custo', 'unidade']);
     }
 
     /** A máquina é da área executante? Mesma unidade, ou uma das duas cadastrada para "Todas" (ambos). */

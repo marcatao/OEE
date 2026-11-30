@@ -1168,6 +1168,8 @@ a.pm-cartao:hover { border-color:var(--primaria); border-top-color:var(--estado)
 .ss-recurso input { accent-color:var(--primaria); }
 .ss-recurso label:has(input:checked) { background:var(--primaria-suave); color:var(--primaria-escura); }
 .os-ferramenta { display:inline-block; padding:0 .4rem; border-radius:.3rem; font-size:.75rem; font-weight:600; background:var(--ferramentaria-suave); color:var(--ferramentaria); }
+/* Ativo não produtivo (Ordens de serviço › Ativos): neutro, para não confundir com unidade ou situação. */
+.os-ativo { display:inline-block; padding:0 .4rem; border-radius:.3rem; font-size:.75rem; font-weight:600; background:var(--fundo); color:var(--texto); border:1px solid var(--borda-campo); }
 .ss-alertas { display:grid; grid-template-columns:repeat(auto-fit, minmax(16rem, 1fr)); gap:.75rem; margin-top:1rem; }
 .ss-alerta { position:relative; display:flex; align-items:center; gap:.75rem; padding:.75rem 1rem; border:1.5px solid var(--borda-forte);
   border-radius:12px; cursor:pointer; background:var(--cartao); transition:border-color .15s, background .15s; }

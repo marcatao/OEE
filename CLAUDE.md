@@ -314,7 +314,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `oee.os_unidades_ferramenta` = Manutenção e Ferramentaria, da mesma unidade; nunca os dois; `AcessoOs::ferramentas()`); flags "máquina
   parada" e **"oferece risco à integridade"**; prioridade só **Alta | Baixa** (SS, OS e planos de preventiva;
   `SolicitacaoServico::PRIORIDADES`; "urgente" e "média" antigas só aparecem com "(antiga)", plano antigo gera OS
-  pela `prioridadeAtual`; painéis contam `PRIORIDADES_ALTAS`) (`risco_integridade`, copiado para a OS). **SS automática**: legenda com
+  pela `prioridadeAtual`; painéis contam `PRIORIDADES_ALTAS`) (`risco_integridade`, copiado para a OS).
+  **Ativos não produtivos** (pedido do usuário em 30/11/2026; ar-condicionado, compressor, empilhadeira…): cadastro
+  Ordens de serviço › Ativos (`os_ativos`, `App\Models\Manutencao\AtivoManutencao`, TemUnidade + Auditavel, código único,
+  tipo livre com sugestões, local, CC; desativado, nunca excluído; `AtivoManutencaoController`, rotas
+  `os.cadastros.ativos*` só administradores). Na SS o recurso pode ser "Ativo (não produtivo)" (`ativo_manutencao_id` na SS
+  e na OS, copiado na aprovação) só nas unidades de `oee.os_unidades_ativo` (Manutenção), da mesma unidade e ATIVO;
+  nunca junto com máquina, ferramenta ou item de TI; sem CC informado vale o do ativo; "Abrir SS" no cadastro
+  (`?ativo=`); listas em `AcessoOs::ativosManutencao()`; exibição no `manutencao._maquina` (`$ativoManutencao`). **SS automática**: legenda com
   "Abre SS" (`legendas.abre_ss_unidade` + `abre_ss_area_executante_id`) abre a SS ao ser apontada (portal, app ou IoT;
   evento `saved` de `ApontamentoEstado` → `App\Services\Manutencao\SsAutomatica`): título "OS automática — …", CC da
   máquina, solicitante = QUEM APONTOU (usuário logado no portal ou no app: criado_por/atualizado_por do apontamento);
