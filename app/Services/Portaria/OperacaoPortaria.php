@@ -562,7 +562,7 @@ class OperacaoPortaria
         return DB::transaction(function () use ($motorista, $veiculo, $responsavel, $notas, $por) {
             Motorista::whereKey($motorista->id)->lockForUpdate()->first();
             if (NotaFiscalPortaria::where('RG_MOTO', $motorista->rg)->where('STATUS', 0)->exists()) {
-                throw ValidationException::withMessages(['motorista_id' => "{$motorista->nome} já está na empresa com notas aguardando saída: registre a saída antes."]);
+                throw ValidationException::withMessages(['motorista_id' => "{$motorista->nome} ainda está na empresa (entrada anterior sem saída): libere a saída do motorista em Motoristas na empresa antes."]);
             }
             $agora = now();
             $gravadas = [];
@@ -586,7 +586,7 @@ class OperacaoPortaria
         return DB::transaction(function () use ($nota, $por) {
             $notas = NotaFiscalPortaria::where('RG_MOTO', $nota->RG_MOTO)->where('DATA_IN', $nota->DATA_IN)->where('STATUS', 0)->lockForUpdate()->get();
             if ($notas->isEmpty()) {
-                throw ValidationException::withMessages(['nota' => 'Estas notas já tiveram a saída registrada.']);
+                throw ValidationException::withMessages(['nota' => 'A saída deste motorista já foi liberada.']);
             }
             foreach ($notas as $n) {
                 $n->update(['DATA_OUT' => now(), 'USER_ALT' => $por->id, 'STATUS' => 1]);

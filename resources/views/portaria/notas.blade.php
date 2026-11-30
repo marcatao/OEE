@@ -9,7 +9,7 @@
     <h1>Notas fiscais</h1>
     <a class="botao secundario" href="{{ route('portaria.notas', ['cadastrar' => 1]) }}">@include('layouts.partials.icone', ['nome' => 'mais']) <span>Cadastrar motorista novo</span></a>
   </div>
-  <p class="suave">Selecione o motorista (pelo RG, nome ou placa) e o veículo dele, informe as notas e registre a entrada.
+  <p class="suave">Todas as notas são de <strong>entrada</strong>. Selecione o motorista (pelo RG, nome ou placa) e o veículo dele, informe as notas e registre a entrada. Quando o veículo sair pelo portão, libere a saída do motorista em <strong>Motoristas na empresa</strong>.
     Com o leitor de código de barras, leia a chave do DANFE: o número da nota e o CNPJ vêm sozinhos.</p>
 
   <form method="get" action="{{ route('portaria.notas') }}" class="filtros" novalidate>
@@ -122,7 +122,7 @@
 
 <section class="cartao">
   <div class="titulo-com-acao">
-    <h2>Aguardando saída</h2>
+    <h2>Motoristas na empresa</h2>
     <small class="suave">atualiza sozinho a cada minuto</small>
   </div>
   <div data-atualizar-parcial="{{ route('portaria.notas', ['parcial' => 1]) }}">

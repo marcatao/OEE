@@ -207,7 +207,7 @@ class PortariaTelasTest extends TestCase
             'notas' => [['chave' => $chave, 'fornecedor' => 'Yantai Red']]])->assertSessionHasErrors('notas.0.chave');
         $this->post(route('portaria.notas.entrada'), ['motorista_id' => $motorista->id, 'veiculo_id' => $veiculo->id,
             'notas' => [['numero' => '888', 'fornecedor' => 'Outro']]])->assertSessionHasErrors('motorista_id');
-        $this->get(route('portaria.notas'))->assertOk()->assertSee('Aguardando saída')->assertSee('LEANDRO TELES');
+        $this->get(route('portaria.notas'))->assertOk()->assertSee('Motoristas na empresa')->assertSee('Liberar saída do motorista')->assertSee('LEANDRO TELES')->assertDontSee('Aguardando saída');
 
         $this->post(route('portaria.notas.saida', $notas[0]->ID))->assertRedirect();
         $this->assertSame([1, 1], NotaFiscalPortaria::orderBy('ID')->pluck('STATUS')->map(fn ($s) => (int) $s)->all());
