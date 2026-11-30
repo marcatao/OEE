@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\CalendarioController;
 use App\Http\Controllers\Admin\CentroCustoController;
 use App\Http\Controllers\Admin\DispositivoIotController;
 use App\Http\Controllers\Admin\EstruturaController;
+use App\Http\Controllers\Admin\ImportacaoPortariaController;
 use App\Http\Controllers\Admin\LegendaController;
 use App\Http\Controllers\Admin\MaquinaController;
 use App\Http\Controllers\Aplicativo\LoginAplicativoController;
@@ -356,6 +357,11 @@ Route::middleware('auth')->group(function () {
         Route::get('aplicativo/{versao}/apk', [AplicativoController::class, 'baixar'])->whereNumber('versao')->name('aplicativo.baixar');
         // Excluir versão DESATIVADA: apaga o .apk do servidor; a linha fica como histórico.
         Route::delete('aplicativo/{versao}', [AplicativoController::class, 'destroy'])->whereNumber('versao')->name('aplicativo.destroy');
+        // Portaria: importação do histórico da Intranet antiga (em etapas, JSON) e De-Para das pessoas.
+        Route::get('portaria/importar', [ImportacaoPortariaController::class, 'index'])->name('portaria.importar');
+        Route::post('portaria/importar/etapa', [ImportacaoPortariaController::class, 'etapa'])->name('portaria.importar.etapa');
+        Route::post('portaria/de-para/planilha', [ImportacaoPortariaController::class, 'carregarPlanilha'])->name('portaria.de-para.planilha');
+        Route::post('portaria/de-para', [ImportacaoPortariaController::class, 'salvarDePara'])->name('portaria.de-para.salvar');
     });
 
     // Administração / cadastros (Administrador de Produção ou de Tecnologia; cada um vê as unidades dele)

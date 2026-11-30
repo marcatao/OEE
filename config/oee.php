@@ -70,6 +70,15 @@ return [
         'os_almoxarifado' => 'Ordens de serviço: atender requisições de material (almoxarifado e compras)',
         'os_preventivas' => 'Ordens de serviço: preventivas (PAMP, planos e checklist)',
         'os_relatorios' => 'Ordens de serviço: relatórios de horas (intranet, contabilidade e diretoria)',
+        // Portaria (perfil "Portaria": só entrada e saída; os relatórios são liberados por grupo ou direto no usuário)
+        'portaria_visitas' => 'Portaria: visitas (cadastro do visitante, entrada e saída)',
+        'portaria_frotas' => 'Portaria: frotas (saída e retorno dos veículos da empresa)',
+        'portaria_gestores' => 'Portaria: gestores (entrada e saída de gestores e coordenadores)',
+        'portaria_notas' => 'Portaria: notas fiscais (entrada e saída de motoristas com notas fiscais)',
+        'portaria_visitas_relatorio' => 'Portaria: relatório de visitas',
+        'portaria_frotas_relatorio' => 'Portaria: relatório de frotas',
+        'portaria_gestores_relatorio' => 'Portaria: relatório de gestores',
+        'portaria_notas_relatorio' => 'Portaria: relatório de notas fiscais',
         // Tecnologia
         'inventario_ti' => 'Inventário de TI (equipamentos, licenças e linhas; consulta — os administradores da unidade cadastram)',
         // Segurança › controle de acessos (dados PESSOAIS: veja 'permissoes_restritas'). O Administrador de Tecnologia
@@ -211,6 +220,14 @@ return [
             'unidades' => ['ferramentaria'],
             'solicita' => ['ferramentaria'],
             'permissoes' => ['*'],
+        ],
+        // ----- Portaria (fora das três áreas: as tabelas da Portaria não têm unidade) -----
+        'portaria' => [
+            'rotulo' => 'Portaria',
+            'area' => 'portaria',
+            'descricao' => 'Registra a entrada e a saída de visitas, frotas, gestores e notas fiscais (não edita cadastros nem movimentos). Os relatórios são liberados por grupo.',
+            'unidades' => [],
+            'permissoes' => ['portaria_visitas', 'portaria_frotas', 'portaria_gestores', 'portaria_notas'],
         ],
     ],
 

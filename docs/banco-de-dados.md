@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **81** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **90** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -15,6 +15,86 @@ diagrama para ele ficar legível. Linha tracejada = ligação por código, sem c
 
 ```mermaid
 erDiagram
+    PORT001 {
+        int ID PK
+        varchar(50) RG
+        varchar(50) NOME
+        int ID_EMPRESA
+        varchar(max) FOTO
+        varchar(50) TELEFONE
+        varchar(50) EMAIL
+        int RESP
+        datetime DT_ULT_ATUIALIZAO
+    }
+    PORT002 {
+        int ID
+        varchar(50) NOME PK
+        int RESP
+        datetime DT_ULT_ALT
+    }
+    PORT003 {
+        int ID PK
+        int ID_VISITANTE
+        int ID_EMPRESA
+        int ID_RESPONSAVEL
+        datetime DT_IN
+        datetime DT_OUT
+        int STATUS
+        int RESPONSAVEL
+        datetime DT_ULT_ALTERACAO
+        varchar(50) MOTIVO
+    }
+    PORT004 {
+        int ID PK
+        varchar(50) NOME
+        varchar(50) PLACA
+        int STATUS
+        int RESPONSAVEL
+        datetime DT_ULT_ALT
+        varchar(max) FOTO
+    }
+    PORT005 {
+        int ID PK
+        int ID_VEICULO
+        int ID_FUNCIONARIO
+        datetime DT_OUT
+        datetime DT_IN
+        int STATUS
+        int RESPONSAVEL
+        datetime DT_ULT_ALTERACAO
+    }
+    PORT006 {
+        int ID PK
+        int ID_FUNC
+        varchar(50) VEICULO_IN
+        varchar(50) PLACA_IN
+        datetime DT_IN
+        varchar(50) VEICULO_OUT
+        varchar(50) PLACA_OUT
+        datetime DT_OUT
+        int RESPONSAVEL
+        datetime DT_ULT_ALT
+        int STATUS
+    }
+    PORT007 {
+        int ID PK
+        datetime DATA_IN
+        int USER_IN
+        datetime DATA_OUT
+        int USER_ALT
+        varchar(50) RG_MOTO
+        varchar(50) NOME_MOTORISTA
+        varchar(50) VEICULO
+        varchar(50) PLACA_VEICULO
+        varchar(50) FORNECEDOR
+        varchar(50) RESPONSAVEL
+        numeric(10,0) NR_NF
+        varchar(150) CHAVE_NFE
+        nchar(10) MATERIAL_DEVOLVIDO
+        int STATUS
+        nvarchar(50) CNPJ
+        int CD_FORNECEDOR
+    }
     acessos_paginas {
         bigint id PK
         bigint usuario_id FK
@@ -919,6 +999,27 @@ erDiagram
         bigint atualizado_por_id FK
         nvarchar(20) unidade
     }
+    portaria_de_para_usuarios {
+        bigint id PK
+        int cd_func UK
+        bigint usuario_id FK
+        nvarchar(20) origem
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    portaria_importacoes {
+        bigint id PK
+        nvarchar(20) situacao
+        nvarchar(10) tabela_atual
+        nvarchar(max) progresso
+        nvarchar(max) mensagem
+        bigint usuario_id FK
+        datetime iniciado_em
+        datetime sinal_em
+        datetime concluido_em
+    }
     produtos {
         bigint id PK
         nvarchar(40) codigo UK
@@ -1360,6 +1461,8 @@ erDiagram
     ordens_producao ||--o{ perdas_op : "ordem_producao_id"
     maquinas |o--o{ perdas_op : "maquina_id"
     usuarios |o--o{ perdas_op : "excluido_por_id"
+    usuarios ||--o{ portaria_de_para_usuarios : "usuario_id"
+    usuarios |o--o{ portaria_importacoes : "usuario_id"
     usuarios |o--o{ registros_login : "usuario_id"
     usuarios |o--o{ sincronizacoes : "usuario_id"
     usuarios ||--o{ solicitacoes_material : "solicitante_id"
@@ -1456,6 +1559,13 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 | Tabela | Origem | Chave primária | Colunas | Ligações (FK) |
 |---|---|---|---|---|
+| [`PORT001`](#PORT001) | Sistema | `ID` | 9 | 0 |
+| [`PORT002`](#PORT002) | Sistema | `NOME` | 4 | 0 |
+| [`PORT003`](#PORT003) | Sistema | `ID` | 10 | 0 |
+| [`PORT004`](#PORT004) | Sistema | `ID` | 7 | 0 |
+| [`PORT005`](#PORT005) | Sistema | `ID` | 8 | 0 |
+| [`PORT006`](#PORT006) | Sistema | `ID` | 11 | 0 |
+| [`PORT007`](#PORT007) | Sistema | `ID` | 17 | 0 |
 | [`acessos_paginas`](#acessos_paginas) | Sistema | `id` | 6 | 1 |
 | [`agendas_sincronizacao`](#agendas_sincronizacao) | Sistema | `id` | 10 | 2 |
 | [`apontamentos`](#apontamentos) | Sistema | `id` | 13 | 5 |
@@ -1518,6 +1628,8 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`pedidos_venda_liberacoes`](#pedidos_venda_liberacoes) | Protheus | `id` | 17 | 0 |
 | [`perdas_op`](#perdas_op) | Sistema | `id` | 16 | 5 |
 | [`plantas`](#plantas) | Sistema | `id` | 9 | 2 |
+| [`portaria_de_para_usuarios`](#portaria_de_para_usuarios) | Sistema | `id` | 8 | 3 |
+| [`portaria_importacoes`](#portaria_importacoes) | Sistema | `id` | 9 | 1 |
 | [`produtos`](#produtos) | Sistema | `id` | 8 | 2 |
 | [`produtos_protheus`](#produtos_protheus) | Protheus | `id` | 13 | 0 |
 | [`registros_login`](#registros_login) | Sistema | `id` | 8 | 1 |
@@ -1543,6 +1655,131 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`usuario_permissoes`](#usuario_permissoes) | Sistema | `usuario_id, permissao` | 4 | 2 |
 | [`usuarios`](#usuarios) | Sistema | `id` | 25 | 0 |
 | [`versoes_aplicativo`](#versoes_aplicativo) | Sistema | `id` | 16 | 3 |
+
+### PORT001
+
+**Origem:** Sistema OEE · **Chave primária:** `ID`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `ID` | `int` | não |  | PK (identity) |
+| `RG` | `varchar(50)` | sim |  |  |
+| `NOME` | `varchar(50)` | sim |  |  |
+| `ID_EMPRESA` | `int` | sim |  |  |
+| `FOTO` | `varchar(max)` | sim |  |  |
+| `TELEFONE` | `varchar(50)` | sim |  |  |
+| `EMAIL` | `varchar(50)` | sim |  |  |
+| `RESP` | `int` | sim |  |  |
+| `DT_ULT_ATUIALIZAO` | `datetime` | sim |  |  |
+
+**Índices:** `port001_rg_index` (RG) · `port001_nome_index` (NOME)
+
+### PORT002
+
+**Origem:** Sistema OEE · **Chave primária:** `NOME`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `ID` | `int` | não |  |  |
+| `NOME` | `varchar(50)` | não |  | PK |
+| `RESP` | `int` | sim |  |  |
+| `DT_ULT_ALT` | `datetime` | sim |  |  |
+
+### PORT003
+
+**Origem:** Sistema OEE · **Chave primária:** `ID`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `ID` | `int` | não |  | PK (identity) |
+| `ID_VISITANTE` | `int` | sim |  |  |
+| `ID_EMPRESA` | `int` | sim |  |  |
+| `ID_RESPONSAVEL` | `int` | sim |  |  |
+| `DT_IN` | `datetime` | sim |  |  |
+| `DT_OUT` | `datetime` | sim |  |  |
+| `STATUS` | `int` | sim |  |  |
+| `RESPONSAVEL` | `int` | sim |  |  |
+| `DT_ULT_ALTERACAO` | `datetime` | sim |  |  |
+| `MOTIVO` | `varchar(50)` | sim |  |  |
+
+**Índices:** `port003_status_index` (STATUS) · `port003_dt_in_index` (DT_IN)
+
+### PORT004
+
+**Origem:** Sistema OEE · **Chave primária:** `ID`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `ID` | `int` | não |  | PK (identity) |
+| `NOME` | `varchar(50)` | não |  |  |
+| `PLACA` | `varchar(50)` | sim |  |  |
+| `STATUS` | `int` | não |  |  |
+| `RESPONSAVEL` | `int` | sim |  |  |
+| `DT_ULT_ALT` | `datetime` | sim |  |  |
+| `FOTO` | `varchar(max)` | sim |  |  |
+
+### PORT005
+
+**Origem:** Sistema OEE · **Chave primária:** `ID`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `ID` | `int` | não |  | PK (identity) |
+| `ID_VEICULO` | `int` | não |  |  |
+| `ID_FUNCIONARIO` | `int` | não |  |  |
+| `DT_OUT` | `datetime` | sim |  |  |
+| `DT_IN` | `datetime` | sim |  |  |
+| `STATUS` | `int` | sim |  |  |
+| `RESPONSAVEL` | `int` | sim |  |  |
+| `DT_ULT_ALTERACAO` | `datetime` | sim |  |  |
+
+**Índices:** `port005_status_index` (STATUS) · `port005_dt_out_index` (DT_OUT)
+
+### PORT006
+
+**Origem:** Sistema OEE · **Chave primária:** `ID`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `ID` | `int` | não |  | PK (identity) |
+| `ID_FUNC` | `int` | não |  |  |
+| `VEICULO_IN` | `varchar(50)` | sim |  |  |
+| `PLACA_IN` | `varchar(50)` | sim |  |  |
+| `DT_IN` | `datetime` | sim |  |  |
+| `VEICULO_OUT` | `varchar(50)` | sim |  |  |
+| `PLACA_OUT` | `varchar(50)` | sim |  |  |
+| `DT_OUT` | `datetime` | sim |  |  |
+| `RESPONSAVEL` | `int` | sim |  |  |
+| `DT_ULT_ALT` | `datetime` | sim |  |  |
+| `STATUS` | `int` | sim |  |  |
+
+**Índices:** `GESTOR_ENTRADA_DUP` único (ID_FUNC, DT_IN) · `port006_status_index` (STATUS) · `port006_dt_in_index` (DT_IN)
+
+### PORT007
+
+**Origem:** Sistema OEE · **Chave primária:** `ID`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `ID` | `int` | não |  | PK (identity) |
+| `DATA_IN` | `datetime` | sim |  |  |
+| `USER_IN` | `int` | sim |  |  |
+| `DATA_OUT` | `datetime` | sim |  |  |
+| `USER_ALT` | `int` | sim |  |  |
+| `RG_MOTO` | `varchar(50)` | sim |  |  |
+| `NOME_MOTORISTA` | `varchar(50)` | sim |  |  |
+| `VEICULO` | `varchar(50)` | sim |  |  |
+| `PLACA_VEICULO` | `varchar(50)` | sim |  |  |
+| `FORNECEDOR` | `varchar(50)` | sim |  |  |
+| `RESPONSAVEL` | `varchar(50)` | sim |  |  |
+| `NR_NF` | `numeric(10,0)` | sim |  |  |
+| `CHAVE_NFE` | `varchar(150)` | sim |  |  |
+| `MATERIAL_DEVOLVIDO` | `nchar(10)` | sim |  |  |
+| `STATUS` | `int` | sim |  |  |
+| `CNPJ` | `nvarchar(50)` | sim |  |  |
+| `CD_FORNECEDOR` | `int` | sim |  |  |
+
+**Índices:** `port007_status_index` (STATUS) · `port007_data_in_index` (DATA_IN)
 
 ### acessos_paginas
 
@@ -2967,6 +3204,41 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 **Índices:** `plantas_codigo_unique` único (codigo) · `plantas_unidade_index` (unidade)
 
 **Regras (CHECK, só no SQL Server):** `ck_plantas_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria', 'ambos')`
+
+### portaria_de_para_usuarios
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `cd_func` | `int` | não |  |  |
+| `usuario_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `origem` | `nvarchar(20)` | não | `'manual'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `portaria_de_para_usuarios_cd_func_unique` único (cd_func)
+
+### portaria_importacoes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `situacao` | `nvarchar(20)` | não | `'executando'` |  |
+| `tabela_atual` | `nvarchar(10)` | sim |  |  |
+| `progresso` | `nvarchar(max)` | sim |  |  |
+| `mensagem` | `nvarchar(max)` | sim |  |  |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `iniciado_em` | `datetime` | não |  |  |
+| `sinal_em` | `datetime` | sim |  |  |
+| `concluido_em` | `datetime` | sim |  |  |
+
+**Índices:** `portaria_importacoes_situacao_iniciado_em_index` (situacao, iniciado_em)
 
 ### produtos
 

@@ -421,6 +421,22 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `item_ti_id` na SS e na OS, só nas unidades de `oee.os_unidades_item_ti` (Tecnologia), nunca junto com máquina ou
   ferramenta; sem CC informado vale o do item; "Abrir SS para este item" na tela do item (`?item_ti=`); a tela do item
   lista os chamados (`AcessoOs::filtrar`). Listas em `AcessoOs::itensTi()`.
+- **Portaria** (pedido do usuário em 30/11/2026; telas Frotas, Gestores, Visitas e Notas fiscais + relatório de cada,
+  AINDA NÃO FEITAS): tabelas com os MESMOS nomes, campos e tipos do sistema antigo da Intranet — `PORT001` visitantes,
+  `PORT002` empresas (chave = NOME), `PORT003` visitas, `PORT004` veículos da frota, `PORT005` saídas da frota, `PORT006`
+  gestores (único ID_FUNC + DT_IN), `PORT007` notas fiscais (`config/portaria.php`; sem unidade e sem as colunas de
+  auditoria do portal). Toda PESSOA nelas é `usuarios.id` (nunca a GER001 da Intranet). Perfil **Portaria**
+  (`portaria`, área própria no cadastro de usuários): `portaria_visitas|frotas|gestores|notas` — o operador SÓ registra
+  entrada e saída, não edita cadastro nem movimento; a saída grava o horário do clique e o que não teve saída continua
+  visível. Relatórios (`portaria_*_relatorio`) só por grupo/direto. Excluir NF (STATUS 9, nunca apagar) só o
+  Administrador de Tecnologia. Fornecedor da NF: segue o que já foi digitado (lista) e, se não existir, cadastra
+  (sem vínculo com SA2). **Importação do histórico** (Segurança › Importar Portaria, `perfil:admin_tecnologia`,
+  `App\Services\Portaria\ImportadorPortaria`, em etapas JSON como a sincronização, trava `portaria-importar`): lê a
+  conexão `intranet` (só leitura; `INTRANET_DB_*`, padrão = servidor/usuário do portal, banco INTRANET), mantém o ID da
+  Intranet (IDENTITY_INSERT), nunca duplica (ID; PORT002 pelo NOME; PORT006 pela entrada), pessoas pelo De-Para
+  (`portaria_de_para_usuarios`, planilha `database/dados/portaria_de_para_usuarios.csv` + códigos incluídos na tela;
+  sem De-Para = vazio, 0 nos NOT NULL; importar de novo completa só as vazias), datas locais → UTC (1900-01-01 fica),
+  visita com STATUS 0 e entrada antes de hoje = saída igual à entrada e STATUS 1; execuções em `portaria_importacoes`.
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no
   `.env`). Só responde sobre o portal e só com os dados do usuário logado: as consultas ficam em

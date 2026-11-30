@@ -507,6 +507,7 @@ input:disabled, select:disabled, textarea:disabled { background:var(--fundo); co
 .unidade-tecnologia { color:var(--protheus); background:var(--protheus-suave); border-color:transparent; }
 .unidade-ferramentaria { color:var(--ferramentaria); background:var(--ferramentaria-suave); border-color:transparent; }
 .unidade-ambos { color:var(--texto); border-color:var(--borda-forte); }
+.unidade-portaria { color:var(--texto); background:var(--fundo); border-color:var(--borda-forte); }
 
 /* ---------- Acabamento: largura total, alinhamento e ritmo iguais em todas as telas ---------- */
 /* Campos de uma linha com a mesma altura dos botões: rótulos, campos e botões alinham nos filtros e formulários. */
