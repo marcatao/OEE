@@ -421,8 +421,13 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `item_ti_id` na SS e na OS, só nas unidades de `oee.os_unidades_item_ti` (Tecnologia), nunca junto com máquina ou
   ferramenta; sem CC informado vale o do item; "Abrir SS para este item" na tela do item (`?item_ti=`); a tela do item
   lista os chamados (`AcessoOs::filtrar`). Listas em `AcessoOs::itensTi()`.
-- **Portaria** (pedido do usuário em 30/11/2026; telas Frotas, Gestores, Visitas e Notas fiscais + relatório de cada,
-  AINDA NÃO FEITAS): tabelas com os MESMOS nomes, campos e tipos do sistema antigo da Intranet — `PORT001` visitantes,
+- **Portaria** (pedido do usuário em 30/11/2026; seção "Portaria" do menu: Visitas, Frotas, Gestores e Notas fiscais
+  + "… - Relatório" de cada; controladores em `App\Http\Controllers\Portaria`, rotas `portaria.*`, telas em
+  `resources/views/portaria`; regra ÚNICA de toda entrada/saída/cadastro em `App\Services\Portaria\OperacaoPortaria`,
+  que também grava quem fez cada operação em `portaria_eventos`; listas "Na empresa agora"/"Aguardando saída"/quadros da
+  frota atualizam a cada minuto por `?parcial=1`; foto pela câmera do navegador = `partials` `portaria._foto`, por isso o
+  `Permissions-Policy` libera `camera=(self)`; cadastro de veículo da frota só administradores; relatórios abrem no mês
+  atual, com busca, paginação e CSV): tabelas com os MESMOS nomes, campos e tipos do sistema antigo da Intranet — `PORT001` visitantes,
   `PORT002` empresas (chave = NOME), `PORT003` visitas, `PORT004` veículos da frota, `PORT005` saídas da frota, `PORT006`
   gestores (único ID_FUNC + DT_IN), `PORT007` notas fiscais (`config/portaria.php`; sem unidade e sem as colunas de
   auditoria do portal). Toda PESSOA nelas é `usuarios.id` (nunca a GER001 da Intranet). Perfil **Portaria**

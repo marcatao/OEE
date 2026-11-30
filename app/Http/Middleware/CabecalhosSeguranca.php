@@ -22,7 +22,8 @@ class CabecalhosSeguranca
         $h->set('Content-Security-Policy', "frame-ancestors 'self'; base-uri 'self'; object-src 'none'", false);
         $h->set('X-Content-Type-Options', 'nosniff', false);
         $h->set('Referrer-Policy', 'strict-origin-when-cross-origin', false);
-        $h->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()', false);
+        // Câmera só para o próprio portal (foto do visitante e do veículo na Portaria); o resto continua bloqueado.
+        $h->set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()', false);
         if ($request->isSecure()) {
             $h->set('Strict-Transport-Security', 'max-age=31536000', false);
         }

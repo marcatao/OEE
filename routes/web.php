@@ -48,6 +48,11 @@ use App\Http\Controllers\OrdemProducaoController;
 use App\Http\Controllers\PerdaOpController;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\Portaria\FrotaController as PortariaFrotaController;
+use App\Http\Controllers\Portaria\GestoresController as PortariaGestoresController;
+use App\Http\Controllers\Portaria\NotasFiscaisController as PortariaNotasController;
+use App\Http\Controllers\Portaria\RelatoriosPortariaController as PortariaRelatoriosController;
+use App\Http\Controllers\Portaria\VisitasController as PortariaVisitasController;
 use App\Http\Controllers\ProducaoPorHoraController;
 use App\Http\Controllers\RoteiroOperacaoController;
 use App\Http\Controllers\TimelineController;
@@ -133,6 +138,44 @@ Route::middleware('auth')->group(function () {
         // Tipos de operação (C6_OPER) dos pedidos de venda que a procedure sincroniza.
         Route::post('tipos-operacao', [TipoOperacaoPedidoController::class, 'store'])->name('tipos.store');
         Route::delete('tipos-operacao/{tipo}', [TipoOperacaoPedidoController::class, 'destroy'])->whereNumber('tipo')->name('tipos.destroy');
+    });
+    // Portaria (perfil Portaria: só entrada e saída). Relatórios por permissão própria; excluir NF só o Adm. de Tecnologia.
+    Route::prefix('portaria')->name('portaria.')->group(function () {
+        Route::middleware('permissao:portaria_visitas')->group(function () {
+            Route::get('visitas', [PortariaVisitasController::class, 'index'])->name('visitas');
+            Route::post('visitas/empresas', [PortariaVisitasController::class, 'cadastrarEmpresa'])->name('visitas.empresas');
+            Route::post('visitas/visitantes', [PortariaVisitasController::class, 'cadastrarVisitante'])->name('visitas.visitantes');
+            Route::post('visitas/entrada', [PortariaVisitasController::class, 'entrada'])->name('visitas.entrada');
+            Route::post('visitas/{visita}/saida', [PortariaVisitasController::class, 'saida'])->whereNumber('visita')->name('visitas.saida');
+        });
+        Route::get('visitantes/{visitante}/foto', [PortariaVisitasController::class, 'foto'])->whereNumber('visitante')
+            ->middleware('permissao:portaria_visitas,portaria_visitas_relatorio')->name('visitantes.foto');
+        Route::middleware('permissao:portaria_frotas')->group(function () {
+            Route::get('frotas', [PortariaFrotaController::class, 'index'])->name('frotas');
+            Route::post('frotas/{veiculo}/saida', [PortariaFrotaController::class, 'saida'])->whereNumber('veiculo')->name('frotas.saida');
+            Route::post('frotas/{veiculo}/retorno', [PortariaFrotaController::class, 'retorno'])->whereNumber('veiculo')->name('frotas.retorno');
+            Route::get('frotas/{veiculo}/foto', [PortariaFrotaController::class, 'foto'])->whereNumber('veiculo')->name('frotas.foto');
+        });
+        // Veículo novo na frota: só os administradores.
+        Route::post('frotas/veiculos', [PortariaFrotaController::class, 'cadastrar'])
+            ->middleware(['permissao:portaria_frotas', 'perfil:admin_producao,admin_tecnologia,admin_ferramentaria'])->name('frotas.veiculos');
+        Route::middleware('permissao:portaria_gestores')->group(function () {
+            Route::get('gestores', [PortariaGestoresController::class, 'index'])->name('gestores');
+            Route::post('gestores', [PortariaGestoresController::class, 'registrar'])->name('gestores.registrar');
+        });
+        Route::middleware('permissao:portaria_notas')->group(function () {
+            Route::get('notas-fiscais', [PortariaNotasController::class, 'index'])->name('notas');
+            Route::post('notas-fiscais/motoristas', [PortariaNotasController::class, 'cadastrarMotorista'])->name('notas.motoristas');
+            Route::post('notas-fiscais/motoristas/{motorista}/veiculos', [PortariaNotasController::class, 'adicionarVeiculo'])->whereNumber('motorista')->name('notas.motoristas.veiculos');
+            Route::post('notas-fiscais/entrada', [PortariaNotasController::class, 'entrada'])->name('notas.entrada');
+            Route::post('notas-fiscais/{nota}/saida', [PortariaNotasController::class, 'saida'])->whereNumber('nota')->name('notas.saida');
+        });
+        Route::post('notas-fiscais/{nota}/excluir', [PortariaNotasController::class, 'excluir'])->whereNumber('nota')
+            ->middleware('perfil:admin_tecnologia')->name('notas.excluir');
+        Route::get('relatorios/visitas', [PortariaRelatoriosController::class, 'visitas'])->middleware('permissao:portaria_visitas_relatorio')->name('relatorios.visitas');
+        Route::get('relatorios/frotas', [PortariaRelatoriosController::class, 'frotas'])->middleware('permissao:portaria_frotas_relatorio')->name('relatorios.frotas');
+        Route::get('relatorios/gestores', [PortariaRelatoriosController::class, 'gestores'])->middleware('permissao:portaria_gestores_relatorio')->name('relatorios.gestores');
+        Route::get('relatorios/notas-fiscais', [PortariaRelatoriosController::class, 'notas'])->middleware('permissao:portaria_notas_relatorio')->name('relatorios.notas');
     });
     // Estruturas (SG1) e roteiros (SG2): consulta. Ferramentas (SH4): consulta; administradores editam cavidades ativas.
     Route::get('producao/estruturas', [EstruturaProdutoController::class, 'index'])

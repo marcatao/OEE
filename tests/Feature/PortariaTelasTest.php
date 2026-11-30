@@ -1,0 +1,219 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Portaria\EmpresaVisitante;
+use App\Models\Portaria\Motorista;
+use App\Models\Portaria\MovimentoGestor;
+use App\Models\Portaria\NotaFiscalPortaria;
+use App\Models\Portaria\SaidaFrota;
+use App\Models\Portaria\VeiculoFrota;
+use App\Models\Portaria\Visita;
+use App\Models\Portaria\Visitante;
+use App\Models\Usuario;
+use App\Services\Portaria\OperacaoPortaria;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+/** Portaria: telas de Visitas, Frotas, Gestores e Notas fiscais, relatórios, regras de acesso e menu. */
+class PortariaTelasTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Usuario $porteiro;
+
+    private Usuario $funcionario;
+
+    private Usuario $outroFuncionario;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->porteiro = $this->usuario('Raimundo', ['portaria']);
+        $this->funcionario = $this->usuario('Jair Nunes da Cruz', []);
+        $this->outroFuncionario = $this->usuario('Eder Laitano', []);
+    }
+
+    private function usuario(string $nome, array $perfis): Usuario
+    {
+        $u = Usuario::create(['entra_oid' => 'oid-'.md5($nome), 'nome' => $nome, 'email' => md5($nome).'@alumbra.com.br']);
+        $u->definirPerfis($perfis);
+
+        return $u->fresh();
+    }
+
+    /** Chave de NF-e de teste com o dígito verificador certo. */
+    private function chave(string $cnpj, int $numero): string
+    {
+        $base = '35'.'2611'.$cnpj.'55'.'001'.str_pad((string) $numero, 9, '0', STR_PAD_LEFT).'1'.'12345678';
+        $soma = 0;
+        $peso = 2;
+        for ($i = 42; $i >= 0; $i--) {
+            $soma += (int) $base[$i] * $peso;
+            $peso = $peso === 9 ? 2 : $peso + 1;
+        }
+        $dv = 11 - ($soma % 11);
+
+        return $base.($dv >= 10 ? 0 : $dv);
+    }
+
+    public function test_visita_cadastro_entrada_unica_e_saida(): void
+    {
+        $this->actingAs($this->porteiro);
+        $this->post(route('portaria.visitas.empresas'), ['empresa_nome' => 'acme  transportes'])->assertRedirect();
+        $empresa = EmpresaVisitante::where('NOME', 'ACME TRANSPORTES')->firstOrFail();
+        $this->post(route('portaria.visitas.empresas'), ['empresa_nome' => 'Acme Transportes'])->assertSessionHasErrors('empresa_nome');
+
+        $this->post(route('portaria.visitas.visitantes'), ['nome' => 'José da Silva', 'rg' => '12.345.678-9', 'empresa_id' => $empresa->ID])->assertRedirect();
+        $visitante = Visitante::where('NOME', 'JOSÉ DA SILVA')->firstOrFail();
+        // Mesmo documento com outra pontuação: recusado.
+        $this->post(route('portaria.visitas.visitantes'), ['nome' => 'Outro', 'rg' => '123456789', 'empresa_id' => $empresa->ID])->assertSessionHasErrors('rg');
+        // Sem empresa: recusado.
+        $this->post(route('portaria.visitas.visitantes'), ['nome' => 'Sem Empresa', 'rg' => '999'])->assertSessionHasErrors('empresa_id');
+
+        $this->get(route('portaria.visitas', ['busca' => '12345']))->assertOk()->assertSee('JOSÉ DA SILVA');
+        $this->post(route('portaria.visitas.entrada'), ['visitante_id' => $visitante->ID, 'responsavel_id' => $this->funcionario->id, 'motivo' => 'Reunião'])->assertRedirect();
+        $this->post(route('portaria.visitas.entrada'), ['visitante_id' => $visitante->ID, 'responsavel_id' => $this->funcionario->id, 'motivo' => 'Reunião'])
+            ->assertSessionHasErrors('visitante');
+        $this->post(route('portaria.visitas.entrada'), ['visitante_id' => $visitante->ID, 'responsavel_id' => $this->funcionario->id, 'motivo' => 'Festa'])
+            ->assertSessionHasErrors('motivo');
+
+        $visita = Visita::firstOrFail();
+        $this->assertSame(0, (int) $visita->STATUS);
+        $this->assertSame((int) $empresa->ID, (int) $visita->ID_EMPRESA);
+        $this->assertSame($this->funcionario->id, (int) $visita->ID_RESPONSAVEL);
+        $this->get(route('portaria.visitas'))->assertOk()->assertSee('Na empresa agora')->assertSee('Jair Nunes da Cruz');
+        $this->get(route('portaria.visitas', ['parcial' => 1]))->assertOk()->assertSee('JOSÉ DA SILVA')->assertDontSee('Buscar visitante');
+
+        $this->post(route('portaria.visitas.saida', $visita->ID))->assertRedirect();
+        $visita->refresh();
+        $this->assertSame(1, (int) $visita->STATUS);
+        $this->assertNotNull($visita->DT_OUT);
+        $this->post(route('portaria.visitas.saida', $visita->ID))->assertSessionHasErrors('visita');
+        $this->assertSame(['cadastro', 'cadastro', 'entrada', 'saida'], DB::table('portaria_eventos')->orderBy('id')->pluck('acao')->all());
+    }
+
+    public function test_frota_uma_saida_aberta_por_veiculo_e_por_motorista(): void
+    {
+        $admin = $this->usuario('Admin TI', ['admin_tecnologia']);
+        $this->actingAs($this->porteiro)->post(route('portaria.frotas.veiculos'), ['nome' => 'Strada', 'placa' => 'ABC1234'])->assertForbidden();
+        $this->actingAs($admin)->post(route('portaria.frotas.veiculos'), ['nome' => 'Strada', 'placa' => 'abc-1234'])->assertRedirect();
+        $this->post(route('portaria.frotas.veiculos'), ['nome' => 'Outra', 'placa' => 'ABC1234'])->assertSessionHasErrors('placa');
+        $this->post(route('portaria.frotas.veiculos'), ['nome' => 'Fiorino', 'placa' => 'BRA2E19'])->assertRedirect();
+        [$strada, $fiorino] = [VeiculoFrota::where('NOME', 'STRADA')->first(), VeiculoFrota::where('NOME', 'FIORINO')->first()];
+
+        $this->actingAs($this->porteiro)->get(route('portaria.frotas'))->assertOk()
+            ->assertSee('Veículos da frota na empresa')->assertSee('Veículos da frota em serviço')->assertDontSee('Cadastrar veículo na frota');
+        $this->post(route('portaria.frotas.saida', $strada->ID), ['motorista_id' => $this->funcionario->id])->assertRedirect();
+        $this->assertSame(1, (int) $strada->fresh()->STATUS);
+        // O mesmo veículo não sai de novo; o mesmo motorista não sai com outro veículo.
+        $this->post(route('portaria.frotas.saida', $strada->ID), ['motorista_id' => $this->outroFuncionario->id])->assertSessionHasErrors('veiculo');
+        $this->post(route('portaria.frotas.saida', $fiorino->ID), ['motorista_id' => $this->funcionario->id])->assertSessionHasErrors('motorista_id');
+        $this->get(route('portaria.frotas'))->assertSee('Com <strong>Jair Nunes da Cruz</strong>', false);
+
+        $this->post(route('portaria.frotas.retorno', $strada->ID))->assertRedirect();
+        $this->assertSame(0, (int) $strada->fresh()->STATUS);
+        $saida = SaidaFrota::firstOrFail();
+        $this->assertSame(1, (int) $saida->STATUS);
+        $this->assertNotNull($saida->DT_IN);
+        // Depois do retorno, pode sair de novo no mesmo dia.
+        $this->post(route('portaria.frotas.saida', $fiorino->ID), ['motorista_id' => $this->funcionario->id])->assertRedirect();
+        $this->assertSame(2, SaidaFrota::count());
+    }
+
+    public function test_gestor_entra_e_sai_com_veiculo_e_placa_do_ultimo_registro(): void
+    {
+        $this->actingAs($this->porteiro);
+        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $this->funcionario->id, 'veiculo' => 'Corolla', 'placa' => 'XYZ9A87'])->assertRedirect();
+        $m = MovimentoGestor::firstOrFail();
+        $this->assertSame(0, (int) $m->STATUS);
+        $this->assertSame('COROLLA', $m->VEICULO_IN);
+
+        $this->get(route('portaria.gestores', ['gestor' => $this->funcionario->id]))->assertOk()
+            ->assertSee('Na empresa')->assertSee('Registrar saída')->assertSee('value="XYZ9A87"', false);
+        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $this->funcionario->id, 'veiculo' => 'Corolla', 'placa' => 'placa ruim'])
+            ->assertSessionHasErrors('placa');
+        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $this->funcionario->id, 'veiculo' => 'Corolla', 'placa' => 'XYZ9A87'])->assertRedirect();
+        $m->refresh();
+        $this->assertSame(1, (int) $m->STATUS);
+        $this->assertSame('XYZ9A87', $m->PLACA_OUT);
+        $this->get(route('portaria.gestores', ['gestor' => $this->funcionario->id]))->assertSee('Registrar entrada');
+    }
+
+    public function test_notas_motorista_chave_da_nfe_saida_e_exclusao_so_do_admin_de_ti(): void
+    {
+        $this->actingAs($this->porteiro);
+        $this->post(route('portaria.notas.motoristas'), ['rg' => '28.158.038-8', 'nome' => 'Leandro Teles', 'veiculo' => 'Strada', 'placa' => 'ELG0545'])->assertRedirect();
+        $motorista = Motorista::firstOrFail();
+        $this->post(route('portaria.notas.motoristas.veiculos', $motorista->id), ['veiculo' => 'Carreta', 'placa' => 'EFW3692/DPC9444'])->assertRedirect();
+        $veiculo = $motorista->veiculosAtivos()->where('veiculo', 'CARRETA')->firstOrFail();
+
+        $chave = $this->chave('12345678000195', 4321);
+        $this->post(route('portaria.notas.entrada'), ['motorista_id' => $motorista->id, 'veiculo_id' => $veiculo->id,
+            'notas' => [['chave' => substr($chave, 0, 43).'0', 'fornecedor' => 'X']]])->assertSessionHasErrors('notas.0.chave');
+        $this->post(route('portaria.notas.entrada'), ['motorista_id' => $motorista->id, 'veiculo_id' => $veiculo->id, 'responsavel' => 'Almoxarifado',
+            'notas' => [['chave' => $chave, 'fornecedor' => 'Yantai Red'], ['numero' => '777', 'fornecedor' => 'Fidelity', 'devolvido' => '1']]])->assertRedirect();
+
+        $notas = NotaFiscalPortaria::orderBy('ID')->get();
+        $this->assertCount(2, $notas);
+        $this->assertSame(4321, (int) $notas[0]->NR_NF);
+        $this->assertSame('12345678000195', $notas[0]->CNPJ);
+        $this->assertSame('CARRETA', $notas[0]->VEICULO);
+        $this->assertSame('EFW3692/DPC9444', $notas[0]->PLACA_VEICULO);
+        $this->assertSame('S', trim($notas[1]->MATERIAL_DEVOLVIDO));
+        $this->assertSame($notas[0]->DATA_IN, $notas[1]->DATA_IN);
+
+        // A mesma chave não entra de novo; o motorista não entra de novo antes da saída.
+        $this->post(route('portaria.notas.entrada'), ['motorista_id' => $motorista->id, 'veiculo_id' => $veiculo->id,
+            'notas' => [['chave' => $chave, 'fornecedor' => 'Yantai Red']]])->assertSessionHasErrors('notas.0.chave');
+        $this->post(route('portaria.notas.entrada'), ['motorista_id' => $motorista->id, 'veiculo_id' => $veiculo->id,
+            'notas' => [['numero' => '888', 'fornecedor' => 'Outro']]])->assertSessionHasErrors('motorista_id');
+        $this->get(route('portaria.notas'))->assertOk()->assertSee('Aguardando saída')->assertSee('LEANDRO TELES');
+
+        $this->post(route('portaria.notas.saida', $notas[0]->ID))->assertRedirect();
+        $this->assertSame([1, 1], NotaFiscalPortaria::orderBy('ID')->pluck('STATUS')->map(fn ($s) => (int) $s)->all());
+
+        $this->post(route('portaria.notas.excluir', $notas[1]->ID), ['motivo' => 'teste'])->assertForbidden();
+        $admin = $this->usuario('Admin TI', ['admin_tecnologia']);
+        $this->actingAs($admin)->post(route('portaria.notas.excluir', $notas[1]->ID), ['motivo' => ''])->assertSessionHasErrors('motivo');
+        $this->post(route('portaria.notas.excluir', $notas[1]->ID), ['motivo' => 'Nota lançada em dobro'])->assertRedirect();
+        $this->assertSame(9, (int) $notas[1]->fresh()->STATUS);
+        $this->assertSame(2, NotaFiscalPortaria::count()); // nada apagado
+    }
+
+    public function test_relatorios_por_permissao_com_csv_e_menu(): void
+    {
+        $visitante = Visitante::create(['NOME' => 'MARIA', 'RG' => '1', 'ID_EMPRESA' => null]);
+        Visita::create(['ID_VISITANTE' => $visitante->ID, 'ID_EMPRESA' => null, 'ID_RESPONSAVEL' => $this->funcionario->id,
+            'DT_IN' => now()->subHour(), 'DT_OUT' => now(), 'STATUS' => 1, 'MOTIVO' => 'Reunião']);
+
+        // O perfil Portaria não vê relatório.
+        $this->actingAs($this->porteiro)->get(route('portaria.relatorios.visitas'))->assertForbidden();
+        $this->get(route('inicio'))->assertSee('Visitas')->assertSee('Notas fiscais')->assertDontSee('Visitas - Relatório');
+
+        $rh = $this->usuario('RH', ['portaria']);
+        $rh->definirPermissoesDiretas(['portaria_visitas_relatorio']);
+        $this->actingAs($rh->fresh())->get(route('portaria.relatorios.visitas'))->assertOk()
+            ->assertSee('MARIA')->assertSee('Jair Nunes da Cruz')->assertSee('1 h 00 min');
+        $this->get(route('inicio'))->assertSee('Visitas - Relatório');
+        $csv = $this->get(route('portaria.relatorios.visitas', ['csv' => 1]))->assertOk()->streamedContent();
+        $this->assertStringContainsString('Entrada;Saída;Permanência;Visitante', $csv);
+        $this->assertStringContainsString('MARIA', $csv);
+        $this->get(route('portaria.relatorios.frotas'))->assertForbidden();
+
+        // Sem nenhuma permissão da Portaria: nem menu nem telas.
+        $operador = $this->usuario('Operador', ['operador']);
+        $this->actingAs($operador)->get(route('portaria.visitas'))->assertForbidden();
+        $this->get(route('inicio'))->assertDontSee('data-bloco="portaria"', false);
+    }
+
+    public function test_duracao_e_data_vazia_da_intranet(): void
+    {
+        $this->assertTrue(OperacaoPortaria::vazia('1900-01-01 00:00:00'));
+        $this->assertFalse(OperacaoPortaria::vazia('2026-11-30 10:00:00'));
+        $this->assertSame('2 h 05 min', OperacaoPortaria::duracao('2026-11-30 10:00:00', '2026-11-30 12:05:00'));
+        $this->assertSame('1 d 2 h', OperacaoPortaria::duracao('2026-11-29 10:00:00', '2026-11-30 12:05:00'));
+        $this->assertTrue(OperacaoPortaria::chaveValida($this->chave('12345678000195', 1)));
+    }
+}

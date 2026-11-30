@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **92** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **93** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1009,6 +1009,16 @@ erDiagram
         datetime atualizado_em
         bigint atualizado_por_id FK
     }
+    portaria_eventos {
+        bigint id PK
+        nvarchar(10) tabela
+        int registro_id
+        nvarchar(30) acao
+        nvarchar(255) detalhe
+        bigint usuario_id FK
+        nvarchar(45) ip
+        datetime em
+    }
     portaria_importacoes {
         bigint id PK
         nvarchar(20) situacao
@@ -1487,6 +1497,7 @@ erDiagram
     maquinas |o--o{ perdas_op : "maquina_id"
     usuarios |o--o{ perdas_op : "excluido_por_id"
     usuarios ||--o{ portaria_de_para_usuarios : "usuario_id"
+    usuarios |o--o{ portaria_eventos : "usuario_id"
     usuarios |o--o{ portaria_importacoes : "usuario_id"
     portaria_motoristas ||--o{ portaria_motorista_veiculos : "motorista_id"
     usuarios |o--o{ registros_login : "usuario_id"
@@ -1655,6 +1666,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`perdas_op`](#perdas_op) | Sistema | `id` | 16 | 5 |
 | [`plantas`](#plantas) | Sistema | `id` | 9 | 2 |
 | [`portaria_de_para_usuarios`](#portaria_de_para_usuarios) | Sistema | `id` | 8 | 3 |
+| [`portaria_eventos`](#portaria_eventos) | Sistema | `id` | 8 | 1 |
 | [`portaria_importacoes`](#portaria_importacoes) | Sistema | `id` | 9 | 1 |
 | [`portaria_motorista_veiculos`](#portaria_motorista_veiculos) | Sistema | `id` | 10 | 3 |
 | [`portaria_motoristas`](#portaria_motoristas) | Sistema | `id` | 11 | 2 |
@@ -3241,6 +3253,23 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 **Índices:** `portaria_de_para_usuarios_cd_func_unique` único (cd_func)
+
+### portaria_eventos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `tabela` | `nvarchar(10)` | não |  |  |
+| `registro_id` | `int` | não |  |  |
+| `acao` | `nvarchar(30)` | não |  |  |
+| `detalhe` | `nvarchar(255)` | sim |  |  |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `ip` | `nvarchar(45)` | sim |  |  |
+| `em` | `datetime` | não |  |  |
+
+**Índices:** `portaria_eventos_tabela_registro_id_index` (tabela, registro_id) · `portaria_eventos_em_index` (em)
 
 ### portaria_importacoes
 

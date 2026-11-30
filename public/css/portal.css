@@ -1542,3 +1542,30 @@ a.kpi-link:hover { border-color:var(--primaria); }
 .grafico-legenda i { display:inline-block; width:.75rem; height:.75rem; border-radius:3px; margin-right:.35rem; vertical-align:-1px; background:var(--grafico-1); }
 .grafico-legenda i.recusa { background:var(--erro); }
 .etiqueta.alerta { color:var(--alerta); }
+
+/* Portaria (Visitas, Frotas, Gestores, Notas fiscais) */
+.portaria-busca { flex:1 1 18rem; }
+.portaria-busca input, .portaria-busca select { width:100%; font-size:1.05rem; }
+.portaria-pessoa { display:flex; gap:1.25rem; align-items:flex-start; flex-wrap:wrap; margin-bottom:1rem; }
+.portaria-foto { width:9rem; height:7rem; object-fit:cover; border-radius:10px; border:1px solid var(--borda); background:var(--fundo); }
+.portaria-foto.pequena { width:4.5rem; height:3.4rem; border-radius:8px; flex:none; }
+.portaria-sem-foto { display:inline-flex; align-items:center; justify-content:center; color:var(--suave); }
+.portaria-camera-area { display:flex; gap:1rem; align-items:center; margin:.4rem 0; }
+.portaria-camera-area video { width:16rem; max-width:100%; border-radius:10px; border:1px solid var(--borda); }
+.portaria-empresa { margin-top:1rem; }
+.portaria-empresa > summary { cursor:pointer; color:var(--primaria); font-weight:600; }
+.portaria-quadros { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap:1rem; }
+.portaria-veiculo { border:1px solid var(--borda); border-radius:10px; padding:.75rem .9rem; margin-top:.75rem; }
+.portaria-veiculo.portaria-em-servico { border-color:var(--alerta); background:var(--alerta-suave); }
+.portaria-veiculo-cabecalho { display:flex; gap:.75rem; align-items:center; margin-bottom:.5rem; }
+.portaria-veiculo details > summary { list-style:none; display:inline-flex; }
+.portaria-veiculo details > summary::-webkit-details-marker { display:none; }
+.portaria-veiculo details form { display:flex; gap:.75rem; align-items:end; flex-wrap:wrap; margin-top:.6rem; }
+.portaria-veiculo details label { display:flex; flex-direction:column; gap:.3rem; flex:1 1 14rem; }
+.placa { font-family:ui-monospace, Consolas, monospace; font-weight:700; letter-spacing:.04em; border:1px solid var(--borda-forte); border-radius:4px; padding:0 .3rem; white-space:nowrap; }
+.portaria-notas input { width:100%; min-width:7rem; }
+.portaria-notas td:first-child input { min-width:20rem; font-family:ui-monospace, Consolas, monospace; }
+.aviso-chave { display:block; font-size:.78rem; color:var(--suave); min-height:1em; }
+.aviso-chave.erro { color:var(--erro); }
+.aviso-chave.ok { color:var(--ok); }
+.rotulo-campo { display:block; color:var(--suave); font-size:.88rem; margin-bottom:.3rem; }
