@@ -455,7 +455,10 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (visitante pelo RG/nome, empresa pelo nome, visitante ou veículo ou gestor já "na empresa"/"fora" não entra de novo);
   cadastro de visitante exige nome e documento e avisa o que já existe; campos no tamanho do banco (50). Melhorias
   aceitas: busca única (RG, nome, empresa), "Na empresa agora" com tempo e atualização a cada minuto, foto pela webcam
-  do navegador (reduzida), Frotas em cartões por veículo, Gestores que detectam dentro/fora e trazem veículo/placa,
+  do navegador (reduzida), Frotas em cartões por veículo (**Frota** — regras do usuário em 30/11/2026: mesmo padrão
+  do sistema antigo, só veículos da frota `PORT004`, em dois quadros "Veículos da frota na empresa" e "Veículos da
+  frota em serviço" — no lugar de "internos/externos"; motorista = funcionário da Alumbra (`usuarios`); o veículo e o
+  motorista só têm UMA saída em aberto por vez: para sair de novo, registra a volta antes), Gestores que detectam dentro/fora e trazem veículo/placa,
   placa antiga e Mercosul, NF pela chave de 44 dígitos (leitor do DANFE, DV conferido, número e CNPJ tirados da
   chave, várias NFs por entrada), registro de quem deu entrada e saída numa tabela própria (as PORT não mudam),
   relatórios no padrão do portal (mês atual, filtros salvos, paginação, permanência, totais, CSV) e consultas no
