@@ -65,8 +65,9 @@ class RelatoriosPortariaController extends Controller
             ->when($busca !== '', fn (Builder $q) => $q->where(fn ($w) => $w->where('PLACA_IN', 'like', "%{$busca}%")->orWhere('VEICULO_IN', 'like', "%{$busca}%")
                 ->orWhere('PLACA_OUT', 'like', "%{$busca}%")->orWhereHas('gestor', fn ($u) => $u->where('nome', 'like', "%{$busca}%"))))
             ->orderByDesc('DT_IN');
-        $colunas = ['Entrada', 'Veículo (entrada)', 'Placa (entrada)', 'Saída', 'Veículo (saída)', 'Placa (saída)', 'Permanência', 'Gestor', 'Porteiro', 'Situação'];
-        $linha = fn (MovimentoGestor $m) => [$this->dt($m->DT_IN), $m->VEICULO_IN, $m->PLACA_IN, $this->dt($m->DT_OUT), $m->VEICULO_OUT, $m->PLACA_OUT,
+        $colunas = ['Entrada', 'Como entrou', 'Saída', 'Como saiu', 'Permanência', 'Gestor', 'Porteiro', 'Situação'];
+        $linha = fn (MovimentoGestor $m) => [$this->dt($m->DT_IN), OperacaoPortaria::transporteGestor($m->VEICULO_IN, $m->PLACA_IN), $this->dt($m->DT_OUT),
+            OperacaoPortaria::vazia($m->DT_OUT) ? '' : OperacaoPortaria::transporteGestor($m->VEICULO_OUT, $m->PLACA_OUT),
             (int) $m->STATUS === 0 ? 'na empresa há '.OperacaoPortaria::duracao($m->DT_IN) : OperacaoPortaria::duracao($m->DT_IN, $m->DT_OUT),
             $m->gestor?->nome ?? 'não identificado', $m->porteiro?->nome, $this->situacao($m->STATUS, ['Na empresa', 'Saiu', 'Alterado (sistema antigo)'])];
 

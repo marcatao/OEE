@@ -463,7 +463,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   do navegador (reduzida), Frotas em cartões por veículo (**Frota** — regras do usuário em 30/11/2026: mesmo padrão
   do sistema antigo, só veículos da frota `PORT004`, em dois quadros "Veículos da frota na empresa" e "Veículos da
   frota em serviço" — no lugar de "internos/externos"; motorista = funcionário da Alumbra (`usuarios`); o veículo e o
-  motorista só têm UMA saída em aberto por vez: para sair de novo, registra a volta antes), Gestores que detectam dentro/fora e trazem veículo/placa,
+  motorista só têm UMA saída em aberto por vez: para sair de novo, registra a volta antes), **Gestores** (30/11/2026,
+  "evitar erro de digitação, o mais seguro possível"): o porteiro só ESCOLHE como o gestor entra/sai —
+  `OperacaoPortaria::MODOS_GESTOR`: veículo do gestor (cadastro `portaria_gestor_veiculos` / `VeiculoGestor`, placa
+  conferida, os usados antes no histórico aparecem como "usado antes" e entram no cadastro ao escolher), sem veículo
+  (grava "ACESSO S/" + "VEÍCULO", como o sistema antigo), carona com um funcionário ("CARONA C/" + nome) ou
+  táxi/aplicativo; telas e relatório mostram `transporteGestor()`; registro aberto há mais de 24 h (histórico sem
+  saída) não conta como "na empresa" nem aparece no fluxo do dia; saída no 1º minuto depois da entrada é recusada
+  (clique duplo), placa antiga e Mercosul,
   placa antiga e Mercosul, NF pela chave de 44 dígitos (leitor do DANFE, DV conferido, número e CNPJ tirados da
   chave, várias NFs por entrada), registro de quem deu entrada e saída numa tabela própria (as PORT não mudam),
   relatórios no padrão do portal (mês atual, filtros salvos, paginação, permanência, totais, CSV) e consultas no

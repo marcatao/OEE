@@ -162,6 +162,7 @@ Route::middleware('auth')->group(function () {
         Route::middleware('permissao:portaria_gestores')->group(function () {
             Route::get('gestores', [PortariaGestoresController::class, 'index'])->name('gestores');
             Route::post('gestores', [PortariaGestoresController::class, 'registrar'])->name('gestores.registrar');
+            Route::post('gestores/veiculos', [PortariaGestoresController::class, 'cadastrarVeiculo'])->name('gestores.veiculos');
         });
         Route::middleware('permissao:portaria_notas')->group(function () {
             Route::get('notas-fiscais', [PortariaNotasController::class, 'index'])->name('notas');

@@ -1569,3 +1569,7 @@ a.kpi-link:hover { border-color:var(--primaria); }
 .aviso-chave.erro { color:var(--erro); }
 .aviso-chave.ok { color:var(--ok); }
 .rotulo-campo { display:block; color:var(--suave); font-size:.88rem; margin-bottom:.3rem; }
+.portaria-modos { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap:.6rem; margin:.4rem 0 .8rem; }
+.portaria-modo { border:1px solid var(--borda-campo); border-radius:10px; padding:.7rem .8rem; cursor:pointer; align-items:center; }
+.portaria-modo:has(input:checked) { border-color:var(--primaria); background:var(--primaria-suave); }
+.portaria-modo input { width:1.15rem; height:1.15rem; }

@@ -8,10 +8,12 @@ use App\Models\Portaria\MovimentoGestor;
 use App\Models\Portaria\NotaFiscalPortaria;
 use App\Models\Portaria\SaidaFrota;
 use App\Models\Portaria\VeiculoFrota;
+use App\Models\Portaria\VeiculoGestor;
 use App\Models\Portaria\Visita;
 use App\Models\Portaria\Visitante;
 use App\Models\Usuario;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -279,50 +281,192 @@ class OperacaoPortaria
 
     // ---------------------------------------------------------------- gestores
 
-    /** Registro em aberto (na empresa) do gestor, se houver. */
+    /**
+     * Como o gestor entra ou sai (pedido do usuário em 30/11/2026: nada digitado solto). Os textos gravados em
+     * VEICULO/PLACA seguem o sistema antigo ("ACESSO S/" + "VEÍCULO", "CARONA C/" + nome), para o histórico e os
+     * relatórios lerem tudo igual.
+     */
+    public const MODOS_GESTOR = [
+        'veiculo' => 'Com veículo próprio',
+        'sem_veiculo' => 'Sem veículo (a pé)',
+        'carona' => 'De carona',
+        'aplicativo' => 'Táxi / aplicativo',
+    ];
+
+    private const SEM_VEICULO = ['ACESSO S/', 'VEÍCULO'];
+
+    private const CARONA = 'CARONA C/';
+
+    private const APLICATIVO = ['TÁXI/APLICATIVO', '-'];
+
+    /** Registro aberto há mais que isso (ex.: entrada de 2017 sem saída) não conta como "na empresa". */
+    public const HORAS_GESTOR_ABERTO = 24;
+
+    /** Texto amigável do que foi gravado em VEICULO/PLACA (telas e relatórios). */
+    public static function transporteGestor(?string $veiculo, ?string $placa): string
+    {
+        $veiculo = trim((string) $veiculo);
+        $placa = trim((string) $placa);
+        if ($veiculo === '' && $placa === '') {
+            return '—';
+        }
+        if (mb_strtoupper($veiculo) === self::SEM_VEICULO[0]) {
+            return 'Sem veículo (a pé)';
+        }
+        if (mb_strtoupper($veiculo) === self::CARONA) {
+            return 'Carona com '.($placa !== '' ? $placa : '—');
+        }
+        if (mb_strtoupper($veiculo) === self::APLICATIVO[0]) {
+            return 'Táxi / aplicativo';
+        }
+
+        return trim($veiculo.' '.$placa);
+    }
+
+    /** Registro em aberto (na empresa) do gestor nas últimas 24 h; os antigos sem saída do histórico não contam. */
     public function gestorNaEmpresa(int $gestorId): ?MovimentoGestor
     {
-        return MovimentoGestor::where('ID_FUNC', $gestorId)->where('STATUS', 0)->orderByDesc('ID')->first();
+        return MovimentoGestor::where('ID_FUNC', $gestorId)->where('STATUS', 0)
+            ->where('DT_IN', '>=', now()->subHours(self::HORAS_GESTOR_ABERTO))->orderByDesc('DT_IN')->orderByDesc('ID')->first();
     }
 
-    /** Último registro do gestor (para trazer o veículo e a placa). */
+    /** Último registro do gestor (para sugerir o mesmo modo e veículo). */
     public function ultimoGestor(int $gestorId): ?MovimentoGestor
     {
-        return MovimentoGestor::where('ID_FUNC', $gestorId)->orderByDesc('DT_IN')->orderByDesc('ID')->first();
+        return MovimentoGestor::where('ID_FUNC', $gestorId)->whereNotNull('DT_IN')->orderByDesc('DT_IN')->orderByDesc('ID')->first();
     }
 
-    /** Entrada ou saída do gestor, conforme ele está fora ou na empresa. */
-    public function movimentoGestor(mixed $gestorId, array $dados, Usuario $por): MovimentoGestor
+    /**
+     * Veículos para escolher: os cadastrados (ativos) e os que ele já usou no histórico com placa válida e ainda não
+     * cadastrados (chave "h:<placa>"; ao escolher, entram no cadastro).
+     *
+     * @return list<array{chave: string, veiculo: string, placa: string, historico: bool}>
+     */
+    public function veiculosDoGestor(int $gestorId): array
+    {
+        $lista = [];
+        $placas = [];
+        foreach (VeiculoGestor::where('usuario_id', $gestorId)->where('ativo', true)->orderBy('veiculo')->get() as $v) {
+            $lista[] = ['chave' => (string) $v->id, 'veiculo' => $v->veiculo, 'placa' => $v->placa, 'historico' => false];
+            $placas[$v->placa_normalizada] = true;
+        }
+        $usados = MovimentoGestor::where('ID_FUNC', $gestorId)->orderByDesc('DT_IN')->limit(200)->get(['VEICULO_IN', 'PLACA_IN', 'VEICULO_OUT', 'PLACA_OUT']);
+        foreach ($usados as $m) {
+            foreach ([[$m->VEICULO_IN, $m->PLACA_IN], [$m->VEICULO_OUT, $m->PLACA_OUT]] as [$veiculo, $placa]) {
+                $norm = CadastroMotoristas::normalizar($placa);
+                if ($norm === '' || isset($placas[$norm]) || ! CadastroMotoristas::placaValida($placa) || trim((string) $veiculo) === '') {
+                    continue;
+                }
+                $placas[$norm] = true;
+                $lista[] = ['chave' => 'h:'.$norm, 'veiculo' => mb_strtoupper(trim($veiculo)), 'placa' => CadastroMotoristas::formatarPlaca(trim($placa)), 'historico' => true];
+            }
+        }
+
+        return $lista;
+    }
+
+    /** Cadastra um veículo para o gestor (placa conferida; a mesma placa não repete para ele). */
+    public function cadastrarVeiculoGestor(mixed $gestorId, array $dados, Usuario $por): VeiculoGestor
     {
         $gestor = $this->pessoa($gestorId, 'gestor_id', 'gestor');
         $veiculo = mb_strtoupper(preg_replace('/\s+/', ' ', trim((string) ($dados['veiculo'] ?? ''))));
         $placa = CadastroMotoristas::formatarPlaca(trim((string) ($dados['placa'] ?? '')));
         $erros = [];
         if ($veiculo === '' || mb_strlen($veiculo) > self::TAMANHO) {
-            $erros['veiculo'] = 'Informe o veículo (até '.self::TAMANHO.' caracteres).';
+            $erros['novo_veiculo'] = 'Informe o veículo (modelo e cor, até '.self::TAMANHO.' caracteres).';
         }
         if (! CadastroMotoristas::placaValida($placa)) {
-            $erros['placa'] = 'Placa inválida: use ABC1234 ou ABC1D23.';
+            $erros['nova_placa'] = 'Placa inválida: use ABC1234 ou ABC1D23.';
+        } elseif (VeiculoGestor::where('usuario_id', $gestor->id)->where('placa_normalizada', CadastroMotoristas::normalizar($placa))->where('ativo', true)->exists()) {
+            $erros['nova_placa'] = 'Este veículo já está cadastrado para o gestor: escolha na lista.';
         }
         if ($erros) {
             throw ValidationException::withMessages($erros);
         }
+        $item = VeiculoGestor::firstOrNew(['usuario_id' => $gestor->id, 'placa_normalizada' => CadastroMotoristas::normalizar($placa)]);
+        $item->fill(['veiculo' => $veiculo, 'placa' => $placa, 'ativo' => true, 'origem' => $dados['origem'] ?? 'portal']);
+        $item->criado_por_id ??= $por->id;
+        $item->save();
+        $this->evento('PORT006', 0, 'cadastro', $por, "veículo do gestor {$gestor->nome}: {$veiculo} {$placa}");
+
+        return $item;
+    }
+
+    /**
+     * Entrada ou saída do gestor, conforme ele está fora ou na empresa. $dados: modo (MODOS_GESTOR) + veiculo_gestor_id
+     * (modo veiculo: id do cadastro ou "h:<placa>" de um usado antes) ou carona_id (modo carona: funcionário).
+     */
+    public function movimentoGestor(mixed $gestorId, array $dados, Usuario $por): MovimentoGestor
+    {
+        $gestor = $this->pessoa($gestorId, 'gestor_id', 'gestor');
+        [$veiculo, $placa] = $this->transporteEscolhido($gestor, $dados, $por);
 
         return DB::transaction(function () use ($gestor, $veiculo, $placa, $por) {
             Usuario::whereKey($gestor->id)->lockForUpdate()->first();
+            $texto = self::transporteGestor($veiculo, $placa);
             if ($aberto = $this->gestorNaEmpresa($gestor->id)) {
+                // Clique duplo em "Registrar entrada" viraria entrada + saída: no primeiro minuto não registra a saída.
+                if (Carbon::parse($aberto->DT_IN, 'UTC')->gt(now()->subMinute())) {
+                    throw ValidationException::withMessages(['gestor_id' => "A entrada de {$gestor->nome} foi registrada há menos de 1 minuto. Para a saída, aguarde e tente de novo."]);
+                }
                 $aberto->update(['VEICULO_OUT' => $veiculo, 'PLACA_OUT' => $placa, 'DT_OUT' => now(), 'STATUS' => 1,
                     'RESPONSAVEL' => $por->id, 'DT_ULT_ALT' => now()]);
-                $this->evento('PORT006', (int) $aberto->ID, 'saida', $por, "{$gestor->nome} {$veiculo} {$placa}");
+                $this->evento('PORT006', (int) $aberto->ID, 'saida', $por, "{$gestor->nome} — {$texto}");
 
                 return $aberto;
             }
-            $movimento = MovimentoGestor::create(['ID_FUNC' => $gestor->id, 'VEICULO_IN' => $veiculo, 'PLACA_IN' => $placa, 'DT_IN' => now(),
-                'VEICULO_OUT' => null, 'PLACA_OUT' => null, 'DT_OUT' => null, 'RESPONSAVEL' => $por->id, 'DT_ULT_ALT' => now(), 'STATUS' => 0]);
-            $this->evento('PORT006', (int) $movimento->ID, 'entrada', $por, "{$gestor->nome} {$veiculo} {$placa}");
+            try {
+                $movimento = MovimentoGestor::create(['ID_FUNC' => $gestor->id, 'VEICULO_IN' => $veiculo, 'PLACA_IN' => $placa, 'DT_IN' => now(),
+                    'VEICULO_OUT' => null, 'PLACA_OUT' => null, 'DT_OUT' => null, 'RESPONSAVEL' => $por->id, 'DT_ULT_ALT' => now(), 'STATUS' => 0]);
+            } catch (QueryException $e) {
+                // GESTOR_ENTRADA_DUP (mesmo gestor, mesmo instante): clique repetido no botão.
+                if (! str_contains($e->getMessage(), 'UNIQUE') && ! in_array((int) ($e->errorInfo[1] ?? 0), [2627, 2601], true)) {
+                    throw $e;
+                }
+                throw ValidationException::withMessages(['gestor_id' => "A entrada de {$gestor->nome} acabou de ser registrada."]);
+            }
+            $this->evento('PORT006', (int) $movimento->ID, 'entrada', $por, "{$gestor->nome} — {$texto}");
 
             return $movimento;
         });
+    }
+
+    /** @return array{0: string, 1: ?string} VEICULO e PLACA a gravar, só de escolhas (nada digitado). */
+    private function transporteEscolhido(Usuario $gestor, array $dados, Usuario $por): array
+    {
+        $modo = (string) ($dados['modo'] ?? '');
+        switch ($modo) {
+            case 'sem_veiculo':
+                return self::SEM_VEICULO;
+            case 'aplicativo':
+                return self::APLICATIVO;
+            case 'carona':
+                $motorista = $this->pessoa($dados['carona_id'] ?? null, 'carona_id', 'funcionário que deu a carona');
+                if ((int) $motorista->id === (int) $gestor->id) {
+                    throw ValidationException::withMessages(['carona_id' => 'Escolha quem deu a carona (outra pessoa).']);
+                }
+
+                return [self::CARONA, mb_substr(mb_strtoupper($motorista->nome), 0, self::TAMANHO)];
+            case 'veiculo':
+                $chave = (string) ($dados['veiculo_gestor_id'] ?? '');
+                if (str_starts_with($chave, 'h:')) {
+                    // Veículo usado antes (histórico): entra no cadastro do gestor e passa a valer.
+                    $usado = collect($this->veiculosDoGestor($gestor->id))->firstWhere('chave', $chave);
+                    if (! $usado) {
+                        throw ValidationException::withMessages(['veiculo_gestor_id' => 'Escolha um dos veículos do gestor.']);
+                    }
+                    $item = $this->cadastrarVeiculoGestor($gestor->id, ['veiculo' => $usado['veiculo'], 'placa' => $usado['placa'], 'origem' => 'historico'], $por);
+                } else {
+                    $item = $chave !== '' ? VeiculoGestor::where('usuario_id', $gestor->id)->where('ativo', true)->find((int) $chave) : null;
+                }
+                if (! $item) {
+                    throw ValidationException::withMessages(['veiculo_gestor_id' => 'Escolha um dos veículos do gestor (ou cadastre o veículo).']);
+                }
+
+                return [$item->veiculo, $item->placa];
+            default:
+                throw ValidationException::withMessages(['modo' => 'Escolha como o gestor está entrando ou saindo.']);
+        }
     }
 
     // ---------------------------------------------------------------- notas fiscais
