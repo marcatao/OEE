@@ -699,6 +699,14 @@ class OrdensServicoTest extends TestCase
         $this->assertSame(2, $criadas[0]->checklist()->count());
         // Solicitante = usuário do responsável do plano (é quem avalia a OS ao concluir).
         $this->assertSame($usuarioResponsavel->id, (int) $criadas[0]->fresh()->solicitante_id);
+        // OS antiga (gerada antes da regra) sem solicitante: o comando só lista sem --confirmar e preenche com ele.
+        $criadas[0]->forceFill(['solicitante_id' => null])->save();
+        $this->artisan('os:preencher-solicitante-preventivas')->assertSuccessful();
+        $this->assertNull($criadas[0]->fresh()->solicitante_id);
+        $this->artisan('os:preencher-solicitante-preventivas --confirmar')->expectsOutputToContain('1 OS preventiva(s)')->assertSuccessful();
+        $this->assertSame($usuarioResponsavel->id, (int) $criadas[0]->fresh()->solicitante_id);
+        $this->assertSame(1, $criadas[0]->historico()->where('acao', 'solicitante_preenchido')->count());
+        $this->artisan('os:preencher-solicitante-preventivas --confirmar')->expectsOutputToContain('0 OS preventiva(s)');
         $this->assertSame('2026-12-10', $plano->fresh()->proxima_em->format('Y-m-d'));
         // Rodar de novo no mesmo dia não duplica.
         $this->assertCount(0, $gerador->gerar(CarbonImmutable::parse('2026-11-05', config('oee.fuso_exibicao'))));

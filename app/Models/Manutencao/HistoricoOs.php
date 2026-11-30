@@ -48,7 +48,7 @@ class HistoricoOs extends Model
     /** Nome legível de cada ação. */
     public const ACOES = [
         'aberta' => 'SS aberta', 'alterada' => 'Dados alterados', 'aprovada' => 'SS aprovada — OS emitida', 'rejeitada' => 'SS rejeitada',
-        'cancelada' => 'SS cancelada', 'gerada_preventiva' => 'OS preventiva gerada', 'distribuida' => 'Mantenedores definidos',
+        'cancelada' => 'SS cancelada', 'gerada_preventiva' => 'OS preventiva gerada', 'solicitante_preenchido' => 'Solicitante preenchido', 'distribuida' => 'Mantenedores definidos',
         'iniciar' => 'Início do atendimento', 'aguardar_material' => 'Aguardando material', 'retomar' => 'Atendimento retomado',
         'concluir' => 'Serviço concluído', 'reabrir' => 'OS reaberta', 'cancelar' => 'OS cancelada',
         'avaliada' => 'Avaliada pelo solicitante', 'avaliada_ruim' => 'Avaliada como Ruim — OS reaberta',

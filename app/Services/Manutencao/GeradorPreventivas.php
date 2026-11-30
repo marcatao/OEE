@@ -98,6 +98,57 @@ final class GeradorPreventivas
         });
     }
 
+    /**
+     * OS preventivas já geradas sem solicitante (antes da regra "solicitante = responsável do plano"), com o usuário que
+     * vai entrar: o do mantenedor responsável do plano; sem ele, o do responsável da própria OS. Sem usuário vinculado,
+     * fica de fora (continua sem solicitante).
+     *
+     * @return list<array{os: OrdemServico, usuario_id: int}>
+     */
+    public function preventivasSemSolicitante(): array
+    {
+        $lista = [];
+        // Usuário do responsável de cada plano (planos e mantenedores sem escopo de unidade).
+        $usuarioDoPlano = PlanoPreventiva::withoutGlobalScopes()->whereNotNull('responsavel_id')->with('responsavel')->get()
+            ->mapWithKeys(fn ($p) => [(int) $p->id => $p->responsavel?->usuario_id]);
+        OrdemServico::withoutGlobalScopes()->where('tipo', 'preventiva')->whereNotNull('plano_preventiva_id')
+            ->whereNull('solicitante_id')->with('responsavel')
+            ->chunkById(500, function ($lote) use (&$lista, $usuarioDoPlano) {
+                foreach ($lote as $os) {
+                    $usuarioId = ($usuarioDoPlano[(int) $os->plano_preventiva_id] ?? null) ?: $os->responsavel?->usuario_id;
+                    if ($usuarioId) {
+                        $lista[] = ['os' => $os, 'usuario_id' => (int) $usuarioId];
+                    }
+                }
+            });
+
+        return $lista;
+    }
+
+    /**
+     * Preenche o solicitante das OS preventivas antigas (pedido do usuário em 30/11/2026: sem ele a OS não é avaliada).
+     * Só grava onde o solicitante ainda está vazio; cada OS ganha uma linha no histórico.
+     *
+     * @return int OS preenchidas
+     */
+    public function preencherSolicitantes(): int
+    {
+        $total = 0;
+        foreach ($this->preventivasSemSolicitante() as ['os' => $os, 'usuario_id' => $usuarioId]) {
+            DB::transaction(function () use ($os, $usuarioId, &$total) {
+                $alteradas = OrdemServico::withoutGlobalScopes()->whereKey($os->id)->whereNull('solicitante_id')
+                    ->update(['solicitante_id' => $usuarioId]);
+                if ($alteradas) {
+                    $this->fluxo->registrar($os, null, 'solicitante_preenchido', null, null,
+                        'Solicitante preenchido com o responsável da preventiva (OS gerada sem solicitante)', null);
+                    $total++;
+                }
+            });
+        }
+
+        return $total;
+    }
+
     /** Próxima data depois de $depoisDe, pela periodicidade do plano. */
     public static function proximaData(PlanoPreventiva $plano, CarbonImmutable $depoisDe): ?CarbonImmutable
     {

@@ -275,6 +275,23 @@ Artisan::command('maquinas:desativar-sem-iot {--confirmar : Inativa de verdade}'
     $this->info("{$maquinas->count()} máquina(s) inativada(s).");
 })->purpose('Inativa as máquinas sem canal IoT (dispositivo ativo + canal)');
 
+// OS preventivas geradas sem solicitante (antes de 30/11/2026): preenche com o usuário do responsável do plano para que
+// possam ser avaliadas. Pedido do usuário; mexe em registros existentes, por isso fica num comando (sem --confirmar só lista).
+Artisan::command('os:preencher-solicitante-preventivas {--confirmar : Grava de verdade}', function (GeradorPreventivas $gerador) {
+    $lista = $gerador->preventivasSemSolicitante();
+    $this->line('OS preventivas sem solicitante que serão preenchidas: '.count($lista).'.');
+    $usuarios = Usuario::whereIn('id', array_unique(array_column($lista, 'usuario_id')))->pluck('nome', 'id');
+    foreach ($lista as ['os' => $os, 'usuario_id' => $usuarioId]) {
+        $this->line("  OS {$os->id} ({$os->status}) — {$os->titulo} → ".($usuarios[$usuarioId] ?? "usuário {$usuarioId}"));
+    }
+    if (! $this->option('confirmar')) {
+        $this->warn('Nada foi alterado. Para gravar: php artisan os:preencher-solicitante-preventivas --confirmar');
+
+        return 0;
+    }
+    $this->info($gerador->preencherSolicitantes().' OS preventiva(s) com o solicitante preenchido.');
+})->purpose('Preenche o solicitante das OS preventivas antigas com o responsável do plano');
+
 // Pedidos de compra (tabela muro do Protheus): lê o número, a aprovação, a conclusão e os valores devolvidos pelo
 // Protheus para os pedidos ainda não finalizados. Também é lido ao abrir a solicitação de material e a OS.
 Artisan::command('compras:atualizar-pedidos', function (PedidoCompraMuro $muro) {
