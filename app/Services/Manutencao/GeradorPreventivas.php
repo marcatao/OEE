@@ -70,7 +70,10 @@ final class GeradorPreventivas
 
         return DB::transaction(function () use ($plano, $data) {
             $maquina = $plano->maquina()->withoutGlobalScopes()->first();
+            // Solicitante = o usuário do mantenedor responsável do plano: é ele quem avalia a OS ao concluir.
+            $solicitanteId = $plano->responsavel_id ? $plano->responsavel()->value('usuario_id') : null;
             $os = OrdemServico::create([
+                'solicitante_id' => $solicitanteId ? (int) $solicitanteId : null,
                 'unidade' => $plano->unidade === 'ambos' ? ($maquina && $maquina->unidade !== 'ambos' ? $maquina->unidade : 'manutencao') : $plano->unidade,
                 'plano_preventiva_id' => $plano->id,
                 'prevista_para' => $data->format('Y-m-d'),

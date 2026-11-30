@@ -676,7 +676,8 @@ class OrdensServicoTest extends TestCase
     public function test_preventiva_gera_os_com_checklist_uma_vez_por_data(): void
     {
         $admin = $this->usuario(['admin_producao'], 'adm@empresa.com');
-        $responsavel = Mantenedor::create(['nome' => 'Lubrificador']);
+        $usuarioResponsavel = $this->usuario(['mantenedor_producao'], 'lubrificador@empresa.com');
+        $responsavel = Mantenedor::create(['nome' => 'Lubrificador', 'usuario_id' => $usuarioResponsavel->id]);
         $campos = [
             'unidade' => 'manutencao', 'codigo' => 'prev-inj', 'descricao' => 'Lubrificação da injetora', 'maquina_id' => $this->injetora->id,
             'area_executante_id' => $this->mecanica->id, 'prioridade' => 'baixa', 'periodicidade' => 'meses', 'meses' => range(1, 12),
@@ -696,6 +697,8 @@ class OrdensServicoTest extends TestCase
         $criadas = $gerador->gerar(CarbonImmutable::parse('2026-11-05', config('oee.fuso_exibicao')));
         $this->assertCount(1, $criadas);
         $this->assertSame(2, $criadas[0]->checklist()->count());
+        // Solicitante = usuário do responsável do plano (é quem avalia a OS ao concluir).
+        $this->assertSame($usuarioResponsavel->id, (int) $criadas[0]->fresh()->solicitante_id);
         $this->assertSame('2026-12-10', $plano->fresh()->proxima_em->format('Y-m-d'));
         // Rodar de novo no mesmo dia não duplica.
         $this->assertCount(0, $gerador->gerar(CarbonImmutable::parse('2026-11-05', config('oee.fuso_exibicao'))));
