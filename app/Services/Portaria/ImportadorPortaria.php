@@ -389,8 +389,15 @@ class ImportadorPortaria
                 ->pluck('NOME')->mapWithKeys(fn ($n) => [mb_strtoupper(rtrim((string) $n)) => true])->all();
         } else {
             $chave = fn (array $l) => ((int) $l['ID_FUNC']).'|'.$this->instante($l['DT_IN']);
+            // Entradas já gravadas dos mesmos gestores no período do lote — e as SEM entrada (DT_IN vazio): no SQL
+            // Server a chave única trata o vazio como valor, então só cabe um por gestor (vários gestores sem De-Para
+            // viram 0 e caíam aqui).
             $datas = array_filter(array_map(fn ($l) => $l['DT_IN'], $novas));
-            $usadas = $datas === [] ? [] : DB::table('PORT006')->whereBetween('DT_IN', [min($datas), max($datas)])
+            $funcs = array_values(array_unique(array_map(fn ($l) => (int) $l['ID_FUNC'], $novas)));
+            $usadas = DB::table('PORT006')->whereIntegerInRaw('ID_FUNC', $funcs)
+                ->where(fn ($q) => $datas === []
+                    ? $q->whereNull('DT_IN')
+                    : $q->whereBetween('DT_IN', [min($datas), max($datas)])->orWhereNull('DT_IN'))
                 ->get(['ID_FUNC', 'DT_IN'])->mapWithKeys(fn ($r) => [((int) $r->ID_FUNC).'|'.$this->instante($r->DT_IN) => true])->all();
         }
         $saida = [];

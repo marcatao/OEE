@@ -165,6 +165,26 @@ class PortariaImportacaoTest extends TestCase
         $this->assertSame($this->admin->id, (int) DB::table('PORT001')->where('ID', 48)->value('RESP'));
     }
 
+    public function test_gestores_sem_de_para_e_sem_entrada_nao_param_a_importacao(): void
+    {
+        // Já no portal (de uma importação anterior): gestor sem De-Para (0) e sem entrada.
+        DB::table('PORT006')->insert(['ID' => 1, 'ID_FUNC' => 0, 'DT_IN' => null, 'STATUS' => 1]);
+        $linha = fn (int $id, int $func, ?string $entrada) => ['ID' => $id, 'ID_FUNC' => $func, 'VEICULO_IN' => 'GOL', 'PLACA_IN' => 'ABC-1234',
+            'DT_IN' => $entrada, 'VEICULO_OUT' => '', 'PLACA_OUT' => '', 'DT_OUT' => null, 'RESPONSAVEL' => 2812, 'DT_ULT_ALT' => null, 'STATUS' => 1];
+        $this->intranet('PORT006', [
+            $linha(2, 7001, null),                       // repete (0, vazio) do portal
+            $linha(3, 7002, null),                       // repete (0, vazio) dentro do lote
+            $linha(4, 7003, '2024-01-10 08:00:00.000'),  // entra normalmente (0, data)
+            $linha(5, 2812, null),                       // gestor com De-Para: entra
+        ]);
+
+        $r = $this->importar();
+
+        $this->assertSame('sucesso', $r->situacao, (string) $r->mensagem);
+        $this->assertSame([1, 4, 5], DB::table('PORT006')->orderBy('ID')->pluck('ID')->map(fn ($id) => (int) $id)->all());
+        $this->assertSame(2, (int) $r->progresso['PORT006']['duplicados']);
+    }
+
     public function test_tela_confere_e_importa_em_etapas_so_para_o_administrador_de_tecnologia(): void
     {
         $this->historico();

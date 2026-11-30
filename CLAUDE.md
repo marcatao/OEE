@@ -439,6 +439,11 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   e entrada antes de hoje = saída igual à entrada e STATUS 1; registro NÃO em andamento com a saída vazia ou
   1900-01-01 = saída igual à entrada (`fim` de cada tabela no config); em andamento (STATUS 0) fica como está;
   execuções em `portaria_importacoes`.
+  **Cadastros** (usuário, 30/11/2026): visitante (`PORT001`, SEMPRE ligado a uma empresa pelo `ID_EMPRESA`), empresa
+  (`PORT002`) e veículo da frota (`PORT004`) são cadastrados SÓ nas tabelas da Portaria; de `usuarios` vêm apenas o
+  gestor (`PORT006.ID_FUNC`), o responsável pela visita (`PORT003.ID_RESPONSAVEL`) e quem registrou (porteiro logado:
+  `RESP`, `RESPONSAVEL`, `USER_IN`, `USER_ALT`). Na importação, gestores sem De-Para (0) sem entrada (`DT_IN` vazio)
+  repetem a chave `GESTOR_ENTRADA_DUP` e são pulados (contados em "duplicados").
   **Regras das telas novas (aceitas pelo usuário em 30/11/2026):** movimento só com TODOS os cadastros escolhidos do
   sistema (visita = visitante + empresa + funcionário visitado + motivo existentes; nada digitado solto) e sem duplicar
   (visitante pelo RG/nome, empresa pelo nome, visitante ou veículo ou gestor já "na empresa"/"fora" não entra de novo);
