@@ -7,6 +7,7 @@ use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\PlanoPreventiva;
 use App\Models\Manutencao\PlanoPreventivaItem;
 use App\Models\Manutencao\SolicitacaoServico;
+use App\Models\Maquina;
 use App\Services\Manutencao\GeradorPreventivas;
 use App\Support\AcessoOs;
 use App\Support\Unidades;
@@ -96,7 +97,8 @@ class PlanoPreventivaController extends Controller
         return [
             'plano' => $plano,
             'itens' => $plano->exists ? $plano->itens()->orderBy('ordem')->orderBy('id')->get() : collect(),
-            'maquinas' => AcessoOs::maquinas(),
+            // As mesmas da abertura de SS: ativas + inativas do Protheus com "Liberado para SS" = Sim.
+            'maquinas' => AcessoOs::maquinasParaChamado(),
             'areas' => AcessoOs::areas(),
             'mantenedores' => AcessoOs::mantenedores(),
         ];
@@ -126,6 +128,13 @@ class PlanoPreventivaController extends Controller
             'descricao.required' => 'Informe a descrição.', 'area_executante_id.required' => 'Escolha a área executante.',
             'responsavel_id.required' => 'Escolha o mantenedor responsável pela preventiva.',
         ]);
+        // Máquina: a mesma regra da SS (a que o plano já tinha continua valendo).
+        if (! empty($dados['maquina_id']) && (int) $dados['maquina_id'] !== (int) $plano->maquina_id) {
+            $maquina = Maquina::withoutGlobalScopes()->find($dados['maquina_id']);
+            if (! $maquina?->liberadaParaChamado()) {
+                back()->withErrors(['maquina_id' => 'Esta máquina está inativa e não está liberada para SS.'])->withInput()->throwResponse();
+            }
+        }
         $marcados = array_map('intval', $dados['meses'] ?? []);
         $mascara = implode('', array_map(fn ($m) => in_array($m, $marcados, true) ? '1' : '0', range(1, 12)));
         if ($dados['periodicidade'] === 'meses' && ! str_contains($mascara, '1')) {

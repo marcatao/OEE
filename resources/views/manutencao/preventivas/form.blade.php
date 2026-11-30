@@ -22,7 +22,7 @@
       <label>Descrição <input name="descricao" required maxlength="200" value="{{ old('descricao', $plano->descricao) }}"></label>
       <label>Máquina
         <select name="maquina_id" data-busca><option value="">Sem máquina</option>
-          @foreach ($maquinas as $m)<option value="{{ $m->id }}" @selected((int) old('maquina_id', $plano->maquina_id) === $m->id)>{{ $m->codigo }} — {{ $m->nome }}</option>@endforeach
+          @foreach ($maquinas as $m)<option value="{{ $m->id }}" @selected((int) old('maquina_id', $plano->maquina_id) === $m->id)>{{ $m->codigo }} — {{ $m->nome }}{{ $m->ativo ? '' : ' (inativa)' }}</option>@endforeach
         </select></label>
       <label>Área executante
         <select name="area_executante_id" required><option value="">Escolha…</option>

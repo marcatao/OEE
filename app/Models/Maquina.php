@@ -76,6 +76,12 @@ class Maquina extends Model
         return $this->r_e_c_n_o_ !== null;
     }
 
+    /** Pode receber chamado (SS) e preventiva? Ativa, ou do Protheus inativa com "Liberado para SS" = Sim (nunca excluída). */
+    public function liberadaParaChamado(): bool
+    {
+        return $this->ativo || ($this->doProtheus() && (bool) ($this->liberado_ss ?? true) && ! $this->excluidaNoProtheus());
+    }
+
     public function excluidaNoProtheus(): bool
     {
         return $this->d_e_l_e_t_ === '*';

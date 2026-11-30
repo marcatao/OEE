@@ -296,7 +296,7 @@ class SolicitacaoController extends Controller
         $area = AreaExecutante::withoutGlobalScopes()->find($dados['area_executante_id']);
         $maquina = isset($dados['maquina_id']) ? Maquina::withoutGlobalScopes()->find($dados['maquina_id']) : null;
         // Inativa só se for do Protheus com "Liberado para SS" = Sim (a que a SS já tinha continua valendo).
-        if ($maquina && ! $maquina->ativo && ! ($maquina->doProtheus() && $maquina->liberado_ss && ! $maquina->excluidaNoProtheus())
+        if ($maquina && ! $maquina->liberadaParaChamado()
             && ! ($ss->exists && (int) $ss->maquina_id === (int) $maquina->id)) {
             throw ValidationException::withMessages(['maquina_id' => 'Esta máquina está inativa e não está liberada para SS.']);
         }

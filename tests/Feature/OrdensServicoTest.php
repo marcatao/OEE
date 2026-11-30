@@ -655,6 +655,24 @@ class OrdensServicoTest extends TestCase
         $this->assertStringNotContainsString('erros-campos', view('layouts.portal', ['errors' => new ViewErrorBag])->render());
     }
 
+    public function test_preventiva_aceita_maquina_inativa_do_protheus_liberada_para_ss(): void
+    {
+        $admin = $this->usuario(['admin_producao'], 'adm-prev-lib@empresa.com');
+        $responsavel = Mantenedor::create(['nome' => 'Lubrificador']);
+        $protheus = Maquina::forceCreate(['codigo' => 'SHB-88', 'nome' => 'Prensa Protheus', 'ativo' => false, 'r_e_c_n_o_' => 88, 'unidade' => 'manutencao']);
+        $doPortal = Maquina::forceCreate(['codigo' => 'POR-88', 'nome' => 'Bancada do portal', 'ativo' => false, 'unidade' => 'manutencao']);
+        $campos = fn (string $codigo, int $maquina) => ['unidade' => 'manutencao', 'codigo' => $codigo, 'descricao' => 'Lubrificação', 'maquina_id' => $maquina,
+            'area_executante_id' => $this->mecanica->id, 'prioridade' => 'baixa', 'periodicidade' => 'meses', 'meses' => [1],
+            'dia_mes' => 10, 'antecedencia_dias' => 7, 'ativo' => '1', 'responsavel_id' => $responsavel->id, 'itens' => [['descricao' => 'Verificar']]];
+
+        $this->actingAs($admin)->get('/ordens-de-servico/preventivas/nova')->assertOk()->assertSee('Prensa Protheus (inativa)')->assertDontSee('Bancada do portal');
+        $this->post('/ordens-de-servico/preventivas', $campos('PREV-LIB', $protheus->id))->assertSessionHasNoErrors();
+        $this->post('/ordens-de-servico/preventivas', $campos('PREV-POR', $doPortal->id))->assertSessionHasErrors('maquina_id');
+        $protheus->forceFill(['liberado_ss' => false])->save();
+        $this->get('/ordens-de-servico/preventivas/nova')->assertOk()->assertDontSee('Prensa Protheus');
+        $this->post('/ordens-de-servico/preventivas', $campos('PREV-NAO', $protheus->id))->assertSessionHasErrors('maquina_id');
+    }
+
     public function test_preventiva_gera_os_com_checklist_uma_vez_por_data(): void
     {
         $admin = $this->usuario(['admin_producao'], 'adm@empresa.com');

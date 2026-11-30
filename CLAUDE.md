@@ -92,7 +92,8 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `sincronizacoes`. `centros_custo` é cópia da CTT; `maquinas` é **mista** com a SHB (código, nome e centro de custo
   vêm do Protheus só na primeira vez, chegam inativas; depois só a exclusão no Protheus altera — ver
   `ImportadorMaquinas`). Nas máquinas do Protheus esses três campos não se editam no portal. Campo do portal **Liberado para SS** (`maquinas.liberado_ss`, só nas do
-  Protheus, nasce SIM): com SIM a máquina aparece para abrir SS mesmo INATIVA (`AcessoOs::maquinasParaChamado`; nunca as excluídas no Protheus). `produtos_protheus`
+  Protheus, nasce SIM): com SIM a máquina aparece para abrir SS e nos planos de preventiva mesmo INATIVA (`AcessoOs::maquinasParaChamado`,
+  `Maquina::liberadaParaChamado`; nunca as excluídas no Protheus). `produtos_protheus`
   (SB1) e `ordens_producao` (SC2) são cópias (`ImportadorEspelho`: lê o Protheus em páginas por R_E_C_N_O_ e grava
   em lotes de `protheus.lote` linhas — nunca carregue uma tabela do Protheus inteira na memória); a OP tem o campo
   `status` (aberta | andamento | parada | fechada) calculado em `App\Services\StatusOrdemProducao` (fechada SÓ pelo
