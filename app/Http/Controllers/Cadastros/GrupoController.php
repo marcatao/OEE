@@ -6,16 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Grupo;
 use App\Models\Usuario;
 use App\Services\ImportadorGruposEntra;
-use App\Services\ImportadorUsuariosEntra;
-use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use RuntimeException;
-use Throwable;
 
 /**
  * Segurança › Grupos. Só o Administrador de Tecnologia. O grupo define as telas e, se marcado, os perfis dos membros.
@@ -24,12 +21,46 @@ use Throwable;
  */
 class GrupoController extends Controller
 {
-    public function index(): View
+    /** Filtros da lista: valor da tela => rótulo. */
+    public const FILTROS = [
+        'origem' => ['entra' => 'Entra ID', 'portal' => 'Portal'],
+        'situacao' => ['ativo' => 'Ativos', 'inativo' => 'Inativos'],
+        'perfis' => ['com' => 'Com perfis', 'sem' => 'Sem perfis'],
+        'permissoes' => ['com' => 'Com permissões', 'sem' => 'Sem permissões'],
+        'usuarios' => ['com' => 'Com usuários', 'sem' => 'Sem usuários'],
+    ];
+
+    public function index(Request $request, ImportadorGruposEntra $importador): View
     {
+        $busca = trim((string) $request->query('busca'));
+        $filtro = fn (string $campo) => array_key_exists((string) $request->query($campo), self::FILTROS[$campo]) ? (string) $request->query($campo) : null;
+        $comPermissao = fn ($q) => $q->from('grupo_permissoes')->whereColumn('grupo_permissoes.grupo_id', 'grupos.id');
+
+        $grupos = Grupo::withCount('usuarios')
+            ->when($busca !== '', fn ($q) => $q->where(fn ($w) => $w->where('nome', 'like', "%{$busca}%")->orWhere('descricao', 'like', "%{$busca}%")))
+            ->when($filtro('origem'), fn ($q, $v) => $v === 'entra' ? $q->whereNotNull('entra_id')->where('entra_id', '<>', '') : $q->where(fn ($w) => $w->whereNull('entra_id')->orWhere('entra_id', '')))
+            ->when($filtro('situacao'), fn ($q, $v) => $q->where('ativo', $v === 'ativo'))
+            ->when($filtro('perfis'), fn ($q, $v) => $v === 'com'
+                ? $q->whereNotNull('perfis')->where('perfis', '<>', '[]')
+                : $q->where(fn ($w) => $w->whereNull('perfis')->orWhere('perfis', '[]')))
+            ->when($filtro('permissoes'), fn ($q, $v) => $v === 'com' ? $q->whereExists($comPermissao) : $q->whereNotExists($comPermissao))
+            ->when($filtro('usuarios'), fn ($q, $v) => $v === 'com' ? $q->has('usuarios') : $q->doesntHave('usuarios'))
+            ->orderBy('nome')
+            ->paginate(50)
+            ->withQueryString();
+
+        // Permissões da página de uma vez (sem uma consulta por grupo).
+        $permissoes = DB::table('grupo_permissoes')->whereIntegerInRaw('grupo_id', $grupos->getCollection()->map(fn ($g) => (int) $g->id)->all())
+            ->orderBy('permissao')->get()->groupBy(fn ($p) => (int) $p->grupo_id)->map(fn ($l) => $l->pluck('permissao')->all());
+
         return view('cadastros.grupos.index', [
-            'grupos' => Grupo::withCount('usuarios')->orderBy('nome')->get(),
+            'grupos' => $grupos,
+            'permissoesDosGrupos' => $permissoes,
             'catalogo' => config('oee.permissoes'),
             'perfis' => Usuario::perfisDisponiveis(),
+            'filtros' => self::FILTROS,
+            'filtrando' => $busca !== '' || collect(array_keys(self::FILTROS))->contains(fn ($c) => $filtro($c) !== null),
+            'emAndamento' => $importador->emAndamento(),
         ]);
     }
 
@@ -58,23 +89,47 @@ class GrupoController extends Controller
         return redirect()->route('cadastros.grupos.index')->with('ok', "Grupo {$grupo->nome} atualizado.");
     }
 
-    /** Botão "Importar grupos do Entra ID": antes, as contas novas (para os membros já existirem no portal). */
-    public function importarEntra(ImportadorUsuariosEntra $usuarios, ImportadorGruposEntra $grupos): RedirectResponse
+    /**
+     * Botão "Importar grupos do Entra ID", em ETAPAS curtas (JSON), como a sincronização do Protheus: sem "id" abre a
+     * importação (ou retoma a que está em andamento) e devolve o id na hora; com "id" continua por alguns segundos. A
+     * tela chama de novo até "terminou". Antes dos grupos, as contas novas (para os membros já existirem no portal).
+     */
+    public function importarEntra(Request $request, ImportadorGruposEntra $importador): JsonResponse
     {
+        $dados = $request->validate(['id' => ['nullable', 'string', 'max:64']]);
         try {
-            $u = $usuarios->importar();
-            $r = $grupos->importar();
-        } catch (Throwable $e) {
-            Log::warning('Importação de grupos do Entra ID falhou', ['erro' => $e->getMessage(), 'tipo' => $e::class]);
-            $motivo = $e instanceof RuntimeException && ! $e instanceof QueryException
-                ? $e->getMessage() : 'erro ao falar com o Microsoft Graph ou com o banco (detalhes no log do portal).';
+            $estado = isset($dados['id'])
+                ? $importador->continuar($dados['id'], $this->segundosPorEtapa())
+                : $importador->iniciar($request->user());
+        } catch (RuntimeException $e) {
+            return response()->json(['erro' => $e->getMessage()], 422);
+        }
+        $total = count($estado['grupos']);
 
-            return back()->with('erro', 'Não foi possível importar do Entra ID: '.$motivo);
+        return response()->json([
+            'id' => $estado['id'],
+            'situacao' => $estado['situacao'],
+            'terminou' => $estado['situacao'] !== 'executando',
+            'retomada' => (bool) ($estado['retomada'] ?? false),
+            'ocupado' => (bool) ($estado['ocupado'] ?? false),
+            'fase' => $estado['fase'],
+            'fase_texto' => ImportadorGruposEntra::FASES[$estado['fase']] ?? $estado['fase'],
+            'total' => $total,
+            'posicao' => min((int) $estado['posicao'], $total),
+            'resumo' => $estado['resumo'],
+            'mensagem' => $estado['mensagem'],
+        ]);
+    }
+
+    private function segundosPorEtapa(): int
+    {
+        $segundos = max(5, (int) config('oee.entra_grupos_segundos_por_etapa', 20));
+        $limite = (int) ini_get('max_execution_time');
+        if ($limite > 0 && $limite < $segundos + 45 && ! @set_time_limit($segundos + 45)) {
+            $segundos = max(5, min($segundos, $limite - 15));
         }
 
-        return back()->with('ok', "Entra ID: {$r['grupos']} grupo(s) de segurança lido(s), {$r['novos']} novo(s), {$r['desativados']} desativado(s) (sumiram do Entra); "
-            ."{$r['incluidos']} membro(s) incluído(s) e {$r['removidos']} removido(s); {$r['ativados']} usuário(s) desbloqueado(s) por entrar em grupo com perfil; "
-            ."{$u['criados']} conta(s) nova(s)".($r['sem_cadastro'] ? "; {$r['sem_cadastro']} membro(s) sem conta habilitada no portal" : '').'.');
+        return $segundos;
     }
 
     private function formulario(Grupo $grupo): View

@@ -18,7 +18,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `config('oee.permissoes')`, e, se o administrador marcar, PERFIS: `grupos.perfis` JSON; `Usuario::perfisAcesso()` =
   `perfisProprios()` + `perfisDosGrupos()` dos grupos ATIVOS; o cadastro do usuário mostra "pelo grupo" e grava só os
   próprios). **Grupos do Entra ID** (pedido do usuário em 30/11/2026): só GRUPOS DE SEGURANÇA (Microsoft 365/Unified
-  fora), `App\Services\ImportadorGruposEntra` (botão em Segurança › Grupos + `grupos:importar-entra` diário 04:57;
+  fora), `App\Services\ImportadorGruposEntra` (botão em Segurança › Grupos — em ETAPAS JSON com progresso, estado no
+  cache, membros por `$batch` de 20 grupos, cada grupo gravado numa transação, sumidos só desativados no fim e lista
+  vazia = erro: parar no meio não apaga nada; a lista tem busca e filtros — + `grupos:importar-entra` diário 04:57;
   permissão de APLICATIVO `GroupMember.Read.All`); "Entra manda": membros (transitivos) só no Entra, copiados a cada
   importação (`grupos.entra_id`; nome/descrição do Entra; grupo que some = inativo e sem membros, nunca apagado); no
   portal o administrador só escolhe situação, páginas e perfis; quem ENTRA num grupo ativo que dá perfil (ou quando o

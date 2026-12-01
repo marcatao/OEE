@@ -39,6 +39,10 @@ return [
         explode(',', (string) env('PORTAL_ADMINS', 'marcato@alumbra.com.br'))
     ))),
 
+    // Botão "Importar grupos do Entra ID": cada etapa (requisição JSON) trabalha no máximo estes segundos, abaixo do
+    // tempo limite do FastCGI do IIS. A tela chama as etapas até terminar (App\Services\ImportadorGruposEntra).
+    'entra_grupos_segundos_por_etapa' => (int) env('ENTRA_GRUPOS_SEGUNDOS_POR_ETAPA', 20),
+
     // Catálogo de permissões (telas) que os grupos ou o próprio usuário (liberação direta, `usuario_permissoes`) podem
     // dar. Ao criar uma tela nova, acrescente aqui e proteja a rota com ->middleware('permissao:chave'). O administrador
     // sempre tem todas (exceto as de 'permissoes_restritas', só do Administrador de Tecnologia).
