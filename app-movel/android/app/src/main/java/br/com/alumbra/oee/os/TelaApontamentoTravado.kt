@@ -64,6 +64,8 @@ fun TelaApontamentoTravado(
     agoraFixo: Long? = null,
     /** Checklist da preventiva (preenchido durante o apontamento); nulo = não mostra. */
     checklist: (@Composable () -> Unit)? = null,
+    /** Mantenedores da OS: incluir outro (ou remover quem não apontou) sem encerrar o apontamento; nulo = não mostra. */
+    mantenedores: (@Composable () -> Unit)? = null,
 ) {
     BackHandler(enabled = true) {} // travada: o voltar não sai
     val vista = LocalView.current
@@ -119,6 +121,7 @@ fun TelaApontamentoTravado(
             Info("Máquina", os?.maquina)
         }
         if (pendente == null) checklist?.invoke()
+        if (pendente == null) mantenedores?.invoke()
 
         when {
             pendente != null -> {

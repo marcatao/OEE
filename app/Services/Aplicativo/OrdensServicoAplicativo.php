@@ -3,6 +3,7 @@
 namespace App\Services\Aplicativo;
 
 use App\Http\Controllers\Manutencao\InteracaoController;
+use App\Http\Controllers\Manutencao\SolicitacaoController;
 use App\Models\CentroCusto;
 use App\Models\Manutencao\ApontamentoHoras;
 use App\Models\Manutencao\AssinaturaOs;
@@ -24,6 +25,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -178,11 +180,80 @@ class OrdensServicoAplicativo
     public function formulario(Usuario $u): array
     {
         $areas = AcessoOs::areasParaSolicitar($u);
-        $maquinas = AcessoOs::maquinasDasAreas($areas);
-        $unidades = array_values(array_intersect(Unidades::areas(), AcessoOs::unidadesSolicitante($u)));
+
+        return $this->montarFormulario($u, AcessoOs::podeSolicitar($u),
+            array_values(array_intersect(Unidades::areas(), AcessoOs::unidadesSolicitante($u))), $areas, AcessoOs::maquinasDasAreas($areas));
+    }
+
+    /**
+     * Revisão da SS pelo aprovador ("Avaliar SS" no app) — os MESMOS dados do detalhe da SS no portal
+     * (SolicitacaoController::dadosRevisao): a SS com os valores atuais dos campos, o formulário com as listas que o
+     * aprovador pode escolher (as mesmas regras da abertura), as fotos e vídeos da abertura e os mantenedores da área.
+     */
+    public function revisao(Request $request, int $ssId): array
+    {
+        $u = $request->user();
+        $d = app(SolicitacaoController::class)->dadosRevisao($request, $ssId);
+        /** @var SolicitacaoServico $ss */
+        $ss = $d['ss'];
+        $recurso = match (true) {
+            (bool) $ss->ferramenta_id => ['tipo' => 'ferramenta', 'id' => (int) $ss->ferramenta_id],
+            (bool) $ss->ativo_manutencao_id => ['tipo' => 'ativo', 'id' => (int) $ss->ativo_manutencao_id],
+            (bool) $ss->item_ti_id => ['tipo' => 'item_ti', 'id' => (int) $ss->item_ti_id],
+            default => ['tipo' => 'maquina', 'id' => $ss->maquina_id ? (int) $ss->maquina_id : null],
+        };
+        $meu = $d['meuMantenedor'];
 
         return [
-            'pode_solicitar' => AcessoOs::podeSolicitar($u),
+            'ss' => $this->ss($ss) + [
+                'unidade' => $ss->unidade,
+                'area_executante_id' => (int) $ss->area_executante_id,
+                'recurso' => $recurso,
+                'centro_custo' => trim((string) $ss->centro_custo) ?: null,
+                'tipo_valor' => $ss->tipo,
+                'prioridade_valor' => $ss->prioridade,
+                'risco_integridade' => (bool) $ss->risco_integridade,
+                'solicitante_pessoa' => $ss->solicitante ? $this->pessoa($ss->solicitante) : null,
+                'pendente' => $ss->status === 'pendente',
+            ],
+            'formulario' => $this->montarFormulario($u, true, $d['unidadesSs'], $d['areas'], $d['maquinas'], $d['ccUsuario']),
+            // Fotos e vídeos da abertura: o app baixa por os/solicitacoes/anexos/{id} (só quem vê a SS).
+            'anexos' => $ss->anexos->map(fn ($a) => ['id' => (int) $a->id, 'nome' => $a->nome, 'mime' => $a->mime,
+                'video' => $a->ehVideo(), 'tamanho' => (int) $a->tamanho, 'tamanho_texto' => $a->tamanhoLegivel()])->values()->all(),
+            'mantenedores' => $d['mantenedoresArea']->map(fn ($m) => ['id' => (int) $m->id, 'nome' => $m->nomeExibicao(),
+                'eu' => $meu !== null && (int) $m->id === (int) $meu->id])->values()->all(),
+            'meu_mantenedor_id' => $meu ? (int) $meu->id : null,
+        ];
+    }
+
+    /**
+     * Aprovar a SS no app (com a revisão dos campos): a MESMA regra do portal (SolicitacaoController::revisarEAprovar).
+     *
+     * @return array{os: ?OrdemServico, mensagem: string}
+     */
+    public function aprovar(Request $request, int $ssId): array
+    {
+        $r = app(SolicitacaoController::class)->revisarEAprovar($request, $ssId);
+
+        return ['os' => $r['os'], 'mensagem' => $r['mensagem']];
+    }
+
+    /** "Remover mantenedor" (só quem não tem apontamento nesta OS): a mesma regra do portal. */
+    public function removerMantenedor(Usuario $u, int $osId, int $mantenedorId): void
+    {
+        $os = $this->buscarOs($u, $osId);
+        AcessoOs::exigirAberta($os);
+        abort_unless(AcessoOs::podeExecutar($u, $os), 403, 'Esta OS não é de uma área executante que você atende.');
+        $mantenedor = Mantenedor::withoutGlobalScopes()->find($mantenedorId)
+            ?? throw ValidationException::withMessages(['mantenedor_id' => 'Mantenedor não encontrado.']);
+        $this->fluxo->removerMantenedor($os, $mantenedor, $u, 'aplicativo');
+    }
+
+    /** Formulário da SS para o app (abertura e revisão), com as listas já filtradas pelas regras do portal. */
+    private function montarFormulario(Usuario $u, bool $pode, array $unidades, Collection $areas, Collection $maquinas, ?string $ccUsuario = null): array
+    {
+        return [
+            'pode_solicitar' => $pode,
             'unidades' => array_map(fn ($un) => ['valor' => $un, 'rotulo' => config('oee.unidades')[$un] ?? $un], $unidades),
             'areas' => $areas->map(fn ($a) => ['id' => $a->id, 'nome' => $a->nome, 'unidade' => $a->unidade])->values()->all(),
             'maquinas' => $maquinas->map(fn ($mq) => [
@@ -211,7 +282,7 @@ class OrdensServicoAplicativo
             'tipos' => $this->opcoes(SolicitacaoServico::TIPOS),
             'prioridades' => $this->opcoes(SolicitacaoServico::PRIORIDADES),
             'sugestoes' => SugestaoDescricao::withoutGlobalScope('unidade')->where('ativo', true)->orderBy('texto')->pluck('texto')->values()->all(),
-            'centro_custo_usuario' => AcessoOs::centroCustoDo($u),
+            'centro_custo_usuario' => $ccUsuario ?? AcessoOs::centroCustoDo($u),
             // Lista para escolher o centro de custo quando não há máquina (ou a máquina não tem CC), como no portal.
             'centros_custo' => AcessoOs::centrosCusto()->map(fn ($c) => ['codigo' => $c->codigo(), 'descricao' => $c->descricao()])->values()->all(),
             // Solicitante padrão = quem está logado (o app permite trocar por outro Solicitante da unidade).
@@ -332,8 +403,14 @@ class OrdensServicoAplicativo
                     : 'Esta OS preventiva foi aberta por uma solicitação, sem plano de preventiva: não há checklist cadastrado.'),
             'pode_responder_checklist' => $aberta && $podeExecutar,
             // Mantenedores da OS e os que este mantenedor pode incluir ("Adicionar mantenedor").
+            // pode_remover: só quem ainda não tem apontamento nesta OS (regra de FluxoOrdemServico::removerMantenedor).
             'mantenedores' => $naOs->map(fn ($mt) => ['id' => (int) $mt->id, 'nome' => $mt->nomeExibicao(),
-                'principal' => (int) $mt->id === (int) $os->responsavel_id])->values()->all(),
+                'principal' => (int) $mt->id === (int) $os->responsavel_id,
+                'apontando' => $os->apontamentos->contains(fn ($a) => (int) $a->mantenedor_id === (int) $mt->id && $a->fim === null),
+                'pode_remover' => $aberta && $podeExecutar && ! $os->apontamentos->contains(fn ($a) => (int) $a->mantenedor_id === (int) $mt->id),
+            ])->values()->all(),
+            // O que ainda impede concluir (apontamento aberto de outro, mantenedor sem apontamento): o app avisa antes.
+            'impedimentos_concluir' => $aberta ? $this->fluxo->impedimentosConcluir($os, $meu?->id) : [],
             'pode_adicionar_mantenedor' => $disponiveis->isNotEmpty(),
             'mantenedores_disponiveis' => $disponiveis->map(fn ($mt) => ['id' => (int) $mt->id, 'nome' => $mt->nomeExibicao()])->values()->all(),
         ];
@@ -385,6 +462,10 @@ class OrdensServicoAplicativo
             return $os; // já encerrado (ex.: o celular reenviou): nada a fazer
         }
         AcessoOs::exigirAberta($os);
+        // Concluir: confere ANTES de encerrar (outro com apontamento aberto, mantenedor sem apontamento).
+        if ($concluir) {
+            $this->fluxo->exigirPodeConcluir($os, (int) $m->id);
+        }
 
         $agora = CarbonImmutable::now()->startOfMinute();
         $fim = $fimUtc ? rescue(fn () => CarbonImmutable::parse($fimUtc)->utc()->startOfMinute(), $agora, false) : $agora;

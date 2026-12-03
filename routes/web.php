@@ -271,6 +271,7 @@ Route::middleware('auth')->group(function () {
         });
         Route::middleware($executa)->group(function () {
             Route::get('minhas', [ApontamentoHorasController::class, 'minhas'])->name('minhas');
+            Route::post('ordens/{ordem}/mantenedores/{mantenedor}/remover', [OrdemServicoController::class, 'removerMantenedor'])->whereNumber(['ordem', 'mantenedor'])->name('ordens.mantenedores.remover');
             Route::post('ordens/{ordem}/maquina-parada', [OrdemServicoController::class, 'maquinaParada'])->whereNumber('ordem')->name('ordens.maquina-parada');
             Route::put('ordens/{ordem}/checklist', [OrdemServicoController::class, 'checklist'])->whereNumber('ordem')->name('ordens.checklist');
             Route::post('ordens/{ordem}/apontamentos/iniciar', [ApontamentoHorasController::class, 'iniciar'])->whereNumber('ordem')->name('apontamentos.iniciar');

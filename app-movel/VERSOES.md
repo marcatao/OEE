@@ -1,5 +1,22 @@
 # Versões do aplicativo
 
+## 0.18.0 (build 35)
+
+- **Avaliar SS** (os mesmos passos do detalhe da SS no portal): na lista de solicitações o botão agora é
+  **Visualizar** e abre a SS com todos os campos que o portal deixa alterar (unidade, área executante, máquina/ativo/
+  ferramenta/item de TI, centro de custo, título, tipo, prioridade, máquina parada, risco, descrição — as mesmas
+  regras da abertura), as **fotos e vídeos** da abertura (toque abre em tela cheia; o vídeo é baixado e toca no
+  celular), quem mais vai atender e uma observação. **Aprovar e gerar a OS** (você entra como principal; os campos
+  alterados vão para o histórico, como no portal) ou **Cancelar SS** (rejeita com o motivo, que vai para o
+  solicitante). APIs: `GET /api/app/os/solicitacoes/{id}/revisao`, `POST .../aprovar`, `GET .../solicitacoes/anexos/{id}`.
+- **Alerta de SS nova**: continua tocando igual, mas o botão **Assumir** virou **Visualizar** — abre a tela acima; o
+  som e o aviso param enquanto você está avaliando. A notificação diz "toque para ver e avaliar".
+- **Concluir a OS com vários mantenedores** (regra do portal e do app): só conclui sem apontamento aberto de outro
+  mantenedor e, com dois ou mais na OS, com TODOS tendo apontado. O detalhe da OS e a tela do cronômetro mostram o
+  que falta ("Pedro ainda está com o apontamento aberto…").
+- **Remover mantenedor**: no detalhe da OS e na tela do cronômetro, "Remover" ao lado de quem ainda não apontou horas.
+- **Tela do cronômetro**: o cartão "Mantenedores da OS" permite **incluir outro mantenedor** sem encerrar o apontamento.
+
 ## 0.17.1 (build 34)
 
 - **Previsão de término da OP**: no cartão da OP da tela da máquina e em "Detalhes da OP", "Termina em ~2 dias e 5 h"

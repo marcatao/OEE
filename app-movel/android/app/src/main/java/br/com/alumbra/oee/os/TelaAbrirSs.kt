@@ -232,6 +232,14 @@ fun ConteudoAbrirSs(
     aoGravarVideo: () -> Unit,
     aoGaleria: () -> Unit,
     aoEnviar: () -> Unit,
+    /** Revisão pelo aprovador ("Avaliar SS"): o solicitante não muda (como no portal). */
+    solicitanteFixo: Boolean = false,
+    /** No lugar da etapa de fotos/vídeos (a revisão mostra os da SS, sem acrescentar). */
+    secaoAnexos: (@Composable () -> Unit)? = null,
+    /** No lugar do botão "Enviar solicitação". */
+    rodape: (@Composable () -> Unit)? = null,
+    /** Antes da etapa 1 (dados da SS na revisão). */
+    cabecalho: (@Composable () -> Unit)? = null,
 ) {
     val f = e.form
     var aberto by remember { mutableStateOf<String?>(null) }
@@ -245,11 +253,13 @@ fun ConteudoAbrirSs(
             Aviso("Para abrir SS você precisa do perfil Solicitante no portal.", Situacao.ALERTA)
             return@Column
         }
+        cabecalho?.invoke()
 
         Etapa(1, "Quem pede e para quem") {
             val s = e.solicitante
             CampoEscolha(
-                "Solicitante", s?.nome, { aberto = "solicitante" }, obrigatorio = true, erro = faltas["solicitante"],
+                "Solicitante", s?.nome, { if (!solicitanteFixo) aberto = "solicitante" }, obrigatorio = true, erro = faltas["solicitante"],
+                travado = solicitanteFixo,
                 detalhe = listOfNotNull(s?.setor, if (s?.id == f.solicitante?.id) "você" else null).joinToString(" · ").ifBlank { null },
                 inicio = s?.let { { Avatar(it, fotoDe, 40.dp) } },
             )
@@ -323,7 +333,7 @@ fun ConteudoAbrirSs(
             )
         }
 
-        Etapa(5, "Fotos e vídeos (opcional)") {
+        if (secaoAnexos != null) secaoAnexos() else Etapa(5, "Fotos e vídeos (opcional)") {
             Text(
                 "Até ${f.maxAnexos} arquivos, ${tamanhoLegivel(f.maxBytesAnexos)} no total. Fotos e vídeos são compactados no celular.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -360,7 +370,7 @@ fun ConteudoAbrirSs(
             Text("Enviando… ${(progresso * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
             LinearProgressIndicator(progress = { progresso }, modifier = Modifier.fillMaxWidth())
         }
-        BotaoPrincipal("Enviar solicitação", aoEnviar, carregando = enviando, habilitado = processando == null)
+        if (rodape != null) rodape() else BotaoPrincipal("Enviar solicitação", aoEnviar, carregando = enviando, habilitado = processando == null)
         Spacer(Modifier.height(8.dp))
     }
 
@@ -392,7 +402,7 @@ fun ConteudoAbrirSs(
 }
 
 @Composable
-private fun Etapa(numero: Int, titulo: String, conteudo: @Composable () -> Unit) {
+internal fun Etapa(numero: Int, titulo: String, conteudo: @Composable () -> Unit) {
     Cartao {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
@@ -407,7 +417,7 @@ private fun Etapa(numero: Int, titulo: String, conteudo: @Composable () -> Unit)
 }
 
 @Composable
-private fun Chip(texto: String, marcado: Boolean, aoTocar: () -> Unit) {
+internal fun Chip(texto: String, marcado: Boolean, aoTocar: () -> Unit) {
     Text(
         texto,
         style = MaterialTheme.typography.labelLarge,

@@ -61,7 +61,6 @@ fun TelaDetalheOs(
     var erro by remember { mutableStateOf<String?>(null) }
     var ocupado by remember { mutableStateOf(false) }
     var acaoConfirmar by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var escolherMantenedor by remember { mutableStateOf(false) }
     val escopo = rememberCoroutineScope()
 
     fun executar(bloco: suspend () -> OsApp, depois: (OsApp) -> Unit = {}) {
@@ -142,20 +141,8 @@ fun TelaDetalheOs(
             }
 
             TituloSecao("Mantenedores")
-            Cartao {
-                if (d.mantenedores.isEmpty()) Text("Nenhum mantenedor na OS ainda.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                d.mantenedores.forEach { m ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(m.nome, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        if (m.principal) Selo("Principal", Situacao.NEUTRA)
-                    }
-                }
-                if (d.podeExecutar && d.status in listOf("aberta", "em_execucao", "aguardando_material")) {
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(onClick = { escolherMantenedor = true }, enabled = !ocupado,
-                        modifier = Modifier.fillMaxWidth().height(50.dp), shape = MaterialTheme.shapes.medium) { Text("Adicionar mantenedor") }
-                }
-            }
+            CartaoMantenedores(d, ocupado, aoAdicionar = { id -> executar({ repositorio.adicionarMantenedor(osId, id) }) },
+                aoRemover = { id -> executar({ repositorio.removerMantenedor(osId, id) }) })
 
             TituloSecao("Apontamentos de horas")
             if (d.apontamentos.isEmpty()) Text("Nenhum apontamento ainda.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -172,35 +159,6 @@ fun TelaDetalheOs(
         }
     }
 
-    if (escolherMantenedor) {
-        val disponiveis = os?.mantenedoresDisponiveis.orEmpty()
-        AlertDialog(
-            onDismissRequest = { escolherMantenedor = false },
-            title = { Text("Adicionar mantenedor") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    if (disponiveis.isEmpty()) {
-                        Text("Nenhum outro mantenedor ativo atende a área desta OS.")
-                    } else {
-                        Text("A OS vai aparecer em \"Minhas OS\" do mantenedor escolhido.",
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(8.dp))
-                        disponiveis.forEach { m ->
-                            OutlinedButton(
-                                onClick = {
-                                    escolherMantenedor = false
-                                    executar({ repositorio.adicionarMantenedor(osId, m.id) })
-                                },
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), shape = MaterialTheme.shapes.medium,
-                            ) { Text(m.nome) }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { escolherMantenedor = false }) { Text("Fechar") } },
-        )
-    }
-
     acaoConfirmar?.let { (acao, rotulo) ->
         var obs by remember(acao) { mutableStateOf("") }
         AlertDialog(
@@ -209,6 +167,9 @@ fun TelaDetalheOs(
             text = {
                 Column {
                     if (acao == "concluir") Text("Ao concluir, o solicitante avalia o serviço.")
+                    if (acao == "concluir") os?.impedimentosConcluir?.takeIf { it.isNotEmpty() }?.let {
+                        Aviso(it.joinToString("\n"), Situacao.ALERTA, Modifier.padding(top = 8.dp), titulo = "Ainda não dá para concluir")
+                    }
                     Spacer(Modifier.width(8.dp))
                     OutlinedTextField(obs, { obs = it }, label = { Text(if (acao == "concluir") "Solução (o que foi feito)" else "Observação") },
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 2)

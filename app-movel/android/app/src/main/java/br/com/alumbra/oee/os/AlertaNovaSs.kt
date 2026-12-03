@@ -33,14 +33,15 @@ import androidx.compose.ui.unit.dp
 import br.com.alumbra.oee.ui.CoresOee
 
 /**
- * Aviso de SS nova no topo da tela (toca em todos os mantenedores que atendem a área até o primeiro assumir).
+ * Aviso de SS nova no topo da tela (toca em todos os mantenedores que atendem a área até o primeiro aprovar ou cancelar).
  * Vermelho quando a máquina está parada.
  */
 @Composable
 fun AlertaNovaSs(
     pendentes: List<SsApp>,
     assumindo: Int?,
-    aoAssumir: (SsApp) -> Unit,
+    /** "Visualizar": abre "Avaliar SS" (aprovar gerando a OS ou cancelar). */
+    aoVisualizar: (SsApp) -> Unit,
     aoRecusar: (SsApp) -> Unit,
     aoVerDepois: () -> Unit,
 ) {
@@ -60,7 +61,7 @@ fun AlertaNovaSs(
                 if (parada) "⚠ SS DE MÁQUINA PARADA" else "Nova solicitação de serviço",
                 style = MaterialTheme.typography.titleLarge, color = c.heroiTexto, modifier = Modifier.alpha(alfa),
             )
-            Text("${pendentes.size} aguardando um mantenedor assumir", style = MaterialTheme.typography.bodyMedium, color = c.heroiSuave)
+            Text("${pendentes.size} aguardando um mantenedor avaliar", style = MaterialTheme.typography.bodyMedium, color = c.heroiSuave)
             Spacer(Modifier.height(8.dp))
             Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 pendentes.take(5).forEach { ss ->
@@ -78,12 +79,12 @@ fun AlertaNovaSs(
                                     modifier = Modifier.weight(1f).height(48.dp),
                                 ) { Text("Recusar") }
                                 Button(
-                                    onClick = { aoAssumir(ss) },
+                                    onClick = { aoVisualizar(ss) },
                                     enabled = assumindo == null,
                                     colors = ButtonDefaults.buttonColors(containerColor = fundo, contentColor = c.heroiTexto),
                                     shape = MaterialTheme.shapes.medium,
                                     modifier = Modifier.weight(1f).height(48.dp),
-                                ) { Text(if (assumindo == ss.id) "…" else "Assumir") }
+                                ) { Text(if (assumindo == ss.id) "…" else "Visualizar") }
                             }
                         }
                     }

@@ -56,8 +56,13 @@ Route::prefix('app')->name('api.app.')->group(function () {
                 Route::get('solicitantes', [OsApp::class, 'solicitantes'])->name('solicitantes');
                 Route::get('usuarios/{usuario}/foto', [OsApp::class, 'foto'])->whereNumber('usuario')->name('usuarios.foto');
                 Route::get('ordens/{ordem}', [OsApp::class, 'show'])->whereNumber('ordem')->name('show');
+                // Foto ou vídeo da abertura da SS (o controlador confere se o usuário vê a SS).
+                Route::get('solicitacoes/anexos/{anexo}', [OsApp::class, 'anexo'])->whereNumber('anexo')->name('solicitacoes.anexo');
             });
             Route::middleware('permissao:os_aprovar')->group(function () {
+                // "Avaliar SS" (app 0.18.0+): revisão com os campos do portal, aprovar gerando a OS ou rejeitar.
+                Route::get('solicitacoes/{solicitacao}/revisao', [OsApp::class, 'revisao'])->whereNumber('solicitacao')->name('revisao');
+                Route::post('solicitacoes/{solicitacao}/aprovar', [OsApp::class, 'aprovar'])->whereNumber('solicitacao')->name('aprovar');
                 Route::post('solicitacoes/{solicitacao}/assumir', [OsApp::class, 'assumir'])->whereNumber('solicitacao')->name('assumir');
                 Route::get('alerta', [OsApp::class, 'alerta'])->name('alerta');
                 Route::post('solicitacoes/{solicitacao}/recusar', [OsApp::class, 'recusar'])->whereNumber('solicitacao')->name('recusar');
@@ -70,6 +75,7 @@ Route::prefix('app')->name('api.app.')->group(function () {
                 Route::post('ordens/{ordem}/acao', [OsApp::class, 'acao'])->whereNumber('ordem')->name('acao');
                 Route::post('ordens/{ordem}/checklist', [OsApp::class, 'checklist'])->whereNumber('ordem')->name('checklist');
                 Route::post('ordens/{ordem}/mantenedores', [OsApp::class, 'adicionarMantenedor'])->whereNumber('ordem')->name('mantenedores');
+                Route::post('ordens/{ordem}/mantenedores/remover', [OsApp::class, 'removerMantenedor'])->whereNumber('ordem')->name('mantenedores.remover');
                 Route::post('ordens/{ordem}/avaliar', [OsApp::class, 'avaliar'])->whereNumber('ordem')->name('avaliar');
                 Route::post('apontamentos/{apontamento}/encerrar', [OsApp::class, 'encerrar'])->whereNumber('apontamento')->name('encerrar');
             });

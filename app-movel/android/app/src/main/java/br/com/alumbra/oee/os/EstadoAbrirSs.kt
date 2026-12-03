@@ -94,6 +94,29 @@ class EstadoAbrirSs(val form: FormularioSs) {
         centroCusto = sugestao?.takeIf { cc -> form.centrosCusto.any { it.valor == cc } }
     }
 
+    /**
+     * Revisão da SS pelo aprovador ("Avaliar SS"): começa com os valores da SS. O centro de custo dela vale como escolhido
+     * (não é trocado pela sugestão); recurso que não está na lista do aprovador entra com o texto da SS.
+     */
+    fun carregar(c: CamposSs, textoRecurso: String? = null) {
+        solicitante = c.solicitante ?: solicitante
+        escolherUnidade(c.unidade?.takeIf { u -> form.unidades.any { it.valor == u } } ?: unidade)
+        area = areas.firstOrNull { it.id == c.areaId } ?: form.areas.firstOrNull { it.id == c.areaId } ?: area
+        tipoRecurso = TipoRecurso.entries.firstOrNull { it.chave == c.recursoTipo } ?: TipoRecurso.MAQUINA
+        recurso = c.recursoId?.let { id ->
+            itensRecurso.firstOrNull { it.id == id }
+                ?: RecursoForm(id, textoRecurso?.substringBefore(" · ")?.trim() ?: "#$id", textoRecurso?.substringAfter(" · ", "")?.trim().orEmpty(), unidade ?: "ambos")
+        }
+        centroCusto = c.centroCusto
+        ccEscolhidoAMao = c.centroCusto != null
+        titulo = c.titulo
+        tipo = c.tipo
+        prioridade = c.prioridade
+        maquinaParada = c.maquinaParada
+        riscoIntegridade = c.riscoIntegridade
+        descricao = c.descricao
+    }
+
     /** Campo → mensagem do que falta (as mesmas exigências do portal). */
     fun faltas(): Map<String, String> = buildMap {
         if (unidade == null) put("unidade", "Escolha a unidade.")

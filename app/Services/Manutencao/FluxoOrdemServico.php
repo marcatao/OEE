@@ -108,6 +108,69 @@ final class FluxoOrdemServico
             'Mantenedor '.$mantenedor->nomeExibicao().' incluído por '.$usuario->nome.($origem === 'aplicativo' ? ' (aplicativo).' : '.'), $usuario);
     }
 
+    /**
+     * Tira da OS um mantenedor que NÃO tem apontamento nela (pedido do usuário em 03/12/2026; portal e app): quem já
+     * apontou fica (as horas dele são da OS). Se era o principal, o próximo da lista assume. Histórico com quem tirou.
+     */
+    public function removerMantenedor(OrdemServico $os, Mantenedor $mantenedor, Usuario $usuario, string $origem = 'portal'): void
+    {
+        $id = (int) $mantenedor->id;
+        $naOs = $os->mantenedores()->pluck('os_mantenedores.id')->map(fn ($i) => (int) $i)->all();
+        if (! in_array($id, $naOs, true) && (int) $os->responsavel_id !== $id) {
+            throw ValidationException::withMessages(['mantenedor_id' => $mantenedor->nomeExibicao().' não está nesta OS.']);
+        }
+        if ($os->apontamentos()->where('mantenedor_id', $id)->exists()) {
+            throw ValidationException::withMessages(['mantenedor_id' => $mantenedor->nomeExibicao().' já tem apontamento nesta OS e não pode ser removido.']);
+        }
+        DB::transaction(function () use ($os, $id, $naOs, $mantenedor, $usuario, $origem) {
+            $os->mantenedores()->detach($id);
+            if ((int) $os->responsavel_id === $id) {
+                $proximo = array_values(array_diff($naOs, [$id]))[0] ?? null;
+                $os->forceFill(['responsavel_id' => $proximo])->save();
+            }
+            $os->unsetRelation('mantenedores');
+            $this->registrar($os, null, 'distribuida', $os->status, $os->status,
+                'Mantenedor '.$mantenedor->nomeExibicao().' removido por '.$usuario->nome.($origem === 'aplicativo' ? ' (aplicativo).' : '.'), $usuario);
+        });
+    }
+
+    /**
+     * O que impede concluir a OS (pedido do usuário em 03/12/2026; portal e app): só conclui com NENHUM apontamento
+     * aberto e, com dois ou mais mantenedores, TODOS com apontamento (sem apontamento = remover da OS).
+     * $mantenedorQueEncerra: o apontamento aberto dele não conta (ele está encerrando agora para concluir).
+     *
+     * @return list<string> mensagens (vazia = pode concluir)
+     */
+    public function impedimentosConcluir(OrdemServico $os, ?int $mantenedorQueEncerra = null): array
+    {
+        $apontamentos = $os->apontamentos()->with(['mantenedor' => fn ($q) => $q->withoutGlobalScopes()])->get();
+        $faltas = [];
+        foreach ($apontamentos->whereNull('fim') as $ap) {
+            if ((int) $ap->mantenedor_id !== (int) $mantenedorQueEncerra) {
+                $faltas[] = ($ap->mantenedor?->nomeExibicao() ?? 'Um mantenedor').' ainda está com o apontamento aberto: ele precisa encerrar antes.';
+            }
+        }
+        $comApontamento = $apontamentos->pluck('mantenedor_id')->map(fn ($i) => (int) $i)->all();
+        $todos = $os->mantenedores()->pluck('os_mantenedores.id')->map(fn ($i) => (int) $i)->push((int) $os->responsavel_id)
+            ->filter()->unique();
+        // "Sem apontamento" só conta com dois ou mais mantenedores na OS (com um só, ele conclui como antes).
+        $ids = $todos->count() < 2 ? collect()
+            : $todos->reject(fn ($i) => in_array($i, $comApontamento, true) || $i === (int) $mantenedorQueEncerra);
+        foreach (Mantenedor::withoutGlobalScopes()->whereIn('id', $ids->values()->all())->get() as $m) {
+            $faltas[] = $m->nomeExibicao().' está na OS sem apontamento: remova-o da OS ou peça para ele apontar as horas.';
+        }
+
+        return $faltas;
+    }
+
+    /** Lança o erro de "não pode concluir" (mesma regra do botão Concluir, do cronômetro e do app). */
+    public function exigirPodeConcluir(OrdemServico $os, ?int $mantenedorQueEncerra = null): void
+    {
+        if ($faltas = $this->impedimentosConcluir($os, $mantenedorQueEncerra)) {
+            throw ValidationException::withMessages(['concluir' => 'Ainda não dá para concluir a OS. '.implode(' ', $faltas)]);
+        }
+    }
+
     /** Só SS aguardando análise pode ser revisada/aprovada. */
     public function exigirPendente(SolicitacaoServico $ss): void
     {
@@ -225,6 +288,10 @@ final class FluxoOrdemServico
         if ($acao === 'concluir' && ($faltam = $os->checklist()->whereNull('resposta')->count()) > 0) {
             throw ValidationException::withMessages(['checklist' => "Responda os {$faltam} itens do checklist antes de concluir a OS."]);
         }
+        // Concluir só sem apontamento aberto e com todo mantenedor da OS tendo apontado (03/12/2026).
+        if ($acao === 'concluir') {
+            $this->exigirPodeConcluir($os);
+        }
 
         DB::transaction(function () use ($os, $acao, $para, $usuario, $obs) {
             $anterior = $os->status;
@@ -233,8 +300,8 @@ final class FluxoOrdemServico
                 $dados['iniciada_em'] = now();
             }
             if (in_array($acao, ['concluir', 'cancelar'], true)) {
-                // Encerra os cronômetros ainda rodando (de todos os mantenedores), cada um com a descrição dele;
-                // cancelar também encerra, senão o mantenedor ficaria preso a um apontamento aberto numa OS fechada.
+                // Cancelar encerra os cronômetros ainda rodando (cada um com a descrição dele), senão o mantenedor ficaria
+                // preso a um apontamento aberto numa OS fechada. Concluir já exige nenhum aberto (exigirPodeConcluir).
                 foreach ($os->apontamentos()->whereNull('fim')->get() as $ap) {
                     $this->encerrarApontamento($ap, $ap->descricao ?: ($acao === 'cancelar' ? 'Encerrado no cancelamento da OS.' : 'Encerrado na conclusão da OS.'));
                 }

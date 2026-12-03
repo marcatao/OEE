@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Alertas com o app FECHADO e a tela DESLIGADA (serviço em primeiro plano, com notificação fixa), SÓ para
- * mantenedores: SS esperando alguém assumir — toca até o primeiro assumir; SS de máquina parada toca forte, acende a
+ * mantenedores: SS esperando alguém avaliar — toca até o primeiro aprovar ou cancelar; SS de máquina parada toca forte, acende a
  * tela e abre o app por cima da tela de bloqueio. Os alertas das máquinas (parada sem motivo, sem OP) NÃO tocam com o
  * app fechado: só com a tela daquela máquina aberta.
  * Consulta o portal a cada [INTERVALO_MS]. Com o app na frente, quem toca é o próprio app (o serviço só consulta).
@@ -119,7 +119,7 @@ class ServicoAlertas : Service() {
                         aviso = !urgente
                         titulo = if (urgente) "SS DE MÁQUINA PARADA" else "Nova solicitação de serviço"
                         texto = (parada.ifEmpty { pendentes }).joinToString(" · ") { listOfNotNull(it.maquina, it.titulo).joinToString(": ") } +
-                            " — toque para assumir"
+                            " — toque para ver e avaliar"
                     }
                 }
             } catch (e: ErroApi) {

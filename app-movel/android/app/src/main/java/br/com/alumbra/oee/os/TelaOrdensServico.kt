@@ -35,7 +35,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,9 +49,8 @@ import br.com.alumbra.oee.ui.Cartao
 import br.com.alumbra.oee.ui.CoresOee
 import br.com.alumbra.oee.ui.Selo
 import br.com.alumbra.oee.ui.Situacao
-import kotlinx.coroutines.launch
 
-/** Central das Ordens de serviço: solicitações (assumir), minhas OS e OS para avaliar. */
+/** Central das Ordens de serviço: solicitações (visualizar e avaliar), minhas OS e OS para avaliar. */
 @Composable
 fun TelaOrdensServico(
     repositorio: RepositorioOs,
@@ -60,6 +58,8 @@ fun TelaOrdensServico(
     aoVoltar: () -> Unit,
     aoAbrirOs: (Int) -> Unit,
     aoAbrirSs: () -> Unit,
+    /** "Visualizar" uma SS pendente: abre "Avaliar SS" (aprovar gerando a OS ou cancelar). */
+    aoAvaliarSs: (Int) -> Unit,
     aoAvaliar: (Int) -> Unit,
     aoAtualizarResumo: () -> Unit,
     aoPerderAcesso: (String) -> Unit,
@@ -70,9 +70,7 @@ fun TelaOrdensServico(
     var ordens by remember { mutableStateOf<List<OsApp>?>(null) }
     var avaliar by remember { mutableStateOf<List<OsApp>?>(null) }
     var erro by remember { mutableStateOf<String?>(null) }
-    var ocupado by remember { mutableStateOf<Int?>(null) }
     var recarregar by remember { mutableIntStateOf(0) }
-    val escopo = rememberCoroutineScope()
 
     suspend fun <T> tentar(bloco: suspend () -> T): T? = try {
         bloco().also { erro = null }
@@ -116,18 +114,11 @@ fun TelaOrdensServico(
                     0 -> {
                         val lista = pendentes
                         if (resumo?.podeAprovar == true) {
-                            item { Text("AGUARDANDO UM MANTENEDOR ASSUMIR", style = MaterialTheme.typography.labelSmall,
+                            item { Text("AGUARDANDO UM MANTENEDOR AVALIAR", style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             if (lista != null && lista.isEmpty()) item { Vazio("Nenhuma solicitação aguardando.") }
                             items(lista.orEmpty(), key = { "p${it.id}" }) { ss ->
-                                CartaoSs(ss, assumindo = ocupado == ss.id) {
-                                    escopo.launch {
-                                        ocupado = ss.id
-                                        tentar { repositorio.assumir(ss.id) }?.let { aoAtualizarResumo(); aoAbrirOs(it.id) }
-                                        ocupado = null
-                                        recarregar++
-                                    }
-                                }
+                                CartaoSs(ss, assumindo = false) { aoAvaliarSs(ss.id) }
                             }
                         }
                         if (minhasSs.isNotEmpty()) {
@@ -195,7 +186,7 @@ fun CartaoSs(ss: SsApp, assumindo: Boolean, aoAssumir: (() -> Unit)?) {
                     Spacer(Modifier.height(6.dp))
                     FilledTonalButton(onClick = aoAssumir, enabled = !assumindo, modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = MaterialTheme.shapes.medium) {
-                        Text(if (assumindo) "Assumindo…" else "Assumir esta SS")
+                        Text(if (assumindo) "Abrindo…" else "Visualizar")
                     }
                 }
             }

@@ -305,8 +305,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   SD2 (e a SD3 pelo PHP) são incrementais (`ImportadorEspelho::primeiroRecno`: novos + últimos `protheus.reler_dias` dias);
   `--completa` (e `protheus.agenda_completa`, semanal) relê tudo.
 - **Regras de proteção da manutenção**: minutos normais + extras lançados à mão têm de somar a duração; cronômetro
-  esquecido conta no máximo `oee.cronometro_max_horas` (12 h); concluir ou cancelar a OS encerra os cronômetros abertos
-  (cada um com a sua descrição); concluir exige o checklist respondido; SS só se edita PENDENTE; material da OS só o
+  esquecido conta no máximo `oee.cronometro_max_horas` (12 h); cancelar a OS encerra os cronômetros abertos
+  (cada um com a sua descrição); concluir exige o checklist respondido e (03/12/2026, portal e app,
+  `FluxoOrdemServico::impedimentosConcluir`/`exigirPodeConcluir`, conferido ANTES de encerrar o cronômetro de quem
+  conclui) NENHUM apontamento aberto de outro mantenedor e, com 2+ mantenedores na OS, todos com apontamento;
+  "Remover" mantenedor só de quem não apontou (`FluxoOrdemServico::removerMantenedor`; principal removido = o próximo
+  assume; "Salvar mantenedores" também não tira quem apontou); SS só se edita PENDENTE; material da OS só o
   almoxarifado ou quem aprova muda; aprovar SS relê com `lockForUpdate` (corrida portal × app); pedido de compra igual
   e ativo (mesma origem, tipo e itens, 10 min) não é gerado de novo. Almoço (`intervalo_min` do mantenedor): trabalhado dentro da jornada
   é hora NORMAL (nunca extra), mas sai das horas disponíveis. Horas extras e disponível seguem o calendário do
@@ -537,8 +541,15 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   encerra a parada em andamento 1 s antes de agora e abre um 98 (observação "Divisão da parada (aplicativo)", ponto de
   corte para o integrador; leva o chamado da parada) para escolher o motivo; recusado se o apontamento atual é de produção.
   Função Ordens de serviço (mantenedor): `App\Services\Aplicativo\OrdensServicoAplicativo` sobre `AcessoOs` e
-  `FluxoOrdemServico` — "assumir" SS = aprovar com o mantenedor como principal (só o primeiro leva), apontamento de
-  horas com a tela travada no cronômetro, avaliação do solicitante no celular do mantenedor com assinatura
+  `FluxoOrdemServico` — **Avaliar SS** (app 0.18.0+, pedido do usuário em 03/12/2026; "Visualizar" na lista e no
+  alerta de SS nova, que não assume mais direto): a MESMA revisão do detalhe da SS no portal — regra única
+  `SolicitacaoController::revisarEAprovar` (+ `dadosRevisao`): campos da abertura editáveis (alterados no histórico),
+  fotos/vídeos da abertura (`GET /api/app/os/solicitacoes/anexos/{id}`, a mesma regra do portal), mantenedores e
+  observação; aprovar gera a OS com quem aprova como principal (`GET .../solicitacoes/{id}/revisao`, `POST .../aprovar`);
+  "Cancelar SS" = rejeitar com motivo. No app: `TelaAvaliarSs` sobre o mesmo `ConteudoAbrirSs`/`EstadoAbrirSs::carregar`.
+  O antigo `POST .../assumir` fica para apps antigos. Apontamento de
+  horas com a tela travada no cronômetro (que também mostra os mantenedores: incluir/remover sem encerrar),
+  avaliação do solicitante no celular do mantenedor com assinatura
   (`os_assinaturas`, PNG base64). Checklist da preventiva no detalhe da OS e na tela travada do cronômetro
   (`POST /api/app/os/ordens/{id}/checklist`) e "Adicionar mantenedor" em toda OS aberta (`POST .../mantenedores`: só
   mantenedor ATIVO da área da OS; entra em "Minhas OS" dele) — regras únicas em `FluxoOrdemServico::responderChecklist`

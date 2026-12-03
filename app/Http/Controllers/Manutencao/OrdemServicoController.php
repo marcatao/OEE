@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CentroCusto;
 use App\Models\Compras\PedidoCompra;
 use App\Models\Manutencao\AreaExecutante;
+use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Services\Compras\PedidoCompraMuro;
@@ -137,6 +138,8 @@ class OrdemServicoController extends Controller
             'checklist' => $os->checklist()->with('respondidoPor')->orderBy('ordem')->orderBy('id')->get(),
             'historico' => $historico,
             'acoes' => FluxoOrdemServico::acoesPossiveis($os),
+            // O que impede concluir (apontamento aberto, mantenedor sem apontamento): aviso junto do botão.
+            'impedimentosConcluir' => $os->estaAberta() ? $this->fluxo->impedimentosConcluir($os) : [],
             'mantenedores' => AcessoOs::mantenedoresDaArea($os),
             'meuMantenedor' => AcessoOs::mantenedorDo($u),
             'podeAprovar' => AcessoOs::podeAprovar($u, $os),
@@ -194,11 +197,30 @@ class OrdemServicoController extends Controller
         AcessoOs::exigirAberta($os);
         abort_unless(AcessoOs::podeAprovar($request->user(), $os), 403, 'Esta OS não é de uma área executante que você atende.');
         $dados = $request->validate(['mantenedores' => ['nullable', 'array'], 'mantenedores.*' => ['integer', Rule::exists('os_mantenedores', 'id')]]);
+        // Quem já apontou horas na OS não sai dela (mesma regra do "Remover" e do app).
+        $ficam = array_map('intval', $dados['mantenedores'] ?? []);
+        $comApontamento = $os->apontamentos()->pluck('mantenedor_id')->map(fn ($i) => (int) $i)->unique()->all();
+        if ($saem = array_diff($comApontamento, $ficam)) {
+            $nomes = Mantenedor::withoutGlobalScopes()->whereIn('id', $saem)->get()->map->nomeExibicao()->join(', ');
+            throw ValidationException::withMessages(['mantenedores' => "{$nomes} já apontou horas nesta OS e não pode ser removido."]);
+        }
         $os->atribuirMantenedores($dados['mantenedores'] ?? []);
         $nomes = $os->mantenedores()->with('usuario')->get()->map->nomeExibicao()->join(', ');
         $this->fluxo->registrar($os, null, 'distribuida', $os->status, $os->status, 'Mantenedores: '.($nomes ?: 'definir depois'), $request->user());
 
         return back()->with('ok', 'Mantenedores atualizados.');
+    }
+
+    /** "Remover" um mantenedor da OS que ainda não apontou horas nela (FluxoOrdemServico::removerMantenedor). */
+    public function removerMantenedor(Request $request, int $ordem, int $mantenedor): RedirectResponse
+    {
+        $os = $this->buscar($request, $ordem);
+        AcessoOs::exigirAberta($os);
+        abort_unless(AcessoOs::podeExecutar($request->user(), $os), 403, 'Esta OS não é de uma área executante que você atende.');
+        $m = Mantenedor::withoutGlobalScopes()->findOrFail($mantenedor);
+        $this->fluxo->removerMantenedor($os, $m, $request->user());
+
+        return back()->with('ok', "{$m->nomeExibicao()} foi removido da OS.");
     }
 
     public function acao(Request $request, int $ordem): RedirectResponse

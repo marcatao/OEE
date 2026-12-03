@@ -95,6 +95,8 @@ class MainActivity : ComponentActivity() {
         data class OsDetalhe(val id: Int) : Tela
         data object AbrirSs : Tela
         data class Avaliacao(val id: Int) : Tela
+        /** "Avaliar SS": aprovar gerando a OS ou cancelar (pela lista ou pelo alerta "Visualizar"). */
+        data class AvaliarSs(val id: Int) : Tela
     }
 
     private fun Tela.acima(): Tela = when (this) {
@@ -102,7 +104,7 @@ class MainActivity : ComponentActivity() {
         is Tela.DetalhesOp -> Tela.Maquina(maquinaId, maquinaNome)
         is Tela.Apontamento -> Tela.Maquina(maquinaId, maquinaNome)
         is Tela.Perdas -> Tela.Maquina(maquinaId, maquinaNome)
-        is Tela.OsDetalhe, Tela.AbrirSs, is Tela.Avaliacao -> Tela.Os
+        is Tela.OsDetalhe, Tela.AbrirSs, is Tela.Avaliacao, is Tela.AvaliarSs -> Tela.Os
         else -> Tela.Principal
     }
 
@@ -180,6 +182,12 @@ class MainActivity : ComponentActivity() {
                                 } else {
                                     null
                                 },
+                                // Incluir outro mantenedor sem encerrar o apontamento.
+                                mantenedores = if (rodando != null) {
+                                    { br.com.alumbra.oee.os.MantenedoresDaOs(repositorioOs, rodando.osId) }
+                                } else {
+                                    null
+                                },
                             )
                         } else if (atualizacao?.info?.obrigatoria == true) {
                             // Versão obrigatória no portal: só volta a usar o app depois de atualizar.
@@ -196,8 +204,10 @@ class MainActivity : ComponentActivity() {
                                 kotlinx.coroutines.delay(30 * 60_000L)
                             }
                         }
-                        if (pendentes.isNotEmpty() && System.currentTimeMillis() >= silenciadoAte && !bloqueada) {
-                            AlertaNovaSs(pendentes, assumindo, aoAssumir = ::assumir, aoRecusar = ::recusar, aoVerDepois = { silenciadoAte = System.currentTimeMillis() + 180_000 })
+                        // Na tela "Avaliar SS" o aviso some (o mantenedor já está avaliando).
+                        if (pendentes.isNotEmpty() && System.currentTimeMillis() >= silenciadoAte && !bloqueada && tela !is Tela.AvaliarSs) {
+                            AlertaNovaSs(pendentes, assumindo, aoVisualizar = { tela = Tela.AvaliarSs(it.id) }, aoRecusar = ::recusar,
+                                aoVerDepois = { silenciadoAte = System.currentTimeMillis() + 180_000 })
                         }
                     }
                 }
@@ -276,6 +286,7 @@ class MainActivity : ComponentActivity() {
                 aoVoltar = { tela = Tela.Principal },
                 aoAbrirOs = { tela = Tela.OsDetalhe(it) },
                 aoAbrirSs = { tela = Tela.AbrirSs },
+                aoAvaliarSs = { tela = Tela.AvaliarSs(it) },
                 aoAvaliar = { tela = Tela.Avaliacao(it) },
                 aoAtualizarResumo = { atualizarResumo++ },
                 aoPerderAcesso = ::perderAcesso,
@@ -293,6 +304,22 @@ class MainActivity : ComponentActivity() {
                 repositorio = repositorioOs,
                 aoVoltar = { tela = Tela.Os },
                 aoEnviada = { msg ->
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                    tela = Tela.Os
+                    atualizarResumo++
+                },
+                aoPerderAcesso = ::perderAcesso,
+            )
+            is Tela.AvaliarSs -> br.com.alumbra.oee.os.TelaAvaliarSs(
+                repositorio = repositorioOs,
+                ssId = atual.id,
+                aoVoltar = { tela = Tela.Os },
+                aoAprovada = { osId, msg ->
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                    tela = osId?.let { Tela.OsDetalhe(it) } ?: Tela.Os
+                    atualizarResumo++
+                },
+                aoCancelada = { msg ->
                     Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                     tela = Tela.Os
                     atualizarResumo++
@@ -381,7 +408,7 @@ class MainActivity : ComponentActivity() {
                     break
                 }
                 val parada = alertaSs.any { it.maquinaParada }
-                if (System.currentTimeMillis() >= silenciadoAte) {
+                if (System.currentTimeMillis() >= silenciadoAte && tela !is Tela.AvaliarSs) {
                     if (parada) alarme.urgente() else alarme.aviso()
                 }
                 delay(if (parada) 3_000 else 6_000)
@@ -395,21 +422,6 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 alertaSs = repositorioOs.recusar(ss.id)
-            } catch (e: ErroApi) {
-                if (e.semAcesso) perderAcesso(e.message ?: "") else Toast.makeText(this@MainActivity, e.message, Toast.LENGTH_LONG).show()
-            } finally {
-                assumindo = null
-                atualizarResumo++
-            }
-        }
-    }
-
-    private fun assumir(ss: br.com.alumbra.oee.os.SsApp) {
-        assumindo = ss.id
-        lifecycleScope.launch {
-            try {
-                val os = repositorioOs.assumir(ss.id)
-                tela = Tela.OsDetalhe(os.id)
             } catch (e: ErroApi) {
                 if (e.semAcesso) perderAcesso(e.message ?: "") else Toast.makeText(this@MainActivity, e.message, Toast.LENGTH_LONG).show()
             } finally {

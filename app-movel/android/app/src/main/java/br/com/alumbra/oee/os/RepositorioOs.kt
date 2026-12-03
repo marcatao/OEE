@@ -29,6 +29,36 @@ class RepositorioOs(private val token: () -> String?) {
         ApiPortal.post("os/solicitacoes/$ssId/rejeitar", token(), JSONObject().put("motivo", motivo))
     }
 
+    /** "Avaliar SS": a SS com os campos editáveis, o formulário do aprovador, as fotos/vídeos e os mantenedores. */
+    suspend fun revisao(ssId: Int): RevisaoSs = revisaoDe(ApiPortal.get("os/solicitacoes/$ssId/revisao", token()))
+
+    /**
+     * Aprova a SS com a revisão dos campos (mesma regra do portal): devolve a mensagem e a OS gerada (null = a SS só foi
+     * salva, ex.: passou para uma área que este mantenedor não atende).
+     */
+    suspend fun aprovar(ssId: Int, campos: Map<String, String>, mantenedores: List<Int>, observacao: String?): Pair<String, OsApp?> {
+        val corpo = JSONObject()
+        campos.forEach { (k, v) -> corpo.put(k, v) }
+        corpo.put("mantenedores", org.json.JSONArray(mantenedores)).put("observacao", observacao?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
+        val r = ApiPortal.post("os/solicitacoes/$ssId/aprovar", token(), corpo)
+        return r.optString("mensagem") to r.optJSONObject("ordem")?.let(::osDe)
+    }
+
+    /** Foto da SS (bytes; guardada na memória enquanto o app está aberto). */
+    suspend fun imagemAnexo(anexoId: Int): ByteArray? =
+        anexos[anexoId] ?: ApiPortal.bytes("os/solicitacoes/anexos/$anexoId", token())?.also { anexos[anexoId] = it }
+
+    private val anexos = java.util.concurrent.ConcurrentHashMap<Int, ByteArray>()
+
+    /** Vídeo da SS baixado para [destino] (para tocar no celular). */
+    suspend fun baixarAnexo(anexoId: Int, destino: java.io.File) {
+        if (!destino.exists() || destino.length() == 0L) ApiPortal.baixar("os/solicitacoes/anexos/$anexoId", token(), destino)
+    }
+
+    /** "Remover mantenedor" (só quem ainda não apontou horas na OS). Devolve a OS atualizada. */
+    suspend fun removerMantenedor(osId: Int, mantenedorId: Int): OsApp =
+        osDe(ApiPortal.post("os/ordens/$osId/mantenedores/remover", token(), JSONObject().put("mantenedor_id", mantenedorId)))
+
     suspend fun formulario(): FormularioSs = formularioDe(ApiPortal.get("os/formulario", token()))
 
     /**

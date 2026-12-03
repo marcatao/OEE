@@ -188,6 +188,22 @@ class SolicitacaoController extends Controller
 
     public function aprovar(Request $request, int $solicitacao): RedirectResponse
     {
+        ['os' => $os, 'mensagem' => $mensagem, 'ss' => $ss] = $this->revisarEAprovar($request, $solicitacao);
+
+        return $os ? redirect()->route('os.ordens.show', $os)->with('ok', $mensagem)
+            : redirect()->route('os.solicitacoes.show', $ss)->with('ok', $mensagem);
+    }
+
+    /**
+     * Revisão + aprovação da SS — regra ÚNICA do portal (detalhe da SS) e do aplicativo (tela "Avaliar SS"): o
+     * aprovador pode alterar os campos da SS antes (os mesmos da abertura, ficam no histórico), escolhe os mantenedores
+     * (quem aprova, se é mantenedor, entra sempre como principal) e a observação. `acao=salvar` só grava a revisão.
+     * Sem OS na volta = só salvou (ou a SS passou para uma área que este aprovador não atende).
+     *
+     * @return array{os: ?OrdemServico, mensagem: string, ss: SolicitacaoServico}
+     */
+    public function revisarEAprovar(Request $request, int $solicitacao): array
+    {
         $ss = $this->buscar($request, $solicitacao);
         $this->exigirArea($request, $ss);
         // Revisão no detalhe: o aprovador pode alterar qualquer campo antes de aprovar (fica no histórico).
@@ -200,11 +216,11 @@ class SolicitacaoController extends Controller
                 $this->fluxo->registrar(null, $ss, 'alterada', 'pendente', 'pendente', 'Revisada pelo aprovador: '.implode(', ', $alterados), $request->user());
             }
             if ($request->input('acao') === 'salvar') {
-                return redirect()->route('os.solicitacoes.show', $ss)->with('ok', 'Alterações salvas. A SS continua aguardando aprovação.');
+                return ['os' => null, 'ss' => $ss, 'mensagem' => 'Alterações salvas. A SS continua aguardando aprovação.'];
             }
             $ss->refresh();
             if (! AcessoOs::podeAprovar($request->user(), $ss)) {
-                return redirect()->route('os.solicitacoes.show', $ss)->with('ok', 'Alterações salvas. A SS agora é de uma área executante que você não atende: o aprovador dela vai analisar.');
+                return ['os' => null, 'ss' => $ss, 'mensagem' => 'Alterações salvas. A SS agora é de uma área executante que você não atende: o aprovador dela vai analisar.'];
             }
         }
         $dados = $request->validate([
@@ -214,7 +230,24 @@ class SolicitacaoController extends Controller
         ]);
         $os = $this->fluxo->aprovar($ss, $request->user(), $dados['mantenedores'] ?? [], $dados['observacao'] ?? null);
 
-        return redirect()->route('os.ordens.show', $os)->with('ok', "Solicitação aprovada: emitida a {$os->numeroFormatado()}.");
+        return ['os' => $os, 'ss' => $ss, 'mensagem' => "Solicitação aprovada: emitida a {$os->numeroFormatado()}."];
+    }
+
+    /**
+     * Dados da revisão da SS pelo aprovador (os mesmos do detalhe do portal): a SS, as listas do formulário que o
+     * aprovador pode escolher e os mantenedores da área. Só para quem aprova a SS pendente.
+     *
+     * @return array<string, mixed>
+     */
+    public function dadosRevisao(Request $request, int $solicitacao): array
+    {
+        $ss = $this->buscar($request, $solicitacao);
+        $this->exigirArea($request, $ss);
+
+        return $this->dadosFormulario($ss, $request) + [
+            'mantenedoresArea' => AcessoOs::mantenedoresDaArea($ss),
+            'meuMantenedor' => AcessoOs::mantenedorDo($request->user()),
+        ];
     }
 
     public function rejeitar(Request $request, int $solicitacao): RedirectResponse

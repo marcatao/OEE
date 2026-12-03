@@ -91,6 +91,39 @@ class OrdensServicoAplicativoController extends Controller
         return response()->json(['ok' => true, 'pendentes' => $this->os->alerta($request->user())]);
     }
 
+    /** "Avaliar SS": a SS com os campos editáveis, as listas do formulário, as fotos/vídeos e os mantenedores da área. */
+    public function revisao(Request $request, int $solicitacao): JsonResponse
+    {
+        return response()->json($this->os->revisao($request, $solicitacao));
+    }
+
+    /**
+     * Aprovar a SS (revisada no app): os mesmos campos da abertura (os alterados ficam no histórico) + `mantenedores[]`
+     * e `observacao`; a OS é gerada com quem aprova como principal. Sem `ordem` na volta = a SS só foi salva.
+     */
+    public function aprovar(Request $request, int $solicitacao): JsonResponse
+    {
+        ['os' => $os, 'mensagem' => $mensagem] = $this->os->aprovar($request, $solicitacao);
+
+        return response()->json(['ok' => true, 'mensagem' => $mensagem,
+            'ordem' => $os ? $this->os->detalhe($request->user(), $this->os->buscarOs($request->user(), $os->id)) : null]);
+    }
+
+    /** Foto ou vídeo da abertura da SS (a mesma regra do portal: só quem vê a SS). */
+    public function anexo(Request $request, int $anexo): Response
+    {
+        return app(SolicitacaoController::class)->anexo($request, $anexo);
+    }
+
+    /** "Remover mantenedor" da OS (só quem ainda não tem apontamento nela). */
+    public function removerMantenedor(Request $request, int $ordem): JsonResponse
+    {
+        $dados = $request->validate(['mantenedor_id' => ['required', 'integer']], ['mantenedor_id.required' => 'Escolha o mantenedor.']);
+        $this->os->removerMantenedor($request->user(), $ordem, (int) $dados['mantenedor_id']);
+
+        return $this->show($request, $ordem);
+    }
+
     public function rejeitar(Request $request, int $solicitacao): JsonResponse
     {
         $dados = $request->validate(['motivo' => ['required', 'string', 'max:500']], ['motivo.required' => 'Escreva o motivo da rejeição.']);

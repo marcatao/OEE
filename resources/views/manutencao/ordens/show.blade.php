@@ -145,6 +145,11 @@
           <form method="post" action="{{ route('os.ordens.acao', $os) }}" class="os-acoes">
             @csrf
             <label>Observação <input name="observacao" maxlength="2000" placeholder="opcional (obrigatória para cancelar)"></label>
+            @if (isset($acoesVisiveis['concluir']) && $impedimentosConcluir)
+              {{-- Com mais de um mantenedor: nenhum apontamento aberto e todos com apontamento (senão, remova quem não apontou). --}}
+              <div class="aviso alerta" role="status"><strong>Para concluir:</strong>
+                <ul>@foreach ($impedimentosConcluir as $falta)<li>{{ $falta }}</li>@endforeach</ul></div>
+            @endif
             @if (isset($acoesVisiveis['concluir']))
               {{-- Para concluir é obrigatório informar a área executante que atendeu (vem a da OS; pode corrigir). --}}
               <label>Área executante que atendeu
@@ -191,7 +196,17 @@
         <dl>
           <dt>Área executante</dt><dd>{{ $os->areaExecutante?->nome }} <span class="etiqueta unidade-{{ $os->unidade }}">{{ config('oee.unidades')[$os->unidade] ?? $os->unidade }}</span></dd>
           <dt>Mantenedores</dt>
-          <dd>@forelse ($atribuidos as $mt)<span class="os-pessoa">@if ($mt->usuario)@include('partials.avatar', ['usuario' => $mt->usuario])@endif <span>{{ $mt->nomeExibicao() }}</span></span>@empty<span class="suave">definir depois</span>@endforelse</dd>
+          {{-- "Remover": só mantenedor que ainda não apontou horas nesta OS (FluxoOrdemServico::removerMantenedor). --}}
+          @php($comApontamento = $apontamentos->pluck('mantenedor_id')->map(fn ($i) => (int) $i)->all())
+          <dd>@forelse ($atribuidos as $mt)<span class="os-pessoa">@if ($mt->usuario)@include('partials.avatar', ['usuario' => $mt->usuario])@endif <span>{{ $mt->nomeExibicao() }}@if (! in_array((int) $mt->id, $comApontamento, true))<small class="suave">sem apontamento</small>@endif</span>
+            @if ($aberta && $podeExecutar && ! in_array((int) $mt->id, $comApontamento, true))
+              <form method="post" action="{{ route('os.ordens.mantenedores.remover', [$os, $mt->id]) }}" class="os-remover-mantenedor" style="display:inline;margin:0 0 0 .35rem"
+                    onsubmit="return confirm('Remover {{ e($mt->nomeExibicao()) }} desta OS?')">
+                @csrf
+                <button type="submit" class="botao secundario pequeno" title="Tirar da OS (ainda não apontou horas)">Remover</button>
+              </form>
+            @endif
+          </span>@empty<span class="suave">definir depois</span>@endforelse</dd>
           <dt>Horas apontadas</dt><dd><strong>{{ \App\Services\Manutencao\HorasManutencao::hhmm($os->total_minutos) }}</strong></dd>
         </dl>
       </div>

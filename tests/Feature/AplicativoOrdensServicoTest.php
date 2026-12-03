@@ -22,6 +22,7 @@ use App\Services\Manutencao\GeradorPreventivas;
 use App\Support\AcessoOs;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\CalendarioDeTeste;
 use Tests\TestCase;
 
@@ -159,6 +160,88 @@ class AplicativoOrdensServicoTest extends TestCase
         $this->assertFalse($os->fresh()->maquina_parada);
         $this->assertNull($this->api($this->joao, 'GET', 'resumo')->json('rodando'));
         $this->assertSame($os->id, $this->api($this->joao, 'GET', 'avaliacoes')->json('ordens.0.id'));
+    }
+
+    public function test_avaliar_ss_no_app_com_anexos_revisao_aprovar_e_cancelar(): void
+    {
+        $ss = $this->abrirSs();
+        Storage::fake('local');
+        Storage::disk('local')->put("ss-anexos/{$ss->id}/foto.jpg", 'jpeg');
+        $anexo = $ss->anexos()->create(['usuario_id' => $this->solicitante->id, 'nome' => 'foto.jpg', 'caminho' => "ss-anexos/{$ss->id}/foto.jpg",
+            'mime' => 'image/jpeg', 'tamanho' => 4]);
+        $outra = SolicitacaoServico::create(['titulo' => 'Barulho', 'unidade' => 'manutencao', 'solicitante_id' => $this->solicitante->id,
+            'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id, 'prioridade' => 'baixa', 'descricao' => 'Ruído', 'status' => 'pendente',
+            'centro_custo' => '1001']);
+
+        // Revisão: os campos da SS (com os ids para editar), o formulário do aprovador, os anexos e os mantenedores da área.
+        $r = $this->api($this->joao, 'GET', "solicitacoes/{$ss->id}/revisao")->assertOk()
+            ->assertJsonPath('ss.area_executante_id', $this->mecanica->id)->assertJsonPath('ss.recurso.tipo', 'maquina')
+            ->assertJsonPath('ss.recurso.id', $this->injetora->id)->assertJsonPath('ss.solicitante_pessoa.nome', 'Ana')
+            ->assertJsonPath('anexos.0.nome', 'foto.jpg')->assertJsonPath('formulario.pode_solicitar', true)->json();
+        $this->assertContains('Pedro', collect($r['mantenedores'])->pluck('nome')->all());
+        $this->assertSame((int) $this->mJoao->id, $r['meu_mantenedor_id']);
+        // A foto abre no app (a mesma regra do portal: só quem vê a SS).
+        app('auth')->forgetGuards();
+        $this->get("/api/app/os/solicitacoes/anexos/{$anexo->id}", ['Authorization' => 'Bearer '.$this->token($this->joao)])->assertOk();
+        // Só quem aprova revisa.
+        $this->api($this->solicitante, 'GET', "solicitacoes/{$ss->id}/revisao")->assertForbidden();
+
+        // Aprovar alterando campos (prioridade e descrição) e incluindo o Pedro: OS gerada com o João principal.
+        $this->api($this->joao, 'POST', "solicitacoes/{$ss->id}/aprovar", [
+            'unidade' => 'manutencao', 'titulo' => 'Vazamento de óleo no cilindro', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
+            'maquina_id' => $this->injetora->id, 'centro_custo' => '1001', 'prioridade' => 'baixa', 'maquina_parada' => true,
+            'risco_integridade' => false, 'descricao' => 'Vazamento no cilindro principal', 'mantenedores' => [$this->mPedro->id],
+            'observacao' => 'Levar vedação',
+        ])->assertOk()->assertJsonPath('ordem.responsavel', 'Joao')->assertJsonCount(2, 'ordem.mantenedores');
+        $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
+        $this->assertSame(['baixa', 'Vazamento no cilindro principal', 'Vazamento de óleo no cilindro'], [$os->prioridade, $os->descricao, $os->titulo]);
+        $this->assertTrue(HistoricoOs::where('solicitacao_id', $ss->id)->where('observacao', 'like', 'Revisada pelo aprovador:%')->exists());
+        // A foto da SS vira interação da OS (como no portal).
+        $this->assertTrue(HistoricoOs::where('ordem_servico_id', $os->id)->where('acao', 'anexos')->exists());
+        // Já aprovada: outro não aprova de novo.
+        $this->api($this->pedro, 'POST', "solicitacoes/{$ss->id}/aprovar", [])->assertStatus(422);
+
+        // Cancelar (rejeitar) a outra: motivo obrigatório, vai para o solicitante.
+        $this->api($this->pedro, 'POST', "solicitacoes/{$outra->id}/rejeitar", [])->assertStatus(422);
+        $this->api($this->pedro, 'POST', "solicitacoes/{$outra->id}/rejeitar", ['motivo' => 'Já resolvido'])->assertOk();
+        $this->assertSame(['rejeitada', 'Já resolvido'], [$outra->fresh()->status, $outra->fresh()->motivo_rejeicao]);
+    }
+
+    public function test_concluir_so_sem_apontamento_aberto_e_remover_mantenedor_no_portal(): void
+    {
+        $ss = $this->abrirSs();
+        $osId = $this->api($this->joao, 'POST', "solicitacoes/{$ss->id}/assumir")->json('ordem.id');
+        $os = OrdemServico::findOrFail($osId);
+        $os->incluirMantenedor((int) $this->mPedro->id);
+        // Os dois apontam; o João tenta concluir com o Pedro ainda apontando: não deixa (e o cronômetro dele NÃO fecha).
+        $apJoao = $this->api($this->joao, 'POST', "ordens/{$osId}/iniciar")->json('meu_apontamento.id');
+        $this->api($this->pedro, 'POST', "ordens/{$osId}/iniciar")->assertOk();
+        $this->api($this->joao, 'GET', "ordens/{$osId}")->assertJsonPath('impedimentos_concluir.0', fn ($m) => str_contains($m, 'Pedro ainda está com o apontamento aberto'))
+            ->assertJsonPath('mantenedores.1.apontando', true)->assertJsonPath('mantenedores.1.pode_remover', false);
+        $this->api($this->joao, 'POST', "apontamentos/{$apJoao}/encerrar", ['descricao' => 'Troca', 'concluir_os' => true])
+            ->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'Pedro ainda está com o apontamento aberto'));
+        $this->assertNull(ApontamentoHoras::findOrFail($apJoao)->fim);
+        // O Pedro encerra o dele; aí o João encerra e conclui.
+        $apPedro = ApontamentoHoras::where('mantenedor_id', $this->mPedro->id)->value('id');
+        $this->api($this->pedro, 'POST', "apontamentos/{$apPedro}/encerrar", ['descricao' => 'Ajudei'])->assertOk();
+        $this->api($this->joao, 'POST', "apontamentos/{$apJoao}/encerrar", ['descricao' => 'Troca', 'concluir_os' => true])
+            ->assertOk()->assertJsonPath('status', 'concluida');
+
+        // Portal: "Remover" só para quem não apontou; "Salvar mantenedores" não tira quem apontou.
+        $ss2 = $this->abrirSs();
+        app('auth')->forgetGuards();
+        $this->actingAs($this->joao)->post("/ordens-de-servico/solicitacoes/{$ss2->id}/aprovar", ['mantenedores' => [$this->mPedro->id]])->assertRedirect();
+        $os2 = OrdemServico::where('solicitacao_id', $ss2->id)->firstOrFail();
+        $this->post("/ordens-de-servico/ordens/{$os2->id}/apontamentos/iniciar")->assertRedirect();
+        $this->get("/ordens-de-servico/ordens/{$os2->id}")->assertOk()->assertSee('Para concluir:')
+            ->assertSee(route('os.ordens.mantenedores.remover', [$os2, $this->mPedro->id]), false)
+            ->assertDontSee(route('os.ordens.mantenedores.remover', [$os2, $this->mJoao->id]), false);
+        $this->post("/ordens-de-servico/ordens/{$os2->id}/mantenedores/{$this->mJoao->id}/remover")->assertSessionHasErrors('mantenedor_id');
+        $this->post("/ordens-de-servico/ordens/{$os2->id}/distribuir", ['mantenedores' => [$this->mPedro->id]])->assertSessionHasErrors('mantenedores');
+        $this->post("/ordens-de-servico/ordens/{$os2->id}/mantenedores/{$this->mPedro->id}/remover")->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame([(int) $this->mJoao->id], $os2->fresh()->mantenedores()->pluck('os_mantenedores.id')->map(fn ($i) => (int) $i)->all());
+        // Com o próprio apontamento aberto, o botão Concluir também recusa.
+        $this->post("/ordens-de-servico/ordens/{$os2->id}/acao", ['acao' => 'concluir'])->assertSessionHasErrors('concluir');
     }
 
     public function test_avaliacao_do_solicitante_no_celular_do_mantenedor_com_assinatura(): void
@@ -314,7 +397,14 @@ class AplicativoOrdensServicoTest extends TestCase
         $inativo = Mantenedor::create(['nome' => 'Inativo', 'ativo' => false] + $this->jornadaGravada());
         $this->api($this->joao, 'POST', "ordens/{$os->id}/mantenedores", ['mantenedor_id' => $inativo->id])->assertStatus(422);
 
-        // Agora o Pedro também responde e conclui.
+        // Dois mantenedores e ninguém apontou: não conclui; o Pedro tira o João (sem apontamento) e conclui.
+        $this->api($this->pedro, 'GET', "ordens/{$os->id}")->assertOk()->assertJsonPath('mantenedores.0.pode_remover', true)
+            ->assertJsonCount(2, 'impedimentos_concluir');
+        $this->api($this->pedro, 'POST', "ordens/{$os->id}/acao", ['acao' => 'concluir'])->assertStatus(422)
+            ->assertJsonPath('message', fn ($m) => str_contains($m, 'sem apontamento'));
+        $this->api($this->pedro, 'POST', "ordens/{$os->id}/mantenedores/remover", ['mantenedor_id' => $this->mJoao->id])->assertOk()
+            ->assertJsonCount(1, 'mantenedores')->assertJsonPath('mantenedores.0.nome', 'Pedro')->assertJsonPath('responsavel', 'Pedro');
+        $this->assertTrue(HistoricoOs::where('ordem_servico_id', $os->id)->where('observacao', 'like', '%Joao removido por Pedro (aplicativo)%')->exists());
         $this->api($this->pedro, 'POST', "ordens/{$os->id}/acao", ['acao' => 'concluir'])->assertOk()->assertJsonPath('status', 'concluida');
         $this->api($this->pedro, 'POST', "ordens/{$os->id}/checklist", ['respostas' => [['id' => $oleo->id, 'resposta' => 'na']]])->assertStatus(422);
     }

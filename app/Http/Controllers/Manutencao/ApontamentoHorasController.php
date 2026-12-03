@@ -61,14 +61,18 @@ class ApontamentoHorasController extends Controller
         abort_unless($ap->fim === null, 422, 'Este apontamento já foi encerrado.');
         $dados = $request->validate(['descricao' => ['required', 'string', 'max:1000'], 'concluir_os' => ['nullable', 'boolean']],
             ['descricao.required' => 'Descreva o serviço feito neste apontamento.']);
-        $this->fluxo->encerrarApontamento($ap, $dados['descricao']);
-
-        // "Concluir a OS também": encerra os outros apontamentos rodando e conclui com a data deste (o solicitante avalia).
+        $os = $ap->ordemServico()->first();
+        // "Concluir a OS também": só sem outro apontamento aberto e com todo mantenedor da OS tendo apontado — confere
+        // ANTES de encerrar, para o cronômetro não fechar à toa.
         if ($request->boolean('concluir_os')) {
-            $os = $ap->ordemServico()->first();
             abort_unless(AcessoOs::podeExecutar($request->user(), $os), 403, 'Esta OS não é de uma área executante que você atende.');
             AcessoOs::exigirAberta($os);
-            $this->fluxo->executarAcao($os, 'concluir', $request->user(), $dados['descricao']);
+            $this->fluxo->exigirPodeConcluir($os, (int) $ap->mantenedor_id);
+        }
+        $this->fluxo->encerrarApontamento($ap, $dados['descricao']);
+
+        if ($request->boolean('concluir_os')) {
+            $this->fluxo->executarAcao($os->fresh(), 'concluir', $request->user(), $dados['descricao']);
 
             return redirect()->route('os.ordens.show', $os)->with('ok', 'Apontamento encerrado e OS concluída: agora é com o solicitante, que vai avaliar.');
         }

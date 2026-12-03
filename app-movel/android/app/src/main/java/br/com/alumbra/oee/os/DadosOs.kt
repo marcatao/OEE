@@ -46,8 +46,17 @@ data class ItemChecklist(
     val respondidoEm: String? = null,
 )
 
-/** Mantenedor da OS (principal = responsável) ou que pode ser incluído nela. */
-data class MantenedorOs(val id: Int, val nome: String, val principal: Boolean = false)
+/**
+ * Mantenedor da OS (principal = responsável) ou que pode ser incluído nela. [podeRemover] = ainda não apontou horas na
+ * OS (só esses saem); [apontando] = está com o cronômetro rodando nela.
+ */
+data class MantenedorOs(
+    val id: Int,
+    val nome: String,
+    val principal: Boolean = false,
+    val podeRemover: Boolean = false,
+    val apontando: Boolean = false,
+)
 
 data class OsApp(
     val id: Int,
@@ -84,6 +93,8 @@ data class OsApp(
     val checklistAviso: String? = null,
     val mantenedores: List<MantenedorOs> = emptyList(),
     val mantenedoresDisponiveis: List<MantenedorOs> = emptyList(),
+    /** O que ainda impede concluir (apontamento aberto de outro, mantenedor sem apontamento); vazio = pode. */
+    val impedimentosConcluir: List<String> = emptyList(),
 )
 
 data class ResumoOs(
@@ -146,8 +157,11 @@ fun osDe(j: JSONObject) = OsApp(
     podeResponderChecklist = j.optBoolean("pode_responder_checklist"),
     plano = j.texto("plano"),
     checklistAviso = j.texto("checklist_aviso"),
-    mantenedores = j.optJSONArray("mantenedores").lista { MantenedorOs(it.optInt("id"), it.optString("nome"), it.optBoolean("principal")) },
+    mantenedores = j.optJSONArray("mantenedores").lista {
+        MantenedorOs(it.optInt("id"), it.optString("nome"), it.optBoolean("principal"), it.optBoolean("pode_remover"), it.optBoolean("apontando"))
+    },
     mantenedoresDisponiveis = j.optJSONArray("mantenedores_disponiveis").lista { MantenedorOs(it.optInt("id"), it.optString("nome")) },
+    impedimentosConcluir = j.optJSONArray("impedimentos_concluir")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
 )
 
 fun resumoDe(j: JSONObject) = ResumoOs(
