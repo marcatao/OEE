@@ -80,12 +80,14 @@ return [
             'tabela_destino' => 'ordens_producao',
             'importador' => ImportadorOrdensProducao::class,
             'modo' => 'espelho', // cópia da SC2 + "status" e "custo_meta" (SB9) calculados pelo portal
-            // Sincronização pela procedure do banco (MERGE da tabela inteira Compras.dbo.SC2, pelo R_E_C_N_O_), que o PHP
-            // só chama, sem parâmetros. "php" = pelo importador (ImportadorOrdensProducao). Sem SQL Server (ex.: testes
-            // em SQLite), sempre pelo PHP. A procedure lê SEMPRE Compras.dbo.SC2 e Compras.dbo.SB9 e a tabela inteira
-            // (PROTHEUS_TABELA_SC2, PROTHEUS_TABELA_SB9 e PROTHEUS_SC2_DESDE valem só para o PHP).
+            // Sincronização pela procedure do banco (MERGE da SC2010 inteira do servidor vinculado ALUMBRAPRD, pelo
+            // R_E_C_N_O_), que o PHP só chama, sem parâmetros. "php" = pelo importador (ImportadorOrdensProducao). Sem
+            // SQL Server (ex.: testes em SQLite), sempre pelo PHP. A procedure lê SEMPRE a SC2010 do ALUMBRAPRD (o custo
+            // meta continua de Compras.dbo.SB9) e a tabela inteira (PROTHEUS_TABELA_SC2, PROTHEUS_TABELA_SB9 e
+            // PROTHEUS_SC2_DESDE valem só para o PHP).
             'via' => env('PROTHEUS_VIA_SC2') ?: 'procedure',
             'procedure' => 'dbo.sp_sincronizar_ordens_producao',
+            'origem_procedure' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC2010]',
         ],
         // Empenhos (SD4): materiais reservados para cada OP; o saldo (D4_QUANT) cai com as baixas.
         'empenhos_op' => [

@@ -1,11 +1,12 @@
 /*
- * Sincronização das ordens de produção, inteira, direto no banco: Compras.dbo.SC2 (Protheus, só LEITURA) →
+ * Sincronização das ordens de produção, inteira, direto no banco: [ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC2010]
+ * (Protheus, servidor vinculado, só LEITURA, por OPENQUERY) →
  * dbo.ordens_producao (portal). Sem parâmetros: EXEC dbo.sp_sincronizar_ordens_producao
  * Pode ser rodada no SSMS, por um job do SQL Server Agent ou pelo portal (tela Banco de dados / protheus:sincronizar).
  * Instalada pelas migrações (só SQL Server); depois de mudar este arquivo, rode "php artisan banco:procedures".
  *
  * Mesma lógica do ImportadorOrdensProducao (PHP), com um único MERGE:
- * - origem: a SC2 inteira, uma linha por OP (filial + número + item + sequência): a não excluída de R_E_C_N_O_ mais
+ * - origem: a SC2010 inteira, uma linha por OP (filial + número + item + sequência): a não excluída de R_E_C_N_O_ mais
  *   recente (OP excluída e recriada no Protheus deixa duas linhas);
  * - chave: R_E_C_N_O_. OP do portal ainda sem esse R_E_C_N_O_ (gravada antes, ou recriada no Protheus) é achada pela
  *   chave do Protheus, que é única no portal;
@@ -21,44 +22,79 @@ BEGIN
     SET XACT_ABORT ON;
 
     DECLARE @agora datetime = GETUTCDATE();
+    DECLARE @sql nvarchar(max);
     DECLARE @lidos int, @ultimo int, @ignorados int;
     DECLARE @acoes TABLE (acao nvarchar(10), id bigint, excluida nchar(1));
     DECLARE @mudaram TABLE (id bigint);
 
-    SELECT @lidos = COUNT(*), @ultimo = MAX(R_E_C_N_O_) FROM Compras.dbo.SC2;
+    IF NOT EXISTS (SELECT 1 FROM sys.servers WHERE name = N'ALUMBRAPRD')
+    BEGIN
+        RAISERROR(N'O servidor vinculado ALUMBRAPRD não existe neste SQL Server (sys.servers). Peça ao TI para criá-lo, com acesso de leitura ao banco CMT8F4_145045_PR_PD.', 16, 1);
+        RETURN;
+    END;
 
-    -- 1) Origem: SC2 tratada como no PHP (texto sem espaços à direita, no tamanho da coluna do portal).
-    SELECT
-        LEFT(RTRIM(C2_FILIAL), 8) COLLATE DATABASE_DEFAULT AS c2_filial,
-        LEFT(RTRIM(C2_NUM), 10) COLLATE DATABASE_DEFAULT AS c2_num,
-        LEFT(RTRIM(C2_ITEM), 4) COLLATE DATABASE_DEFAULT AS c2_item,
-        LEFT(RTRIM(C2_SEQUEN), 4) COLLATE DATABASE_DEFAULT AS c2_sequen,
-        LEFT(RTRIM(C2_NUM) + RTRIM(C2_ITEM) + RTRIM(C2_SEQUEN), 20) COLLATE DATABASE_DEFAULT AS numero,
-        LEFT(RTRIM(C2_PRODUTO), 30) COLLATE DATABASE_DEFAULT AS c2_produto,
-        LEFT(RTRIM(C2_LOCAL), 4) COLLATE DATABASE_DEFAULT AS c2_local,
-        LEFT(RTRIM(C2_CC), 20) COLLATE DATABASE_DEFAULT AS c2_cc,
-        LEFT(RTRIM(C2_UM), 2) COLLATE DATABASE_DEFAULT AS c2_um,
-        CAST(ISNULL(C2_QUANT, 0) AS float) AS c2_quant,
-        CAST(ISNULL(C2_QUJE, 0) AS float) AS c2_quje,
-        CAST(ISNULL(C2_PERDA, 0) AS float) AS c2_perda,
-        LEFT(RTRIM(C2_EMISSAO), 8) COLLATE DATABASE_DEFAULT AS c2_emissao,
-        LEFT(RTRIM(C2_DATPRI), 8) COLLATE DATABASE_DEFAULT AS c2_datpri,
-        LEFT(RTRIM(C2_DATPRF), 8) COLLATE DATABASE_DEFAULT AS c2_datprf,
-        LEFT(RTRIM(C2_DATRF), 8) COLLATE DATABASE_DEFAULT AS c2_datrf,
-        LEFT(RTRIM(C2_TPOP), 1) COLLATE DATABASE_DEFAULT AS c2_tpop,
-        LEFT(RTRIM(C2_STATUS), 1) COLLATE DATABASE_DEFAULT AS c2_status,
-        LEFT(RTRIM(C2_OBS), 120) COLLATE DATABASE_DEFAULT AS c2_obs,
-        LEFT(RTRIM(C2_ROTEIRO), 2) COLLATE DATABASE_DEFAULT AS c2_roteiro,
-        LEFT(RTRIM(C2_REVISAO), 3) COLLATE DATABASE_DEFAULT AS c2_revisao,
-        CAST(CASE WHEN D_E_L_E_T_ = '*' THEN '*' ELSE ' ' END AS nchar(1)) COLLATE DATABASE_DEFAULT AS d_e_l_e_t_,
-        R_E_C_N_O_ AS r_e_c_n_o_,
-        CAST(NULL AS bigint) AS id,               -- registro do portal
-        CAST(NULL AS int) AS atual_recno          -- R_E_C_N_O_ gravado nesse registro
-    INTO #sc2
-    FROM Compras.dbo.SC2
-    WHERE RTRIM(C2_NUM) <> '';
+    -- 1) Origem: SC2010 tratada como no PHP (texto sem espaços à direita, no tamanho da coluna do portal).
+    CREATE TABLE #sc2 (
+        c2_filial nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_num nvarchar(10) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_item nvarchar(4) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_sequen nvarchar(4) COLLATE DATABASE_DEFAULT NOT NULL,
+        numero nvarchar(20) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_produto nvarchar(30) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_local nvarchar(4) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_cc nvarchar(20) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_um nvarchar(2) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_quant float NOT NULL,
+        c2_quje float NOT NULL,
+        c2_perda float NOT NULL,
+        c2_emissao nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_datpri nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_datprf nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_datrf nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_tpop nvarchar(1) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_status nvarchar(1) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_obs nvarchar(120) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_roteiro nvarchar(2) COLLATE DATABASE_DEFAULT NOT NULL,
+        c2_revisao nvarchar(3) COLLATE DATABASE_DEFAULT NOT NULL,
+        d_e_l_e_t_ nchar(1) COLLATE DATABASE_DEFAULT NOT NULL,
+        r_e_c_n_o_ int NOT NULL,
+        id bigint NULL,          -- registro do portal
+        atual_recno int NULL     -- R_E_C_N_O_ gravado nesse registro
+    );
 
-    SET @ignorados = @lidos - @@ROWCOUNT; -- sem número
+    -- SQL dinâmico: a procedure instala mesmo onde o servidor vinculado não existe (ex.: outro ambiente); a leitura
+    -- roda no servidor do Protheus (OPENQUERY) e traz só os campos usados.
+    SET @sql = N'INSERT INTO #sc2 (c2_filial, c2_num, c2_item, c2_sequen, numero, c2_produto, c2_local, c2_cc, c2_um, '
+        + N'c2_quant, c2_quje, c2_perda, c2_emissao, c2_datpri, c2_datprf, c2_datrf, c2_tpop, c2_status, c2_obs, '
+        + N'c2_roteiro, c2_revisao, d_e_l_e_t_, r_e_c_n_o_) '
+        + N'SELECT LEFT(RTRIM(ISNULL(C2_FILIAL, '''')), 8), LEFT(RTRIM(ISNULL(C2_NUM, '''')), 10), '
+        + N'LEFT(RTRIM(ISNULL(C2_ITEM, '''')), 4), LEFT(RTRIM(ISNULL(C2_SEQUEN, '''')), 4), '
+        + N'LEFT(RTRIM(ISNULL(C2_NUM, '''')) + RTRIM(ISNULL(C2_ITEM, '''')) + RTRIM(ISNULL(C2_SEQUEN, '''')), 20), '
+        + N'LEFT(RTRIM(ISNULL(C2_PRODUTO, '''')), 30), LEFT(RTRIM(ISNULL(C2_LOCAL, '''')), 4), '
+        + N'LEFT(RTRIM(ISNULL(C2_CC, '''')), 20), LEFT(RTRIM(ISNULL(C2_UM, '''')), 2), '
+        + N'CAST(ISNULL(C2_QUANT, 0) AS float), CAST(ISNULL(C2_QUJE, 0) AS float), CAST(ISNULL(C2_PERDA, 0) AS float), '
+        + N'LEFT(RTRIM(ISNULL(C2_EMISSAO, '''')), 8), LEFT(RTRIM(ISNULL(C2_DATPRI, '''')), 8), '
+        + N'LEFT(RTRIM(ISNULL(C2_DATPRF, '''')), 8), LEFT(RTRIM(ISNULL(C2_DATRF, '''')), 8), '
+        + N'LEFT(RTRIM(ISNULL(C2_TPOP, '''')), 1), LEFT(RTRIM(ISNULL(C2_STATUS, '''')), 1), '
+        + N'LEFT(RTRIM(ISNULL(C2_OBS, '''')), 120), LEFT(RTRIM(ISNULL(C2_ROTEIRO, '''')), 2), '
+        + N'LEFT(RTRIM(ISNULL(C2_REVISAO, '''')), 3), '
+        + N'CASE WHEN D_E_L_E_T_ = ''*'' THEN ''*'' ELSE '' '' END, R_E_C_N_O_ '
+        + N'FROM OPENQUERY(ALUMBRAPRD, ''SELECT C2_FILIAL, C2_NUM, C2_ITEM, C2_SEQUEN, C2_PRODUTO, C2_LOCAL, C2_CC, C2_UM, '
+        + N'C2_QUANT, C2_QUJE, C2_PERDA, C2_EMISSAO, C2_DATPRI, C2_DATPRF, C2_DATRF, C2_TPOP, C2_STATUS, C2_OBS, '
+        + N'C2_ROTEIRO, C2_REVISAO, D_E_L_E_T_, R_E_C_N_O_ FROM CMT8F4_145045_PR_PD.dbo.SC2010'')';
+    EXEC sp_executesql @sql;
+
+    SELECT @lidos = COUNT(*), @ultimo = MAX(r_e_c_n_o_) FROM #sc2;
+
+    -- Leitura vazia com OPs no portal = problema no servidor vinculado: para sem mexer em nada.
+    IF @lidos = 0 AND EXISTS (SELECT 1 FROM dbo.ordens_producao)
+    BEGIN
+        RAISERROR(N'A leitura da SC2010 no ALUMBRAPRD não trouxe nenhuma OP, mas o portal tem OPs: nada foi alterado. Confira o acesso ao servidor vinculado.', 16, 1);
+        RETURN;
+    END;
+
+    DELETE FROM #sc2 WHERE c2_num = '';
+    SET @ignorados = @@ROWCOUNT; -- sem número
 
     -- Uma linha por OP: a não excluída de R_E_C_N_O_ mais recente.
     WITH r AS (

@@ -266,7 +266,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   etapa devolve os tempos e a tela mostra.
   Cada tabela de `config/protheus.php` tem `via` = `php` (importador) ou `procedure` (o PHP só chama a procedure do
   banco do portal; coluna "Sincronização" na tela). `ordens_producao` usa `dbo.sp_sincronizar_ordens_producao`, SEM
-  parâmetros: MERGE da tabela inteira `Compras.dbo.SC2` (pelo R_E_C_N_O_; sem ele, pela chave da OP) com a mesma
+  parâmetros: MERGE da tabela inteira `SC2010` do servidor vinculado `[ALUMBRAPRD].[CMT8F4_145045_PR_PD]` (OPENQUERY; leitura vazia com OPs no portal = erro; custo meta ainda de `Compras.dbo.SB9`) (pelo R_E_C_N_O_; sem ele, pela chave da OP) com a mesma
   lógica do `ImportadorOrdensProducao` (status, custo meta da `Compras.dbo.SB9`, OPs fechadas fora das máquinas); pode
   rodar direto no banco. Texto em `database/procedures/*.sql` (começa com `ALTER PROCEDURE`; instalação por
   `App\Support\ProceduresBanco`). Mudou a lógica das OPs? Mude nos DOIS (o SQLite dos testes usa o PHP). Mudou um
