@@ -135,6 +135,25 @@ class SincronizacaoProtheusTest extends TestCase
         $this->get('/admin/banco')->assertOk()->assertSee('Erro');
     }
 
+    public function test_tela_junta_portal_e_protheus_e_mostra_a_duracao_da_ultima(): void
+    {
+        $inicio = now()->subMinutes(10);
+        Sincronizacao::create(['chave' => 'centros_custo', 'origem' => 'CTT', 'disparo' => 'manual', 'iniciado_em' => $inicio,
+            'terminado_em' => $inicio->copy()->addSeconds(192), 'situacao' => 'sucesso', 'lidos' => 1200, 'novos' => 3, 'atualizados' => 7]);
+
+        $this->actingAs($this->admin())->get('/admin/banco')->assertOk()
+            ->assertSee('class="tabela tabela-sinc"', false)
+            ->assertSeeInOrder(['Portal', 'Centros de custo', 'Protheus', 'CTT'])
+            ->assertSee('Duração: <strong>3 min 12 s</strong>', false)
+            ->assertSee('1.200 lidos')
+            ->assertDontSee('Origem no Protheus');
+        $s = new Sincronizacao(['iniciado_em' => $inicio]);
+        $this->assertNull($s->duracaoTexto());
+        $this->assertSame(['45 s', '3 min', '1 h 05 min'], array_map(function ($seg) use ($inicio) {
+            return (new Sincronizacao(['iniciado_em' => $inicio, 'terminado_em' => $inicio->copy()->addSeconds($seg)]))->duracaoTexto();
+        }, [45, 180, 3900]));
+    }
+
     public function test_nao_roda_duas_sincronizacoes_ao_mesmo_tempo(): void
     {
         // Uma em andamento, com sinal de vida recente.

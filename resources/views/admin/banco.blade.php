@@ -59,18 +59,34 @@
         @if ($agenda)<br><small>e todas as tabelas em <code>{{ $agenda }}</code> (PROTHEUS_SINCRONIZAR_CRON do .env)</small>@endif</dd></div>
   </dl>
 
-  <div class="rolagem">
-  <table class="tabela">
-    <thead><tr><th>Tabela do portal</th><th>Origem no Protheus</th><th>Sincronização</th><th>Periodicidade</th><th>Última sincronização</th><th>Resultado</th><th></th></tr></thead>
+  {{-- Sem rolagem lateral: a tabela ocupa a largura da tela e quebra os nomes longos (procedure, servidor vinculado). --}}
+  <style>
+    .tabela-sinc { width:100%; table-layout:fixed; }
+    .tabela-sinc th, .tabela-sinc td { white-space:normal; overflow-wrap:anywhere; vertical-align:top; }
+    .tabela-sinc col.c-tabela { width:28%; } .tabela-sinc col.c-via { width:16%; } .tabela-sinc col.c-agenda { width:19%; }
+    .tabela-sinc col.c-ultima { width:24%; } .tabela-sinc col.c-acao { width:13%; }
+    .tabela-sinc .sinc-agenda, .tabela-sinc td.resultado { min-width:0; max-width:none; }
+    .tabela-sinc .sinc-agenda-editar form { min-width:0; }
+    .tabela-sinc .sinc-origem { display:block; margin-top:.35rem; padding-top:.35rem; border-top:1px dashed var(--borda); }
+    .tabela-sinc .sinc-rotulo { display:block; font-size:.72rem; text-transform:uppercase; letter-spacing:.03em; color:var(--suave); }
+    .tabela-sinc .sinc-quando { display:flex; flex-wrap:wrap; gap:.25rem .5rem; align-items:center; }
+    .tabela-sinc .botao { white-space:normal; overflow-wrap:normal; text-align:center; }
+    .tabela-sinc .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+  </style>
+  <table class="tabela tabela-sinc">
+    <colgroup><col class="c-tabela"><col class="c-via"><col class="c-agenda"><col class="c-ultima"><col class="c-acao"></colgroup>
+    <thead><tr><th>Tabela</th><th>Sincronização</th><th>Periodicidade</th><th>Última sincronização</th><th><span class="sr-only">Ação</span></th></tr></thead>
     <tbody>
     @foreach ($sincronizacoes as $chave => $item)
       @php($u = $ultimas[$chave] ?? null)
       <tr>
-        <td><strong>{{ $item['descricao'] }}</strong>
+        <td><span class="sinc-rotulo">Portal</span>
+          <strong>{{ $item['descricao'] }}</strong>
           @if (($item['modo'] ?? 'espelho') === 'mista')<span class="etiqueta origem-mista">Mista</span>@endif
-          <br><code class="suave">{{ $item['tabela_destino'] }}</code></td>
-        <td>@if (($vias[$chave] ?? 'php') === 'procedure' && ! empty($item['origem_procedure']))<code>{{ $item['origem_procedure'] }}</code>
-          @else<code>{{ $conexaoProtheus['Banco'] ?? '' }}.{{ $item['tabela_origem'] }}</code>@endif</td>
+          <br><code class="suave">{{ $item['tabela_destino'] }}</code>
+          <span class="sinc-origem"><span class="sinc-rotulo">Protheus</span>
+            @if (($vias[$chave] ?? 'php') === 'procedure' && ! empty($item['origem_procedure']))<code>{{ $item['origem_procedure'] }}</code>
+            @else<code>{{ $conexaoProtheus['Banco'] ?? '' }}.{{ $item['tabela_origem'] }}</code>@endif</span></td>
         <td>
           @if (($vias[$chave] ?? 'php') === 'procedure')
             <span class="etiqueta">Procedure</span><br><code class="suave">{{ $item['procedure'] }}</code>
@@ -106,18 +122,21 @@
             <span class="suave">rode php artisan migrate</span>
           @endif
         </td>
-        <td>@if ($u)@dataHora($u->iniciado_em)@else <span class="suave">nunca</span>@endif</td>
         <td class="resultado">
           @if ($u)
-            <span class="etiqueta sinc-{{ $u->situacao }}">{{ ['sucesso' => 'Sucesso', 'erro' => 'Erro', 'executando' => 'Em andamento'][$u->situacao] ?? $u->situacao }}</span>
+            <span class="sinc-quando">
+              <span class="etiqueta sinc-{{ $u->situacao }}">{{ ['sucesso' => 'Sucesso', 'erro' => 'Erro', 'executando' => 'Em andamento'][$u->situacao] ?? $u->situacao }}</span>
+              <span>@dataHora($u->iniciado_em)</span>
+            </span>
+            <small class="suave">Duração: <strong>{{ $u->duracaoTexto() ?? ($u->situacao === 'executando' ? 'em andamento' : '-') }}</strong></small>
             @if ($u->situacao === 'sucesso')
-              <small class="suave">{{ $u->lidos }} lidos · {{ $u->novos }} novos · {{ $u->atualizados }} atualizados @if ($u->excluidos) · {{ $u->excluidos }} excluídos @endif</small>
+              <br><small class="suave">{{ number_format($u->lidos, 0, ',', '.') }} lidos · {{ number_format($u->novos, 0, ',', '.') }} novos · {{ number_format($u->atualizados, 0, ',', '.') }} atualizados @if ($u->excluidos) · {{ number_format($u->excluidos, 0, ',', '.') }} excluídos @endif</small>
               @if ($u->mensagem)<br><small class="texto-alerta">{{ $u->mensagem }}</small>@endif
             @elseif ($u->mensagem)
               <br><small class="erro">{{ \Illuminate\Support\Str::limit($u->mensagem, 160) }}</small>
             @endif
           @else
-            -
+            <span class="suave">nunca</span>
           @endif
         </td>
         <td>
@@ -131,7 +150,6 @@
     @endforeach
     </tbody>
   </table>
-  </div>
 
   <p class="suave"><small><strong>Centros de custo</strong>: cópia da CTT, atualizada a cada sincronização.
     <strong>Máquinas</strong> (mista): código, nome e centro de custo vêm da SHB só na primeira vez e a máquina chega
@@ -160,7 +178,7 @@
           <td class="num">{{ number_format($h->novos, 0, ',', '.') }}</td>
           <td class="num">{{ number_format($h->atualizados, 0, ',', '.') }}</td>
           <td class="num">{{ number_format($h->excluidos ?? 0, 0, ',', '.') }}</td>
-          <td class="num">{{ $h->duracaoSegundos() !== null ? $h->duracaoSegundos().' s' : '-' }}</td>
+          <td class="num">{{ $h->duracaoTexto() ?? '-' }}</td>
         </tr>
       @endforeach
       </tbody>
