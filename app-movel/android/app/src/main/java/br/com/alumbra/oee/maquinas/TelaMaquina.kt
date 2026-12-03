@@ -789,6 +789,10 @@ private fun CartaoOp(op: OpDetalhe?, podeAlterar: Boolean, aoTrocarOp: () -> Uni
                     Text("${numero(r.quantidadeReal)} pç", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 }
             }
+            r.previsao?.let {
+                Spacer(Modifier.height(10.dp))
+                LinhaPrevisao(it)
+            }
         }
         if (op != null) {
             Spacer(Modifier.height(14.dp))

@@ -55,6 +55,8 @@
     <div class="abas-painel" role="tabpanel" data-painel="op">
       {{-- Contagem IoT: as mesmas peças da Produção por hora (ciclos do contador × cavidades do molde), somadas agora. --}}
       <div class="kpis" style="margin-top:0;margin-bottom:1.25rem">
+        {{-- Previsão de término: falta produzir ÷ meta, nos turnos da máquina que está com a OP (PrevisaoTerminoOp). --}}
+        @include('partials.previsao-op', ['op' => $op, 'forma' => 'kpi'])
         <div class="kpi" title="Peças contadas pelo IoT nos apontamentos desta OP (ciclos do contador × cavidades ativas do molde) — as mesmas da Produção por hora">
           <div class="kpi-icone">@include('layouts.partials.icone', ['nome' => 'sinal'])</div>
           <div><span>Contagem IoT</span><strong>{{ Formato::inteiro($contagemIot['total']) }}<small> pç</small></strong>

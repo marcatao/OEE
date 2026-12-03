@@ -17,7 +17,20 @@ data class OpResumo(
     val produzido: Double,
     /** Peças contadas pelo IoT na OP (ciclos × cavidades). */
     val quantidadeReal: Double? = null,
+    /** Previsão de término (portal: falta produzir ÷ meta, nos turnos da máquina). */
+    val previsao: PrevisaoTermino? = null,
 )
+
+/**
+ * Previsão de término da OP calculada pelo portal (App\Services\PrevisaoTerminoOp). [situacao]: prevista |
+ * indeterminada | concluida | fechada; [texto] já pronto ("Termina em ~22 h 40 min" ou "Prazo para terminar:
+ * indeterminado"); [quando] = "qui 03/12 às 08:40"; [detalhe] = a conta, ou por que não dá para prever.
+ */
+data class PrevisaoTermino(val situacao: String, val texto: String, val duracao: String?, val quando: String?, val detalhe: String)
+
+fun previsaoDe(j: JSONObject?): PrevisaoTermino? = j?.let {
+    PrevisaoTermino(it.optString("situacao"), it.optString("texto"), it.texto("duracao"), it.texto("quando"), it.optString("detalhe"))
+}
 
 /** SS/OS aberta pela legenda da parada atual (o portal só manda com a máquina parada). */
 data class ChamadoApp(val tipo: String, val numero: String, val status: String, val rotulo: String) {
@@ -197,6 +210,7 @@ fun opResumoDe(j: JSONObject?): OpResumo? = j?.let {
         it.optInt("id"), it.optString("numero"), it.optString("produto"), it.texto("descricao"),
         it.optString("status_rotulo"), it.optDouble("quantidade", 0.0), it.optDouble("produzido", 0.0),
         if (it.has("quantidade_real") && !it.isNull("quantidade_real")) it.optDouble("quantidade_real") else null,
+        previsaoDe(it.optJSONObject("previsao_termino")),
     )
 }
 

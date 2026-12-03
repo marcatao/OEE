@@ -81,9 +81,40 @@ class DiasUteis
         if (! $quem->calendario_id) {
             return str_contains($dias, (string) CarbonImmutable::parse($data)->dayOfWeekIso);
         }
-        $calendario = Calendario::withoutGlobalScopes()->find($quem->calendario_id);
+        // Sem memória (padrão): lê o calendário a cada chamada (vale a exceção que acabou de ser gravada).
+        $id = (int) $quem->calendario_id;
+        if (! $this->comMemoria) {
+            $cal = Calendario::withoutGlobalScopes()->find($id);
 
-        return $calendario ? $this->dia($calendario, $data, null, $dias)['util'] : false;
+            return $cal ? $this->dia($cal, $data, null, $dias)['util'] : false;
+        }
+        // Com memória (comMemoria(): quem anda dia a dia, como a previsão de término da OP), lê cada calendário uma vez.
+        if (! array_key_exists($id, $this->calendariosLidos)) {
+            $cal = Calendario::withoutGlobalScopes()->find($id);
+            $this->calendariosLidos[$id] = $cal ? [$cal, $this->excecoes($cal)] : null;
+        }
+        if ($this->calendariosLidos[$id] === null) {
+            return false;
+        }
+        [$calendario, $excecoes] = $this->calendariosLidos[$id];
+
+        return $this->dia($calendario, $data, $excecoes, $dias)['util'];
+    }
+
+    /** @var array<int, array{0: Calendario, 1: array}|null> calendário e exceções já lidos (por id) */
+    private array $calendariosLidos = [];
+
+    private bool $comMemoria = false;
+
+    /**
+     * Liga a memória dos calendários NESTA instância (cada um é lido uma vez): só para quem consulta muitos dias de uma
+     * vez e não grava calendário no meio (ex.: previsão de término da OP). @return $this
+     */
+    public function comMemoria(): static
+    {
+        $this->comMemoria = true;
+
+        return $this;
     }
 
     /** Dias úteis por mês e no ano (segunda a sexta + exceções). @return array{meses: array<int, int>, total: int} */

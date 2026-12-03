@@ -184,6 +184,10 @@ private fun LazyListScope.abaOp(d: DetalhesOp) {
                 if (d.contagemIot == null) Numero("Contagem IoT", "${qtd(op.quantidadeReal)} pç", Modifier.weight(1f), destaque = true)
                 Numero("Produzido no Protheus", qtd(op.produzidoProtheus), Modifier.weight(1f))
             }
+            op.previsao?.let {
+                Spacer(Modifier.height(12.dp))
+                LinhaPrevisao(it)
+            }
         }
     }
     d.contagemIot?.let { c -> item { CartaoContagemIot(c, op.quantidade, op.um) } }

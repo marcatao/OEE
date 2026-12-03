@@ -19,6 +19,7 @@ use App\Services\MotivoParada;
 use App\Services\OpDoApontamento;
 use App\Services\PanoramaMaquinas;
 use App\Services\PecasProduzidas;
+use App\Services\PrevisaoTerminoOp;
 use App\Services\ProducaoPorHora;
 use App\Services\SituacaoMaquina;
 use App\Services\StatusOrdemProducao;
@@ -377,6 +378,8 @@ class MaquinasAplicativo
             'quantidade' => (float) $op->c2_quant,
             'produzido' => (float) $op->c2_quje,
             'quantidade_real' => (float) $op->quantidade_real, // peças contadas pelo IoT
+            // Previsão de término (falta produzir ÷ meta, nos turnos da máquina): a mesma regra das telas do portal.
+            'previsao_termino' => app(PrevisaoTerminoOp::class)->paraApi($op),
         ];
     }
 

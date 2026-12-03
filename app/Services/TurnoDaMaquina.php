@@ -57,6 +57,15 @@ class TurnoDaMaquina
         return null;
     }
 
+    /**
+     * Turnos que COMEÇAM no dia (se a máquina trabalha no dia pelo calendário) — para quem anda dia a dia, como a
+     * previsão de término da OP (PrevisaoTerminoOp). @return list<array{numero: int, de: CarbonImmutable, ate: CarbonImmutable}>
+     */
+    public function turnosQueComecamEm(Maquina $maquina, CarbonImmutable $dia): array
+    {
+        return $this->turnosDe($maquina, $dia->setTimezone(HorarioApontamento::fuso())->startOfDay());
+    }
+
     /** @return array{de: CarbonImmutable, ate: CarbonImmutable, rotulo: string, turnos: list<array>} */
     private function doDia(Maquina $maquina, ?CarbonImmutable $dia): array
     {

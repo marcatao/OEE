@@ -27,6 +27,7 @@ data class OpCompleta(
     val centroCusto: String?,
     val tipo: String?,
     val observacao: String?,
+    val previsao: PrevisaoTermino? = null,
 )
 
 data class ComponenteCusto(val produto: String, val descricao: String?, val um: String?, val quantidade: Double, val valor: Double, val porPeca: Double?)
@@ -146,6 +147,7 @@ fun detalhesOpDe(j: JSONObject): DetalhesOp {
             o.optDouble("quantidade", 0.0), o.optDouble("produzido", 0.0), o.optDouble("produzido_protheus", 0.0),
             o.optDouble("quantidade_real", 0.0), o.optDouble("perda", 0.0), o.t("emissao"), o.t("previsao_inicio"), o.t("previsao_fim"),
             o.t("encerrada_em"), o.t("roteiro"), o.t("revisao"), o.t("armazem"), o.t("centro_custo"), o.t("tipo"), o.t("observacao"),
+            previsaoDe(o.optJSONObject("previsao_termino")),
         ),
         custo = CustoOp(
             c.d("protheus"), c.d("meta"), c.d("simulado"), c.d("divergencia"), c.optDouble("baixas", 0.0), c.optDouble("notas", 0.0),

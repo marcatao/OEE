@@ -97,6 +97,7 @@
                       data-trocar-op="{{ route('apontamentos.trocar-op', $maquina->id) }}" data-maquina="{{ $maquina->nome }}"
                       data-op="{{ $sit['op']->numero }}">Trocar OP</button>@endif</strong>
                   <small>{{ $sit['produto'] ? $sit['produto']->codigo().' · '.$sit['produto']->descricao() : rtrim($sit['op']->c2_produto) }}</small>
+                  @include('partials.previsao-op', ['op' => $sit['op']])
                   @foreach ($sit['moldes'] as $molde)
                     <small class="tl-molde" title="Molde {{ $molde['codigo'] }}{{ $molde['ferramenta'] ? ' · '.$molde['ferramenta']->h4_descri.' · '.$molde['ferramenta']->h4_qtdcavativas.' cavidades ativas de '.$molde['ferramenta']->h4_qtdcav : '' }}">
                       Molde <b>{{ $molde['codigo'] }}</b>@if ($molde['ferramenta']) · <b>{{ $molde['ferramenta']->h4_qtdcavativas }}</b>/{{ $molde['ferramenta']->h4_qtdcav }} cav.@endif

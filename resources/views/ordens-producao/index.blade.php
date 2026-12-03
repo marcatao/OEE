@@ -42,8 +42,9 @@
   <table class="tabela">
     <thead><tr><th>OP</th><th>Status</th><th>Produto</th><th class="num">Quantidade</th><th class="num">Produzido</th><th class="num" title="Peças contadas pelo IoT (ciclos × cavidades); campo do portal, não altera a OP do Protheus">Contagem IoT</th><th class="num">Perda</th>
       <th class="num" title="Baixas da OP rateadas nas produções pelas peças">Custo simulado (OEE)</th><th class="num">Custo unit. meta</th><th class="num" title="Simulado × meta">Divergência</th>
-      <th>Emissão</th><th>Previsão</th><th>Encerrada em</th><th class="num">Apontamentos</th></tr></thead>
+      <th>Emissão</th><th>Previsão</th><th title="Estimativa do portal: falta produzir ÷ meta em pç/min, nos turnos da máquina que está com a OP">Término estimado</th><th>Encerrada em</th><th class="num">Apontamentos</th></tr></thead>
     <tbody>
+    @php(app(\App\Services\PrevisaoTerminoOp::class)->precarregar($ordens->getCollection()))
     @forelse ($ordens as $op)
       @php($produto = $produtos[$op->c2_produto] ?? null)
       <tr>
@@ -63,11 +64,12 @@
         <td class="num {{ Formato::nivelDivergencia($custos[$op->id]->divergencia()) }}">{{ Formato::divergencia($custos[$op->id]->divergencia()) }}</td>
         <td>{{ OrdemProducao::data($op->c2_emissao) }}</td>
         <td>{{ OrdemProducao::data($op->c2_datpri) }} a {{ OrdemProducao::data($op->c2_datprf) }}</td>
+        <td>@if ($op->status === 'fechada')<span class="suave">—</span>@else @include('partials.previsao-op', ['op' => $op])@endif</td>
         <td>{{ OrdemProducao::data($op->c2_datrf) }}</td>
         <td class="num">{{ $op->apontamentos_count }}</td>
       </tr>
     @empty
-      <tr><td colspan="14" class="suave">Nenhuma ordem de produção encontrada. As OPs vêm do Protheus: sincronize em Administração › Banco de dados.</td></tr>
+      <tr><td colspan="15" class="suave">Nenhuma ordem de produção encontrada. As OPs vêm do Protheus: sincronize em Administração › Banco de dados.</td></tr>
     @endforelse
     </tbody>
   </table>

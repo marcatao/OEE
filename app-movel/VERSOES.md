@@ -1,5 +1,13 @@
 # Versões do aplicativo
 
+## 0.17.1 (build 34)
+
+- **Previsão de término da OP**: no cartão da OP da tela da máquina e em "Detalhes da OP", "Termina em ~2 dias e 5 h"
+  com o dia e a hora ("qui 03/12 às 08:40"). Calculada pelo portal, a mesma das telas: falta produzir (quantidade
+  da OP − o maior entre o apontado no Protheus e a Contagem IoT) ÷ meta em pç/min da OP, só nos turnos e dias de
+  trabalho da máquina que está com a OP. OP sem máquina, sem meta ou sem turnos: "Prazo para terminar:
+  indeterminado", com o motivo. Campo `previsao_termino` da OP nas APIs.
+
 ## 0.17.0 (build 33)
 
 - **Abrir SS refeito**: o MESMO formulário do portal, em etapas (Quem pede e para quem → Onde → O que precisa →

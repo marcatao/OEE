@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Services\Assistente\ClienteClaude;
 use App\Services\Assistente\ClienteClaudeAnthropic;
 use App\Services\MetaProducao;
+use App\Services\PrevisaoTerminoOp;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
@@ -21,6 +22,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(ClienteClaude::class, ClienteClaudeAnthropic::class);
         // Meta de produção (pç/min): guarda a meta de cada OP durante a requisição (Timeline, painéis, app).
         $this->app->scoped(MetaProducao::class);
+        $this->app->scoped(PrevisaoTerminoOp::class); // memória da previsão por requisição
     }
 
     public function boot(): void

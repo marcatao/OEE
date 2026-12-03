@@ -240,6 +240,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   API do app: `GET|POST /api/app/ops/{id}/perdas`, `DELETE /api/app/perdas/{id}` (`PerdasAplicativoController`).
 - **Link da OP**: onde aparece o número da OP (Timeline, Produção por hora, Dashboard por máquina) use
   `@include('partials.link-op', ['op' => $op])` — abre a tela da OP em NOVA aba (só para quem tem `ordens_producao`).
+- **Previsão de término da OP** (pedido do usuário em 03/12/2026): regra ÚNICA `App\Services\PrevisaoTerminoOp`
+  (scoped, memória por requisição; listas: `precarregar($ops)`): falta = C2_QUANT − max(C2_QUJE, `quantidade_real`);
+  ritmo = meta pç/min (`MetaProducao`) × máquinas ATIVAS com a OP (`ordem_producao_id`); o tempo é encaixado só nos
+  turnos e dias de trabalho da máquina (`TurnoDaMaquina::turnosQueComecamEm` + `DiasUteis::comMemoria()`), a partir de
+  agora, até 366 dias. Sem máquina, sem meta, sem quantidade ou sem turnos = "indeterminado". Telas: partial
+  `partials.previsao-op` (`forma` linha = cartões da Timeline, Produção por hora e Dashboard por máquina; `kpi` = tela
+  da OP; coluna "Término estimado" na lista de OPs); app: campo `previsao_termino` (`paraApi`) da OP da máquina e dos
+  detalhes da OP.
 - **Busca de OP** (todas: lista de OPs, campo de OP do apontamento/máquina/Timeline e app): escopo
   `OrdemProducao::busca($termo)` — num campo só, cada palavra em qualquer parte do número, do SKU ou da descrição (SB1).
 - **Ids no SQL Server chegam como TEXTO** (pdo_sqlsrv): compare chaves estrangeiras e `value('id')` sempre com

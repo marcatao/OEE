@@ -6,6 +6,7 @@ use App\Models\OrdemProducao;
 use App\Services\CustoOrdemProducao;
 use App\Services\EngenhariaOrdemProducao;
 use App\Services\PecasProduzidas;
+use App\Services\PrevisaoTerminoOp;
 use App\Services\TiposMovimento;
 
 /**
@@ -61,6 +62,7 @@ class DetalhesOpAplicativo
                 'produzido' => $resumo->producaoQtd, // apontamentos de produção (PR) do kardex
                 'produzido_protheus' => (float) $op->c2_quje,
                 'quantidade_real' => (float) $op->quantidade_real, // peças do IoT
+                'previsao_termino' => app(PrevisaoTerminoOp::class)->paraApi($op), // a mesma regra do portal
                 'perda' => (float) $op->c2_perda,
                 'emissao' => OrdemProducao::data($op->c2_emissao) ?: null,
                 'previsao_inicio' => OrdemProducao::data($op->c2_datpri) ?: null,
