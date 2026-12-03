@@ -106,12 +106,13 @@ return [
         // produtos). Pela procedure (MERGE da ZB5 inteira, pelo R_E_C_N_O_); "php" = pelo importador.
         'faltas_produto' => [
             'descricao' => 'Falta de produtos',
-            'tabela_origem' => 'ZB5', // a procedure lê sempre Compras.dbo.ZB5
+            'tabela_origem' => 'ZB5', // só para o PHP (testes); a procedure lê a ZB5010 do ALUMBRAPRD
             'tabela_destino' => 'faltas_produto',
             'importador' => ImportadorFaltasProduto::class,
             'modo' => 'espelho',
             'via' => env('PROTHEUS_VIA_ZB5') ?: 'procedure',
             'procedure' => 'dbo.sp_sincronizar_faltas_produto',
+            'origem_procedure' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[ZB5010]',
         ],
         // Movimentos internos (SD3) que têm OP: produções e consumos (baixas) das ordens de produção.
         'movimentos_producao' => [

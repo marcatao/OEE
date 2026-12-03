@@ -117,7 +117,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   G2_FERRAM = SH4; SG1/SG2/SH4 na filial da OP ou em branco). `ordens_producao.c2_roteiro|c2_revisao` vêm da SC2.
 - **Falta de produtos** (Produção › Falta de produtos, permissão `falta_produtos`): `faltas_produto` é cópia da ZB5
   (tabela customizada, só campos REAIS; `ZB5_DESCPR`/`ZB5_NOME` são virtuais), por `dbo.sp_sincronizar_faltas_produto`
-  (MERGE da `Compras.dbo.ZB5` inteira pelo R_E_C_N_O_; PHP: `ImportadorFaltasProduto`); `solicitado_em`/`atendido_em` =
+  (MERGE da `ZB5010` inteira do servidor vinculado `[ALUMBRAPRD].[CMT8F4_145045_PR_PD]` por OPENQUERY, pelo R_E_C_N_O_; leitura vazia com faltas no portal = erro; PHP: `ImportadorFaltasProduto`); `solicitado_em`/`atendido_em` =
   data + hora do Protheus (Brasília) em UTC. Legendas `FaltaProduto::STATUS` (P pendente, A parcial, C concluída,
   D cancelada). `App\Services\FaltaProdutos\FaltaProdutos` cruza com a produção: em produção (apontamento real em
   aberto "produzindo" com OP do produto) > direcionada (OP atual de máquina) > com OP > sem OP. Filtro

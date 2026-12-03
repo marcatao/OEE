@@ -2190,7 +2190,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 ### faltas_produto
 
-**Origem:** Protheus — sincronizada de `Compras.ZB5` · **Chave primária:** `id`
+**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[ZB5010]` (procedure `dbo.sp_sincronizar_faltas_produto`) · **Chave primária:** `id`
 
 | Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
 |---|---|---|---|---|

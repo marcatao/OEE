@@ -196,7 +196,10 @@ class FaltaProdutosTest extends TestCase
         $this->assertSame('php', app(SincronizadorProtheus::class)->via('faltas_produto')); // SQLite
         $sql = file_get_contents(database_path('procedures/sp_sincronizar_faltas_produto.sql'));
         $this->assertMatchesRegularExpression('/ALTER PROCEDURE dbo\.sp_sincronizar_faltas_produto\s+AS\s+BEGIN/', $sql);
-        $this->assertStringContainsString('FROM Compras.dbo.ZB5', $sql);
+        $this->assertStringContainsString('OPENQUERY(ALUMBRAPRD', $sql);
+        $this->assertStringContainsString('FROM CMT8F4_145045_PR_PD.dbo.ZB5010', $sql);
+        $this->assertStringNotContainsString('Compras.dbo.ZB5', $sql);
+        $this->assertSame('[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[ZB5010]', config('protheus.sincronizacoes.faltas_produto.origem_procedure'));
         $this->assertStringContainsString('MERGE dbo.faltas_produto', $sql);
         $this->assertStringContainsString('ON t.r_e_c_n_o_ = s.r_e_c_n_o_', $sql);
     }
