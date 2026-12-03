@@ -384,6 +384,16 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   produto, OPs do turno e gráfico em SVG (`dashboard.producao-hora._grafico`); o operador vê (só as máquinas das unidades
   dos perfis dele, como no app); meta de cada hora pela OP de cada momento (`MetaPorHora`: linha tracejada, meta do turno e % por hora). Filtro `FiltroProducaoHora` (dia, plantas, linhas, máquinas; salvos na tela `producao_hora`).
 - **Dashboard por máquina** (`DashboardController`): só máquinas ativas com IoT ATIVO (`Maquina::comIotAtivo()`).
+  **Filtro diferente de "Hoje"** (pedido do usuário em 03/12/2026): os cartões (lista e tela da máquina) mostram TODAS as
+  OPs apontadas no período (`DetalheCalculoMaquina::opsDoPeriodo`, pelos blocos da Timeline; a atual marcada), não só a
+  OP atual; a Produção por hora de um turno já terminado mostra as "OPs do turno" no lugar da "OP atual".
+  **"Como chegamos neste número"** (mesmo pedido): na tela da máquina, os valores (cartão, tempo por legenda, OEE D/P/Q,
+  "Tempos e produção") e cada barra do gráfico da Produção por hora (também na tela Produção por hora) abrem um quadro
+  com a explicação, a conta com os números e os registros um a um — calculado SÓ ao clicar (rota
+  `dashboard.maquina.detalhe`, `permissao:dashboard_maquina,producao_hora`, HTML parcial `dashboard._detalhe`; JS
+  `[data-detalhe-url]`, item 7 de `componentes.js`). Regra única `App\Services\DetalheCalculoMaquina`, com os MESMOS
+  blocos e contas do `PanoramaMaquinas` (`pecasNoBloco`/`fimDoBloco` públicos) e da `MetaPorHora`: mudou a conta do
+  cartão, o detalhe acompanha. A lista do Dashboard (cartões que já são links) e a Timeline não mudaram o clique.
   Panorama pelos APONTAMENTOS REAIS (`App\Services\PanoramaMaquinas`, sobre a `Timeline`): situação agora, OP,
   produto, molde e cavidades, tempos por tipo e disponibilidade (partial `dashboard._cartao-maquina`) + a timeline da máquina no período do filtro (todas as legendas; `timelineMaquina`) + engrenagem para o cadastro da máquina (só `ehAdmin()`) + o cartão da Produção por hora da máquina (partial `dashboard.producao-hora._maquina`, o mesmo da tela Produção por hora; turno de hoje ou do último dia do período). Legenda do tipo
   `desligada` = "Fora de turno": nunca conta como parada (nem na disponibilidade). Legenda com **Exibir em dashboards**

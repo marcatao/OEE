@@ -59,11 +59,11 @@ class PanoramaMaquinas
                 $meta = $this->metas->porMinuto($b['apontamento']->ordemProducao, $b['apontamento']->inicio); // a meta da época
                 if ($meta !== null) {
                     if ($b['legenda']->tipo === 'produzindo') {
-                        $pecasNaMeta += CalculadoraOee::pecasNaMeta($meta, $this->fimDoBloco($b) - $b['inicio']);
+                        $pecasNaMeta += CalculadoraOee::pecasNaMeta($meta, self::fimDoBloco($b) - $b['inicio']);
                     }
-                    $pecas += $this->pecasNoBloco($b);
+                    $pecas += self::pecasNoBloco($b);
                 }
-                $pecasTodas += $this->pecasNoBloco($b);
+                $pecasTodas += self::pecasNoBloco($b);
                 $tipo = $b['legenda']->tipo;
                 $segundos[$tipo] = ($segundos[$tipo] ?? 0) + $s;
                 $porTipo[$tipo] = ($porTipo[$tipo] ?? 0) + $s;
@@ -160,7 +160,7 @@ class PanoramaMaquinas
     }
 
     /** Peças do apontamento dentro do bloco (cortado no período): repartidas pelo tempo do apontamento. */
-    private function pecasNoBloco(array $b): float
+    public static function pecasNoBloco(array $b): float
     {
         $a = $b['apontamento'];
         if (! $a->pecas) {
@@ -170,11 +170,11 @@ class PanoramaMaquinas
         $fim = $a->fim ? $a->fim->getTimestamp() + 1 : max($b['fim'], ($a->atualizado_em ?? now())->getTimestamp());
         $duracao = max(1, $fim - $ini);
 
-        return (float) $a->pecas * min(1.0, ($this->fimDoBloco($b) - $b['inicio']) / $duracao);
+        return (float) $a->pecas * min(1.0, (self::fimDoBloco($b) - $b['inicio']) / $duracao);
     }
 
     /** Fim do bloco contando o último segundo do apontamento (o fim gravado é o último segundo dele, ex.: 08:59:59). */
-    private function fimDoBloco(array $b): int
+    public static function fimDoBloco(array $b): int
     {
         $fim = $b['apontamento']->fim?->getTimestamp();
 

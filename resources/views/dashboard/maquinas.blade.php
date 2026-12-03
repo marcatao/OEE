@@ -84,6 +84,7 @@
         'dados' => $panorama['maquinas'][$maquina->id],
         'ind' => $indicadores[$maquina->id] ?? null,
         'link' => route('dashboard.maquina', ['maquina' => $maquina, 'periodo' => $periodo->chave]),
+        'opsPeriodo' => $opsPeriodo[$maquina->id] ?? null,
       ])
     @endforeach
   </div>

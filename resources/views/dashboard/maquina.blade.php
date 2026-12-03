@@ -39,13 +39,17 @@
 
 {{-- Panorama pelos apontamentos reais (Timeline): agora, OP, molde, tempos e as legendas do período --}}
 @php($dadosMaq = $panorama['maquinas'][$maquina->id])
+{{-- "Como chegamos neste número": os valores abrem o quadro com os registros (calculado só ao clicar; componentes.js 7). --}}
+@php($det = fn (string $item, array $extra = []) => ' data-detalhe-url="'.e(route('dashboard.maquina.detalhe', ['maquina' => $maquina, 'item' => $item, 'periodo' => $periodo->chave] + $extra)).'" role="button" tabindex="0" data-detalhe-dica="Clique para ver como foi calculado"')
+@include('dashboard._detalhe-estilo')
 <div class="pm-detalhe">
-  @include('dashboard._cartao-maquina', ['sit' => $panorama['situacoes'][$maquina->id] ?? [], 'dados' => $dadosMaq, 'ind' => null, 'link' => null])
+  @include('dashboard._cartao-maquina', ['sit' => $panorama['situacoes'][$maquina->id] ?? [], 'dados' => $dadosMaq, 'ind' => null, 'link' => null,
+    'opsPeriodo' => $opsPeriodo[$maquina->id] ?? null])
   <section class="cartao">
     <h3>Tempo por legenda — {{ $periodo->rotulo() }}</h3>
     @php($maiorLeg = max(array_column($panorama['geral']['totais'], 'segundos') ?: [0]))
     @forelse ($panorama['geral']['totais'] as $t)
-      <div style="margin-top:.7rem">
+      <div style="margin-top:.7rem" class="dc-linha" {!! $det('legenda', ['legenda' => $t['legenda']->id]) !!}>
         <div class="barra-rotulo"><span><i class="tl-cor" style="background: {{ $t['legenda']->cor }}"></i> {{ $t['legenda']->codigo }} · {{ $t['legenda']->descricao }}
           <small class="suave">({{ \App\Models\Legenda::TIPOS[$t['legenda']->tipo] ?? $t['legenda']->tipo }})</small></span>
           <strong>{{ Formato::minutos($t['segundos'] / 60) }} · {{ Formato::pct($t['pct']) }}</strong></div>
@@ -134,10 +138,10 @@
   <section class="cartao {{ Formato::nivel($oeeIot) }}">
     <h3>OEE (IoT) — {{ $periodo->rotulo() }}</h3>
     <div class="painel-oee">
-      <div class="medidor" style="--pct: {{ Formato::pct100($oeeIot) }}"><div><strong>{{ Formato::pct($oeeIot) }}</strong><span>OEE</span></div></div>
+      <div class="medidor" style="--pct: {{ Formato::pct100($oeeIot) }}" {!! $det('oee') !!}><div><strong>{{ Formato::pct($oeeIot) }}</strong><span>OEE</span></div></div>
       <div class="barras">
-        @foreach (['Disponibilidade' => $dadosMaq['disponibilidade'], 'Performance' => $dadosMaq['performance'] ?? null, 'Qualidade' => $dadosMaq['qualidade'] ?? null] as $rotulo => $valor)
-          <div class="{{ Formato::nivel($valor === null ? null : min($valor, 1)) }}">
+        @foreach (['disponibilidade' => ['Disponibilidade', $dadosMaq['disponibilidade']], 'performance' => ['Performance', $dadosMaq['performance'] ?? null], 'qualidade' => ['Qualidade', $dadosMaq['qualidade'] ?? null]] as $chaveItem => [$rotulo, $valor])
+          <div class="{{ Formato::nivel($valor === null ? null : min($valor, 1)) }}" {!! $det($chaveItem) !!}>
             <div class="barra-rotulo"><span>{{ $rotulo }}</span><strong>{{ Formato::pct($valor) }}</strong></div>
             <div class="barra"><i style="width: {{ Formato::pct100($valor) }}%"></i></div>
           </div>
@@ -158,14 +162,14 @@
   <section class="cartao">
     <h3>Tempos e produção</h3>
     <div class="numeros">
-      <div><span>Tempo produzindo</span><strong>{{ Formato::minutos(($dadosMaq['segundos']['produzindo'] ?? 0) / 60) }}</strong></div>
-      <div title="Só paradas não planejadas"><span>Paradas não planejadas</span><strong>{{ Formato::minutos(($dadosMaq['segundos']['parada'] ?? 0) / 60) }}</strong></div>
-      <div><span>Paradas planejadas</span><strong>{{ Formato::minutos(($dadosMaq['segundos']['planejada'] ?? 0) / 60) }}</strong></div>
-      <div><span>Fora de turno</span><strong>{{ Formato::minutos(($dadosMaq['segundos']['desligada'] ?? 0) / 60) }}</strong></div>
-      <div title="Peças contadas pelo IoT (inclui as perdidas)"><span>Peças (IoT)</span><strong>{{ Formato::inteiro($dadosMaq['pecasTodas'] ?? 0) }}</strong></div>
-      <div title="Meta da OP × tempo produzindo (só OPs com meta)"><span>Peças na meta</span><strong>{{ ($dadosMaq['pecasNaMeta'] ?? null) === null ? '—' : Formato::inteiro($dadosMaq['pecasNaMeta']) }}</strong></div>
-      <div title="Perdas apontadas (aba Apontamento de perdas da OP / app) desta máquina no período"><span>Perdas</span><strong>{{ Formato::quantidade($dadosMaq['perdas'] ?? 0) }}</strong></div>
-      <div><span>Peças boas</span><strong>{{ Formato::inteiro(max(0, ($dadosMaq['pecasTodas'] ?? 0) - ($dadosMaq['perdas'] ?? 0))) }}</strong></div>
+      <div {!! $det('produzindo') !!}><span>Tempo produzindo</span><strong>{{ Formato::minutos(($dadosMaq['segundos']['produzindo'] ?? 0) / 60) }}</strong></div>
+      <div title="Só paradas não planejadas" {!! $det('parada') !!}><span>Paradas não planejadas</span><strong>{{ Formato::minutos(($dadosMaq['segundos']['parada'] ?? 0) / 60) }}</strong></div>
+      <div {!! $det('planejada') !!}><span>Paradas planejadas</span><strong>{{ Formato::minutos(($dadosMaq['segundos']['planejada'] ?? 0) / 60) }}</strong></div>
+      <div {!! $det('desligada') !!}><span>Fora de turno</span><strong>{{ Formato::minutos(($dadosMaq['segundos']['desligada'] ?? 0) / 60) }}</strong></div>
+      <div title="Peças contadas pelo IoT (inclui as perdidas)" {!! $det('pecas') !!}><span>Peças (IoT)</span><strong>{{ Formato::inteiro($dadosMaq['pecasTodas'] ?? 0) }}</strong></div>
+      <div title="Meta da OP × tempo produzindo (só OPs com meta)" {!! $det('pecas_meta') !!}><span>Peças na meta</span><strong>{{ ($dadosMaq['pecasNaMeta'] ?? null) === null ? '—' : Formato::inteiro($dadosMaq['pecasNaMeta']) }}</strong></div>
+      <div title="Perdas apontadas (aba Apontamento de perdas da OP / app) desta máquina no período" {!! $det('perdas') !!}><span>Perdas</span><strong>{{ Formato::quantidade($dadosMaq['perdas'] ?? 0) }}</strong></div>
+      <div {!! $det('pecas_boas') !!}><span>Peças boas</span><strong>{{ Formato::inteiro(max(0, ($dadosMaq['pecasTodas'] ?? 0) - ($dadosMaq['perdas'] ?? 0))) }}</strong></div>
     </div>
   </section>
 </div>

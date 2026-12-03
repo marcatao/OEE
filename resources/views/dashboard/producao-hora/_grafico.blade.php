@@ -1,6 +1,6 @@
 {{--
   Gráfico de barras de peças por hora (SVG, cores do portal.css). Parâmetros: $horas (ProducaoPorHora: hora, pecas,
-  atual, futura, meta) e opcional $altura (unidades do desenho). A barra da hora atual fica destacada; as horas que
+  atual, futura, meta) e opcionais $altura (unidades do desenho) e $urlHora (fn($h) => URL do detalhe da hora). A barra da hora atual fica destacada; as horas que
   ainda não chegaram aparecem só como trilho. Com meta, um traço tracejado na altura da meta de cada hora e a barra
   colorida pelo % da meta (ProducaoPorHora::nivelMeta: ≥ 90% verde, ≥ 50% amarela, abaixo vermelha).
 --}}
@@ -17,7 +17,10 @@
   @foreach ($horas as $i => $h)
     @php($x = $i * $passo + ($passo - $barra) / 2)
     @php($nivel = \App\Services\ProducaoPorHora::nivelMeta($h))
-    <g class="ph-hora {{ $h['atual'] ? 'atual' : '' }} {{ $h['futura'] ? 'futura' : '' }} {{ $nivel ? 'meta-'.$nivel : '' }}">
+    {{-- Com $urlHora: a hora (que já começou) abre os apontamentos que formaram as peças e a meta dela. --}}
+    @php($clicavel = isset($urlHora) && ! $h['futura'])
+    <g class="ph-hora {{ $h['atual'] ? 'atual' : '' }} {{ $h['futura'] ? 'futura' : '' }} {{ $nivel ? 'meta-'.$nivel : '' }} {{ $clicavel ? 'ph-clicavel' : '' }}"
+       @if ($clicavel) data-detalhe-url="{{ $urlHora($h) }}" role="button" tabindex="0" aria-label="Detalhes das {{ $h['hora'] }}" @endif>
       <title>{{ $h['hora'] }} — {{ \App\Support\Formato::inteiro($h['pecas']) }} peças{{ $h['meta'] !== null ? ' · meta '.\App\Support\Formato::inteiro($h['meta']) : '' }}{{ $nivel ? ' · '.\App\Support\Formato::pct($h['pecas'] / $h['metaAteAgora'], 0).' da meta'.($h['atual'] ? ' até agora' : '') : '' }}{{ $h['atual'] ? ' (hora atual)' : '' }}@foreach ($h['ops'] ?? [] as $o)@if ($o['numero'])&#10;OP {{ $o['numero'] }}: {{ \App\Support\Formato::inteiro($o['pecas']) }} pç{{ $o['meta'] !== null ? ' · meta '.\App\Support\Formato::inteiro($o['meta']).' ('.\App\Support\Formato::quantidade($o['meta_por_minuto']).' pç/min)' : ' · sem meta' }}@endif @endforeach</title>
       <rect class="ph-trilho" x="{{ $x }}" y="{{ $topo }}" width="{{ $barra }}" height="{{ $util }}" rx="5"/>
       @if ($h['pecas'] > 0)

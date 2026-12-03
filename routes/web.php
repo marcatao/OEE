@@ -88,6 +88,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('maquinas');
         Route::get('{maquina}', [DashboardController::class, 'maquina'])->name('maquina');
     });
+    // "Como chegamos neste número" (Dashboard por máquina e gráfico da Produção por hora): calculado só ao clicar.
+    Route::get('producao/dashboard/{maquina}/detalhe', [DashboardController::class, 'detalhe'])
+        ->middleware('permissao:dashboard_maquina,producao_hora')->name('dashboard.maquina.detalhe');
     // Dashboards › Produção por hora: peças por hora do turno, máquina a máquina (com OP, produto e meta).
     Route::middleware('permissao:producao_hora')->group(function () {
         Route::get('dashboards/producao-por-hora', ProducaoPorHoraController::class)->name('producao-hora');

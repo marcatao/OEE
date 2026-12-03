@@ -26,6 +26,11 @@
  *    ganha o aviso em vermelho embaixo dele, o primeiro recebe o foco e um resumo aparece junto do botão; corrigir o
  *    campo apaga o aviso. Funciona também na lista com busca (o <select> escondido). Os erros do servidor
  *    (#erros-campos, do layout) também aparecem no campo. Rótulo do aviso: data-rotulo, aria-label ou o <label>.
+ *
+ * 7) [data-detalhe-url] — "como chegamos neste número" (Dashboard por máquina e gráfico da Produção por hora): clicar
+ *    (ou Enter) busca o quadro no servidor SÓ nessa hora (a tela continua leve) e mostra numa janela; dentro dela, outros
+ *    [data-detalhe-url] abrem o detalhe de cada parte e [data-detalhe-fechar] fecha. Links (<a>) dentro do elemento
+ *    continuam funcionando como antes. data-detalhe-dica vira a dica (title) quando o elemento não tem outra.
  */
 (function () {
   'use strict';
@@ -251,8 +256,57 @@
     (raiz || document).querySelectorAll('[data-grafico-ciclos]').forEach(function (g) { if (!g.dataset.ciclosPronto) { g.dataset.ciclosPronto = '1'; montarGraficoCiclos(g); } });
     (raiz || document).querySelectorAll('[data-calculadora-pu]').forEach(function (f) { if (!f.dataset.calcPronta) { f.dataset.calcPronta = '1'; montarCalculadoraPu(f); } });
     (raiz || document).querySelectorAll('[data-expandir-linhas]').forEach(function (b) { if (!b.dataset.expandirPronto) { b.dataset.expandirPronto = '1'; montarExpandirLinhas(b); } });
+    (raiz || document).querySelectorAll('[data-detalhe-dica]').forEach(function (el) { if (!el.getAttribute('title')) el.setAttribute('title', el.getAttribute('data-detalhe-dica')); });
     prepararFormularios(raiz);
   }
+
+  // ---------- 7) "Como chegamos neste número" (quadro carregado só ao clicar) ----------
+  var dialogoDetalhe = null;
+  var origemDetalhe = null;
+  function abrirDetalhe(url) {
+    if (!dialogoDetalhe) {
+      dialogoDetalhe = document.createElement('dialog');
+      dialogoDetalhe.className = 'dialogo dc-dialogo';
+      dialogoDetalhe.setAttribute('aria-label', 'Como foi calculado');
+      // Clique fora do quadro (no fundo escurecido) fecha.
+      dialogoDetalhe.addEventListener('click', function (e) { if (e.target === dialogoDetalhe) dialogoDetalhe.close(); });
+      dialogoDetalhe.addEventListener('close', function () { if (origemDetalhe && origemDetalhe.focus) origemDetalhe.focus(); });
+      document.body.appendChild(dialogoDetalhe);
+    }
+    dialogoDetalhe.innerHTML = '<div class="dc-carregando" role="status">Calculando…</div>';
+    if (!dialogoDetalhe.open) dialogoDetalhe.showModal();
+    fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' } })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
+      .then(function (html) {
+        dialogoDetalhe.innerHTML = html;
+        iniciar(dialogoDetalhe);
+        var corpo = dialogoDetalhe.querySelector('.dc-corpo');
+        if (corpo) corpo.scrollTop = 0;
+      })
+      .catch(function (e) {
+        dialogoDetalhe.innerHTML = '<div class="dc-topo"><h2>Não foi possível calcular</h2><button type="button" class="botao secundario pequeno" data-detalhe-fechar>Fechar</button></div>'
+          + '<div class="dc-corpo"><p class="aviso erro">O portal não respondeu (' + (e && e.message ? e.message : 'erro') + '). Tente de novo.</p></div>';
+      });
+  }
+  document.addEventListener('click', function (e) {
+    var fechar = e.target.closest && e.target.closest('[data-detalhe-fechar]');
+    if (fechar && dialogoDetalhe) { dialogoDetalhe.close(); return; }
+    var alvo = e.target.closest && e.target.closest('[data-detalhe-url]');
+    if (!alvo) return;
+    var link = e.target.closest('a');
+    if (link && alvo.contains(link) && link !== alvo) return; // o link (ex.: OP) continua abrindo normalmente
+    e.preventDefault();
+    if (!dialogoDetalhe || !dialogoDetalhe.contains(alvo)) origemDetalhe = alvo;
+    abrirDetalhe(alvo.getAttribute('data-detalhe-url'));
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var alvo = e.target.closest && e.target.closest('[data-detalhe-url][role="button"]');
+    if (!alvo || e.target !== alvo) return;
+    e.preventDefault();
+    if (!dialogoDetalhe || !dialogoDetalhe.contains(alvo)) origemDetalhe = alvo;
+    abrirDetalhe(alvo.getAttribute('data-detalhe-url'));
+  });
 
   // Botão numa linha de tabela que mostra/esconde as linhas filhas (tr[data-linhas-de="<id>"]).
   function montarExpandirLinhas(botao) {

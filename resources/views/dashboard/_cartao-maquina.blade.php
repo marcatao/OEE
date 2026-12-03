@@ -9,6 +9,12 @@
   $seg = $dados['segundos'];
   $total = max(1, $dados['apontado']);
   $tag = ! empty($link) ? 'a' : 'div';
+  // OPs do período (filtro diferente de "Hoje"; DetalheCalculoMaquina::opsDoPeriodo): null = mostra a OP atual.
+  $opsPeriodo ??= null;
+  // Cartão fixo (tela da máquina): os números abrem "como chegamos neste número" (calculado só ao clicar).
+  $det = fn (string $item) => empty($link)
+      ? ' data-detalhe-url="'.e(route('dashboard.maquina.detalhe', ['maquina' => $maquina, 'item' => $item, 'periodo' => $periodo->chave])).'" role="button" tabindex="0" data-detalhe-dica="Clique para ver como foi calculado"'
+      : '';
 @endphp
 <{{ $tag }} class="pm-cartao estado-{{ $estado }}" @if (! empty($link)) href="{{ $link }}" @endif>
   <header class="pm-topo">
@@ -22,7 +28,25 @@
   @endif
 
   <div class="pm-op">
-    @if (! empty($sit['op']))
+    @if (is_array($opsPeriodo))
+      {{-- Período passado (ou de vários dias): todas as OPs apontadas nele, a mais recente primeiro. --}}
+      <small class="pm-op-titulo suave">{{ count($opsPeriodo) === 1 ? 'OP' : 'OPs' }} em {{ mb_strtolower($periodo->rotulo()) }}</small>
+      @forelse ($opsPeriodo as $o)
+        <div class="pm-op-item">
+          <span class="pm-op-numero">@if (! empty($link))OP {{ $o['op']->numero }}@else @include('partials.link-op', ['op' => $o['op'], 'texto' => 'OP '.$o['op']->numero])@endif
+            @if (! empty($sit['op']) && (int) $sit['op']->id === (int) $o['op']->id)<small class="etiqueta">atual</small>@endif</span>
+          <small>{{ $o['produto'] ? $o['produto']->codigo().' · '.$o['produto']->descricao() : rtrim($o['op']->c2_produto) }}</small>
+          @php
+            $deOp = \Carbon\Carbon::createFromTimestamp($o['inicio'], $fuso);
+            $ateOp = \Carbon\Carbon::createFromTimestamp($o['fim'], $fuso);
+          @endphp
+          <small class="suave">{{ $deOp->format('d/m H:i') }}–{{ $ateOp->format($ateOp->isSameDay($deOp) ? 'H:i' : 'd/m H:i') }}
+            · {{ \App\Support\Formato::minutos($o['segundos'] / 60) }}@if ($o['pecas'] > 0) · {{ \App\Support\Formato::inteiro($o['pecas']) }} pç @endif</small>
+        </div>
+      @empty
+        <span class="suave">Nenhuma OP apontada em {{ mb_strtolower($periodo->rotulo()) }}</span>
+      @endforelse
+    @elseif (! empty($sit['op']))
       {{-- Cartão que já é um link (lista do Dashboard por máquina): link dentro de link quebra o HTML e o navegador
            desmonta o cartão; ali a OP vai em texto (o link da OP fica na tela da máquina). --}}
       <span class="pm-op-numero">@if (! empty($link))OP {{ $sit['op']->numero }}@else @include('partials.link-op', ['op' => $sit['op'], 'texto' => 'OP '.$sit['op']->numero])@endif</span>
@@ -41,7 +65,7 @@
 
   {{-- OEE (IoT) da máquina no período: D × P × Q (perdas apontadas), com o medidor --}}
   @php($oeeMaq = $dados['oeeIot'] ?? null)
-  <div class="pm-oee {{ \App\Support\Formato::nivel($oeeMaq) }}"
+  <div class="pm-oee {{ \App\Support\Formato::nivel($oeeMaq) }}" {!! $det('oee') !!}
        title="OEE (IoT) = disponibilidade × performance (limitada a 100%) × qualidade, pelos apontamentos reais, o IoT e as perdas apontadas{{ $oeeMaq === null ? '. Sem meta nas OPs do período: sem performance, sem OEE.' : '' }}">
     <div class="medidor mini" style="--pct: {{ \App\Support\Formato::pct100($oeeMaq) }}"><div><strong>{{ \App\Support\Formato::pct($oeeMaq, 0) }}</strong></div></div>
     <div><span>OEE</span>
@@ -51,10 +75,10 @@
   </div>
 
   <div class="pm-resumo">
-    <div class="{{ \App\Support\Formato::nivel($dados['disponibilidade']) }}"><span>Disponib.</span><strong class="texto-nivel">{{ \App\Support\Formato::pct($dados['disponibilidade'], 0) }}</strong></div>
-    <div><span>Produzindo</span><strong>{{ \App\Support\Formato::minutos($seg['produzindo'] / 60) }}</strong></div>
-    <div title="Só paradas não planejadas: parada planejada e fora de turno não contam"><span>Parada</span><strong>{{ \App\Support\Formato::minutos(($seg['parada'] ?? 0) / 60) }}</strong></div>
-    <div class="{{ ($dados['performance'] ?? null) === null ? '' : \App\Support\Formato::nivel(min($dados['performance'], 1)) }}"
+    <div class="{{ \App\Support\Formato::nivel($dados['disponibilidade']) }}" {!! $det('disponibilidade') !!}><span>Disponib.</span><strong class="texto-nivel">{{ \App\Support\Formato::pct($dados['disponibilidade'], 0) }}</strong></div>
+    <div {!! $det('produzindo') !!}><span>Produzindo</span><strong>{{ \App\Support\Formato::minutos($seg['produzindo'] / 60) }}</strong></div>
+    <div title="Só paradas não planejadas: parada planejada e fora de turno não contam" {!! $det('parada') !!}><span>Parada</span><strong>{{ \App\Support\Formato::minutos(($seg['parada'] ?? 0) / 60) }}</strong></div>
+    <div class="{{ ($dados['performance'] ?? null) === null ? '' : \App\Support\Formato::nivel(min($dados['performance'], 1)) }}" {!! $det('performance') !!}
          title="Peças do IoT ÷ peças na meta (meta da OP, item MO da estrutura, × tempo produzindo){{ ($dados['pecasNaMeta'] ?? null) ? ': '.\App\Support\Formato::inteiro($dados['pecas']).' de '.\App\Support\Formato::inteiro($dados['pecasNaMeta']).' peças' : ': sem meta no período' }}">
       <span>Performance</span><strong class="texto-nivel">{{ ($dados['performance'] ?? null) === null ? '—' : \App\Support\Formato::pct($dados['performance'], 0) }}</strong></div>
   </div>

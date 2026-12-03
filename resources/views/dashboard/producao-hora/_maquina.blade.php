@@ -4,7 +4,13 @@
   $pcMin = fn ($v) => number_format((float) $v, 1, ',', '.');
   $m = $d['maquina']; $sit = $d['situacao']; $op = $sit['op'] ?? null; $estado = $sit['estado'] ?? 'sem';
   $produto = $d['produto'];
+  // Turno que já terminou (dia anterior no filtro): no lugar da "OP atual", as OPs que produziram no turno.
+  $passado = $d['fim']->lessThan(now());
+  // Cada barra do gráfico abre os apontamentos que formaram aquela hora (calculado só ao clicar).
+  $diaTurno = $d['inicio']->copy()->setTimezone(config('oee.fuso_exibicao'))->format('Y-m-d');
+  $urlHora = fn ($h) => route('dashboard.maquina.detalhe', ['maquina' => $m, 'item' => 'hora', 'dia' => $diaTurno, 'hora' => $h['inicio']]);
 @endphp
+@include('dashboard._detalhe-estilo')
 <article class="ph-maquina estado-{{ $estado }}">
   <header class="ph-topo">
     <div class="ph-nome">
@@ -18,7 +24,20 @@
   <div class="ph-corpo">
     <div class="ph-info">
       <div class="ph-op">
-        @if ($op)
+        @if ($passado)
+          <span class="ph-op-rotulo">{{ count($d['ops']) === 1 ? 'OP do turno' : 'OPs do turno' }}</span>
+          @forelse ($d['ops'] as $o)
+            @if ($o['op'])
+              <span class="ph-op-numero">@include('partials.link-op', ['op' => $o['op']])</span>
+              <span class="ph-produto"><b>{{ $o['produto'] ? $o['produto']->codigo() : rtrim($o['op']->c2_produto) }}</b>@if ($o['produto']) · {{ $o['produto']->descricao() }}@endif
+                · {{ Formato::inteiro($o['pecas']) }} pç</span>
+            @else
+              <span class="ph-produto"><b>Sem OP</b> · {{ Formato::inteiro($o['pecas']) }} pç</span>
+            @endif
+          @empty
+            <span class="suave">Nenhuma peça contada pelo IoT no turno.</span>
+          @endforelse
+        @elseif ($op)
           <span class="ph-op-rotulo">OP atual</span>
           <span class="ph-op-numero">@include('partials.link-op', ['op' => $op])</span>
           <span class="ph-produto"><b>{{ $produto ? $produto->codigo() : rtrim($op->c2_produto) }}</b>@if ($produto) · {{ $produto->descricao() }}@endif</span>
@@ -32,10 +51,12 @@
         @endif
       </div>
 
-      <div class="ph-agora">
-        <strong>{{ $pcMin($d['pecasPorMinuto']) }}</strong>
-        <span>pç/min agora{{ $d['metaPorMinuto'] !== null ? ' · meta '.$pcMin($d['metaPorMinuto']) : ' · sem meta' }}</span>
-      </div>
+      @unless ($passado)
+        <div class="ph-agora">
+          <strong>{{ $pcMin($d['pecasPorMinuto']) }}</strong>
+          <span>pç/min agora{{ $d['metaPorMinuto'] !== null ? ' · meta '.$pcMin($d['metaPorMinuto']) : ' · sem meta' }}</span>
+        </div>
+      @endunless
       @if ($d['moldeConserto'])
         @php($mc = $d['moldeConserto'])
         <p class="aviso alerta" style="margin:0;padding:.4rem .6rem;font-size:.85rem">Molde <b>{{ $mc['codigo'] }}</b> com {{ $mc['ativas'] }}/{{ $mc['total'] }} cavidades ativas e abaixo da meta: indicar para conserto.</p>
@@ -53,7 +74,7 @@
 
     <div class="ph-grafico">
       @if ($d['horas'])
-        @include('dashboard.producao-hora._grafico', ['horas' => $d['horas']])
+        @include('dashboard.producao-hora._grafico', ['horas' => $d['horas'], 'urlHora' => $urlHora])
         <div class="ph-tabela-rolagem">
           <table class="ph-tabela">
             <tr><th scope="row">Hora</th>@foreach ($d['horas'] as $h)<td class="{{ $h['atual'] ? 'atual' : '' }}">{{ substr($h['hora'], 0, 2) }}h</td>@endforeach<th scope="col">Total</th></tr>
