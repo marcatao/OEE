@@ -75,6 +75,11 @@ dependencies {
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("androidx.fragment:fragment-ktx:1.8.5") // o leitor traz um Fragment antigo; o registerForActivityResult exige 1.3+
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    // Anexos da SS: recompactar vídeos (720p H.264) e ler a orientação das fotos no Android 8.
+    implementation("androidx.media3:media3-transformer:1.4.1")
+    implementation("androidx.media3:media3-effect:1.4.1")
+    implementation("androidx.media3:media3-common:1.4.1")
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")

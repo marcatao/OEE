@@ -53,6 +53,8 @@ Route::prefix('app')->name('api.app.')->group(function () {
                 Route::get('solicitacoes', [OsApp::class, 'solicitacoes'])->name('solicitacoes');
                 Route::get('formulario', [OsApp::class, 'formulario'])->name('formulario');
                 Route::post('solicitacoes', [OsApp::class, 'abrir'])->name('abrir');
+                Route::get('solicitantes', [OsApp::class, 'solicitantes'])->name('solicitantes');
+                Route::get('usuarios/{usuario}/foto', [OsApp::class, 'foto'])->whereNumber('usuario')->name('usuarios.foto');
                 Route::get('ordens/{ordem}', [OsApp::class, 'show'])->whereNumber('ordem')->name('show');
             });
             Route::middleware('permissao:os_aprovar')->group(function () {

@@ -1,0 +1,123 @@
+package br.com.alumbra.oee.os
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/**
+ * Estado e regras do formulário de abertura da SS no app — as MESMAS do formulário do portal
+ * (resources/views/manutencao/solicitacoes/_campos.blade.php):
+ * - unidade: só as em que o usuário é Solicitante; com uma só, já vem escolhida (e o campo some);
+ * - área executante: as da unidade (e as de "Todas"); com uma só, já vem escolhida (e o campo some);
+ * - o chamado é para: máquina (sempre) ou, nas unidades que aceitam, ativo, ferramenta/molde ou item de TI — um só;
+ * - centro de custo: o da máquina (travado); sem máquina, o escolhido; sugestão = o do ativo/item, senão o do solicitante;
+ * - solicitante: quem está logado, ou outro Solicitante da unidade (o portal confere);
+ * - título, tipo, prioridade, máquina parada, risco à integridade, descrição e fotos/vídeos.
+ */
+class EstadoAbrirSs(val form: FormularioSs) {
+    var unidade by mutableStateOf<String?>(form.unidades.singleOrNull()?.valor)
+        private set
+    var area by mutableStateOf<AreaForm?>(null)
+    var tipoRecurso by mutableStateOf(TipoRecurso.MAQUINA)
+        private set
+    var recurso by mutableStateOf<RecursoForm?>(null)
+        private set
+    var solicitante by mutableStateOf(form.solicitante)
+        private set
+    var centroCusto by mutableStateOf<String?>(null)
+        private set
+    private var ccEscolhidoAMao = false
+    var titulo by mutableStateOf("")
+    var descricao by mutableStateOf("")
+    var tipo by mutableStateOf(form.tipos.firstOrNull { it.valor == "corretiva" }?.valor ?: form.tipos.firstOrNull()?.valor ?: "corretiva")
+    var prioridade by mutableStateOf(form.prioridades.firstOrNull { it.valor == "baixa" }?.valor ?: form.prioridades.firstOrNull()?.valor ?: "baixa")
+    var maquinaParada by mutableStateOf(false)
+    var riscoIntegridade by mutableStateOf(false)
+    val anexos = mutableStateListOf<AnexoSs>()
+
+    /** Depois do primeiro "Enviar": os campos que faltam ficam em vermelho. */
+    var mostrarFaltas by mutableStateOf(false)
+
+    init {
+        escolherUnidade(unidade)
+    }
+
+    val areas: List<AreaForm> get() = form.areasDa(unidade)
+    val tiposRecurso: List<TipoRecurso> get() = form.tiposDeRecurso(unidade)
+    val itensRecurso: List<RecursoForm> get() = form.itensDe(tipoRecurso, unidade)
+
+    /** Com máquina que tem centro de custo, o CC é o dela e não muda (regra do portal). */
+    val ccTravado: String? get() = recurso?.takeIf { tipoRecurso == TipoRecurso.MAQUINA }?.centroCusto?.takeIf { it.isNotBlank() }
+    val ccEfetivo: String? get() = ccTravado ?: centroCusto
+    val rotuloCc: String? get() = ccEfetivo?.let { cc -> form.centrosCusto.firstOrNull { it.valor == cc }?.rotulo ?: cc }
+
+    val bytesAnexos: Long get() = anexos.sumOf { it.tamanho }
+
+    fun escolherUnidade(nova: String?) {
+        unidade = nova
+        area = areas.singleOrNull() ?: area?.takeIf { a -> areas.any { it.id == a.id } }
+        if (tipoRecurso !in tiposRecurso) tipoRecurso = TipoRecurso.MAQUINA
+        recurso = recurso?.takeIf { r -> itensRecurso.any { it.id == r.id } }
+        sugerirCc()
+    }
+
+    fun escolherTipoRecurso(novo: TipoRecurso) {
+        if (novo == tipoRecurso) return
+        tipoRecurso = novo
+        recurso = null
+        sugerirCc()
+    }
+
+    fun escolherRecurso(novo: RecursoForm?) {
+        recurso = novo
+        // Ativo ou item de TI com CC: passa a ser a sugestão (pode trocar), como no portal.
+        if (novo != null && tipoRecurso != TipoRecurso.MAQUINA && !novo.centroCusto.isNullOrBlank()) ccEscolhidoAMao = false
+        sugerirCc()
+    }
+
+    fun escolherSolicitante(nova: PessoaApp) {
+        solicitante = nova
+        sugerirCc()
+    }
+
+    fun escolherCentroCusto(codigo: String?) {
+        centroCusto = codigo
+        ccEscolhidoAMao = codigo != null
+    }
+
+    /** Sem escolha à mão: o CC do ativo/item de TI, senão o do solicitante, senão o de quem está logado (se existir na lista). */
+    private fun sugerirCc() {
+        if (ccEscolhidoAMao) return
+        val sugestao = recurso?.takeIf { tipoRecurso != TipoRecurso.MAQUINA }?.centroCusto
+            ?: solicitante?.centroCusto ?: form.centroCustoUsuario
+        centroCusto = sugestao?.takeIf { cc -> form.centrosCusto.any { it.valor == cc } }
+    }
+
+    /** Campo → mensagem do que falta (as mesmas exigências do portal). */
+    fun faltas(): Map<String, String> = buildMap {
+        if (unidade == null) put("unidade", "Escolha a unidade.")
+        if (unidade != null && area == null) put("area", if (areas.isEmpty()) "Nenhuma área executante nesta unidade." else "Escolha a área executante.")
+        if (solicitante == null) put("solicitante", "Escolha o solicitante.")
+        if (tipoRecurso != TipoRecurso.MAQUINA && recurso == null) put("recurso", "Escolha o ${tipoRecurso.rotulo.lowercase()}.")
+        if (ccEfetivo.isNullOrBlank()) put("centro_custo", "Escolha o centro de custo.")
+        if (titulo.isBlank()) put("titulo", "Escreva um título resumido.")
+        if (descricao.isBlank()) put("descricao", "Descreva o problema ou o serviço.")
+        if (bytesAnexos > form.maxBytesAnexos) put("anexos", "Os anexos passam de ${tamanhoLegivel(form.maxBytesAnexos)}: tire algum.")
+    }
+
+    /** Campos enviados ao portal (multipart), nos nomes do formulário do portal. */
+    fun campos(): Map<String, String> = buildMap {
+        put("unidade", unidade.orEmpty())
+        put("area_executante_id", area?.id?.toString().orEmpty())
+        solicitante?.let { put("solicitante_id", it.id.toString()) }
+        recurso?.let { put(tipoRecurso.campo, it.id.toString()) }
+        ccEfetivo?.let { put("centro_custo", it) }
+        put("titulo", titulo.trim())
+        put("tipo", tipo)
+        put("prioridade", prioridade)
+        put("maquina_parada", if (maquinaParada) "1" else "0")
+        put("risco_integridade", if (riscoIntegridade) "1" else "0")
+        put("descricao", descricao.trim())
+    }
+}

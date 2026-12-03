@@ -246,6 +246,8 @@ Route::middleware('auth')->group(function () {
         Route::middleware($todos)->group(function () {
             Route::get('solicitacoes', [SolicitacaoController::class, 'index'])->name('solicitacoes.index');
             Route::get('solicitacoes/{solicitacao}', [SolicitacaoController::class, 'show'])->whereNumber('solicitacao')->name('solicitacoes.show');
+            // Foto ou vídeo da abertura da SS (só para quem vê a SS; o controlador confere).
+            Route::get('solicitacoes/anexos/{anexo}', [SolicitacaoController::class, 'anexo'])->whereNumber('anexo')->name('solicitacoes.anexo');
             Route::get('ordens', [OrdemServicoController::class, 'index'])->name('ordens.index');
             Route::get('ordens/{ordem}', [OrdemServicoController::class, 'show'])->whereNumber('ordem')->name('ordens.show');
             Route::get('ordens/{ordem}/imprimir', [OrdemServicoController::class, 'imprimir'])->whereNumber('ordem')->name('ordens.imprimir');

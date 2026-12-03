@@ -1,0 +1,123 @@
+package br.com.alumbra.oee.os
+
+import org.json.JSONObject
+
+/**
+ * Formulário de abertura da SS, como a API do portal devolve (GET /api/app/os/formulario) — o MESMO formulário do
+ * portal: unidades em que o usuário é Solicitante, áreas executantes, máquinas e os recursos no lugar da máquina
+ * (ferramenta/molde, ativo não produtivo, item de TI; cada um só nas unidades de [recursos]), centros de custo,
+ * tipos, prioridades, sugestões de título, solicitante padrão e limites dos anexos.
+ */
+data class FormularioSs(
+    val podeSolicitar: Boolean,
+    val unidades: List<Opcao>,
+    val areas: List<AreaForm>,
+    val maquinas: List<RecursoForm>,
+    val ferramentas: List<RecursoForm> = emptyList(),
+    val ativos: List<RecursoForm> = emptyList(),
+    val itensTi: List<RecursoForm> = emptyList(),
+    /** Tipo de recurso → unidades que o aceitam (ferramenta, ativo, item_ti). A máquina vale em todas. */
+    val recursos: Map<String, List<String>> = emptyMap(),
+    val tipos: List<Opcao>,
+    val prioridades: List<Opcao>,
+    val sugestoes: List<String> = emptyList(),
+    /** Centros de custo para escolher (valor = código, rótulo = "código — descrição"). */
+    val centrosCusto: List<Opcao> = emptyList(),
+    val centroCustoUsuario: String? = null,
+    val solicitante: PessoaApp? = null,
+    val maxAnexos: Int = 8,
+    val maxBytesAnexos: Long = 20L * 1024 * 1024,
+) {
+    /** Recursos que valem na unidade (sempre a máquina; os outros conforme [recursos]). */
+    fun tiposDeRecurso(unidade: String?): List<TipoRecurso> =
+        if (unidade == null) listOf(TipoRecurso.MAQUINA)
+        else TipoRecurso.entries.filter { it == TipoRecurso.MAQUINA || unidade in recursos[it.chave].orEmpty() }
+
+    fun areasDa(unidade: String?): List<AreaForm> = areas.filter { unidade != null && (it.unidade == unidade || it.unidade == "ambos") }
+
+    fun itensDe(tipo: TipoRecurso, unidade: String?): List<RecursoForm> = when (tipo) {
+        TipoRecurso.MAQUINA -> maquinas
+        TipoRecurso.FERRAMENTA -> ferramentas
+        TipoRecurso.ATIVO -> ativos
+        TipoRecurso.ITEM_TI -> itensTi
+    }.filter { unidade != null && (it.unidade == unidade || it.unidade == "ambos") }
+}
+
+/** O que o chamado atende, no lugar da máquina (o campo enviado ao portal em [campo]). */
+enum class TipoRecurso(val chave: String, val rotulo: String, val campo: String) {
+    MAQUINA("maquina", "Máquina / equipamento", "maquina_id"),
+    ATIVO("ativo", "Ativo (não produtivo)", "ativo_manutencao_id"),
+    FERRAMENTA("ferramenta", "Ferramenta / molde", "ferramenta_id"),
+    ITEM_TI("item_ti", "Inventário de TI", "item_ti_id"),
+}
+
+data class AreaForm(val id: Int, val nome: String, val unidade: String)
+
+/** Máquina, ferramenta/molde, ativo ou item de TI: código, descrição, detalhe (tipo · local), unidade e centro de custo. */
+data class RecursoForm(
+    val id: Int,
+    val codigo: String,
+    val nome: String,
+    val unidade: String,
+    val centroCusto: String? = null,
+    val detalhe: String? = null,
+)
+
+/** Pessoa (solicitante): o app busca a foto em os/usuarios/{id}/foto quando [foto] = true. */
+data class PessoaApp(
+    val id: Int,
+    val nome: String,
+    val setor: String? = null,
+    val centroCusto: String? = null,
+    val foto: Boolean = false,
+    val iniciais: String = nome.split(" ").filter { it.isNotBlank() }.let { p -> ((p.firstOrNull()?.take(1) ?: "") + (if (p.size > 1) p.last().take(1) else "")).uppercase() },
+)
+
+fun pessoaDe(j: JSONObject) = PessoaApp(
+    j.optInt("id"), j.optString("nome"), j.texto("setor"), j.texto("centro_custo"), j.optBoolean("foto"),
+    j.texto("iniciais") ?: PessoaApp(0, j.optString("nome")).iniciais,
+)
+
+fun formularioDe(j: JSONObject): FormularioSs {
+    fun opcoes(nome: String) = j.optJSONArray(nome).lista { Opcao(it.optString("valor"), it.optString("rotulo")) }
+    fun recurso(r: JSONObject, nome: String, detalhe: String? = null) = RecursoForm(
+        r.optInt("id"), r.optString("codigo"), r.optString(nome), r.optString("unidade", "ambos"), r.texto("centro_custo"), detalhe,
+    )
+    val recursos = j.optJSONObject("recursos")
+    return FormularioSs(
+        podeSolicitar = j.optBoolean("pode_solicitar"),
+        unidades = opcoes("unidades"),
+        areas = j.optJSONArray("areas").lista { AreaForm(it.optInt("id"), it.optString("nome"), it.optString("unidade", "ambos")) },
+        maquinas = j.optJSONArray("maquinas").lista { recurso(it, "nome") },
+        ferramentas = j.optJSONArray("ferramentas").lista { recurso(it, "descricao") },
+        ativos = j.optJSONArray("ativos").lista { a ->
+            recurso(a, "descricao", listOfNotNull(a.texto("tipo"), a.texto("local")).joinToString(" · ").ifBlank { null })
+        },
+        itensTi = j.optJSONArray("itens_ti").lista { i -> recurso(i, "descricao", if (i.optBoolean("comigo")) "Está com você" else null) },
+        recursos = recursos?.keys()?.asSequence()?.associateWith { k ->
+            recursos.optJSONArray(k)?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty()
+        }.orEmpty(),
+        tipos = opcoes("tipos"),
+        prioridades = opcoes("prioridades"),
+        sugestoes = j.optJSONArray("sugestoes")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
+        centrosCusto = j.optJSONArray("centros_custo").lista { Opcao(it.optString("codigo"), "${it.optString("codigo")} — ${it.optString("descricao")}") },
+        centroCustoUsuario = j.texto("centro_custo_usuario"),
+        solicitante = j.optJSONObject("solicitante")?.let(::pessoaDe),
+        maxAnexos = j.optJSONObject("anexos")?.optInt("max_arquivos", 8) ?: 8,
+        maxBytesAnexos = j.optJSONObject("anexos")?.optLong("max_bytes_total", 20L * 1024 * 1024) ?: (20L * 1024 * 1024),
+    )
+}
+
+/** Foto ou vídeo pronto para enviar (já compactado no celular). */
+data class AnexoSs(
+    val arquivo: java.io.File,
+    val nome: String,
+    val mime: String,
+    val video: Boolean,
+) {
+    val tamanho: Long get() = arquivo.length()
+}
+
+/** "1,5 MB" / "320 KB". */
+fun tamanhoLegivel(bytes: Long): String =
+    if (bytes >= 1_048_576) "%.1f MB".format(java.util.Locale("pt", "BR"), bytes / 1_048_576.0) else "${maxOf(1, bytes / 1024)} KB"

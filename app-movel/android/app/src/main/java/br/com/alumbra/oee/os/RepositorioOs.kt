@@ -31,7 +31,26 @@ class RepositorioOs(private val token: () -> String?) {
 
     suspend fun formulario(): FormularioSs = formularioDe(ApiPortal.get("os/formulario", token()))
 
-    suspend fun abrirSs(dados: JSONObject): String = ApiPortal.post("os/solicitacoes", token(), dados).optString("mensagem")
+    /**
+     * Abre a SS (multipart: campos + fotos/vídeos em "anexos[]"), avisando o progresso do envio. Devolve a mensagem do
+     * portal ("Solicitação 000123 enviada…").
+     */
+    suspend fun abrirSs(campos: Map<String, String>, anexos: List<AnexoSs>, aoProgresso: (Long, Long) -> Unit = { _, _ -> }): String =
+        ApiPortal.postMultipart(
+            "os/solicitacoes", token(), campos,
+            anexos.map { br.com.alumbra.oee.api.ArquivoEnvio("anexos[]", it.arquivo, it.nome, it.mime) }, aoProgresso,
+        ).optString("mensagem")
+
+    /** Solicitantes da unidade (busca por nome ou e-mail). */
+    suspend fun solicitantes(unidade: String, termo: String): List<PessoaApp> =
+        ApiPortal.get("os/solicitantes?unidade=${java.net.URLEncoder.encode(unidade, "UTF-8")}&q=${java.net.URLEncoder.encode(termo, "UTF-8")}", token())
+            .optJSONArray("solicitantes").lista(::pessoaDe)
+
+    /** Foto de perfil (bytes da imagem; null = sem foto). Guardada na memória enquanto o app está aberto. */
+    suspend fun foto(usuarioId: Int): ByteArray? =
+        fotos[usuarioId] ?: ApiPortal.bytes("os/usuarios/$usuarioId/foto", token())?.also { fotos[usuarioId] = it }
+
+    private val fotos = java.util.concurrent.ConcurrentHashMap<Int, ByteArray>()
 
     suspend fun iniciar(osId: Int): OsApp = osDe(ApiPortal.post("os/ordens/$osId/iniciar", token()))
 

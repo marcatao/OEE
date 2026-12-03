@@ -166,6 +166,11 @@ final class FluxoOrdemServico
             $os->atribuirMantenedores($mantenedorIds);
             $nomes = $os->mantenedores()->get()->map->nomeExibicao()->join(', ');
             $this->registrar($os, $ss, 'aprovada', 'pendente', 'aberta', trim(($nomes !== '' ? "Mantenedores: {$nomes}. " : 'Mantenedores: definir depois. ').($obs ?? '')), $usuario);
+            // Fotos e vídeos da abertura: entram nas interações da OS (mesmos arquivos) e no histórico.
+            if (app(AnexosSolicitacao::class)->levarParaOs($ss, $os) > 0) {
+                $this->registrar($os, null, 'anexos', 'aberta', 'aberta', 'Anexos da solicitação nas interações: '
+                    .AnexosSolicitacao::resumo($ss->anexos()->get()).'.', $usuario);
+            }
 
             return $os;
         });

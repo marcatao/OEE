@@ -1,5 +1,32 @@
 # Versões do aplicativo
 
+## 0.17.0 (build 33)
+
+- **Abrir SS refeito**: o MESMO formulário do portal, em etapas (Quem pede e para quem → Onde → O que precisa →
+  Conte o problema → Fotos e vídeos), com as mesmas regras e listas da API (`GET /api/app/os/formulario`).
+  - Todo campo de lista é um **combo com busca** em tela cheia (cada palavra em qualquer parte, sem acento).
+  - **Unidade**: só as em que o usuário é Solicitante; com uma só, já vem escolhida e o campo some. **Área
+    executante**: a mesma coisa (uma só = escolhida e escondida).
+  - **Solicitante** (novo): vem com quem está logado; dá para trocar por outro Solicitante da unidade, buscando por
+    nome ou e-mail, com **foto de perfil** (ou iniciais) — `GET /api/app/os/solicitantes` e `.../usuarios/{id}/foto`.
+    O portal confere se a pessoa é Solicitante da unidade e registra no histórico "Aberta por X em nome de Y".
+  - **O chamado é para**: máquina/equipamento, ativo (não produtivo), ferramenta/molde ou inventário de TI — cada um
+    só nas unidades que aceitam, como no portal. Centro de custo travado quando vem da máquina; sugerido pelo ativo,
+    pelo item de TI ou pelo solicitante.
+  - **Máquina parada** e **Oferece risco à integridade**, tipo, prioridade e sugestões de título, como no portal.
+  - **Fotos e vídeos** (até 8): câmera (foto e vídeo de até 45 s) ou galeria. Compactados no celular: fotos com lado
+    maior 1600 px (JPEG), vídeos recompactados para 720p (Media3 Transformer); mostra o tamanho e o limite. Vão
+    junto com a SS (multipart, com barra de progresso) e, quando a SS é aprovada, aparecem nas **interações da OS** e
+    no histórico.
+  - Ao tocar em Enviar, cada campo que falta fica em vermelho, como no portal.
+
+## 0.16.2 (build 32)
+
+- Abrir SS: novo campo **Centro de custo (obrigatório)**, como no portal. Com máquina escolhida, vem do cadastro dela
+  (travado); sem máquina (ou máquina sem CC), busca por código ou nome na lista e já sugere o do cadastro do usuário.
+  Antes o servidor exigia o centro de custo mas a tela não tinha onde informá-lo. A API `GET /api/app/os/formulario`
+  passou a trazer `centros_custo` e o `centro_custo` de cada máquina; `POST` envia `centro_custo`.
+
 ## 0.16.1 (build 31)
 
 - OS preventiva: o detalhe mostra de qual **preventiva** (plano da PAMP) a OS veio, e o checklist é sempre o

@@ -2,6 +2,7 @@
 
 namespace App\Services\Aplicativo;
 
+use App\Http\Controllers\Manutencao\InteracaoController;
 use App\Models\CentroCusto;
 use App\Models\Manutencao\ApontamentoHoras;
 use App\Models\Manutencao\AssinaturaOs;
@@ -9,12 +10,16 @@ use App\Models\Manutencao\ChecklistOs;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\SolicitacaoServico;
+use App\Models\Manutencao\SugestaoDescricao;
 use App\Models\Usuario;
 use App\Services\HorarioApontamento;
+use App\Services\Manutencao\AnexosSolicitacao;
 use App\Services\Manutencao\FluxoOrdemServico;
+use App\Services\Manutencao\SolicitantesUnidade;
 use App\Services\Manutencao\SsAutomatica;
 use App\Support\AcessoOs;
 use App\Support\AssinaturaPng;
+use App\Support\Unidades;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -163,23 +168,81 @@ class OrdensServicoAplicativo
         $this->fluxo->rejeitar($ss, $u, $motivo);
     }
 
-    /** Dados para abrir uma SS: áreas que o usuário pode pedir, máquinas de cada área, tipos e prioridades. */
+    /**
+     * Dados para abrir uma SS no app — o MESMO formulário do portal (SolicitacaoController::dadosFormulario), com as
+     * mesmas listas e regras: unidades em que o usuário é Solicitante, áreas executantes, máquinas (inclusive as
+     * inativas liberadas para SS), ferramentas/moldes, ativos não produtivos e itens de TI (cada recurso só nas unidades
+     * que o aceitam, em `recursos`), centros de custo, tipos, prioridades, sugestões de título, o solicitante padrão (o
+     * próprio usuário) e os limites dos anexos. Cada item traz a `unidade` para o app filtrar pela escolhida.
+     */
     public function formulario(Usuario $u): array
     {
         $areas = AcessoOs::areasParaSolicitar($u);
         $maquinas = AcessoOs::maquinasDasAreas($areas);
+        $unidades = array_values(array_intersect(Unidades::areas(), AcessoOs::unidadesSolicitante($u)));
 
         return [
             'pode_solicitar' => AcessoOs::podeSolicitar($u),
+            'unidades' => array_map(fn ($un) => ['valor' => $un, 'rotulo' => config('oee.unidades')[$un] ?? $un], $unidades),
             'areas' => $areas->map(fn ($a) => ['id' => $a->id, 'nome' => $a->nome, 'unidade' => $a->unidade])->values()->all(),
             'maquinas' => $maquinas->map(fn ($mq) => [
-                'id' => $mq->id, 'codigo' => rtrim((string) $mq->codigo), 'nome' => $mq->nome,
+                'id' => $mq->id, 'codigo' => rtrim((string) $mq->codigo), 'nome' => $mq->nome, 'unidade' => $mq->unidade,
                 'areas' => $areas->filter(fn ($a) => AcessoOs::maquinaDaArea($mq, $a))->pluck('id')->values()->all(),
+                // Centro de custo do cadastro da máquina (o portal o trava): o app mostra e não deixa trocar.
+                'centro_custo' => trim((string) $mq->centro_custo) ?: null,
+            ])->values()->all(),
+            // Recursos no lugar da máquina, cada um só nas unidades que o aceitam (como o portal).
+            'recursos' => [
+                'ferramenta' => array_values(config('oee.os_unidades_ferramenta')),
+                'ativo' => array_values(config('oee.os_unidades_ativo')),
+                'item_ti' => array_values(config('oee.os_unidades_item_ti')),
+            ],
+            'ferramentas' => AcessoOs::ferramentas()->map(fn ($f) => [
+                'id' => $f->id, 'codigo' => $f->codigo(), 'descricao' => trim((string) $f->h4_descri), 'unidade' => $f->unidade,
+            ])->values()->all(),
+            'ativos' => AcessoOs::ativosManutencao()->map(fn ($a) => [
+                'id' => $a->id, 'codigo' => $a->codigo, 'descricao' => $a->descricao, 'tipo' => $a->tipo, 'local' => $a->local,
+                'unidade' => $a->unidade, 'centro_custo' => trim((string) $a->centro_custo) ?: null,
+            ])->values()->all(),
+            'itens_ti' => AcessoOs::itensTi()->map(fn ($i) => [
+                'id' => $i->id, 'codigo' => $i->codigo(), 'descricao' => $i->descricao, 'unidade' => $i->unidade,
+                'centro_custo' => trim((string) $i->centro_custo) ?: null, 'comigo' => (int) $i->responsavel_id === (int) $u->id,
             ])->values()->all(),
             'tipos' => $this->opcoes(SolicitacaoServico::TIPOS),
             'prioridades' => $this->opcoes(SolicitacaoServico::PRIORIDADES),
+            'sugestoes' => SugestaoDescricao::withoutGlobalScope('unidade')->where('ativo', true)->orderBy('texto')->pluck('texto')->values()->all(),
             'centro_custo_usuario' => AcessoOs::centroCustoDo($u),
+            // Lista para escolher o centro de custo quando não há máquina (ou a máquina não tem CC), como no portal.
+            'centros_custo' => AcessoOs::centrosCusto()->map(fn ($c) => ['codigo' => $c->codigo(), 'descricao' => $c->descricao()])->values()->all(),
+            // Solicitante padrão = quem está logado (o app permite trocar por outro Solicitante da unidade).
+            'solicitante' => $this->pessoa($u),
+            'anexos' => [
+                'max_arquivos' => AnexosSolicitacao::MAX_ARQUIVOS,
+                // O envio inteiro (todos os arquivos juntos) cabe no limite de upload do servidor (com folga para os campos).
+                'max_bytes_total' => max(1024 * 1024, InteracaoController::limiteKb() * 1024 - 512 * 1024),
+            ],
         ];
+    }
+
+    /**
+     * Solicitantes possíveis numa unidade (busca por nome ou e-mail): só nas unidades em que quem está logado é Solicitante.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function solicitantes(Usuario $u, string $unidade, string $termo): array
+    {
+        if (! in_array($unidade, AcessoOs::unidadesSolicitante($u), true)) {
+            throw ValidationException::withMessages(['unidade' => 'Você não é solicitante desta unidade.']);
+        }
+
+        return app(SolicitantesUnidade::class)->buscar($unidade, $termo)->map(fn ($p) => $this->pessoa($p))->values()->all();
+    }
+
+    /** Pessoa para o app: nome, setor, centro de custo e se tem foto (GET /api/app/os/usuarios/{id}/foto). */
+    private function pessoa(Usuario $p): array
+    {
+        return ['id' => (int) $p->id, 'nome' => $p->nome, 'email' => $p->email, 'setor' => $p->setor ?: $p->departamento,
+            'centro_custo' => AcessoOs::centroCustoDo($p), 'foto' => $p->temFoto(), 'iniciais' => $p->iniciais()];
     }
 
     /** OS em aberto do mantenedor (as dele e as ainda sem ninguém), como "Minhas OS" do portal. */

@@ -165,4 +165,10 @@ class SolicitacaoServico extends Model
     {
         return $this->hasMany(HistoricoOs::class, 'solicitacao_id');
     }
+
+    /** Fotos e vídeos anexados na abertura (viram uma interação da OS na aprovação). */
+    public function anexos(): HasMany
+    {
+        return $this->hasMany(AnexoSolicitacao::class, 'solicitacao_id')->orderBy('id');
+    }
 }

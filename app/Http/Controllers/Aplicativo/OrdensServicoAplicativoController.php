@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Manutencao\SolicitacaoController;
 use App\Models\Manutencao\ChecklistOs;
 use App\Models\Manutencao\OrdemServico;
-use App\Models\Manutencao\SolicitacaoServico;
+use App\Models\Usuario;
 use App\Services\Aplicativo\OrdensServicoAplicativo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
 
 /** API da função "Ordens de serviço" do aplicativo. Regras em App\Services\Aplicativo\OrdensServicoAplicativo. */
 class OrdensServicoAplicativoController extends Controller
@@ -37,14 +39,34 @@ class OrdensServicoAplicativoController extends Controller
         return response()->json($this->os->formulario($request->user()));
     }
 
-    /** Abrir SS: as mesmas validações e regras da tela do portal (SolicitacaoController::store). */
+    /**
+     * Abrir SS: as mesmas validações e regras da tela do portal (SolicitacaoController::abrir), com `solicitante_id`
+     * (em nome de outro Solicitante da unidade) e `anexos[]` (fotos e vídeos, multipart).
+     */
     public function abrir(Request $request): JsonResponse
     {
-        app(SolicitacaoController::class)->store($request);
-        $ss = SolicitacaoServico::where('solicitante_id', $request->user()->id)->latest('id')->firstOrFail();
+        $ss = app(SolicitacaoController::class)->abrir($request, 'aplicativo');
+        $anexos = $ss->anexos()->count();
 
-        return response()->json(['ok' => true, 'mensagem' => "Solicitação {$ss->numeroFormatado()} enviada para a manutenção.",
-            'solicitacao' => $this->os->ssPublica($ss)]);
+        return response()->json(['ok' => true, 'mensagem' => "Solicitação {$ss->numeroFormatado()} enviada para a manutenção."
+            .($anexos ? " {$anexos} anexo(s) enviado(s)." : ''), 'solicitacao' => $this->os->ssPublica($ss->fresh())]);
+    }
+
+    /** Busca de solicitantes da unidade (campo "Solicitante" da abertura). */
+    public function solicitantes(Request $request): JsonResponse
+    {
+        $dados = $request->validate(['unidade' => ['required', 'string', 'max:20'], 'q' => ['nullable', 'string', 'max:80']]);
+
+        return response()->json(['solicitantes' => $this->os->solicitantes($request->user(), $dados['unidade'], (string) ($dados['q'] ?? ''))]);
+    }
+
+    /** Foto de perfil de um usuário (lista de solicitantes); sem foto = 404 e o app mostra as iniciais. */
+    public function foto(int $usuario): Response
+    {
+        $p = Usuario::findOrFail($usuario);
+        abort_unless($p->temFoto(), 404);
+
+        return Storage::disk('local')->response($p->foto, null, ['Cache-Control' => 'private, max-age=86400']);
     }
 
     public function assumir(Request $request, int $solicitacao): JsonResponse

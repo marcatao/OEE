@@ -721,6 +721,8 @@ class OrdensServicoTest extends TestCase
         $this->get('/ordens-de-servico/preventivas')->assertOk()->assertSee('PREV-INJ')->assertSee('Excluir');
 
         // Excluir: some da lista, não gera mais OS nem se edita; nada é apagado e a OS já gerada continua.
+        // (o "Gerar OS agora" acima usa a data de HOJE: quantas OS já existem depende do dia em que o teste roda)
+        $osAntes = OrdemServico::where('plano_preventiva_id', $plano->id)->count();
         $this->delete("/ordens-de-servico/preventivas/{$plano->id}")->assertRedirect('/ordens-de-servico/preventivas');
         $plano->refresh();
         $this->assertTrue($plano->excluida());
@@ -731,7 +733,8 @@ class OrdensServicoTest extends TestCase
         $this->delete("/ordens-de-servico/preventivas/{$plano->id}")->assertNotFound();
         $plano->forceFill(['ativo' => true])->save(); // mesmo reativada por engano, a excluída não gera
         $this->assertCount(0, $gerador->gerar(CarbonImmutable::parse('2026-12-05', config('oee.fuso_exibicao'))));
-        $this->assertSame(1, OrdemServico::where('plano_preventiva_id', $plano->id)->count());
+        $this->assertCount(0, $gerador->gerar());
+        $this->assertSame($osAntes, OrdemServico::where('plano_preventiva_id', $plano->id)->count()); // as já geradas ficam
     }
 
     public function test_telas_de_relatorio_e_cadastros(): void

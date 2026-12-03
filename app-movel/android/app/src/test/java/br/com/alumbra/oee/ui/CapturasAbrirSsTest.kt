@@ -1,0 +1,103 @@
+package br.com.alumbra.oee.ui
+
+import androidx.compose.foundation.layout.Column
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import br.com.alumbra.oee.os.AreaForm
+import br.com.alumbra.oee.os.ConteudoAbrirSs
+import br.com.alumbra.oee.os.EstadoAbrirSs
+import br.com.alumbra.oee.os.FormularioSs
+import br.com.alumbra.oee.os.Opcao
+import br.com.alumbra.oee.os.PessoaApp
+import br.com.alumbra.oee.os.RecursoForm
+import br.com.alumbra.oee.os.TipoRecurso
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+/** Formulário de abertura da SS: capturas (./gradlew recordPaparazziDebug) e as regras do [EstadoAbrirSs]. */
+class CapturasAbrirSsTest {
+
+    @get:Rule
+    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenHeight = 4200), maxPercentDifference = 0.1)
+
+    private val joao = PessoaApp(5, "João Mecânico", "Manutenção", "1001")
+
+    private fun form(unidades: List<String> = listOf("manutencao")) = FormularioSs(
+        podeSolicitar = true,
+        unidades = unidades.map { Opcao(it, mapOf("manutencao" to "Manutenção", "tecnologia" to "Tecnologia")[it] ?: it) },
+        areas = listOf(AreaForm(1, "Mecânica", "manutencao"), AreaForm(2, "Elétrica", "manutencao"), AreaForm(3, "Suporte de TI", "tecnologia")),
+        maquinas = listOf(RecursoForm(10, "INJ-01", "Injetora 01", "manutencao", "1001"), RecursoForm(11, "PR-02", "Prensa 02", "manutencao", null)),
+        ativos = listOf(RecursoForm(20, "AC-01", "Ar-condicionado sala de reunião", "manutencao", "3003", "Ar-condicionado · Prédio 2")),
+        ferramentas = listOf(RecursoForm(30, "MOL-7", "Molde tampa 7", "manutencao")),
+        itensTi = listOf(RecursoForm(40, "NB-12", "Notebook Dell", "tecnologia", "3003", "Está com você")),
+        recursos = mapOf("ativo" to listOf("manutencao"), "ferramenta" to listOf("manutencao", "ferramentaria"), "item_ti" to listOf("tecnologia")),
+        tipos = listOf(Opcao("corretiva", "Corretiva"), Opcao("melhoria", "Melhoria"), Opcao("preventiva", "Preventiva")),
+        prioridades = listOf(Opcao("alta", "Alta"), Opcao("baixa", "Baixa")),
+        sugestoes = listOf("Vazamento de óleo", "Troca de lâmpada", "Ar-condicionado não gela"),
+        centrosCusto = listOf(Opcao("1001", "1001 — INJECAO"), Opcao("3003", "3003 — ADMINISTRATIVO")),
+        centroCustoUsuario = "1001",
+        solicitante = joao,
+    )
+
+    @Test
+    fun formulario_vazio_com_avisos() = paparazzi.snapshot {
+        val e = EstadoAbrirSs(form(listOf("manutencao", "tecnologia"))).apply { mostrarFaltas = true }
+        TemaOee(escuro = false) { Column { ConteudoAbrirSs(e, null, false, null, null, null, { emptyList() }, {}, {}, {}, {}) } }
+    }
+
+    @Test
+    fun formulario_preenchido_escuro() = paparazzi.snapshot {
+        val e = EstadoAbrirSs(form()).apply {
+            area = areas.first()
+            escolherRecurso(form.maquinas.first())
+            titulo = "Vazamento de óleo"
+            descricao = "Vazamento forte no cilindro de fechamento desde o início do turno."
+            prioridade = "alta"
+            maquinaParada = true
+        }
+        TemaOee(escuro = true) { Column { ConteudoAbrirSs(e, null, true, 0.42f, null, null, { emptyList() }, {}, {}, {}, {}) } }
+    }
+
+    @Test
+    fun regras_do_formulario() {
+        // Uma unidade só: já vem escolhida; duas áreas: o usuário escolhe.
+        val e = EstadoAbrirSs(form())
+        assertEquals("manutencao", e.unidade)
+        assertNull(e.area)
+        assertEquals(listOf(TipoRecurso.MAQUINA, TipoRecurso.ATIVO, TipoRecurso.FERRAMENTA), e.tiposRecurso)
+        assertEquals("1001", e.ccEfetivo) // CC do solicitante
+        // Máquina com CC: travado no dela.
+        e.escolherRecurso(e.form.maquinas.first())
+        assertEquals("1001", e.ccTravado)
+        // Ativo com CC: vira a sugestão (pode trocar).
+        e.escolherTipoRecurso(TipoRecurso.ATIVO)
+        assertNull(e.recurso)
+        e.escolherRecurso(e.form.ativos.first())
+        assertEquals("3003", e.ccEfetivo)
+        e.escolherCentroCusto("1001")
+        assertEquals("1001", e.ccEfetivo)
+        // Faltam área, título e descrição; os campos enviados têm os nomes do portal.
+        assertEquals(setOf("area", "titulo", "descricao"), e.faltas().keys)
+        e.area = e.areas.first(); e.titulo = "Ar não gela"; e.descricao = "Sala de reunião"
+        assertTrue(e.faltas().isEmpty())
+        val c = e.campos()
+        assertEquals("20", c["ativo_manutencao_id"])
+        assertNull(c["maquina_id"])
+        assertEquals(listOf("5", "1001", "0", "0", "baixa", "corretiva"),
+            listOf(c["solicitante_id"], c["centro_custo"], c["maquina_parada"], c["risco_integridade"], c["prioridade"], c["tipo"]))
+
+        // Trocar para a Tecnologia: só área de TI (vem escolhida), item de TI disponível, ativo some.
+        val t = EstadoAbrirSs(form(listOf("manutencao", "tecnologia")))
+        assertNull(t.unidade)
+        t.escolherUnidade("tecnologia")
+        assertEquals("Suporte de TI", t.area?.nome)
+        assertEquals(listOf(TipoRecurso.MAQUINA, TipoRecurso.ITEM_TI), t.tiposRecurso)
+        assertTrue(t.form.itensDe(TipoRecurso.MAQUINA, "tecnologia").isEmpty())
+        // Outro solicitante: o CC sugerido passa a ser o dele.
+        t.escolherSolicitante(PessoaApp(9, "Ana Souza", "Administrativo", "3003"))
+        assertEquals("3003", t.ccEfetivo)
+    }
+}

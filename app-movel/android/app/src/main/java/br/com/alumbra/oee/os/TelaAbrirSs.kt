@@ -1,8 +1,17 @@
 package br.com.alumbra.oee.os
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,161 +22,465 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import br.com.alumbra.oee.api.ErroApi
 import br.com.alumbra.oee.ui.Aviso
 import br.com.alumbra.oee.ui.BarraTopo
 import br.com.alumbra.oee.ui.BotaoPrincipal
 import br.com.alumbra.oee.ui.Cartao
+import br.com.alumbra.oee.ui.CoresOee
 import br.com.alumbra.oee.ui.Situacao
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import java.io.File
 
-/** Abrir uma Solicitação de Serviço (SS): mesmas regras do portal (área do solicitante, máquina da área, CC da máquina). */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Abrir uma Solicitação de Serviço (SS) no app: o MESMO formulário do portal, otimizado para o celular (regras em
+ * [EstadoAbrirSs]); todo campo de lista é um combo com busca; solicitante com foto; fotos e vídeos compactados no
+ * celular ([MidiaSs]) e enviados junto, que viram interação da OS quando a SS é aprovada.
+ */
 @Composable
 fun TelaAbrirSs(repositorio: RepositorioOs, aoVoltar: () -> Unit, aoEnviada: (String) -> Unit, aoPerderAcesso: (String) -> Unit) {
-    var form by remember { mutableStateOf<FormularioSs?>(null) }
+    val ctx = LocalContext.current
+    val escopo = rememberCoroutineScope()
+    var estado by remember { mutableStateOf<EstadoAbrirSs?>(null) }
     var erro by remember { mutableStateOf<String?>(null) }
     var enviando by remember { mutableStateOf(false) }
-    var area by remember { mutableStateOf<String?>(null) }
-    var maquina by remember { mutableStateOf<Int?>(null) }
-    var busca by remember { mutableStateOf("") }
-    var tipo by remember { mutableStateOf("corretiva") }
-    var prioridade by remember { mutableStateOf("media") }
-    var parada by remember { mutableStateOf(false) }
-    var titulo by remember { mutableStateOf("") }
-    var descricao by remember { mutableStateOf("") }
-    val escopo = rememberCoroutineScope()
+    var progresso by remember { mutableStateOf<Float?>(null) }
+    var processando by remember { mutableStateOf<String?>(null) }
+    var pendente by remember { mutableStateOf<Pair<File, Boolean>?>(null) } // arquivo da câmera + é vídeo
+    var depoisDaPermissao by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     LaunchedEffect(Unit) {
+        MidiaSs.limpar(ctx)
         try {
-            form = repositorio.formulario()
+            estado = EstadoAbrirSs(repositorio.formulario())
         } catch (e: ErroApi) {
             if (e.semAcesso) aoPerderAcesso(e.message ?: "") else erro = e.message
         }
     }
+    DisposableEffect(Unit) { onDispose { MidiaSs.limpar(ctx) } }
+
+    fun acrescentar(lote: suspend () -> List<AnexoSs?>, aviso: String) {
+        escopo.launch {
+            processando = aviso
+            val novos = lote().filterNotNull()
+            val e = estado ?: return@launch
+            val cabem = (e.form.maxAnexos - e.anexos.size).coerceAtLeast(0)
+            e.anexos.addAll(novos.take(cabem))
+            novos.drop(cabem).forEach { it.arquivo.delete() }
+            erro = when {
+                novos.size > cabem -> "Até ${e.form.maxAnexos} fotos ou vídeos por solicitação."
+                novos.isEmpty() -> "Não foi possível ler o arquivo."
+                else -> null
+            }
+            processando = null
+        }
+    }
+
+    val tirarFoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val (arquivo, _) = pendente ?: return@rememberLauncherForActivityResult
+        pendente = null
+        if (ok) acrescentar({ listOf(MidiaSs.foto(ctx, Uri.fromFile(arquivo)).also { arquivo.delete() }) }, "Preparando a foto…")
+        else arquivo.delete()
+    }
+    val gravarVideo = rememberLauncherForActivityResult(GravarVideo()) { ok ->
+        val (arquivo, _) = pendente ?: return@rememberLauncherForActivityResult
+        pendente = null
+        if (ok && arquivo.length() > 0) acrescentar({ listOf(MidiaSs.video(ctx, Uri.fromFile(arquivo))) }, "Compactando o vídeo…")
+        else arquivo.delete()
+    }
+    val galeria = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(8)) { uris ->
+        if (uris.isNotEmpty()) {
+            acrescentar({
+                uris.map { u ->
+                    if (ctx.contentResolver.getType(u)?.startsWith("video/") == true) MidiaSs.video(ctx, u) else MidiaSs.foto(ctx, u)
+                }
+            }, if (uris.size > 1) "Preparando ${uris.size} arquivos…" else "Preparando o arquivo…")
+        }
+    }
+    val pedirCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) depoisDaPermissao?.invoke() else erro = "Sem permissão para usar a câmera."
+        depoisDaPermissao = null
+    }
+    fun comCamera(acao: () -> Unit) {
+        if (precisaPermissaoCamera(ctx)) {
+            depoisDaPermissao = acao
+            pedirCamera.launch(Manifest.permission.CAMERA)
+        } else acao()
+    }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         BarraTopo("Abrir solicitação (SS)", "Vai para a manutenção analisar", aoVoltar)
-        val f = form
-        if (f == null) {
+        val e = estado
+        if (e == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (erro != null) Aviso(erro!!, Situacao.ERRO, Modifier.padding(16.dp)) else CircularProgressIndicator()
             }
             return
         }
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (!f.podeSolicitar) {
-                Aviso("Para abrir SS você precisa do perfil Solicitante no portal.", Situacao.ALERTA)
-                return@Column
-            }
-            Cartao {
-                Rotulo("Área executante (quem vai fazer)")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    f.areas.forEach { a -> Escolha(a.rotulo, area == a.valor) { area = a.valor; maquina = null } }
+        ConteudoAbrirSs(
+            e,
+            erro = erro,
+            enviando = enviando,
+            progresso = progresso,
+            processando = processando,
+            fotoDe = { repositorio.foto(it) },
+            buscarSolicitantes = { termo -> repositorio.solicitantes(e.unidade ?: "", termo) },
+            aoTirarFoto = {
+                comCamera {
+                    val (arquivo, uri) = MidiaSs.novoArquivo(ctx, "jpg")
+                    pendente = arquivo to false
+                    runCatching { tirarFoto.launch(uri) }.onFailure { erro = "Nenhum app de câmera encontrado." }
                 }
-                Spacer(Modifier.height(14.dp))
-                Rotulo("Máquina (opcional)")
-                val daArea = f.maquinas.filter { area == null || it.areas.contains(area!!.toInt()) }
-                    .filter { busca.isBlank() || "${it.codigo} ${it.nome}".contains(busca, ignoreCase = true) }
-                OutlinedTextField(busca, { busca = it }, placeholder = { Text("Buscar máquina") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium)
-                Spacer(Modifier.height(6.dp))
-                Column(Modifier.fillMaxWidth()) {
-                    Escolha("Sem máquina", maquina == null) { maquina = null }
-                    daArea.take(8).forEach { m -> Spacer(Modifier.height(6.dp)); Escolha("${m.codigo} · ${m.nome}", maquina == m.id) { maquina = m.id } }
-                    if (daArea.size > 8) Text("…e mais ${daArea.size - 8}: use a busca.", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+            },
+            aoGravarVideo = {
+                comCamera {
+                    val (arquivo, uri) = MidiaSs.novoArquivo(ctx, "mp4")
+                    pendente = arquivo to true
+                    runCatching { gravarVideo.launch(uri) }.onFailure { erro = "Nenhum app de câmera encontrado." }
                 }
-                if (maquina != null) {
-                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("A máquina está parada", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        Switch(parada, { parada = it })
-                    }
-                }
-            }
-            Cartao {
-                Rotulo("Tipo")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    f.tipos.forEach { t -> Escolha(t.rotulo, tipo == t.valor) { tipo = t.valor } }
-                }
-                Spacer(Modifier.height(12.dp))
-                Rotulo("Prioridade")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    f.prioridades.forEach { p -> Escolha(p.rotulo, prioridade == p.valor) { prioridade = p.valor } }
-                }
-            }
-            Cartao {
-                OutlinedTextField(titulo, { titulo = it.take(120) }, label = { Text("Título resumido") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(descricao, { descricao = it.take(2000) }, label = { Text("Descreva o problema ou o serviço") },
-                    minLines = 4, modifier = Modifier.fillMaxWidth())
-            }
-            if (erro != null) Aviso(erro!!, Situacao.ERRO)
-            BotaoPrincipal(
-                "Enviar solicitação",
-                {
+            },
+            aoGaleria = {
+                galeria.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+            },
+            aoEnviar = {
+                e.mostrarFaltas = true
+                if (e.faltas().isEmpty()) {
                     escopo.launch {
                         enviando = true
+                        erro = null
+                        progresso = if (e.anexos.isEmpty()) null else 0f
                         try {
-                            val dados = JSONObject().put("titulo", titulo.trim()).put("tipo", tipo).put("prioridade", prioridade)
-                                .put("area_executante_id", area?.toInt()).put("maquina_id", maquina ?: JSONObject.NULL)
-                                .put("maquina_parada", maquina != null && parada).put("descricao", descricao.trim())
-                            aoEnviada(repositorio.abrirSs(dados))
-                        } catch (e: ErroApi) {
-                            if (e.semAcesso) aoPerderAcesso(e.message ?: "") else erro = e.message
+                            val msg = repositorio.abrirSs(e.campos(), e.anexos.toList()) { feitos, total ->
+                                progresso = if (total > 0) feitos.toFloat() / total else null
+                            }
+                            MidiaSs.limpar(ctx)
+                            aoEnviada(msg)
+                        } catch (x: ErroApi) {
+                            if (x.semAcesso) aoPerderAcesso(x.message ?: "") else erro = x.message
                         } finally {
                             enviando = false
+                            progresso = null
                         }
                     }
+                }
+            },
+        )
+    }
+}
+
+/** A câmera só precisa de permissão se ela estiver declarada no app (alguma biblioteca pode declará-la). */
+private fun precisaPermissaoCamera(ctx: Context): Boolean {
+    val declarada = runCatching {
+        ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions
+            ?.contains(Manifest.permission.CAMERA) == true
+    }.getOrDefault(false)
+    return declarada && ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+}
+
+/** O formulário (sem rede: recebe o estado e as ações), separado para as capturas de tela dos testes. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ConteudoAbrirSs(
+    e: EstadoAbrirSs,
+    erro: String?,
+    enviando: Boolean,
+    progresso: Float?,
+    processando: String?,
+    fotoDe: (suspend (Int) -> ByteArray?)?,
+    buscarSolicitantes: suspend (String) -> List<PessoaApp>,
+    aoTirarFoto: () -> Unit,
+    aoGravarVideo: () -> Unit,
+    aoGaleria: () -> Unit,
+    aoEnviar: () -> Unit,
+) {
+    val f = e.form
+    var aberto by remember { mutableStateOf<String?>(null) }
+    val faltas = if (e.mostrarFaltas) e.faltas() else emptyMap()
+
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (!f.podeSolicitar) {
+            Aviso("Para abrir SS você precisa do perfil Solicitante no portal.", Situacao.ALERTA)
+            return@Column
+        }
+
+        Etapa(1, "Quem pede e para quem") {
+            val s = e.solicitante
+            CampoEscolha(
+                "Solicitante", s?.nome, { aberto = "solicitante" }, obrigatorio = true, erro = faltas["solicitante"],
+                detalhe = listOfNotNull(s?.setor, if (s?.id == f.solicitante?.id) "você" else null).joinToString(" · ").ifBlank { null },
+                inicio = s?.let { { Avatar(it, fotoDe, 40.dp) } },
+            )
+            if (f.unidades.size > 1) {
+                CampoEscolha("Unidade", f.unidades.firstOrNull { it.valor == e.unidade }?.rotulo, { aberto = "unidade" },
+                    obrigatorio = true, erro = faltas["unidade"], vazio = "Escolha a unidade")
+            }
+            if (e.unidade != null && e.areas.size != 1) {
+                CampoEscolha("Área executante (quem vai fazer)", e.area?.nome, { aberto = "area" }, obrigatorio = true,
+                    erro = faltas["area"], vazio = if (e.areas.isEmpty()) "Nenhuma área nesta unidade" else "Escolha a área")
+            } else if (e.area != null) {
+                Info("Área executante", e.area!!.nome)
+            }
+        }
+
+        Etapa(2, "Onde") {
+            if (e.tiposRecurso.size > 1) {
+                Text("O chamado é para", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    e.tiposRecurso.forEach { t -> Chip(t.rotulo, e.tipoRecurso == t) { e.escolherTipoRecurso(t) } }
+                }
+            }
+            val r = e.recurso
+            CampoEscolha(
+                e.tipoRecurso.rotulo, r?.let { "${it.codigo} — ${it.nome}" }, { aberto = "recurso" },
+                obrigatorio = e.tipoRecurso != TipoRecurso.MAQUINA, erro = faltas["recurso"], detalhe = r?.detalhe,
+                vazio = if (e.tipoRecurso == TipoRecurso.MAQUINA) "Sem máquina (serviço geral)" else "Escolha",
+            )
+            val travado = e.ccTravado != null
+            CampoEscolha(
+                "Centro de custo", e.rotuloCc, { aberto = "cc" }, obrigatorio = true, erro = faltas["centro_custo"], travado = travado,
+                detalhe = when {
+                    travado -> "Vem do cadastro da máquina."
+                    e.ccEfetivo != null && e.ccEfetivo == e.solicitante?.centroCusto -> "Do cadastro do solicitante."
+                    else -> null
                 },
-                habilitado = area != null && titulo.isNotBlank() && descricao.isNotBlank(),
-                carregando = enviando,
+                vazio = "Buscar por código ou nome",
             )
         }
+
+        Etapa(3, "O que precisa") {
+            OutlinedTextField(
+                e.titulo, { e.titulo = it.take(120) }, label = { Text("Título resumido *") }, singleLine = true,
+                isError = faltas["titulo"] != null, supportingText = faltas["titulo"]?.let { { Text(it) } },
+                placeholder = { Text("Ex.: Vazamento de óleo no cilindro") }, modifier = Modifier.fillMaxWidth(),
+            )
+            if (f.sugestoes.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    f.sugestoes.forEach { s -> Chip(s, e.titulo == s) { e.titulo = s.take(120) } }
+                }
+            }
+            Text("Tipo", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                f.tipos.forEach { t -> Chip(t.rotulo, e.tipo == t.valor) { e.tipo = t.valor } }
+            }
+            Text("Prioridade", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                f.prioridades.forEach { p -> Chip(p.rotulo, e.prioridade == p.valor) { e.prioridade = p.valor } }
+            }
+            Alerta("Máquina parada", "O problema parou a máquina ou o equipamento.", e.maquinaParada) { e.maquinaParada = it }
+            Alerta("Oferece risco à integridade", "Risco para pessoas, para o meio ambiente ou de dano ao equipamento.", e.riscoIntegridade) {
+                e.riscoIntegridade = it
+            }
+        }
+
+        Etapa(4, "Conte o problema ou o serviço") {
+            OutlinedTextField(
+                e.descricao, { e.descricao = it.take(2000) }, label = { Text("Descrição *") }, minLines = 4,
+                isError = faltas["descricao"] != null, supportingText = faltas["descricao"]?.let { { Text(it) } },
+                placeholder = { Text("O que está acontecendo, desde quando, o que já foi feito…") }, modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        Etapa(5, "Fotos e vídeos (opcional)") {
+            Text(
+                "Até ${f.maxAnexos} arquivos, ${tamanhoLegivel(f.maxBytesAnexos)} no total. Fotos e vídeos são compactados no celular.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val cabeMais = e.anexos.size < f.maxAnexos && processando == null && !enviando
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotaoMidia("Foto", Modifier.weight(1f), cabeMais, aoTirarFoto)
+                BotaoMidia("Vídeo", Modifier.weight(1f), cabeMais, aoGravarVideo)
+                BotaoMidia("Galeria", Modifier.weight(1f), cabeMais, aoGaleria)
+            }
+            if (processando != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(processando, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            if (e.anexos.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    e.anexos.forEach { a -> Miniatura(a, !enviando) { e.anexos.remove(a); a.arquivo.delete() } }
+                }
+                Text("${e.anexos.size} arquivo(s) · ${tamanhoLegivel(e.bytesAnexos)} de ${tamanhoLegivel(f.maxBytesAnexos)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (faltas["anexos"] != null) CoresOee.atual.erro else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            faltas["anexos"]?.let { Text(it, color = CoresOee.atual.erro, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold) }
+        }
+
+        if (faltas.isNotEmpty()) {
+            Aviso(if (faltas.size == 1) "Falta 1 campo: veja o aviso em vermelho." else "Faltam ${faltas.size} campos: veja os avisos em vermelho.", Situacao.ERRO)
+        }
+        if (erro != null) Aviso(erro, Situacao.ERRO)
+        if (enviando && progresso != null) {
+            Text("Enviando… ${(progresso * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
+            LinearProgressIndicator(progress = { progresso }, modifier = Modifier.fillMaxWidth())
+        }
+        BotaoPrincipal("Enviar solicitação", aoEnviar, carregando = enviando, habilitado = processando == null)
+        Spacer(Modifier.height(8.dp))
+    }
+
+    // Listas com busca (abrem em tela cheia).
+    when (aberto) {
+        "solicitante" -> SeletorBusca(
+            "Solicitante", emptyList(), e.solicitante?.id?.toString(),
+            aoEscolher = { it?.pessoa?.let(e::escolherSolicitante); aberto = null }, aoFechar = { aberto = null },
+            dica = "Buscar por nome ou e-mail…",
+            buscaRemota = { termo -> buscarSolicitantes(termo).map { p -> ItemBusca(p.id.toString(), p.nome, p.setor, p) } },
+            fotoDe = fotoDe,
+        )
+        "unidade" -> SeletorBusca("Unidade", f.unidades.map { ItemBusca(it.valor, it.rotulo) }, e.unidade,
+            aoEscolher = { e.escolherUnidade(it?.id); aberto = null }, aoFechar = { aberto = null }, dica = "Buscar unidade…")
+        "area" -> SeletorBusca("Área executante", e.areas.map { ItemBusca(it.id.toString(), it.nome) }, e.area?.id?.toString(),
+            aoEscolher = { i -> e.area = e.areas.firstOrNull { it.id.toString() == i?.id }; aberto = null }, aoFechar = { aberto = null },
+            dica = "Buscar área…")
+        "recurso" -> SeletorBusca(
+            e.tipoRecurso.rotulo,
+            e.itensRecurso.map { ItemBusca(it.id.toString(), "${it.codigo} — ${it.nome}", it.detalhe ?: it.centroCusto?.let { cc -> "CC $cc" }) },
+            e.recurso?.id?.toString(),
+            aoEscolher = { i -> e.escolherRecurso(e.itensRecurso.firstOrNull { it.id.toString() == i?.id }); aberto = null },
+            aoFechar = { aberto = null },
+            opcaoVazia = if (e.tipoRecurso == TipoRecurso.MAQUINA) "Sem máquina (serviço geral)" else null,
+        )
+        "cc" -> SeletorBusca("Centro de custo", f.centrosCusto.map { ItemBusca(it.valor, it.rotulo) }, e.centroCusto,
+            aoEscolher = { e.escolherCentroCusto(it?.id); aberto = null }, aoFechar = { aberto = null })
     }
 }
 
 @Composable
-private fun Rotulo(texto: String) {
-    Text(texto, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+private fun Etapa(numero: Int, titulo: String, conteudo: @Composable () -> Unit) {
+    Cartao {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                Text("$numero", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelLarge)
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(titulo, style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { conteudo() }
+    }
 }
 
 @Composable
-private fun Escolha(texto: String, marcada: Boolean, aoTocar: () -> Unit) {
+private fun Chip(texto: String, marcado: Boolean, aoTocar: () -> Unit) {
     Text(
         texto,
         style = MaterialTheme.typography.labelLarge,
-        color = if (marcada) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        color = if (marcado) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .clip(MaterialTheme.shapes.medium)
-            .background(if (marcada) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-            .border(1.dp, if (marcada) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
+            .background(if (marcado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, if (marcado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
             .clickable(onClick = aoTocar)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     )
+}
+
+/** Aviso de "máquina parada" / "risco à integridade": cartão com chave, destacado quando ligado (como no portal). */
+@Composable
+private fun Alerta(titulo: String, texto: String, ligado: Boolean, aoMudar: (Boolean) -> Unit) {
+    val c = CoresOee.atual
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(if (ligado) c.erroSuave else MaterialTheme.colorScheme.surfaceVariant)
+            .border(if (ligado) 2.dp else 1.dp, if (ligado) c.erro else MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
+            .clickable { aoMudar(!ligado) }
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Warning, null, tint = if (ligado) c.erro else MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(titulo, style = MaterialTheme.typography.titleMedium, color = if (ligado) c.erro else MaterialTheme.colorScheme.onSurface)
+            Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(ligado, aoMudar)
+    }
+}
+
+@Composable
+private fun BotaoMidia(texto: String, modifier: Modifier, habilitado: Boolean, aoTocar: () -> Unit) {
+    OutlinedButton(aoTocar, modifier.height(52.dp), enabled = habilitado, shape = MaterialTheme.shapes.medium) {
+        Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(texto)
+    }
+}
+
+@Composable
+private fun Miniatura(a: AnexoSs, podeTirar: Boolean, aoTirar: () -> Unit) {
+    val imagem by produceState<android.graphics.Bitmap?>(null, a.arquivo) { value = MidiaSs.miniatura(a) }
+    val segundos = remember(a.arquivo) { MidiaSs.segundos(a) }
+    Box(Modifier.size(96.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        imagem?.let { Image(it.asImageBitmap(), a.nome, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+        if (a.video) {
+            Row(
+                Modifier.align(Alignment.BottomStart).padding(4.dp).clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = .6f)).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.PlayArrow, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.surface)
+                Text(segundos?.let { "%d:%02d".format(it / 60, it % 60) } ?: "vídeo", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.surface)
+            }
+        }
+        Text(tamanhoLegivel(a.tamanho), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.colorScheme.scrim.copy(alpha = .6f)).padding(horizontal = 4.dp))
+        if (podeTirar) {
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = .6f)).clickable(onClick = aoTirar),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.Close, "Tirar", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.surface) }
+        }
+    }
 }

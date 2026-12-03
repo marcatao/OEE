@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **94** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **95** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1217,6 +1217,16 @@ erDiagram
         bigint item_ti_id FK
         bigint ativo_manutencao_id FK
     }
+    ss_anexos {
+        bigint id PK
+        bigint solicitacao_id FK
+        bigint usuario_id FK
+        nvarchar(200) nome
+        nvarchar(300) caminho
+        nvarchar(120) mime
+        bigint tamanho
+        datetime criado_em
+    }
     ti_descricoes {
         bigint id PK
         nvarchar(20) unidade
@@ -1531,6 +1541,8 @@ erDiagram
     ferramentas |o--o{ solicitacoes_servico : "ferramenta_id"
     ti_itens |o--o{ solicitacoes_servico : "item_ti_id"
     os_ativos |o--o{ solicitacoes_servico : "ativo_manutencao_id"
+    solicitacoes_servico ||--o{ ss_anexos : "solicitacao_id"
+    usuarios |o--o{ ss_anexos : "usuario_id"
     ti_tipos |o--o{ ti_descricoes : "tipo_id"
     ti_itens ||--o{ ti_item_atributos : "item_id"
     ti_tipos ||--o{ ti_itens : "tipo_id"
@@ -1698,6 +1710,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`solicitacoes_material`](#solicitacoes_material) | Sistema | `id` | 9 | 3 |
 | [`solicitacoes_material_itens`](#solicitacoes_material_itens) | Sistema | `id` | 18 | 4 |
 | [`solicitacoes_servico`](#solicitacoes_servico) | Sistema | `id` | 28 | 11 |
+| [`ss_anexos`](#ss_anexos) | Sistema | `id` | 8 | 2 |
 | [`ti_descricoes`](#ti_descricoes) | Sistema | `id` | 9 | 3 |
 | [`ti_item_atributos`](#ti_item_atributos) | Sistema | `id` | 7 | 1 |
 | [`ti_itens`](#ti_itens) | Sistema | `id` | 37 | 6 |
@@ -3602,6 +3615,23 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 **Índices:** `solicitacoes_servico_unidade_status_id_index` (unidade, status, id) · `solicitacoes_servico_solicitante_id_id_index` (solicitante_id, id) · `solicitacoes_servico_maquina_id_index` (maquina_id) · `solicitacoes_servico_ferramenta_id_index` (ferramenta_id) · `solicitacoes_servico_item_ti_id_index` (item_ti_id) · `solicitacoes_servico_ativo_manutencao_id_index` (ativo_manutencao_id)
 
 **Regras (CHECK, só no SQL Server):** `ck_solicitacoes_servico_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria')` · `ck_solicitacoes_servico_tipo`: `tipo IN ('corretiva', 'preventiva', 'servico_geral')` · `ck_solicitacoes_servico_prioridade`: `prioridade IN ('baixa', 'media', 'alta', 'urgente')` · `ck_solicitacoes_servico_status`: `status IN ('pendente', 'aprovada', 'rejeitada', 'cancelada')`
+
+### ss_anexos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `solicitacao_id` | `bigint` | não |  | FK → `solicitacoes_servico.id` |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `nome` | `nvarchar(200)` | não |  |  |
+| `caminho` | `nvarchar(300)` | não |  |  |
+| `mime` | `nvarchar(120)` | sim |  |  |
+| `tamanho` | `bigint` | não | `'0'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+
+**Índices:** `ss_anexos_solicitacao_id_index` (solicitacao_id)
 
 ### ti_descricoes
 

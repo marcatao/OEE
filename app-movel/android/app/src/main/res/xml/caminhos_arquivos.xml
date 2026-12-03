@@ -2,4 +2,6 @@
 <!-- Pasta do APK baixado na atualização pelo portal (cache do app). -->
 <paths>
     <cache-path name="atualizacao" path="atualizacao/" />
+    <!-- Fotos e vídeos da abertura da SS (a câmera grava aqui; apagados depois do envio). -->
+    <cache-path name="anexos" path="anexos/" />
 </paths>

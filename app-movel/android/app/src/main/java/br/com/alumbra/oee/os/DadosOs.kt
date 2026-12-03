@@ -101,19 +101,9 @@ data class ResumoOs(
 
 data class Opcao(val valor: String, val rotulo: String)
 
-data class MaquinaForm(val id: Int, val codigo: String, val nome: String, val areas: List<Int>)
+internal fun JSONObject.texto(nome: String): String? = if (isNull(nome) || !has(nome)) null else optString(nome)
 
-data class FormularioSs(
-    val podeSolicitar: Boolean,
-    val areas: List<Opcao>,
-    val maquinas: List<MaquinaForm>,
-    val tipos: List<Opcao>,
-    val prioridades: List<Opcao>,
-)
-
-private fun JSONObject.texto(nome: String): String? = if (isNull(nome) || !has(nome)) null else optString(nome)
-
-private inline fun <T> JSONArray?.lista(conv: (JSONObject) -> T): List<T> =
+internal inline fun <T> JSONArray?.lista(conv: (JSONObject) -> T): List<T> =
     if (this == null) emptyList() else List(length()) { conv(getJSONObject(it)) }
 
 fun paraMs(iso: String?): Long? = iso?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
@@ -176,14 +166,3 @@ fun resumoDe(j: JSONObject) = ResumoOs(
 fun listaSsDe(j: JSONObject, chave: String) = j.optJSONArray(chave).lista(::ssDe)
 
 fun listaOsDe(j: JSONObject) = j.optJSONArray("ordens").lista(::osDe)
-
-fun formularioDe(j: JSONObject) = FormularioSs(
-    podeSolicitar = j.optBoolean("pode_solicitar"),
-    areas = j.optJSONArray("areas").lista { Opcao(it.optInt("id").toString(), it.optString("nome")) },
-    maquinas = j.optJSONArray("maquinas").lista { m ->
-        val a = m.optJSONArray("areas")
-        MaquinaForm(m.optInt("id"), m.optString("codigo"), m.optString("nome"), List(a?.length() ?: 0) { a!!.getInt(it) })
-    },
-    tipos = j.optJSONArray("tipos").lista { Opcao(it.optString("valor"), it.optString("rotulo")) },
-    prioridades = j.optJSONArray("prioridades").lista { Opcao(it.optString("valor"), it.optString("rotulo")) },
-)

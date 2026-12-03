@@ -65,6 +65,25 @@
     </dl>
     <h2>Descrição</h2>
     <p class="os-texto">{{ $ss->descricao }}</p>
+    @if ($ss->anexos->isNotEmpty())
+      <h2>Fotos e vídeos</h2>
+      <style>
+        .ss-anexos { display:flex; flex-wrap:wrap; gap:.6rem; margin-bottom:1rem; }
+        .ss-anexo { display:flex; flex-direction:column; align-items:center; gap:.2rem; width:7.5rem; text-decoration:none; color:var(--texto); }
+        .ss-anexo img, .ss-anexo-video { width:7.5rem; height:7.5rem; object-fit:cover; border-radius:8px; border:1px solid var(--borda-forte); background:var(--fundo); }
+        .ss-anexo-video { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.3rem; font-weight:600; }
+        .ss-anexo small { color:var(--suave); }
+      </style>
+      <div class="ss-anexos">
+        @foreach ($ss->anexos as $a)
+          <a class="ss-anexo" href="{{ route('os.solicitacoes.anexo', $a->id) }}" target="_blank" rel="noopener" title="{{ $a->nome }} · {{ $a->tamanhoLegivel() }}">
+            @if ($a->ehImagem())<img src="{{ route('os.solicitacoes.anexo', $a->id) }}" alt="{{ $a->nome }}" loading="lazy">
+            @else<span class="ss-anexo-video">@include('layouts.partials.icone', ['nome' => 'camera']) Vídeo</span>@endif
+            <small>{{ $a->tamanhoLegivel() }}</small>
+          </a>
+        @endforeach
+      </div>
+    @endif
 
     @if ($ss->status === 'pendente' && ($podeAprovar || $podeCancelar))
       <div class="ss-analise">

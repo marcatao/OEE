@@ -6,20 +6,28 @@ use App\Http\Controllers\Controller;
 use App\Models\ApontamentoEstado;
 use App\Models\Ferramenta;
 use App\Models\InventarioTi\ItemTi;
+use App\Models\Manutencao\AnexoSolicitacao;
 use App\Models\Manutencao\AreaExecutante;
 use App\Models\Manutencao\AtivoManutencao;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Manutencao\SugestaoDescricao;
 use App\Models\Maquina;
+use App\Models\Usuario;
+use App\Services\Manutencao\AnexosSolicitacao;
 use App\Services\Manutencao\FluxoOrdemServico;
+use App\Services\Manutencao\SolicitantesUnidade;
 use App\Support\AcessoOs;
 use App\Support\Unidades;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Ordens de serviço › Solicitações (SS): qualquer setor abre; a manutenção analisa (aprova → vira OS, ou rejeita com
@@ -86,13 +94,60 @@ class SolicitacaoController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $this->exigirSolicitante($request);
-        $ss = new SolicitacaoServico(['solicitante_id' => $request->user()->id, 'status' => 'pendente',
-            'centro_custo_solicitante' => $request->user()->local_escritorio ?: $request->user()->departamento]);
-        $this->salvar($request, $ss);
-        $this->fluxo->registrar(null, $ss, 'aberta', null, 'pendente', null, $request->user());
+        $ss = $this->abrir($request);
 
         return redirect()->route('os.solicitacoes.show', $ss)->with('ok', "Solicitação {$ss->numeroFormatado()} enviada para a manutenção.");
+    }
+
+    /**
+     * Abertura da SS — regra única do portal e do aplicativo. Além dos campos da SS:
+     * - `solicitante_id` (opcional; o app permite abrir em nome de outra pessoa): usuário ativo que é Solicitante da
+     *   unidade escolhida (SolicitantesUnidade::podeSer); o centro de custo padrão passa a ser o dele;
+     * - `anexos[]` (opcional): fotos e vídeos (AnexosSolicitacao), que viram interação da OS na aprovação.
+     * Quem está logado continua precisando ser Solicitante da unidade. O histórico registra quem abriu e em nome de quem.
+     */
+    public function abrir(Request $request, string $origem = 'portal'): SolicitacaoServico
+    {
+        $this->exigirSolicitante($request);
+        $u = $request->user();
+        $request->validate(['solicitante_id' => ['nullable', 'integer', Rule::exists('usuarios', 'id')], ...AnexosSolicitacao::regras()],
+            AnexosSolicitacao::mensagens());
+        $solicitante = $request->filled('solicitante_id') ? Usuario::findOrFail($request->integer('solicitante_id')) : $u;
+        $ss = new SolicitacaoServico(['solicitante_id' => $solicitante->id, 'status' => 'pendente',
+            'centro_custo_solicitante' => $solicitante->local_escritorio ?: $solicitante->departamento]);
+        $anexos = app(AnexosSolicitacao::class);
+        $gravados = [];
+        try {
+            DB::transaction(function () use ($request, $ss, $u, $solicitante, $anexos, $origem, &$gravados) {
+                $this->salvar($request, $ss);
+                $gravados = $anexos->gravar($ss, $request->file('anexos', []), $u);
+                $obs = array_filter([
+                    (int) $solicitante->id !== (int) $u->id ? "Aberta por {$u->nome} em nome de {$solicitante->nome}." : null,
+                    $gravados ? 'Anexos: '.AnexosSolicitacao::resumo($ss->anexos()->get()).'.' : null,
+                    $origem === 'aplicativo' ? '(aplicativo)' : null,
+                ]);
+                $this->fluxo->registrar(null, $ss, 'aberta', null, 'pendente', $obs ? implode(' ', $obs) : null, $u);
+            });
+        } catch (\Throwable $e) {
+            Storage::disk('local')->delete($gravados); // não deixa arquivo solto se o banco falhar
+
+            throw $e;
+        }
+
+        return $ss;
+    }
+
+    /** Foto ou vídeo da abertura da SS, só para quem vê a SS (a imagem abre no navegador; o vídeo também toca). */
+    public function anexo(Request $request, int $anexo): Response
+    {
+        $a = AnexoSolicitacao::findOrFail($anexo);
+        AcessoOs::filtrar(SolicitacaoServico::query(), $request->user())->findOrFail($a->solicitacao_id);
+        abort_unless(Storage::disk('local')->exists($a->caminho), 404, 'Arquivo não encontrado neste servidor.');
+        $resposta = response()->file(Storage::disk('local')->path($a->caminho), ['Content-Type' => $a->mime ?: 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff']);
+        $nomeAscii = preg_replace('/[^A-Za-z0-9._ -]/', '_', Str::ascii($a->nome)) ?: 'anexo';
+        $resposta->setContentDisposition('inline', str_replace(['/', '\\'], '-', $a->nome), $nomeAscii);
+
+        return $resposta;
     }
 
     public function show(Request $request, int $solicitacao): View
@@ -185,7 +240,7 @@ class SolicitacaoController extends Controller
     private function buscar(Request $request, int $id): SolicitacaoServico
     {
         return AcessoOs::filtrar(SolicitacaoServico::query(), $request->user())
-            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao', 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante', 'analisadoPor', 'ordemServico'])
+            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao', 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante', 'analisadoPor', 'ordemServico', 'anexos'])
             ->findOrFail($id);
     }
 
@@ -382,7 +437,8 @@ class SolicitacaoController extends Controller
 
         // Centro de custo: o da máquina (travado); sem máquina ou máquina sem CC, o informado ou o do autor; senão é obrigatório.
         $ccMaquina = trim((string) $maquina?->centro_custo);
-        $autor = $ss->exists ? ($ss->solicitante ?? $request->user()) : $request->user();
+        // Autor = o solicitante da SS (na abertura em nome de outra pessoa, o escolhido); sem ele, quem está logado.
+        $autor = $ss->solicitante ?? $request->user();
         $cc = $ccMaquina !== '' ? $ccMaquina : (trim((string) ($dados['centro_custo'] ?? '')) ?: (trim((string) ($itemTi?->centro_custo ?? $ativo?->centro_custo)) ?: (string) AcessoOs::centroCustoDo($autor)));
         if ($cc === '') {
             throw ValidationException::withMessages(['centro_custo' => 'Selecione o centro de custo.']);
@@ -395,6 +451,12 @@ class SolicitacaoController extends Controller
         $ehAprovadorEditando = $ss->exists && (int) $ss->solicitante_id !== (int) $request->user()->id && AcessoOs::podeAprovar($request->user(), $ss);
         if (! $ehAprovadorEditando && ! in_array($dados['unidade'], AcessoOs::unidadesSolicitante($request->user()), true)) {
             throw ValidationException::withMessages(['area_executante_id' => 'Você não é solicitante de '.(config('oee.unidades')[$dados['unidade']] ?? $dados['unidade']).'.']);
+        }
+        // Abertura em nome de outra pessoa: ela também tem de ser Solicitante (ativa) da unidade escolhida.
+        if (! $ss->exists && $ss->solicitante && (int) $ss->solicitante_id !== (int) $request->user()->id
+            && ! SolicitantesUnidade::podeSer($ss->solicitante, $dados['unidade'])) {
+            throw ValidationException::withMessages(['solicitante_id' => $ss->solicitante->nome.' não é solicitante de '
+                .(config('oee.unidades')[$dados['unidade']] ?? $dados['unidade']).'. Escolha outra pessoa ou outra unidade.']);
         }
         $ss->fill($dados)->save();
     }

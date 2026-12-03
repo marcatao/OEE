@@ -330,7 +330,22 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `os.cadastros.ativos*` só administradores). Na SS o recurso pode ser "Ativo (não produtivo)" (`ativo_manutencao_id` na SS
   e na OS, copiado na aprovação) só nas unidades de `oee.os_unidades_ativo` (Manutenção), da mesma unidade e ATIVO;
   nunca junto com máquina, ferramenta ou item de TI; sem CC informado vale o do ativo; "Abrir SS" no cadastro
-  (`?ativo=`); listas em `AcessoOs::ativosManutencao()`; exibição no `manutencao._maquina` (`$ativoManutencao`). **SS automática**: legenda com
+  (`?ativo=`); listas em `AcessoOs::ativosManutencao()`; exibição no `manutencao._maquina` (`$ativoManutencao`).
+  **Abertura da SS = regra ÚNICA** `SolicitacaoController::abrir($request, $origem)` (portal `store` e API do app): campo
+  opcional `solicitante_id` (abrir em nome de outra pessoa — usuário ATIVO que é Solicitante da unidade,
+  `App\Services\Manutencao\SolicitantesUnidade::podeSer`; quem está logado também precisa ser Solicitante dela; o CC
+  padrão passa a ser o do solicitante; histórico "Aberta por X em nome de Y") e `anexos[]` = **fotos e vídeos**
+  (pedido do usuário em 03/12/2026; `App\Services\Manutencao\AnexosSolicitacao`: só imagem/vídeo, até `MAX_ARQUIVOS`,
+  limite de upload do servidor; foto recompactada no servidor com GD — JPEG, lado maior `LADO_MAX`; tabela `ss_anexos`,
+  disco privado `ss-anexos/{ss}`, rota `os.solicitacoes.anexo` só para quem vê a SS; campo só na criação, não na
+  edição). Na APROVAÇÃO (`FluxoOrdemServico::aprovar`) os anexos viram uma **interação da OS** (mesmos arquivos, em
+  nome do solicitante) + linha `anexos` no histórico. App (0.17.0+): `GET /api/app/os/formulario` traz o MESMO
+  formulário do portal (unidades, áreas, máquinas, `recursos` por unidade, ferramentas, ativos, itens de TI, CC,
+  sugestões, `solicitante` padrão, limites dos anexos); `GET /api/app/os/solicitantes?unidade=&q=` (busca, só nas
+  unidades em que o logado é Solicitante) e `GET /api/app/os/usuarios/{id}/foto`; `POST /api/app/os/solicitacoes`
+  multipart. No app, regras da tela em `EstadoAbrirSs` (espelho do JS do `_campos.blade.php`: mudou a regra do portal,
+  mude os dois), combos com busca (`SeletorBusca`), fotos/vídeos compactados no celular (`MidiaSs`: foto 1600 px JPEG,
+  vídeo até 45 s recompactado para 720p pelo Media3 Transformer). **SS automática**: legenda com
   "Abre SS" (`legendas.abre_ss_unidade` + `abre_ss_area_executante_id`) abre a SS ao ser apontada (portal, app ou IoT;
   evento `saved` de `ApontamentoEstado` → `App\Services\Manutencao\SsAutomatica`): título "OS automática — …", CC da
   máquina, solicitante = QUEM APONTOU (usuário logado no portal ou no app: criado_por/atualizado_por do apontamento);
