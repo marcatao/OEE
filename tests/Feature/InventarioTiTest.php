@@ -210,15 +210,19 @@ class InventarioTiTest extends TestCase
     public function test_escopo_de_unidade_e_quem_edita(): void
     {
         $item = $this->cadastrar();
+        // Aba Tecnologia só para o Administrador de Tecnologia (03/12/2026): mantenedor de TI e administradores das
+        // outras áreas (permissões '*') não abrem o inventário nem veem o menu.
         $mantenedor = $this->usuario(['mantenedor_tecnologia'], 'mant@empresa.com');
-        $this->actingAs($mantenedor)->get('/tecnologia/inventario')->assertOk()->assertSee('TI-0001')->assertDontSee('Novo item');
-        $this->get("/tecnologia/inventario/{$item->id}")->assertOk()->assertDontSee('Editar / movimentar');
+        $this->actingAs($mantenedor)->get('/tecnologia/inventario')->assertForbidden();
+        $this->get("/tecnologia/inventario/{$item->id}")->assertForbidden();
+        $this->get('/perfil')->assertOk()->assertDontSee('data-bloco="tecnologia"', false);
+
+        $adminProducao = $this->usuario(['admin_producao'], 'admprod@empresa.com');
+        $this->actingAs($adminProducao)->get('/tecnologia/inventario')->assertForbidden();
         $this->get("/tecnologia/inventario/{$item->id}/editar")->assertForbidden();
 
-        // Administrador de Produção abre a tela (permissões '*'), mas não vê nem altera o item da Tecnologia.
-        $adminProducao = $this->usuario(['admin_producao'], 'admprod@empresa.com');
-        $this->actingAs($adminProducao)->get('/tecnologia/inventario')->assertOk()->assertDontSee('TI-0001');
-        $this->get("/tecnologia/inventario/{$item->id}/editar")->assertNotFound();
+        $this->actingAs($this->admin)->get('/tecnologia/inventario')->assertOk()->assertSee('TI-0001')
+            ->assertSee('data-bloco="tecnologia"', false);
     }
 
     public function test_chamado_para_item_do_inventario_na_tecnologia(): void

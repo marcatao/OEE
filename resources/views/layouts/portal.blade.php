@@ -172,14 +172,14 @@
           </div>
         @endif
 
-        @php($temMeusEquipamentos = rescue(fn () => \App\Services\InventarioTi\TermosResponsabilidade::temEquipamentos($u), false, false))
-        @if ($u->pode('inventario_ti') || $temMeusEquipamentos)
+        {{-- Aba Tecnologia: só o Administrador de Tecnologia (pedido do usuário em 03/12/2026). Quem recebeu equipamento
+             abre "Meus equipamentos" pelo Meu perfil, pelo aviso de termo no topo e pelo sino. --}}
+        @if ($u->ehAdminTecnologia())
+          @php($temMeusEquipamentos = rescue(fn () => \App\Services\InventarioTi\TermosResponsabilidade::temEquipamentos($u), false, false))
           <div class="menu-bloco" data-bloco="tecnologia" @if (request()->routeIs(['inventario-ti.*'])) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Tecnologia'])
             <div class="menu-itens">
-              @if ($u->pode('inventario_ti'))
-                @include('layouts.partials.menu-link', ['rota' => 'inventario-ti.index', 'rotulo' => 'Inventário de TI', 'icone' => 'caixa', 'ativo' => ['inventario-ti.index', 'inventario-ti.show', 'inventario-ti.create', 'inventario-ti.edit', 'inventario-ti.tipos', 'inventario-ti.descricoes']])
-              @endif
+              @include('layouts.partials.menu-link', ['rota' => 'inventario-ti.index', 'rotulo' => 'Inventário de TI', 'icone' => 'caixa', 'ativo' => ['inventario-ti.index', 'inventario-ti.show', 'inventario-ti.create', 'inventario-ti.edit', 'inventario-ti.tipos', 'inventario-ti.descricoes']])
               @if ($temMeusEquipamentos)
                 @include('layouts.partials.menu-link', ['rota' => 'inventario-ti.meus', 'rotulo' => 'Meus equipamentos', 'icone' => 'celular', 'ativo' => ['inventario-ti.meus', 'inventario-ti.termos.*']])
               @endif

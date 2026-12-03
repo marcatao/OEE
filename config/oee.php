@@ -97,6 +97,18 @@ return [
     // tudo) ou quem as recebe num grupo ou direto no usuário (`usuario_permissoes`).
     'permissoes_restritas' => ['seguranca_painel', 'seguranca_historico', 'seguranca_paginas', 'seguranca_sessoes'],
 
+    // Módulos que só abrem para quem tem o PERFIL do módulo (pedido do usuário em 03/12/2026): a permissão vale apenas
+    // junto com o perfil — nem o "*" dos administradores, nem grupo, nem liberação direta abrem sem ele (os relatórios
+    // da Portaria continuam liberados por grupo, mas só para quem também tem o perfil Portaria). Usuario::pode().
+    'permissoes_exigem_perfil' => [
+        'portaria_visitas' => 'portaria', 'portaria_frotas' => 'portaria', 'portaria_gestores' => 'portaria', 'portaria_notas' => 'portaria',
+        'portaria_visitas_relatorio' => 'portaria', 'portaria_frotas_relatorio' => 'portaria',
+        'portaria_gestores_relatorio' => 'portaria', 'portaria_notas_relatorio' => 'portaria',
+        'faturamento_pedidos' => 'faturamento', 'faturamento_etapas' => 'faturamento',
+        // Aba Tecnologia (Inventário de TI): só o Administrador de Tecnologia.
+        'inventario_ti' => 'admin_tecnologia',
+    ],
+
     // Prioridades da solicitação de material (código => descrição), na ordem da lista. "nivel" pinta a prioridade na tela:
     // critica (vermelho), alta (laranja) ou normal.
     'prioridades_material' => [
@@ -191,7 +203,7 @@ return [
             'area' => 'tecnologia',
             'descricao' => 'Vê, aprova e executa as SS/OS das áreas executantes dele e vê equipamentos, o inventário de TI e dashboards de tecnologia.',
             'unidades' => ['tecnologia'],
-            'permissoes' => ['dashboard_maquina', 'timeline', 'producao_hora', 'solicitacoes_manutencao', 'os_aprovar', 'os_painel', 'os_material', 'inventario_ti'],
+            'permissoes' => ['dashboard_maquina', 'timeline', 'producao_hora', 'solicitacoes_manutencao', 'os_aprovar', 'os_painel', 'os_material'],
         ],
         'admin_tecnologia' => [
             'rotulo' => 'Administrador de Tecnologia',
@@ -232,6 +244,14 @@ return [
             'descricao' => 'Registra a entrada e a saída de visitas, frotas, gestores e notas fiscais (não edita cadastros nem movimentos). Os relatórios são liberados por grupo.',
             'unidades' => [],
             'permissoes' => ['portaria_visitas', 'portaria_frotas', 'portaria_gestores', 'portaria_notas'],
+        ],
+        // ----- Faturamento (fora das três áreas: os pedidos de venda não têm unidade) -----
+        'faturamento' => [
+            'rotulo' => 'Faturamento',
+            'area' => 'faturamento',
+            'descricao' => 'Vê o menu Faturamento: pedidos de venda por etapa e as regras das etapas dos pedidos.',
+            'unidades' => [],
+            'permissoes' => ['faturamento_pedidos', 'faturamento_etapas'],
         ],
     ],
 

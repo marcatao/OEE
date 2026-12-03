@@ -69,7 +69,8 @@ class PedidosVendaTest extends TestCase
     private function usuario(array $permissoes, string $email = 'vendas@empresa.com'): Usuario
     {
         $u = Usuario::create(['entra_oid' => "oid-{$email}", 'nome' => 'Fulano', 'email' => $email]);
-        $u->definirPerfis(['operador']);
+        // O menu Faturamento exige o perfil Faturamento; as permissões vêm do grupo.
+        $u->definirPerfis(array_filter(['operador', array_filter($permissoes, fn ($p) => str_starts_with($p, 'faturamento_')) ? 'faturamento' : null]));
         $grupo = Grupo::create(['nome' => 'Grupo '.$email, 'ativo' => true]);
         $grupo->definirPermissoes($permissoes);
         $grupo->usuarios()->attach($u->id);

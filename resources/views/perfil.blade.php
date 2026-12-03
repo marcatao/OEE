@@ -11,6 +11,9 @@
       <p class="suave">{{ collect([$u->cargo, $u->setor])->filter()->join(' · ') ?: 'Cargo e setor não informados' }}</p>
       <p><span class="etiqueta perfil-{{ $u->perfil }}">{{ $u->rotuloPerfil() }}</span>
         @if ($u->grupos->isNotEmpty())<span class="suave"> · {{ $u->grupos->pluck('nome')->join(', ') }}</span>@endif</p>
+      @if (rescue(fn () => \App\Services\InventarioTi\TermosResponsabilidade::temEquipamentos($u), false, false))
+        <p><a class="botao secundario pequeno" href="{{ route('inventario-ti.meus') }}">@include('layouts.partials.icone', ['nome' => 'celular']) Meus equipamentos</a></p>
+      @endif
     </div>
     <span class="topo-espaco"></span>
     <form method="post" action="{{ route('perfil.entra') }}">

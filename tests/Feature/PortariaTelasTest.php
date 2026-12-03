@@ -97,7 +97,7 @@ class PortariaTelasTest extends TestCase
 
     public function test_frota_uma_saida_aberta_por_veiculo_e_por_motorista(): void
     {
-        $admin = $this->usuario('Admin TI', ['admin_tecnologia']);
+        $admin = $this->usuario('Admin TI', ['admin_tecnologia', 'portaria']);
         $this->actingAs($this->porteiro)->post(route('portaria.frotas.veiculos'), ['nome' => 'Strada', 'placa' => 'ABC1234'])->assertForbidden();
         $this->actingAs($admin)->post(route('portaria.frotas.veiculos'), ['nome' => 'Strada', 'placa' => 'abc-1234'])->assertRedirect();
         $this->post(route('portaria.frotas.veiculos'), ['nome' => 'Outra', 'placa' => 'ABC1234'])->assertSessionHasErrors('placa');
@@ -213,7 +213,7 @@ class PortariaTelasTest extends TestCase
         $this->assertSame([1, 1], NotaFiscalPortaria::orderBy('ID')->pluck('STATUS')->map(fn ($s) => (int) $s)->all());
 
         $this->post(route('portaria.notas.excluir', $notas[1]->ID), ['motivo' => 'teste'])->assertForbidden();
-        $admin = $this->usuario('Admin TI', ['admin_tecnologia']);
+        $admin = $this->usuario('Admin TI', ['admin_tecnologia', 'portaria']);
         $this->actingAs($admin)->post(route('portaria.notas.excluir', $notas[1]->ID), ['motivo' => ''])->assertSessionHasErrors('motivo');
         $this->post(route('portaria.notas.excluir', $notas[1]->ID), ['motivo' => 'Nota lançada em dobro'])->assertRedirect();
         $this->assertSame(9, (int) $notas[1]->fresh()->STATUS);

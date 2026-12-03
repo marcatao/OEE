@@ -236,6 +236,11 @@ class Usuario extends Authenticatable
         if (! $this->temAcesso()) {
             return false;
         }
+        // Módulo que exige o perfil (Portaria, Faturamento, Tecnologia): sem o perfil, nada abre.
+        $perfilExigido = config('oee.permissoes_exigem_perfil', [])[$permissao] ?? null;
+        if ($perfilExigido !== null && ! $this->temPerfil($perfilExigido)) {
+            return false;
+        }
         if ($this->ehAdminTecnologia()) {
             return true;
         }
