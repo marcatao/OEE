@@ -79,7 +79,7 @@
     <div {!! $det('produzindo') !!}><span>Produzindo</span><strong>{{ \App\Support\Formato::minutos($seg['produzindo'] / 60) }}</strong></div>
     <div title="Só paradas não planejadas: parada planejada e fora de turno não contam" {!! $det('parada') !!}><span>Parada</span><strong>{{ \App\Support\Formato::minutos(($seg['parada'] ?? 0) / 60) }}</strong></div>
     <div class="{{ ($dados['performance'] ?? null) === null ? '' : \App\Support\Formato::nivel(min($dados['performance'], 1)) }}" {!! $det('performance') !!}
-         title="Peças do IoT ÷ peças na meta (meta da OP, item MO da estrutura, × tempo produzindo){{ ($dados['pecasNaMeta'] ?? null) ? ': '.\App\Support\Formato::inteiro($dados['pecas']).' de '.\App\Support\Formato::inteiro($dados['pecasNaMeta']).' peças' : ': sem meta no período' }}">
+         title="Só enquanto produz (legendas do tipo Produzindo): peças do IoT ÷ peças na meta (meta da OP, item MO da estrutura, × tempo produzindo); parada pesa só na disponibilidade{{ ($dados['pecasNaMeta'] ?? null) ? ': '.\App\Support\Formato::inteiro($dados['pecas']).' de '.\App\Support\Formato::inteiro($dados['pecasNaMeta']).' peças' : ': sem meta no período' }}">
       <span>Performance</span><strong class="texto-nivel">{{ ($dados['performance'] ?? null) === null ? '—' : \App\Support\Formato::pct($dados['performance'], 0) }}</strong></div>
   </div>
   @if (! empty($sit['moldeConserto']))

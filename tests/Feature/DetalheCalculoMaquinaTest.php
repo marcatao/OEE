@@ -139,6 +139,24 @@ class DetalheCalculoMaquinaTest extends TestCase
         $this->detalhe('oee')->assertOk()->assertSee('62,4%'); // 0,8 × 0,8 × 0,974
     }
 
+    public function test_performance_so_nos_trechos_produzindo(): void
+    {
+        // O IoT contou 300 peças durante a parada (OP 1, com meta): ficam FORA da performance (04/12/2026), mas contam
+        // nas peças e na qualidade. A parada pesa só na disponibilidade.
+        DB::table('apontamentos_estado')->where('legenda_id', $this->parada->id)->update(['ciclos' => 300, 'cavidades' => 1, 'pecas' => 300]);
+        $periodo = Periodo::de('ontem');
+        $card = app(PanoramaMaquinas::class)->montar(Maquina::whereKey($this->maquina->id)->get(), $periodo->inicio, $periodo->fim)['maquinas'][$this->maquina->id];
+        $this->assertSame([2400, 3000, 4200], [$card['pecas'], $card['pecasNaMeta'], $card['pecasTodas']]);
+        $this->assertEqualsWithDelta(0.8, $card['performance'], 0.0001); // 2.400 ÷ 3.000: as 300 da parada não entram
+        $this->assertEqualsWithDelta((4200 - 100) / 4200, $card['qualidade'], 0.0001);
+        $t = app(DetalheCalculoMaquina::class)->linhas($this->maquina, $periodo)['totais'];
+        $this->assertSame([2400, 3000], [(int) round($t['pecas']), (int) round($t['pecasNaMeta'])]);
+
+        $this->actingAs($this->usuario(['dashboard_maquina']));
+        $this->detalhe('performance')->assertOk()->assertSee('2.400 ÷ 3.000')
+            ->assertSee('Fora da performance (peças contadas fora de "Produzindo")', false)->assertSee('Manutenção corretiva');
+    }
+
     public function test_hora_do_grafico_mostra_os_apontamentos_da_hora(): void
     {
         $hora = CarbonImmutable::parse('2026-11-16 08:00', config('oee.fuso_exibicao'))->utc()->toIso8601String();

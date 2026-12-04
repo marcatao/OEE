@@ -86,9 +86,11 @@ final class DetalheCalculoMaquina
             $naMeta = $meta !== null && $tipo === 'produzindo' ? CalculadoraOee::pecasNaMeta($meta, $segMeta) : null;
             $t[$tipo] = ($t[$tipo] ?? 0) + $seg;
             $t['pecasTodas'] += $pecasBloco;
-            if ($meta !== null) {
+            // Performance só nos trechos PRODUZINDO com meta (a mesma regra do PanoramaMaquinas, 04/12/2026).
+            $contaNaPerformance = $naMeta !== null;
+            if ($contaNaPerformance) {
                 $t['pecas'] += $pecasBloco;
-                $t['pecasNaMeta'] += $naMeta ?? 0;
+                $t['pecasNaMeta'] += $naMeta;
             }
             $linhas[] = [
                 'apontamento' => $a,
@@ -103,6 +105,7 @@ final class DetalheCalculoMaquina
                 'op' => $a->ordemProducao,
                 'meta' => $meta,
                 'naMeta' => $naMeta,
+                'contaNaPerformance' => $contaNaPerformance,
                 'pecasApontamento' => (int) ($a->pecas ?? 0),
                 'pecasBloco' => $pecasBloco,
                 'ciclos' => $a->ciclos,

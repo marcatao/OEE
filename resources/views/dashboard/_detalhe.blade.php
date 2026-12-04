@@ -131,28 +131,36 @@
     <p class="suave">Toque num dos quadros acima para ver os apontamentos de cada tempo.</p>
 
   @elseif (in_array($item, ['performance', 'pecas_meta'], true))
-    @php $comMeta = array_values(array_filter($linhas, fn ($l) => $l['meta'] !== null && ($l['tipo'] === 'produzindo' || $l['pecasBloco'] > 0))); @endphp
-    @php $semMeta = array_values(array_filter($linhas, fn ($l) => $l['meta'] === null && ($l['tipo'] === 'produzindo' || $l['pecasBloco'] > 0))); @endphp
+    @php $comMeta = array_values(array_filter($linhas, fn ($l) => $l['contaNaPerformance'])); @endphp
+    @php $semMeta = array_values(array_filter($linhas, fn ($l) => ! $l['contaNaPerformance'] && $l['tipo'] === 'produzindo')); @endphp
+    @php $parada = array_values(array_filter($linhas, fn ($l) => $l['tipo'] !== 'produzindo' && $l['pecasBloco'] > 0)); @endphp
     <div class="dc-partes">
-      <div><span>Peças do IoT (OPs com meta)</span><strong>{{ Formato::inteiro(round($t['pecas'])) }}</strong></div>
+      <div><span>Peças do IoT (produzindo, OPs com meta)</span><strong>{{ Formato::inteiro(round($t['pecas'])) }}</strong></div>
       <div><span>Peças na meta</span><strong>{{ $t['pecasNaMeta'] > 0 ? Formato::inteiro(round($t['pecasNaMeta'])) : '—' }}</strong></div>
       <div><span>Performance</span><strong>{{ $perf === null ? '—' : Formato::pct($perf) }}</strong></div>
     </div>
     <div class="dc-conta">
       @if ($item === 'performance')
-        <p><strong>Performance = peças contadas pelo IoT ÷ peças na meta</strong>, só nos apontamentos cuja OP tem meta.</p>
+        <p><strong>Performance = peças contadas pelo IoT ÷ peças na meta</strong>, só enquanto a máquina trabalha: nos trechos
+          com legenda do tipo <strong>Produzindo</strong> cuja OP tem meta. Parada não entra aqui — ela pesa só na disponibilidade.</p>
         <p>{{ Formato::inteiro(round($t['pecas'])) }} ÷ {{ Formato::inteiro(round($t['pecasNaMeta'])) }} = <strong class="dc-resultado">{{ $perf === null ? 'sem meta' : Formato::pct($perf) }}</strong>
           @if ($perf !== null && $perf > 1)<small class="suave">(acima de 100%: no OEE ela entra limitada a 100%)</small>@endif</p>
       @endif
       <p><strong>Peças na meta</strong> de cada apontamento produzindo = meta da OP em peças por minuto (item MO da estrutura, a
         vigente na época do apontamento) × minutos produzindo dele dentro do período. <strong>Peças do IoT</strong> = peças do
-        apontamento × a parte dele que cai no período.</p>
+        mesmo apontamento produzindo × a parte dele que cai no período.</p>
     </div>
     @include('dashboard._detalhe-linhas', ['linhas' => $comMeta, 'colunas' => 'meta'])
     @if ($semMeta)
       <h3>Fora da performance (OP sem meta)</h3>
       <p class="suave">A OP destes apontamentos não tem item MO na estrutura (ou o apontamento está sem OP): sem meta, eles não entram na performance.</p>
       @include('dashboard._detalhe-linhas', ['linhas' => $semMeta, 'colunas' => 'meta', 'fora' => true])
+    @endif
+    @if ($parada)
+      <h3>Fora da performance (peças contadas fora de "Produzindo")</h3>
+      <p class="suave">Peças que o IoT contou em trechos de parada (ex.: ciclo lento que caiu numa parada): não entram na
+        performance. Elas continuam na contagem de peças e na qualidade.</p>
+      @include('dashboard._detalhe-linhas', ['linhas' => $parada, 'colunas' => 'meta', 'fora' => true])
     @endif
 
   @elseif ($item === 'pecas')

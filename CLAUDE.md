@@ -191,7 +191,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   sem molde = 1), cavidades congeladas no apontamento (`cavidades`; trocar a OP recalcula, evento `saved`);
   `ordens_producao.quantidade_real` = soma das peças da OP. Peças por minuto = 60 ÷ ciclo médio × cavidades (Timeline,
   no lugar do "Meta"; app, campo `producao` do detalhe da máquina com `por_hora` do turno, repartido pelo tempo de
-  cada apontamento). Meta em pç/min: ver **Meta de produção** (`meta_por_minuto`). Toda peça conta, em qualquer legenda (ciclo lento cai num 99);
+  cada apontamento). Meta em pç/min: ver **Meta de produção** (`meta_por_minuto`). Toda peça conta, em qualquer legenda (ciclo lento cai num 99), nas peças e na qualidade — na PERFORMANCE só as dos trechos Produzindo;
   `pecas:conferir` (agendador, 5 min) refaz as peças desatualizadas (aviso perdido). Card "Contagem IoT" na tela da OP e
   `contagem_iot` nos detalhes da OP do app (`PecasProduzidas::contagemDaOp`: total, ciclos, hoje, por máquina, última
   contagem — as mesmas peças da Produção por hora; acerta `quantidade_real` se estiver diferente). `quantidade_real`
@@ -216,7 +216,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `metas_producao_horas` (`MetaHora`; horas já começadas, só o que mudou; também pelo `metas:registrar`). App:
   `producao.por_hora[]` com `meta`, `meta_ate_agora`, `nivel` e `ops`, e `producao.meta_turno`. Produção por hora: barras pela meta
   até agora (`ProducaoPorHora::nivelMeta`: ≥ 90% verde, ≥ 50% amarela, abaixo vermelha; variáveis `--meta-*`).
-  Performance (IoT) = peças reais ÷ (meta da época × tempo produzindo), só dos apontamentos cuja OP tem meta
+  Performance (IoT) = peças reais ÷ (meta da época × tempo produzindo), SÓ nos trechos de legenda do tipo PRODUZINDO cuja OP tem meta, dos DOIS lados da conta (pedido do usuário em 04/12/2026: performance só enquanto a máquina trabalha; parada pesa só na disponibilidade; peça contada em parada fica fora da performance, mas conta nas peças e na qualidade; o gráfico de meta por hora não muda)
   (`CalculadoraOee::performancePelaMeta`, mostrada real, no OEE limitada a 100%). **Qualidade** (24/11/2026) = (peças do
   IoT − perdas apontadas) ÷ peças do IoT (`CalculadoraOee::qualidadePelasPerdas`; o contador conta TAMBÉM as peças
   perdidas, confirmado pelo usuário): perdas não excluídas da máquina com o dia no período (a perda tem só o dia; máquina

@@ -15,9 +15,11 @@ use Illuminate\Support\Collection;
  * Disponibilidade (mesma regra da Timeline) = tempo produzindo ÷ (produzindo + paradas não planejadas). Parada
  * planejada e máquina desligada ficam fora; tempo sem apontamento não entra na conta.
  *
- * Performance (IoT) = peças reais ÷ peças na meta, só dos apontamentos cuja OP tem meta (MetaProducao): peças na meta
- * = meta da OP × tempo PRODUZINDO; peças reais = peças do IoT de todos os apontamentos dessas OPs (qualquer legenda,
- * repartidas pelo tempo dentro do período). OEE (IoT) = disponibilidade × performance (CalculadoraOee::oeeIot).
+ * Performance (IoT) = peças reais ÷ peças na meta, SÓ nos trechos de legenda do tipo PRODUZINDO cuja OP tem meta
+ * (MetaProducao; pedido do usuário em 04/12/2026: a performance só se mede enquanto a máquina trabalha, parada pesa só
+ * na disponibilidade): peças na meta = meta da OP × tempo produzindo; peças reais = peças do IoT desses mesmos trechos
+ * (repartidas pelo tempo dentro do período). OEE (IoT) = disponibilidade × performance (CalculadoraOee::oeeIot). O
+ * gráfico de meta por hora (MetaPorHora) é outra conta e continua com a meta trabalhando ou não.
  *
  * Qualidade (IoT, 24/11/2026) = (peças do IoT − perdas apontadas) ÷ peças do IoT: o contador conta TODA peça, inclusive
  * as perdidas. Peças = as do IoT de todos os blocos exibidos da máquina; perdas = as não excluídas da máquina com o dia
@@ -56,11 +58,12 @@ class PanoramaMaquinas
             $blocos = array_values(array_filter($dados['linhas'][$m->id] ?? [], fn ($b) => self::exibe($b['legenda'])));
             foreach ($blocos as $b) {
                 $s = $b['fim'] - $b['inicio'];
-                $meta = $this->metas->porMinuto($b['apontamento']->ordemProducao, $b['apontamento']->inicio); // a meta da época
-                if ($meta !== null) {
-                    if ($b['legenda']->tipo === 'produzindo') {
-                        $pecasNaMeta += CalculadoraOee::pecasNaMeta($meta, self::fimDoBloco($b) - $b['inicio']);
-                    }
+                // Performance SÓ enquanto a máquina trabalha (pedido do usuário em 04/12/2026): peças do IoT × meta
+                // apenas nos trechos de legenda do tipo PRODUZINDO, dos dois lados da conta. Parada (e peça contada
+                // nela) pesa só na disponibilidade; a qualidade continua com todas as peças.
+                if ($b['legenda']->tipo === 'produzindo'
+                    && ($meta = $this->metas->porMinuto($b['apontamento']->ordemProducao, $b['apontamento']->inicio)) !== null) { // a meta da época
+                    $pecasNaMeta += CalculadoraOee::pecasNaMeta($meta, self::fimDoBloco($b) - $b['inicio']);
                     $pecas += self::pecasNoBloco($b);
                 }
                 $pecasTodas += self::pecasNoBloco($b);
