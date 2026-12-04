@@ -9,6 +9,16 @@
       <h1>Integra</h1>
       <p class="suave">O mural da empresa: comunicados, novidades e avisos para você.</p>
     </div>
+    @php($acessoIntegra = app(\App\Services\Integra\AcessoIntegra::class))
+    @if ($acessoIntegra->podePublicar(auth()->user()))
+      <div class="integra-topo-acoes">
+        <a class="botao secundario" href="{{ route('integra.minhas') }}">Minhas postagens</a>
+        <form method="post" action="{{ route('integra.criar') }}">
+          @csrf
+          <button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'mais']) Nova postagem</button>
+        </form>
+      </div>
+    @endif
   </div>
 
   <div class="integra-grade">

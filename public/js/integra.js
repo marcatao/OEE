@@ -16,6 +16,7 @@
       if (r.status === 419) throw new Error('A sessão expirou. Atualize a página.');
       if (r.status === 422) return r.json().then(function (d) { throw new Error(primeiroErro(d)); });
       if (!r.ok) throw new Error('Não foi possível concluir (erro ' + r.status + '). Tente de novo.');
+      if (!opcoes.html && !/json/i.test(r.headers.get('Content-Type') || '')) throw new Error('O servidor respondeu de um jeito inesperado. Atualize a página e tente de novo.');
       return opcoes.html ? r.text() : r.json();
     });
   }
@@ -168,6 +169,16 @@
   function observar(el) { if (observador) observador.observe(el); }
   raiz.querySelectorAll('[data-post-id]').forEach(observar);
   window.addEventListener('pagehide', enviarVistas);
+
+  // Quem curtiu e quem viu (autor e moderadores): carrega ao abrir.
+  raiz.querySelectorAll('[data-audiencia]').forEach(function (d) {
+    d.addEventListener('toggle', function () {
+      if (!d.open || d.dataset.carregado) return;
+      var lista = d.querySelector('[data-audiencia-lista]');
+      pedir(d.dataset.audiencia, { html: true }).then(function (html) { lista.innerHTML = html; d.dataset.carregado = '1'; })
+        .catch(function (e) { lista.textContent = ''; avisar(lista, e.message); });
+    });
+  });
 
   // Abrir direto nos comentários (#comentarios-123, do aviso do sino).
   var alvo = location.hash && document.querySelector(location.hash + '[data-comentarios]');

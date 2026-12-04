@@ -99,6 +99,10 @@ class AcessoIntegra
         if ($p->excluida()) {
             return false;
         }
+        // Rascunho é só do autor (o moderador nem o vê).
+        if ($p->rascunho()) {
+            return $this->ehAutor($u, $p) && $this->podePublicar($u);
+        }
 
         return $this->podeModerar($u) || ($this->ehAutor($u, $p) && $this->podePublicar($u));
     }

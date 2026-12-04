@@ -18,6 +18,9 @@
       @if ($post->portal?->editado_em)<span class="suave">· editada</span>@endif
       @if ($post->fixada())<span class="etiqueta integra-fixada">Fixada</span>@endif
       @if ($post->tag)<a class="etiqueta" href="{{ route('integra.index', ['tag' => $post->TAG]) }}">#{{ trim($post->tag->NOME_TAG) }}</a>@endif
+      @if (app(\App\Services\Integra\AcessoIntegra::class)->podeEditar(auth()->user(), $post))
+        <a class="integra-editar" href="{{ route('integra.editar', $post->ID_POST) }}">Editar</a>
+      @endif
     </div>
   </header>
 

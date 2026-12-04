@@ -59,6 +59,7 @@ use App\Http\Controllers\Portaria\NotasFiscaisController as PortariaNotasControl
 use App\Http\Controllers\Portaria\RelatoriosPortariaController as PortariaRelatoriosController;
 use App\Http\Controllers\Portaria\VisitasController as PortariaVisitasController;
 use App\Http\Controllers\ProducaoPorHoraController;
+use App\Http\Controllers\PublicacaoIntegraController;
 use App\Http\Controllers\RoteiroOperacaoController;
 use App\Http\Controllers\TimelineController;
 use Illuminate\Support\Facades\Route;
@@ -100,6 +101,32 @@ Route::middleware('auth')->group(function () {
         Route::delete('comentarios/{comentario}', [IntegraController::class, 'excluirComentario'])->whereNumber('comentario')->name('comentarios.excluir');
         Route::post('visualizacoes', [IntegraController::class, 'visualizacoes'])->middleware('throttle:60,1')->name('visualizacoes');
         Route::get('imagens/{imagem}', [IntegraController::class, 'imagem'])->whereNumber('imagem')->name('imagem');
+        // Quem curtiu e quem viu: o autor e os moderadores (conferido no controlador).
+        Route::get('postagens/{postagem}/audiencia', [PublicacaoIntegraController::class, 'audiencia'])->whereNumber('postagem')->name('audiencia');
+
+        // Publicação (fase 4): quem publica mexe nas suas; o moderador, em todas as publicadas (AcessoIntegra).
+        Route::middleware('permissao:integra_publicar,integra_moderar')->group(function () {
+            Route::get('minhas', [PublicacaoIntegraController::class, 'minhas'])->name('minhas');
+            Route::post('postagens', [PublicacaoIntegraController::class, 'criar'])->name('criar');
+            Route::get('postagens/{postagem}/editar', [PublicacaoIntegraController::class, 'editar'])->whereNumber('postagem')->name('editar');
+            Route::post('postagens/{postagem}', [PublicacaoIntegraController::class, 'salvar'])->whereNumber('postagem')
+                ->middleware('throttle:120,1')->name('salvar');
+            Route::post('postagens/{postagem}/publicar', [PublicacaoIntegraController::class, 'publicar'])->whereNumber('postagem')->name('publicar');
+            Route::post('postagens/{postagem}/rascunho', [PublicacaoIntegraController::class, 'voltarParaRascunho'])->whereNumber('postagem')->name('rascunho');
+            Route::delete('postagens/{postagem}', [PublicacaoIntegraController::class, 'excluir'])->whereNumber('postagem')->name('excluir');
+            Route::post('postagens/{postagem}/imagens', [PublicacaoIntegraController::class, 'imagem'])->whereNumber('postagem')
+                ->middleware('throttle:60,1')->name('imagens.enviar');
+            Route::post('postagens/{postagem}/previa', [PublicacaoIntegraController::class, 'previa'])->whereNumber('postagem')->name('previa');
+            Route::get('publico', [PublicacaoIntegraController::class, 'publico'])->name('publico');
+            Route::post('tags', [PublicacaoIntegraController::class, 'criarTag'])->name('tags.criar');
+        });
+        // Moderação: fixar no topo e manter os assuntos (tags).
+        Route::middleware('permissao:integra_moderar')->group(function () {
+            Route::post('postagens/{postagem}/fixar', [PublicacaoIntegraController::class, 'fixar'])->whereNumber('postagem')->name('fixar');
+            Route::get('tags', [PublicacaoIntegraController::class, 'tags'])->name('tags');
+            Route::put('tags/{tag}', [PublicacaoIntegraController::class, 'renomearTag'])->whereNumber('tag')->name('tags.renomear');
+            Route::patch('tags/{tag}', [PublicacaoIntegraController::class, 'alternarTag'])->whereNumber('tag')->name('tags.alternar');
+        });
     });
 
     // Produção (cada tela exige a permissão dada pelos grupos; admin pode tudo)

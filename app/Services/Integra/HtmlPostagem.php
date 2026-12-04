@@ -45,8 +45,8 @@ class HtmlPostagem
         return $nome !== '' && ! str_contains($nome, '..') ? $nome : null;
     }
 
-    /** HTML limpo para exibir. */
-    public function limpar(?string $html): string
+    /** HTML limpo para exibir (ou, com $paraGravar, para guardar na REP001 sem trocar as imagens da Intranet). */
+    public function limpar(?string $html, bool $paraGravar = false): string
     {
         $html = (string) $html;
         if (trim($html) === '') {
@@ -62,7 +62,7 @@ class HtmlPostagem
         if (! $raiz) {
             return e(strip_tags($html));
         }
-        $imagens = $this->imagensCopiadas($raiz);
+        $imagens = $paraGravar ? null : $this->imagensCopiadas($raiz); // ao gravar, as imagens da Intranet ficam como estão
         $this->limparFilhos($raiz, $imagens);
 
         $saida = '';
@@ -81,8 +81,8 @@ class HtmlPostagem
         return Str::limit(trim(preg_replace('/\s+/u', ' ', $texto) ?? ''), $limite);
     }
 
-    /** @param  array<string, string>  $imagens  nome do arquivo da Intranet => endereço no portal */
-    private function limparFilhos(DOMNode $no, array $imagens): void
+    /** @param  array<string, string>|null  $imagens  nome do arquivo da Intranet => endereço no portal (null = gravar: não troca) */
+    private function limparFilhos(DOMNode $no, ?array $imagens): void
     {
         foreach (iterator_to_array($no->childNodes) as $filho) {
             if ($filho->nodeType === XML_COMMENT_NODE || $filho->nodeType === XML_PI_NODE) {
@@ -150,15 +150,18 @@ class HtmlPostagem
         return ! preg_match('~^[a-z][a-z0-9+.\-]*:~i', $href) && ! str_starts_with($href, '//');
     }
 
-    /** @param  array<string, string>  $imagens */
-    private function ajustarImagem(DOMElement $img, array $imagens): bool
+    /** @param  array<string, string>|null  $imagens */
+    private function ajustarImagem(DOMElement $img, ?array $imagens): bool
     {
         $src = trim($img->getAttribute('src'));
         if ($nome = self::nomeImagemIntranet($src)) {
-            if (! isset($imagens[$nome])) {
-                return false; // imagem da Intranet que não foi copiada: o endereço antigo exige o login da Intranet
+            // Gravando ($imagens null): a imagem da Intranet fica com o endereço antigo (a exibição troca pela copiada).
+            if ($imagens !== null) {
+                if (! isset($imagens[$nome])) {
+                    return false; // imagem da Intranet que não foi copiada: o endereço antigo exige o login da Intranet
+                }
+                $img->setAttribute('src', $imagens[$nome]);
             }
-            $img->setAttribute('src', $imagens[$nome]);
         } elseif (! preg_match('~^(https?://|data:image/(png|jpe?g|gif|webp);base64,)~i', $src) && ! str_starts_with($src, url('/'))) {
             return false;
         }

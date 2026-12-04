@@ -619,8 +619,25 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`NotificacoesUsuario`, tipo `integra`): postagem nova dos últimos `DIAS_AVISO` dias que a pessoa não viu (não para o
   autor) e comentários de OUTRAS pessoas nas postagens que ela acompanha (autor, comentou ou curtiu) depois da última
   leitura (`integra_leituras.comentarios_lidos_em`, gravada ao abrir os comentários); o aviso abre em `#comentarios-N`.
-  Fases seguintes: 4 publicação (editor,
-  rascunho automático, agendar, Minhas postagens, tags, moderação), 5 assistente/app. HTML das postagens SEMPRE
+  **Publicação** (fase 4, feita; regra única `App\Services\Integra\PublicacaoIntegra`, `PublicacaoIntegraController`,
+  rotas `integra.minhas|criar|editar|salvar|publicar|rascunho|excluir|imagens.enviar|previa|publico|tags.criar` com
+  `permissao:integra_publicar,integra_moderar` e `integra.fixar|tags|tags.renomear|tags.alternar` com
+  `permissao:integra_moderar`; `integra.audiencia` = quem curtiu/viu, só autor e moderadores): "Nova postagem" cria o
+  rascunho (reaproveita o rascunho VAZIO do autor; público padrão Todos); editor `integra.editar` + `public/js/integra-editor.js`
+  (contenteditable com barra simples — negrito, itálico, sublinhado, subtítulo, listas, citação, link, imagem, limpar —,
+  imagens por botão/arrastar/colar → `enviarImagem`: só JPG/PNG/GIF/WebP até `integra.imagem_max_kb`, recompactada pela
+  `AnexosSolicitacao::compactarImagem` (GIF fica como veio), disco privado `integra/portal/AAAA/MM/`; rascunho salvo
+  sozinho 2 s depois de mexer — POST JSON em `integra.salvar`, sem `@method`; a publicada só salva no botão e ganha
+  `editado_em/por` = "editada"); texto gravado LIMPO (`HtmlPostagem::limpar(..., paraGravar: true)`, mantém as imagens
+  da Intranet; até `TEXTO_MAX`); público = Todos ou grupos ATIVOS (escolha-multipla, "Vão ver: N pessoas" =
+  `tamanhoDoPublico`, usuários ativos sem repetição); publicar exige texto (ou imagem), assunto e público
+  (`pendencias`); publicar agora ou agendar (`publicar_em`, até 1 ano; `DT_POST`/`DT_DESTAQUE` = o momento); agendada pode
+  voltar para rascunho; excluir = STATUS 9 + `excluido_em/por` + motivo no evento; fixar até um dia (fim do dia local).
+  Rascunho só o autor edita (nem o moderador). Assuntos: quem publica cria (mesmo nome sem diferença de maiúsculas =
+  devolve o existente; desativado = recusa); o moderador renomeia e desativa/reativa (`integra_tags_desativadas`).
+  "Minhas postagens" (`integra.minhas`): situação, busca, contagens; moderador vê "De todos". Cada operação em
+  `integra_eventos`. E-mail a cada postagem NÃO existe (decisão: só o sino; `avisar_email` fica sem uso).
+  Fase seguinte: 5 assistente/app. HTML das postagens SEMPRE
   sanitizado na exibição; sem e-mail automático (só o sino; e-mail opcional por postagem, `avisar_email`).
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no
