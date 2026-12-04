@@ -18,6 +18,7 @@ use App\Services\Manutencao\AnexosSolicitacao;
 use App\Services\Manutencao\FluxoOrdemServico;
 use App\Services\Manutencao\SolicitantesUnidade;
 use App\Support\AcessoOs;
+use App\Support\UnidadePadraoTela;
 use App\Support\Unidades;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,22 +41,58 @@ class SolicitacaoController extends Controller
     public function index(Request $request): View
     {
         $u = $request->user();
-        $status = $request->input('status', AcessoOs::podeAprovar($u) ? 'pendente' : '');
-        $consulta = AcessoOs::filtrar(SolicitacaoServico::query(), $u)
-            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao', 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante', 'ordemServico']);
+        $status = (string) $request->input('status', AcessoOs::podeAprovar($u) ? 'pendente' : '');
+        // Unidade (04/12/2026): abas "Todas" + as do usuário, com a padrão gravada (como no Painel); busca e ordenação
+        // pelos títulos (mesma regra da lista de OS).
+        $unidades = AcessoOs::unidadesHabilitadas($u);
+        $unidade = UnidadePadraoTela::escolhida($u, self::TELA, $unidades, $request->query('unidade'));
+        $busca = trim((string) $request->input('busca', ''));
+        $ordenar = in_array($request->query('ordenar'), OrdemServicoController::ORDENAVEIS, true) ? (string) $request->query('ordenar') : '';
+        $direcao = $request->query('direcao') === 'desc' ? 'desc' : 'asc';
+        $base = fn () => AcessoOs::filtrar(SolicitacaoServico::query(), $u)
+            ->when($unidade !== UnidadePadraoTela::TODAS, fn ($q) => $q->where('solicitacoes_servico.unidade', $unidade))
+            ->when($request->boolean('minhas'), fn ($q) => $q->where('solicitante_id', $u->id))
+            ->when($busca !== '', function ($q) use ($busca) {
+                $numero = (int) preg_replace('/\D/', '', $busca);
+                $q->where(fn ($w) => $w->where('titulo', 'like', "%{$busca}%")->orWhere('descricao', 'like', "%{$busca}%")
+                    ->when($numero > 0, fn ($n) => $n->orWhere('solicitacoes_servico.id', $numero)));
+            });
+        $consulta = $base()->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao',
+            'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante', 'ordemServico']);
         if ($status !== '' && isset(SolicitacaoServico::STATUS[$status])) {
             $consulta->where('status', $status);
         }
-        if ($request->boolean('minhas')) {
-            $consulta->where('solicitante_id', $u->id);
+        $totais = $base()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        OrdemServicoController::ordenar($consulta, 'solicitacoes_servico', $ordenar, $direcao);
+        if ($ordenar === '') {
+            $consulta->reorder()->orderByDesc('solicitacoes_servico.id'); // SS: as mais novas primeiro, como antes
         }
-        $totais = AcessoOs::filtrar(SolicitacaoServico::query(), $u)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
         return view('manutencao.solicitacoes.index', [
-            'solicitacoes' => $consulta->orderByDesc('id')->paginate(30)->withQueryString(),
+            'solicitacoes' => $consulta->paginate(30)->withQueryString(),
             'status' => $status,
             'totais' => $totais,
+            'unidades' => $unidades,
+            'unidade' => $unidade,
+            'unidadePadrao' => UnidadePadraoTela::gravada($u, self::TELA),
+            'busca' => $busca,
+            'ordenar' => $ordenar,
+            'direcao' => $direcao,
         ]);
+    }
+
+    /** Tela da unidade padrão da lista de SS (filtros_usuarios). */
+    public const TELA = 'os_solicitacoes';
+
+    /** Grava a unidade padrão da lista de SS (a aba que abre primeiro). */
+    public function salvarPadrao(Request $request): RedirectResponse
+    {
+        $u = $request->user();
+        $dados = $request->validate(['unidade' => ['required', Rule::in([UnidadePadraoTela::TODAS, ...AcessoOs::unidadesHabilitadas($u)])]]);
+        UnidadePadraoTela::salvar($u, self::TELA, $dados['unidade']);
+
+        return redirect()->route('os.solicitacoes.index', ['unidade' => $dados['unidade']])->with('ok', 'Unidade padrão da lista de SS: '
+            .($dados['unidade'] === UnidadePadraoTela::TODAS ? 'todas' : (config('oee.unidades')[$dados['unidade']] ?? $dados['unidade'])).'.');
     }
 
     public function create(Request $request): View

@@ -1639,3 +1639,67 @@ table[data-ordenavel] th[data-ordenar]:focus-visible { outline:3px solid var(--p
 /* Apontamento real: filtros com busca na largura de leitura (nome da máquina, OP com produto, legenda) */
 .filtros-apontamentos .busca-select { min-width:13rem; }
 .filtros-apontamentos select[name="periodo"] { min-width:11rem; }
+
+/* ---------- Painel das listas de OS e SS (04/12/2026): compacto, sem rolagem lateral, linha clicável ---------- */
+.lista-unidades { margin:.25rem 0 .5rem; }
+.filtros-chamados { align-items:flex-end; }
+.filtros-chamados .filtro-busca { flex:1 1 13rem; }
+.filtros-chamados input[type=date] { width:9.6rem; }
+.filtros-chamados .filtro-busca input { width:100%; }
+.filtros-chamados .busca-select { min-width:10rem; }
+.tabela-chamados { table-layout:fixed; font-size:.88rem; }
+.tabela-chamados th, .tabela-chamados td { white-space:normal; overflow-wrap:anywhere; padding:.5rem .45rem; vertical-align:middle; }
+.tabela-chamados .col-numero { width:6.6rem; }
+.tabela-chamados .col-solicitante { width:13.5%; }
+.tabela-chamados .col-maquina { width:11%; }
+.tabela-chamados .col-area { width:13%; }
+.tabela-chamados .col-emitida { width:5.6rem; }
+.tabela-chamados .col-prioridade { width:6.2rem; }
+.tabela-chamados .col-situacao { width:8.4rem; }
+.tabela-chamados tbody tr[data-href] { cursor:pointer; }
+.tabela-chamados tbody tr[data-href]:hover { background:var(--primaria-suave); }
+.tabela-chamados tbody tr.chamado-alta td:first-child { box-shadow:inset 4px 0 0 var(--alerta); }
+.tabela-chamados td.col-numero { display:table-cell; }
+.chamado-numero { font-weight:700; text-decoration:none; color:var(--primaria); white-space:nowrap; }
+.tabela-chamados td.col-numero small, .tabela-chamados td.col-numero a small { display:block; white-space:nowrap; }
+.chamado-titulo { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; line-height:1.3; }
+.chamado-marcas { display:flex; flex-wrap:wrap; gap:.25rem; margin-top:.2rem; }
+.chamado-marcas:empty { display:none; }
+.chamado-marcas .etiqueta { font-size:.7rem; padding:0 .45rem; }
+.chamado-area { display:block; font-weight:600; }
+.chamado-pessoas { display:flex; flex-wrap:wrap; gap:.2rem .35rem; margin-top:.2rem; }
+.tabela-chamados .etiqueta { white-space:nowrap; font-size:.74rem; }
+.tabela-chamados td.col-emitida { color:var(--suave); white-space:nowrap; }
+/* Pessoa clicável (partials.pessoa-cartao) e o cartão com os detalhes */
+.pessoa { display:inline-flex; align-items:center; gap:.45rem; padding:.15rem .3rem .15rem .15rem; margin:0; border:1px solid transparent; border-radius:999px; background:none; color:var(--texto); font:inherit; text-align:left; cursor:pointer; max-width:100%; }
+.pessoa:hover, .pessoa:focus-visible { border-color:var(--borda-forte); background:var(--cartao); }
+.pessoa .avatar { width:1.9rem; height:1.9rem; font-size:.7rem; }
+.pessoa-texto { display:flex; flex-direction:column; min-width:0; line-height:1.2; }
+.pessoa-nome { font-weight:600; overflow:hidden; text-overflow:ellipsis; }
+.pessoa-texto small { font-size:.74rem; overflow:hidden; text-overflow:ellipsis; }
+.pessoa-mini { gap:.25rem; padding-right:.45rem; font-size:.78rem; }
+.pessoa-mini .avatar { width:1.35rem; height:1.35rem; font-size:.55rem; }
+.pessoa-cartao { width:min(22rem, 92vw); padding:1rem 1.1rem; border:1px solid var(--borda-forte); border-radius:14px; background:var(--cartao); color:var(--texto); box-shadow:var(--sombra-forte); }
+.pessoa-cartao::backdrop { background:var(--fundo-escurecido); }
+.pessoa-cartao-topo { display:grid; grid-template-columns:auto 1fr auto; gap:.9rem; align-items:center; }
+.pessoa-cartao-topo .avatar.grande { width:4.2rem; height:4.2rem; font-size:1.3rem; }
+.pessoa-cartao-topo div { display:flex; flex-direction:column; gap:.1rem; min-width:0; }
+.pessoa-cartao-topo strong { font-size:1.05rem; }
+.pessoa-fechar { align-self:start; border:0; background:none; color:var(--suave); font-size:1.5rem; line-height:1; cursor:pointer; padding:0 .2rem; }
+.pessoa-cartao dl { display:grid; grid-template-columns:auto 1fr; gap:.35rem .8rem; margin:.9rem 0 0; font-size:.88rem; align-items:baseline; }
+.pessoa-cartao dt, .pessoa-cartao dd { margin:0; }
+.pessoa-cartao dt { color:var(--suave); }
+.pessoa-cartao dd { margin:0; overflow-wrap:anywhere; }
+.pessoa-cartao dl:empty { display:none; }
+/* Telas estreitas: cada OS/SS vira um cartão (sem rolagem lateral) */
+@media (max-width: 62em) {
+  .tabela-chamados, .tabela-chamados tbody { display:block; }
+  .tabela-chamados thead { display:none; }
+  .tabela-chamados tbody tr { display:grid; grid-template-columns:1fr 1fr; gap:.35rem .8rem; padding:.7rem .8rem; border:1px solid var(--borda); border-radius:10px; margin-bottom:.6rem; }
+  .tabela-chamados tbody td { display:block; border:0; padding:0; width:auto !important; min-width:0; }
+  .tabela-chamados tbody td[data-rotulo]::before { content:attr(data-rotulo); display:block; font-size:.68rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); }
+  .tabela-chamados td.col-numero::before, .tabela-chamados td.col-titulo::before { display:none !important; }
+  .tabela-chamados td.col-titulo { grid-column:1 / -1; }
+  .tabela-chamados tbody tr.chamado-alta { border-left:4px solid var(--alerta); }
+  .tabela-chamados tbody tr.chamado-alta td:first-child { box-shadow:none; }
+}

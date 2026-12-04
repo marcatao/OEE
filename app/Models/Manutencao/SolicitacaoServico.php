@@ -107,6 +107,14 @@ class SolicitacaoServico extends Model
         return self::STATUS[$this->status] ?? (string) $this->status;
     }
 
+    /** Situação abreviada para a lista (04/12/2026). */
+    public const STATUS_CURTO = ['pendente' => 'Ag. análise', 'aprovada' => 'Aprovada'];
+
+    public function rotuloStatusCurto(): string
+    {
+        return self::STATUS_CURTO[$this->status] ?? $this->rotuloStatus();
+    }
+
     public function solicitante(): BelongsTo
     {
         return $this->belongsTo(Usuario::class, 'solicitante_id');

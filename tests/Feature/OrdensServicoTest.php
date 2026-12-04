@@ -781,13 +781,13 @@ class OrdensServicoTest extends TestCase
         // Só Tecnologia (até administradora): não vê a OS da Manutenção, nem pela URL, e não tem o filtro de unidade.
         $rafa = $this->usuario(['solicitante_tecnologia', 'mantenedor_tecnologia', 'admin_tecnologia'], 'rafaela@empresa.com');
         $this->actingAs($rafa)->get('/ordens-de-servico/ordens')->assertOk()->assertSee('Servidor lento')->assertDontSee('Prensa travada')
-            ->assertDontSee('<select name="unidade">', false);
+            ->assertDontSee('aria-label="Unidade"', false);
         $this->get("/ordens-de-servico/ordens/{$manut->id}")->assertNotFound();
         $this->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertDontSee($this->mecanica->nome);
 
         // Duas unidades: filtra por unidade e pela data de emissão.
         $adm = $this->usuario(['admin_producao', 'admin_tecnologia'], 'adm@empresa.com');
-        $this->actingAs($adm)->get('/ordens-de-servico/ordens')->assertSee('Servidor lento')->assertSee('Prensa travada')->assertSee('<select name="unidade">', false);
+        $this->actingAs($adm)->get('/ordens-de-servico/ordens')->assertSee('Servidor lento')->assertSee('Prensa travada')->assertSee('aria-label="Unidade"', false);
         $this->get('/ordens-de-servico/ordens?unidade=manutencao')->assertSee('Prensa travada')->assertDontSee('Servidor lento');
         $this->get('/ordens-de-servico/ordens?unidade=ferramentaria')->assertSee('Prensa travada')->assertSee('Servidor lento'); // fora do login = ignorado
         $hoje = now(config('oee.fuso_exibicao'))->format('Y-m-d');

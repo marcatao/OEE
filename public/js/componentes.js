@@ -35,6 +35,9 @@
  * 8) <table data-ordenavel> — tabela SEM paginação que se ordena clicando no título (crescente, depois decrescente):
  *    cada <th> vira clicável (menos os com data-sem-ordem ou vazios); o valor da célula é data-valor (números, datas em
  *    AAAA-MM-DD HH:MM:SS, segundos) ou o texto. Listas paginadas ordenam no servidor (partials.th-ordenar).
+ *
+ * 9) <tr data-href> — linha inteira clicável (listas de OS e SS): abre o endereço; links, botões e campos da linha
+ *    continuam com o clique deles (o número da OS/SS segue sendo um link, para o teclado e o leitor de tela).
  */
 (function () {
   'use strict';
@@ -859,6 +862,27 @@
       try { vis.focus({ preventScroll: true }); } catch (e) { /* sem foco */ }
     }
   }
+
+  // ---------- 9) Linha clicável: <tr data-href> abre o endereço (listas de OS e SS) ----------
+  // Clique em qualquer parte da linha abre o detalhe; links, botões (ex.: cartão da pessoa), campos e texto selecionado
+  // ficam como estão. Ctrl/⌘ ou botão do meio abrem em nova aba.
+  // Clicar fora de um cartão aberto (popover) só fecha o cartão: não abre a linha que estava por baixo.
+  var fechandoCartao = false;
+  document.addEventListener('pointerdown', function () {
+    try { fechandoCartao = !!document.querySelector('[popover]:popover-open'); } catch (err) { fechandoCartao = false; }
+  }, true);
+  document.addEventListener('click', function (e) {
+    var linha = e.target.closest && e.target.closest('tr[data-href]');
+    if (fechandoCartao) { fechandoCartao = false; return; }
+    if (!linha || e.target.closest('a, button, input, select, textarea, label, [popover]')) return;
+    if (window.getSelection && String(window.getSelection()).trim() !== '') return;
+    if (e.ctrlKey || e.metaKey) { window.open(linha.getAttribute('data-href'), '_blank'); return; }
+    window.location.href = linha.getAttribute('data-href');
+  });
+  document.addEventListener('auxclick', function (e) {
+    var linha = e.button === 1 && e.target.closest && e.target.closest('tr[data-href]');
+    if (linha && !e.target.closest('a, button')) window.open(linha.getAttribute('data-href'), '_blank');
+  });
 
   function iniciarTudo() {
     iniciar();

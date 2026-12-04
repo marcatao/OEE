@@ -10,6 +10,8 @@ use App\Models\Manutencao\ComponenteOs;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\SolicitacaoServico;
+use App\Models\Maquina;
+use App\Models\Usuario;
 use App\Services\Compras\PedidoCompraMuro;
 use App\Services\Manutencao\ComponentesOrdemServico;
 use App\Services\Manutencao\CustoOrdemServico;
@@ -17,6 +19,7 @@ use App\Services\Manutencao\FluxoOrdemServico;
 use App\Services\Manutencao\HorasManutencao;
 use App\Services\Manutencao\SsAutomatica;
 use App\Support\AcessoOs;
+use App\Support\UnidadePadraoTela;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
@@ -37,36 +40,43 @@ class OrdemServicoController extends Controller
 
     public function __construct(private FluxoOrdemServico $fluxo) {}
 
+    /** Tela da unidade padrão da lista de OS (filtros_usuarios). */
+    public const TELA = 'os_ordens';
+
+    /** Colunas que ordenam pelo título (04/12/2026); vazio = a fila (prioridade e número). */
+    public const ORDENAVEIS = ['numero', 'titulo', 'solicitante', 'maquina', 'area', 'emitida', 'prioridade', 'situacao'];
+
     public function index(Request $request): View
     {
         $u = $request->user();
+        // Unidade: abas "Todas" + as habilitadas nos perfis do usuário; sem escolha, a padrão gravada (como no Painel).
+        $unidades = AcessoOs::unidadesHabilitadas($u);
         $f = [
             'status' => (string) $request->input('status', 'em_aberto'),
             'tipo' => (string) $request->input('tipo', ''),
             'maquina' => $request->integer('maquina') ?: null,
             'responsavel' => $request->integer('responsavel') ?: null,
             'busca' => trim((string) $request->input('busca', '')),
-            'unidade' => (string) $request->input('unidade', ''),
+            'unidade' => UnidadePadraoTela::escolhida($u, self::TELA, $unidades, $request->query('unidade')),
             'de' => (string) $request->input('de', ''),
             'ate' => (string) $request->input('ate', ''),
         ];
-        // Unidade: só as habilitadas nos perfis do usuário. Datas: emissão da OS, no fuso local.
-        $unidades = AcessoOs::unidadesHabilitadas($u);
-        if (! in_array($f['unidade'], $unidades, true)) {
-            $f['unidade'] = '';
-        }
+        $ordenar = in_array($request->query('ordenar'), self::ORDENAVEIS, true) ? (string) $request->query('ordenar') : '';
+        $direcao = $request->query('direcao') === 'desc' ? 'desc' : 'asc';
+        $porUnidade = $f['unidade'] !== UnidadePadraoTela::TODAS;
+        // Datas: emissão da OS, no fuso local.
         $de = $this->data($f['de']);
         $ate = $this->data($f['ate']);
         $f['de'] = $de?->format('Y-m-d') ?? '';
         $f['ate'] = $ate?->format('Y-m-d') ?? '';
         // Unidade e período valem também para os totais das abas de situação.
         $base = fn () => AcessoOs::filtrar(OrdemServico::query(), $u)
-            ->when($f['unidade'] !== '', fn ($q) => $q->where('ordens_servico.unidade', $f['unidade']))
+            ->when($porUnidade, fn ($q) => $q->where('ordens_servico.unidade', $f['unidade']))
             ->when($de, fn ($q) => $q->where('ordens_servico.criado_em', '>=', $de->startOfDay()->utc()))
             ->when($ate, fn ($q) => $q->where('ordens_servico.criado_em', '<', $ate->addDay()->startOfDay()->utc()));
         $consulta = $base()
             ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao', 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(),
-                'responsavel' => fn ($q) => $q->withoutGlobalScopes(), 'mantenedores.usuario', 'solicitante']);
+                'responsavel' => fn ($q) => $q->withoutGlobalScopes()->with('usuario'), 'mantenedores.usuario', 'solicitante']);
         if ($f['status'] === 'em_aberto') {
             $consulta->whereIn('status', self::EM_ABERTO);
         } elseif (isset(OrdemServico::STATUS[$f['status']])) {
@@ -85,19 +95,55 @@ class OrdemServicoController extends Controller
         if ($f['busca'] !== '') {
             $numero = (int) preg_replace('/\D/', '', $f['busca']);
             $consulta->where(fn ($q) => $q->where('descricao', 'like', '%'.$f['busca'].'%')->orWhere('titulo', 'like', '%'.$f['busca'].'%')
-                ->when($numero > 0, fn ($q) => $q->orWhere('id', $numero)->orWhere('solicitacao_id', $numero)));
+                ->when($numero > 0, fn ($q) => $q->orWhere('ordens_servico.id', $numero)->orWhere('solicitacao_id', $numero)));
         }
         $totais = $base()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        self::ordenar($consulta, 'ordens_servico', $ordenar, $direcao);
 
         return view('manutencao.ordens.index', [
-            'ordens' => $consulta->orderByRaw("CASE prioridade WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 WHEN 'media' THEN 2 ELSE 3 END")->orderByDesc('id')
-                ->paginate(30)->withQueryString(),
+            'ordens' => $consulta->paginate(30)->withQueryString(),
             'f' => $f,
             'totais' => $totais,
             'maquinas' => AcessoOs::maquinasParaChamado(),
             'mantenedores' => AcessoOs::mantenedores(),
             'unidades' => $unidades,
+            'unidadePadrao' => UnidadePadraoTela::gravada($u, self::TELA),
+            'ordenar' => $ordenar,
+            'direcao' => $direcao,
         ]);
+    }
+
+    /** Grava a unidade padrão da lista de OS (a aba que abre primeiro). */
+    public function salvarPadrao(Request $request): RedirectResponse
+    {
+        $u = $request->user();
+        $dados = $request->validate(['unidade' => ['required', Rule::in([UnidadePadraoTela::TODAS, ...AcessoOs::unidadesHabilitadas($u)])]]);
+        UnidadePadraoTela::salvar($u, self::TELA, $dados['unidade']);
+
+        return redirect()->route('os.ordens.index', ['unidade' => $dados['unidade']])->with('ok', 'Unidade padrão da lista de OS: '
+            .($dados['unidade'] === UnidadePadraoTela::TODAS ? 'todas' : (config('oee.unidades')[$dados['unidade']] ?? $dados['unidade'])).'.');
+    }
+
+    /**
+     * Ordenação das listas de OS e de SS pelo título da coluna (mesma regra nas duas; $t = tabela). Sem coluna: a fila
+     * (prioridade alta primeiro, depois o número mais novo).
+     */
+    public static function ordenar($consulta, string $t, string $coluna, string $direcao): void
+    {
+        $prioridade = "CASE {$t}.prioridade WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 WHEN 'media' THEN 2 ELSE 3 END";
+        match ($coluna) {
+            'numero' => $consulta->orderBy("{$t}.id", $direcao),
+            'titulo' => $consulta->orderBy("{$t}.titulo", $direcao),
+            'solicitante' => $consulta->orderBy(Usuario::select('nome')->whereColumn('usuarios.id', "{$t}.solicitante_id"), $direcao),
+            'maquina' => $consulta->orderBy(Maquina::withoutGlobalScopes()->select('nome')->whereColumn('maquinas.id', "{$t}.maquina_id"), $direcao),
+            'area' => $consulta->orderBy(AreaExecutante::withoutGlobalScopes()->select('nome')->whereColumn('os_areas_executantes.id', "{$t}.area_executante_id"), $direcao),
+            'emitida' => $consulta->orderBy("{$t}.criado_em", $direcao),
+            // Crescente = a mais urgente primeiro (alta antes de baixa).
+            'prioridade' => $consulta->orderByRaw("{$prioridade} {$direcao}"),
+            'situacao' => $consulta->orderBy("{$t}.status", $direcao),
+            default => $consulta->orderByRaw($prioridade),
+        };
+        $consulta->orderByDesc("{$t}.id");
     }
 
     /** "AAAA-MM-DD" do filtro => início do dia no fuso local (inválida = sem filtro). */

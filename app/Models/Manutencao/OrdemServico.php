@@ -111,6 +111,14 @@ class OrdemServico extends Model
         return self::STATUS[$this->status] ?? (string) $this->status;
     }
 
+    /** Situação abreviada para as listas (04/12/2026): "Concluída (aguardando avaliação)" = "Ag. avaliação". */
+    public const STATUS_CURTO = ['aguardando_material' => 'Ag. material', 'concluida' => 'Ag. avaliação'];
+
+    public function rotuloStatusCurto(): string
+    {
+        return self::STATUS_CURTO[$this->status] ?? $this->rotuloStatus();
+    }
+
     /** Regrava total_minutos com a soma dos apontamentos fechados (normais + extras), agregada no banco. */
     public function recalcularTotalMinutos(): int
     {

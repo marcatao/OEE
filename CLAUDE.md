@@ -344,6 +344,16 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   **Compras no Protheus fora da tela da OS** (pedido do usuário em 04/12/2026, "não vamos usar"): `oee.os_compras_protheus`
   (env `OEE_OS_COMPRAS_PROTHEUS`, padrão false) esconde o box e recusa `os.pedidos-compra.da-ordem` (404); tabelas,
   pedidos já gerados e a solicitação de material continuam.
+- **Listas de OS e SS em painel** (pedido do usuário em 04/12/2026): sem rolagem lateral (`.tabela-chamados`,
+  `table-layout:fixed`; em tela estreita cada linha vira cartão com `data-rotulo`), colunas Nº (OS + SS) · Título ·
+  Solicitante (foto + setor, `partials.pessoa-cartao` = botão com cartão `popover` de detalhes; mantenedores em
+  `mini`) · Máquina (só o nome, `manutencao._recurso-nome`) · Área · Emitida/Aberta ("há N d/h",
+  `UnidadePadraoTela::ha`) · Prioridade · Situação (abreviada: `STATUS_CURTO`/`rotuloStatusCurto`, "Ag. avaliação");
+  sem Tipo e Horas. Linha inteira clicável (`<tr data-href>`, componentes.js 9; clicar fora de um cartão aberto só o
+  fecha). Títulos ordenam no servidor (`OrdemServicoController::ORDENAVEIS` + `ordenar()`, a mesma regra nas duas;
+  sem coluna = a fila por prioridade). Abas de unidade "Todas" + as do usuário com "Usar como padrão"
+  (`manutencao._abas-unidade`, `App\Support\UnidadePadraoTela`, telas `os_ordens`/`os_solicitacoes` em
+  `filtros_usuarios`; rotas `os.ordens.padrao`/`os.solicitacoes.padrao`); a SS ganhou busca.
 - **Componentes da OS** (pedido do usuário em 04/12/2026; SÓ no portal, o app não tem): cadastro Ordens de serviço ›
   Componentes ("submáquina": `os_componentes`, `ComponenteManutencao`, TemUnidade + Auditavel, código único, máquina
   opcional da mesma unidade, desativado nunca excluído; `ComponenteManutencaoController`, só administradores). Box

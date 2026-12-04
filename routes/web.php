@@ -250,6 +250,9 @@ Route::middleware('auth')->group(function () {
         });
         Route::middleware($todos)->group(function () {
             Route::get('solicitacoes', [SolicitacaoController::class, 'index'])->name('solicitacoes.index');
+            // Unidade padrão das listas de SS e de OS (aba que abre primeiro, como no Painel).
+            Route::post('solicitacoes/unidade-padrao', [SolicitacaoController::class, 'salvarPadrao'])->name('solicitacoes.padrao');
+            Route::post('ordens/unidade-padrao', [OrdemServicoController::class, 'salvarPadrao'])->name('ordens.padrao');
             Route::get('solicitacoes/{solicitacao}', [SolicitacaoController::class, 'show'])->whereNumber('solicitacao')->name('solicitacoes.show');
             // Foto ou vídeo da abertura da SS (só para quem vê a SS; o controlador confere).
             Route::get('solicitacoes/anexos/{anexo}', [SolicitacaoController::class, 'anexo'])->whereNumber('anexo')->name('solicitacoes.anexo');

@@ -1,0 +1,3 @@
+{{-- Só o NOME do recurso da SS/OS nas listas compactas (04/12/2026): máquina, ativo, ferramenta/molde ou item de TI; o
+     código fica na dica. Variáveis: $maquina e opcionais $ferramenta, $itemTi e $ativoManutencao. --}}
+@if ($maquina ?? null)<span title="{{ $maquina->codigo }}">{{ $maquina->nome }}</span>@elseif ($ativoManutencao ?? null)<span title="Ativo {{ $ativoManutencao->codigo }}">{{ $ativoManutencao->descricao }}</span>@elseif ($ferramenta ?? null)<span title="Ferramenta/molde {{ $ferramenta->codigo() }}">{{ trim($ferramenta->h4_descri) }}</span>@elseif ($itemTi ?? null)<span title="Inventário de TI {{ $itemTi->codigo() }}">{{ $itemTi->descricao }}</span>@else<span class="suave">—</span>@endif
