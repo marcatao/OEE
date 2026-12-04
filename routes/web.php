@@ -29,6 +29,7 @@ use App\Http\Controllers\Faturamento\EtapaPedidoController;
 use App\Http\Controllers\Faturamento\PedidoVendaController;
 use App\Http\Controllers\Faturamento\TipoOperacaoPedidoController;
 use App\Http\Controllers\FerramentaController;
+use App\Http\Controllers\IntegraController;
 use App\Http\Controllers\InventarioTi\InventarioTiController;
 use App\Http\Controllers\InventarioTi\TermoResponsabilidadeController;
 use App\Http\Controllers\Manutencao\ApontamentoHorasController;
@@ -86,6 +87,20 @@ Route::middleware('auth')->group(function () {
 
     // Notificações do sino do topo (qualquer usuário logado: quem só tem termo para assinar também recebe).
     Route::get('notificacoes', [NotificacaoController::class, 'index'])->middleware('throttle:30,1')->name('notificacoes');
+
+    // Integra › Mural (permissão `integra`: todo usuário ATIVO, mesmo sem perfil — oee.permissoes_todos_ativos).
+    Route::middleware('permissao:integra')->prefix('integra')->name('integra.')->group(function () {
+        Route::get('/', [IntegraController::class, 'index'])->name('index');
+        Route::get('postagens/{postagem}', [IntegraController::class, 'show'])->whereNumber('postagem')->name('show');
+        Route::post('postagens/{postagem}/curtir', [IntegraController::class, 'curtir'])->whereNumber('postagem')
+            ->middleware('throttle:60,1')->name('curtir');
+        Route::get('postagens/{postagem}/comentarios', [IntegraController::class, 'comentarios'])->whereNumber('postagem')->name('comentarios');
+        Route::post('postagens/{postagem}/comentarios', [IntegraController::class, 'comentar'])->whereNumber('postagem')
+            ->middleware('throttle:30,1')->name('comentar');
+        Route::delete('comentarios/{comentario}', [IntegraController::class, 'excluirComentario'])->whereNumber('comentario')->name('comentarios.excluir');
+        Route::post('visualizacoes', [IntegraController::class, 'visualizacoes'])->middleware('throttle:60,1')->name('visualizacoes');
+        Route::get('imagens/{imagem}', [IntegraController::class, 'imagem'])->whereNumber('imagem')->name('imagem');
+    });
 
     // Produção (cada tela exige a permissão dada pelos grupos; admin pode tudo)
     Route::middleware('permissao:dashboard_maquina')->prefix('producao/dashboard')->name('dashboard.')->group(function () {

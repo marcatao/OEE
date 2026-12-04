@@ -26,6 +26,9 @@
       </a>
       <nav>
         @include('layouts.partials.menu-link', ['rota' => 'inicio', 'rotulo' => 'Início', 'icone' => 'inicio'])
+        @if ($u->pode('integra'))
+          @include('layouts.partials.menu-link', ['rota' => 'integra.index', 'rotulo' => 'Integra', 'icone' => 'solicitacao', 'ativo' => 'integra.*'])
+        @endif
 
         {{-- Seções recolhíveis: o título abre e fecha a lista (o navegador lembra). A seção da página atual fica aberta. --}}
         @if ($u->pode('dashboard_maquina') || $u->pode('timeline') || $u->pode('producao_hora'))

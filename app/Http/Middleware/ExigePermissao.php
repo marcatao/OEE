@@ -16,11 +16,13 @@ class ExigePermissao
     public function handle(Request $request, Closure $next, string ...$permissoes): Response
     {
         $usuario = $request->user();
+        $pode = collect($permissoes)->contains(fn ($p) => $usuario->pode($p));
 
-        if (! $usuario->temAcesso()) {
+        // Sem perfil só passa nas permissões de todo usuário ativo (Integra, oee.permissoes_todos_ativos).
+        if (! $usuario->temAcesso() && ! $pode) {
             return redirect()->route('aguardando');
         }
-        abort_unless(collect($permissoes)->contains(fn ($p) => $usuario->pode($p)), 403, 'Seus grupos não dão acesso a esta página. Fale com um administrador.');
+        abort_unless($pode, 403, 'Seus grupos não dão acesso a esta página. Fale com um administrador.');
 
         return $next($request);
     }

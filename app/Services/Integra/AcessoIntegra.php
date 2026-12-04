@@ -71,6 +71,13 @@ class AcessoIntegra
             ->orWhere(fn (Builder $p) => $p->where('AUTOR', $autor)->whereIn('STATUS', [Postagem::RASCUNHO, Postagem::PUBLICADA])));
     }
 
+    /** Só as que estão no ar no mural (publicadas, fora do agendamento) e do público do usuário. */
+    public function noMural(Usuario $u): Builder
+    {
+        return $this->visiveis($u)->where('STATUS', Postagem::PUBLICADA)
+            ->whereNotIn('ID_POST', PostagemPortal::query()->select('id_post')->where('publicar_em', '>', now()));
+    }
+
     public function podeVer(Usuario $u, Postagem $p): bool
     {
         return ! $p->excluida() && $this->visiveis($u)->whereKey($p->getKey())->exists();

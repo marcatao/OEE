@@ -37,6 +37,9 @@
       @include('partials.aguardando')
       <a class="botao secundario" href="{{ route('perfil') }}">@include('layouts.partials.icone', ['nome' => 'perfil']) Completar meu perfil</a>
     </section>
+    @if ($integra ?? null)
+      @include('integra._inicio')
+    @endif
   @else
     @php
       $agora = now(config('oee.fuso_exibicao'))->locale('pt_BR');
@@ -70,6 +73,10 @@
 
     @if ($u->pode('assistente'))
       @include('partials.assistente')
+    @endif
+
+    @if ($integra ?? null)
+      @include('integra._inicio')
     @endif
 
     <div class="kpis">

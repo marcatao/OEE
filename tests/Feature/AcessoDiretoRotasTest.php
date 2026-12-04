@@ -92,8 +92,14 @@ class AcessoDiretoRotasTest extends TestCase
     public function test_usuario_sem_perfil_nao_abre_nenhuma_tela_pelo_endereco(): void
     {
         $this->actingAs($this->usuario([], 'semperfil@empresa.com'));
+        $deTodos = config('oee.permissoes_todos_ativos', []);
         foreach ($this->rotasInternas() as [$metodo, $uri, $rota]) {
             if (str_starts_with($uri, '/api/') || in_array($rota->getName(), self::SO_LOGIN, true)) {
+                continue;
+            }
+            // Integra (mural da empresa): de todo usuário ativo, mesmo sem perfil (conferido em IntegraMuralTest).
+            [$permissoes] = $this->exigencias($rota);
+            if ($permissoes !== [] && array_diff($permissoes, $deTodos) === []) {
                 continue;
             }
             $status = $this->call($metodo, $uri)->getStatusCode();

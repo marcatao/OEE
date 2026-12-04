@@ -447,11 +447,7 @@ class ImportadorIntegra
         preg_match_all('~(?:src|href)\s*=\s*["\']([^"\']+)["\']~i', $html, $m);
         $nomes = [];
         foreach ($m[1] as $url) {
-            if (! preg_match('~(?:^|/intranet4/|^\.?/?)images/([^/?#"\']+\.(?:jpe?g|png|gif|webp|bmp))(?:[?#].*)?$~i', $url, $a)) {
-                continue;
-            }
-            $nome = basename(rawurldecode($a[1]));
-            if ($nome !== '' && ! str_contains($nome, '..')) {
+            if ($nome = HtmlPostagem::nomeImagemIntranet($url)) {
                 $nomes[$nome] = true;
             }
         }

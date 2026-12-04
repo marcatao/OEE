@@ -8,6 +8,7 @@ use App\Models\OrdemProducao;
 use App\Models\ProdutoProtheus;
 use App\Models\Usuario;
 use App\Services\CalculadoraOee;
+use App\Services\Integra\MuralIntegra;
 use App\Services\PanoramaMaquinas;
 use App\Services\Periodo;
 use Illuminate\Http\RedirectResponse;
@@ -19,11 +20,13 @@ class PortalController extends Controller
 {
     private const OPS_NA_INICIAL = 30;
 
-    public function inicio(Request $request, PanoramaMaquinas $panorama): View
+    public function inicio(Request $request, PanoramaMaquinas $panorama, MuralIntegra $mural): View
     {
         $usuario = $request->user();
+        // Últimas do Integra (mural da empresa): também para quem ainda está sem perfil.
+        $integra = $usuario?->pode('integra') ? rescue(fn () => $mural->feed($usuario, [], 1, 3)->getCollection(), collect(), true) : null;
         if (! $usuario?->temAcesso()) {
-            return view('inicio');
+            return view('inicio', ['integra' => $integra]);
         }
 
         $hoje = Periodo::de('hoje');
@@ -56,6 +59,7 @@ class PortalController extends Controller
         }
 
         return view('inicio', [
+            'integra' => $integra,
             'opsAbertas' => $opsAbertas,
             'contagemOps' => $contagemOps,
             'produtosOps' => $produtosOps,

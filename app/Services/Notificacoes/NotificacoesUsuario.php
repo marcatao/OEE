@@ -6,6 +6,8 @@ use App\Models\Manutencao\ComponenteOs;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Usuario;
 use App\Services\Aplicativo\OrdensServicoAplicativo;
+use App\Services\Integra\HtmlPostagem;
+use App\Services\Integra\MuralIntegra;
 use App\Services\InventarioTi\TermosResponsabilidade;
 use App\Support\AcessoOs;
 use Carbon\CarbonInterface;
@@ -22,7 +24,8 @@ use Throwable;
  */
 class NotificacoesUsuario
 {
-    public function __construct(private readonly OrdensServicoAplicativo $os, private readonly TermosResponsabilidade $termos) {}
+    public function __construct(private readonly OrdensServicoAplicativo $os, private readonly TermosResponsabilidade $termos,
+        private readonly MuralIntegra $integra, private readonly HtmlPostagem $html) {}
 
     /** @return list<array{id: string, tipo: string, titulo: string, texto: string, url: string, quando: string|null, urgente: bool}> */
     public function para(Usuario $u): array
@@ -60,6 +63,23 @@ class NotificacoesUsuario
                 $comoTestemunha ? 'Termo para assinar como testemunha' : 'Termo de responsabilidade para assinar',
                 $termo->numeroFormatado().' — '.Str::limit((string) $termo->item?->descricao, 60),
                 route('inventario-ti.termos.show', $termo), $termo->criado_em ?? null);
+        }
+
+        // Integra (04/12/2026): postagem nova do público do usuário que ele ainda não viu, e comentários de outras pessoas
+        // nas postagens que ele acompanha (autor, comentou ou curtiu), depois da última vez que leu.
+        if ($u->pode('integra')) {
+            foreach ($this->fonte(fn () => $this->integra->postagensNovas($u)) as $post) {
+                $itens[] = $this->item('integra-post-'.$post->ID_POST, 'integra', 'Nova postagem no Integra',
+                    ($post->autor?->nome ? $post->autor->nome.': ' : '').($post->portal?->titulo ?: $this->html->texto($post->MENSAGEM, 80) ?: 'postagem com imagem'),
+                    route('integra.show', $post->ID_POST), $post->DT_DESTAQUE);
+            }
+            foreach ($this->fonte(fn () => $this->integra->comentariosNovos($u)) as $c) {
+                $quem = $c['ultimo']->usuario?->nome ?? 'Alguém';
+                $itens[] = $this->item('integra-com-'.$c['post']->ID_POST.'-'.$c['ultimo']->ID_COMENTARIO, 'integra',
+                    $c['quantos'] > 1 ? $c['quantos'].' comentários novos no Integra' : 'Comentário novo no Integra',
+                    $quem.': '.Str::limit((string) $c['ultimo']->DN_COMENTARIO, 70),
+                    route('integra.show', $c['post']->ID_POST).'#comentarios-'.$c['post']->ID_POST, $c['ultimo']->DT_COMENTARIO);
+            }
         }
 
         return $itens;

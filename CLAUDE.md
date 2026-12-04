@@ -602,7 +602,24 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   troca por grupo/Todos/Nenhum); sem De-Para = só moderadores; importar de novo só ACRESCENTA público. Imagens citadas
   (`…/intranet4/images/arquivo` ou `images/arquivo`, só o nome, sem "..") copiadas de `integra.pasta_imagens_origem`
   (o usuário do IIS precisa ler a pasta) para o disco `integra/intranet/`, uma vez por arquivo; a que falta só conta.
-  Fases seguintes: 3 mural (sino `NotificacoesUsuario`, card na página inicial), 4 publicação (editor,
+  **Mural** (fase 3, feita; menu "Integra" logo abaixo de Início, rotas `integra.*` com `permissao:integra`,
+  `IntegraController`, telas `integra/*`, JS `public/js/integra.js`, CSS `.integra-*`): regra única
+  `App\Services\Integra\MuralIntegra` sobre o `AcessoIntegra::noMural` (publicadas, fora do agendamento, do público):
+  feed fixadas primeiro e depois `DT_DESTAQUE`, 10 por vez com "Carregar mais" (`?parcial=1&pagina=`), filtros busca
+  (texto, título e tag) / tag / ano (local) com contagens; postagem própria (`integra.show`); curtir liga e desliga
+  (JSON, total do servidor); comentário = TEXTO (nunca HTML), Enter envia, até `COMENTARIO_MAX`; excluir comentário só
+  quem escreveu ou o moderador (escondido, `integra_comentarios` + `integra_eventos`); visualização = 1ª vez que a
+  postagem fica 1 s na tela (IntersectionObserver → `integra.visualizacoes`, só das que a pessoa vê); imagem pela rota
+  `integra.imagem` só para quem vê a postagem. **Quem está SEM perfil** abre o Integra: `ExigePermissao` deixa passar
+  as permissões de `oee.permissoes_todos_ativos` (o `AcessoDiretoRotasTest` pula essas rotas no teste "sem perfil"); a
+  página inicial dele mostra o aviso "Sem perfil cadastrado" + o cartão `integra._inicio` (também na página inicial de
+  quem tem perfil). HTML da postagem SEMPRE por `App\Services\Integra\HtmlPostagem::limpar` (lista de tags/atributos,
+  sem script/estilo/eventos/`javascript:`, links externos em nova aba, imagem da Intranet 4 trocada pela copiada no
+  portal ou retirada; `nomeImagemIntranet` é a regra única do nome, usada também na importação). Sino
+  (`NotificacoesUsuario`, tipo `integra`): postagem nova dos últimos `DIAS_AVISO` dias que a pessoa não viu (não para o
+  autor) e comentários de OUTRAS pessoas nas postagens que ela acompanha (autor, comentou ou curtiu) depois da última
+  leitura (`integra_leituras.comentarios_lidos_em`, gravada ao abrir os comentários); o aviso abre em `#comentarios-N`.
+  Fases seguintes: 4 publicação (editor,
   rascunho automático, agendar, Minhas postagens, tags, moderação), 5 assistente/app. HTML das postagens SEMPRE
   sanitizado na exibição; sem e-mail automático (só o sino; e-mail opcional por postagem, `avisar_email`).
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão

@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **111** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **112** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -456,6 +456,12 @@ erDiagram
         datetime iniciado_em
         datetime sinal_em
         datetime concluido_em
+    }
+    integra_leituras {
+        bigint id PK
+        bigint usuario_id FK
+        int id_post
+        datetime comentarios_lidos_em
     }
     integra_postagens {
         int id_post PK
@@ -1608,6 +1614,7 @@ erDiagram
     usuarios |o--o{ integra_eventos : "usuario_id"
     usuarios |o--o{ integra_imagens : "enviado_por_id"
     usuarios |o--o{ integra_importacoes : "usuario_id"
+    usuarios ||--o{ integra_leituras : "usuario_id"
     usuarios |o--o{ integra_postagens : "publicado_por_id"
     usuarios |o--o{ integra_postagens : "editado_por_id"
     usuarios |o--o{ integra_postagens : "excluido_por_id"
@@ -1825,6 +1832,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`integra_eventos`](#integra_eventos) | Sistema | `id` | 9 | 1 |
 | [`integra_imagens`](#integra_imagens) | Sistema | `id` | 9 | 1 |
 | [`integra_importacoes`](#integra_importacoes) | Sistema | `id` | 9 | 1 |
+| [`integra_leituras`](#integra_leituras) | Sistema | `id` | 4 | 1 |
 | [`integra_postagens`](#integra_postagens) | Sistema | `id_post` | 12 | 3 |
 | [`integra_publicos`](#integra_publicos) | Sistema | `id` | 3 | 1 |
 | [`integra_tags_desativadas`](#integra_tags_desativadas) | Sistema | `id_tag` | 3 | 1 |
@@ -2637,6 +2645,19 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `concluido_em` | `datetime` | sim |  |  |
 
 **Índices:** `integra_importacoes_situacao_iniciado_em_index` (situacao, iniciado_em)
+
+### integra_leituras
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `usuario_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `id_post` | `int` | não |  |  |
+| `comentarios_lidos_em` | `datetime` | não |  |  |
+
+**Índices:** `integra_leituras_usuario_id_id_post_unique` único (usuario_id, id_post)
 
 ### integra_postagens
 
