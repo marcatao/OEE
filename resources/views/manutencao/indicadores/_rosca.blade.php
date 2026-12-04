@@ -1,9 +1,17 @@
 {{-- Rosca das máquinas que mais consumiram horas no setor (as 3 maiores + "outras"). Parâmetros: $partes (lista de
-     ['nome', 'minutos']) e $total (minutos). Cores só do tema (classes ind-cor-N). --}}
+     ['codigo', 'rotulo', 'minutos'] — rotulo = descrição da máquina, a mesma da tabela; sem descrição, o código) e
+     $total (minutos). Legenda numa linha só com reticências; a dica (title) da legenda e da fatia traz "código – descrição".
+     Cores só do tema (classes ind-cor-N). --}}
 @php
-  $fatias = collect($partes)->take(3)->values();
+  $fatias = collect($partes)->take(3)->values()->map(function ($p) {
+      $codigo = trim((string) ($p['codigo'] ?? ''));
+      $rotulo = trim((string) ($p['rotulo'] ?? '')) ?: $codigo;
+      $dica = $codigo !== '' && $codigo !== $rotulo ? $codigo.' – '.$rotulo : $rotulo;
+
+      return ['rotulo' => $rotulo, 'dica' => $dica, 'minutos' => $p['minutos'], 'classe' => null];
+  });
   $resto = $total - $fatias->sum('minutos');
-  if ($resto > 0) { $fatias->push(['nome' => 'Outras', 'minutos' => $resto]); }
+  if ($resto > 0) { $fatias->push(['rotulo' => 'Outras', 'dica' => 'Outras máquinas do setor', 'minutos' => $resto, 'classe' => 'outras']); }
   $acumulado = 0;
 @endphp
 <div class="ind-rosca">
@@ -11,13 +19,14 @@
     <circle cx="21" cy="21" r="15.915" class="ind-rosca-trilha" />
     @foreach ($fatias as $i => $f)
       @php $pct = $total > 0 ? $f['minutos'] / $total * 100 : 0; @endphp
-      <circle cx="21" cy="21" r="15.915" class="ind-cor-{{ $f['nome'] === 'Outras' ? 'outras' : $i }}" stroke-dasharray="{{ round($pct, 3) }} {{ round(100 - $pct, 3) }}" stroke-dashoffset="{{ round(25 - $acumulado, 3) }}"><title>{{ $f['nome'] }}: {{ round($pct) }}%</title></circle>
+      <circle cx="21" cy="21" r="15.915" class="ind-cor-{{ $f['classe'] ?? $i }}" stroke-dasharray="{{ round($pct, 3) }} {{ round(100 - $pct, 3) }}" stroke-dashoffset="{{ round(25 - $acumulado, 3) }}"><title>{{ $f['dica'] }}: {{ round($pct) }}%</title></circle>
       @php $acumulado += $pct; @endphp
     @endforeach
   </svg>
   <ul>
     @foreach ($fatias as $i => $f)
-      <li><i class="ind-cor-{{ $f['nome'] === 'Outras' ? 'outras' : $i }}"></i>{{ $f['nome'] }} <strong>{{ $total > 0 ? round($f['minutos'] / $total * 100) : 0 }}%</strong></li>
+      <li title="{{ $f['dica'] }}"><i class="ind-cor-{{ $f['classe'] ?? $i }}"></i><span class="ind-rosca-nome">{{ $f['rotulo'] }}</span>
+        <strong>{{ $total > 0 ? round($f['minutos'] / $total * 100) : 0 }}%</strong></li>
     @endforeach
   </ul>
 </div>

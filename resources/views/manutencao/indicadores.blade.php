@@ -76,7 +76,7 @@
               @if ($variacao !== null)<small @class(['ind-var', 'ind-var-sobe' => $variacao > 0, 'ind-var-desce' => $variacao < 0])>{{ $variacao > 0 ? '▲' : ($variacao < 0 ? '▼' : '') }} {{ number_format(abs($variacao) * 100, 0, ',', '.') }}%</small>@endif</dd></div>
             <div><dt>Média</dt><dd>{{ $hh($s['media']) }}</dd></div>
           </dl>
-          @include('manutencao.indicadores._rosca', ['partes' => $s['maquinas']->map(fn ($m) => ['nome' => $m['nome'], 'minutos' => $m['minutos']])->all(), 'total' => $s['minutos']])
+          @include('manutencao.indicadores._rosca', ['partes' => $s['maquinas']->map(fn ($m) => ['codigo' => $m['nome'], 'rotulo' => $m['descricao'] ?: $m['nome'], 'minutos' => $m['minutos']])->all(), 'total' => $s['minutos']])
         </div>
         <table class="tabela ind-tabela">
           <thead><tr><th>Máquina</th><th class="num">Horas</th><th>OS (horas) e descrição</th></tr></thead>
