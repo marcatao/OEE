@@ -134,12 +134,15 @@
           </div>
         @endif
 
-        @if ($u->pode('os_painel') || $u->pode('os_material') || $u->pode('os_solicitar') || $u->pode('os_aprovar') || $u->pode('solicitacoes_manutencao') || $u->pode('os_almoxarifado') || $u->pode('os_preventivas') || $u->pode('os_relatorios') || $u->ehAdmin())
+        @if ($u->pode('os_painel') || $u->pode('os_indicadores') || $u->pode('os_material') || $u->pode('os_solicitar') || $u->pode('os_aprovar') || $u->pode('solicitacoes_manutencao') || $u->pode('os_almoxarifado') || $u->pode('os_preventivas') || $u->pode('os_relatorios') || $u->ehAdmin())
           <div class="menu-bloco" data-bloco="ordens-servico" @if (request()->routeIs(['os.*'])) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Ordens de serviço'])
             <div class="menu-itens">
               @if ($u->pode('os_painel'))
                 @include('layouts.partials.menu-link', ['rota' => 'os.painel', 'rotulo' => 'Painel', 'icone' => 'dashboard'])
+              @endif
+              @if ($u->pode('os_indicadores'))
+                @include('layouts.partials.menu-link', ['rota' => 'os.indicadores', 'rotulo' => 'Indicadores', 'icone' => 'relatorio'])
               @endif
               @if ($u->pode('os_solicitar') || $u->pode('os_aprovar') || $u->pode('solicitacoes_manutencao') || $u->pode('os_almoxarifado'))
                 @include('layouts.partials.menu-link', ['rota' => 'os.solicitacoes.index', 'rotulo' => 'Solicitações (SS)', 'icone' => 'solicitacao', 'ativo' => 'os.solicitacoes.*'])

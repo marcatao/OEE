@@ -1,0 +1,133 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Linha;
+use App\Models\Manutencao\ApontamentoHoras;
+use App\Models\Manutencao\AreaExecutante;
+use App\Models\Manutencao\Mantenedor;
+use App\Models\Manutencao\OrdemServico;
+use App\Models\Manutencao\SolicitacaoServico;
+use App\Models\Maquina;
+use App\Models\Planta;
+use App\Models\Usuario;
+use App\Services\Manutencao\IndicadoresManutencao;
+use App\Support\AcessoOs;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Tests\Concerns\CalendarioDeTeste;
+use Tests\TestCase;
+
+/**
+ * Ordens de serviço › Indicadores (pedido do usuário em 04/12/2026): horas por setor (período, anterior, média e
+ * máquinas), tempos de atendimento e reparo por área (mês a mês, meta, maior do período) e distribuição por área.
+ */
+class IndicadoresManutencaoTest extends TestCase
+{
+    use CalendarioDeTeste;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow(Carbon::parse('2026-10-31 18:00', config('oee.fuso_exibicao'))->utc());
+        AcessoOs::limparCache();
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function local(string $quando): Carbon
+    {
+        return Carbon::parse($quando, config('oee.fuso_exibicao'))->utc();
+    }
+
+    public function test_indicadores_da_manutencao(): void
+    {
+        $planta = Planta::create(['codigo' => 'P', 'nome' => 'Fábrica']);
+        $injecao = Linha::create(['planta_id' => $planta->id, 'codigo' => 'INJ', 'nome' => 'Injeção']);
+        $montagem = Linha::create(['planta_id' => $planta->id, 'codigo' => 'MON', 'nome' => 'Montagem']);
+        $inj31 = Maquina::create(['linha_id' => $injecao->id, 'codigo' => 'INJ-031', 'nome' => 'Injetora 31', 'ativo' => true]);
+        $inj21 = Maquina::create(['linha_id' => $injecao->id, 'codigo' => 'INJ-021', 'nome' => 'Injetora 21', 'ativo' => true]);
+        $mmi = Maquina::create(['linha_id' => $montagem->id, 'codigo' => 'MMI-001', 'nome' => 'Montadora', 'ativo' => true]);
+        $eletrica = AreaExecutante::create(['codigo' => 'ELE', 'nome' => 'Elétrica', 'unidade' => 'manutencao', 'meta_atendimento_min' => 60, 'meta_reparo_min' => 180]);
+        $sol = Usuario::create(['entra_oid' => 's', 'nome' => 'Solicitante', 'email' => 's@empresa.com']);
+        $joao = Mantenedor::create(['nome' => 'João', 'unidade' => 'manutencao'] + $this->jornadaGravada());
+        $joao->definirAreas([$eletrica->id]);
+        $torno = Mantenedor::create(['nome' => 'Torno', 'unidade' => 'manutencao', 'tipo_hora' => 'maquina'] + $this->jornadaGravada());
+
+        // OS: SS aberta às 08:00, 1º apontamento 09:30 (atendimento 1:30, acima da meta), concluída 11:30 (reparo 2:00).
+        $os = function (Maquina $m, string $titulo, string $abertura, ?string $conclusao) use ($eletrica, $sol) {
+            $ss = SolicitacaoServico::create(['unidade' => 'manutencao', 'tipo' => 'corretiva', 'prioridade' => 'alta', 'status' => 'aprovada',
+                'solicitante_id' => $sol->id, 'area_executante_id' => $eletrica->id, 'titulo' => $titulo, 'descricao' => 'x', 'maquina_id' => $m->id]);
+            $ss->forceFill(['criado_em' => $this->local($abertura)])->saveQuietly();
+            $o = OrdemServico::create(['unidade' => 'manutencao', 'solicitacao_id' => $ss->id, 'tipo' => 'corretiva', 'prioridade' => 'alta',
+                'status' => $conclusao ? 'encerrada' : 'em_execucao', 'area_executante_id' => $eletrica->id, 'titulo' => $titulo, 'descricao' => 'x',
+                'maquina_id' => $m->id, 'maquina_parada' => true, 'concluida_em' => $conclusao ? $this->local($conclusao) : null]);
+            $o->forceFill(['criado_em' => $this->local($abertura)])->saveQuietly();
+
+            return $o;
+        };
+        $ap = fn (OrdemServico $o, Mantenedor $m, string $ini, int $min) => ApontamentoHoras::create(['ordem_servico_id' => $o->id, 'mantenedor_id' => $m->id,
+            'inicio' => $this->local($ini), 'fim' => $this->local($ini)->addMinutes($min), 'minutos_normais' => $min, 'minutos_extras' => 0]);
+
+        $resistencia = $os($inj31, 'Reparo no fio da resistência', '2026-10-10 08:00', '2026-10-10 11:30');
+        $ap($resistencia, $joao, '2026-10-10 09:30', 120);
+        $ap($resistencia, $torno, '2026-10-10 10:00', 60);
+        $canhao = $os($inj21, 'Montagem do canhão', '2026-10-15 08:00', null);
+        $ap($canhao, $joao, '2026-10-15 08:30', 60);
+        $robo = $os($mmi, 'Instalação do robô', '2026-10-20 08:00', null);
+        $ap($robo, $joao, '2026-10-20 08:10', 30);
+        // Setembro (período anterior) e agosto (média): só Injeção.
+        $setembro = $os($inj31, 'Antigo', '2026-09-05 08:00', '2026-09-05 12:00');
+        $ap($setembro, $joao, '2026-09-05 08:20', 90);
+        $ap($os($inj21, 'Mais antigo', '2026-08-05 07:00', null), $joao, '2026-08-05 08:00', 30);
+
+        $adm = Usuario::create(['entra_oid' => 'a', 'nome' => 'Adm', 'email' => 'a@empresa.com']);
+        $adm->definirPerfis(['admin_producao']);
+        $dados = app(IndicadoresManutencao::class)->dados($adm->fresh(), 'manutencao',
+            CarbonImmutable::parse('2026-10-01', config('oee.fuso_exibicao')), CarbonImmutable::parse('2026-10-31', config('oee.fuso_exibicao')));
+
+        // Resumo.
+        $this->assertSame([3, 210, 60, 3], [$dados['resumo']['emitidas'], $dados['resumo']['horas_homem'], $dados['resumo']['horas_maquina'],
+            $dados['resumo']['maquinas_paradas']]);
+        $this->assertEquals(90, $dados['resumo']['atendimento']);
+        $this->assertEquals(120, $dados['resumo']['reparo']);
+
+        // Setores (por linha): Injeção 240 min (INJ-031 180 = 75%), anterior = setembro 90, média = (30 + 90) / 2 meses.
+        $inj = $dados['setores']->firstWhere('nome', 'Injeção');
+        $this->assertSame([240, 90, 60], [$inj['minutos'], $inj['anterior'], $inj['media']]);
+        $this->assertSame(['INJ-031', 'INJ-021'], $inj['maquinas']->pluck('nome')->all());
+        $this->assertSame((int) $resistencia->id, (int) $inj['maquinas'][0]['ordens'][0]['os']->id);
+        $this->assertSame(30, $dados['setores']->firstWhere('nome', 'Montagem')['minutos']);
+
+        // Tempos da Elétrica: outubro = 1:30 de atendimento e 2:00 de reparo; setembro = 0:20 e 3:40; maior do período = a OS do fio.
+        $ele = $dados['tempos']->firstWhere('nome', 'Elétrica');
+        $this->assertEquals([90, 120, 20, 220], [$ele['meses'][10]['atendimento'], $ele['meses'][10]['reparo'], $ele['meses'][9]['atendimento'], $ele['meses'][9]['reparo']]);
+        $this->assertSame([60, 180], [$ele['meta_atendimento'], $ele['meta_reparo']]);
+        $this->assertSame((int) $resistencia->id, (int) $ele['maior_atendimento']['os']->id);
+
+        // Distribuição: outubro/2026 = 21 dias úteis (12/10 é feriado), 1 colaborador de hora homem (o torno não conta).
+        $dist = $dados['distribuicao']->first(fn ($d) => (int) $d['area']->id === (int) $eletrica->id);
+        $this->assertSame([21, 1, 3], [$dist['dias'], $dist['colaboradores'], $dist['os']]);
+        $this->assertEqualsWithDelta(3 / 21, $dist['os_dia'], 0.0001);
+        $this->assertSame([210, 60], [$dist['horas_homem'], $dist['horas_maquina']]);
+
+        // A tela: abre no mês atual, com as abas de unidade, os setores e os gráficos.
+        $this->actingAs($adm)->get('/ordens-de-servico/indicadores')->assertOk()
+            ->assertSee('Indicadores da manutenção')->assertSee('01/10/2026 a 31/10/2026')->assertSee('Injeção')->assertSee('INJ-031')
+            ->assertSee('Tempo de atendimento por área executante')->assertSee('Meta 1:00')->assertSee('Distribuição das horas por área')
+            ->assertSee('class="ind-meses"', false);
+        $this->get('/ordens-de-servico/indicadores?setor=planta')->assertOk()->assertSee('Fábrica');
+        $this->get('/ordens-de-servico/indicadores?setor=centro_custo')->assertOk();
+        $this->get('/ordens-de-servico/indicadores?de=2026-09-01&ate=2026-09-30')->assertOk()->assertSee('01/09/2026 a 30/09/2026');
+
+        // Sem a permissão: proibido.
+        $sol->definirPerfis(['solicitante_manutencao']);
+        $this->actingAs($sol->fresh())->get('/ordens-de-servico/indicadores')->assertForbidden();
+    }
+}

@@ -68,6 +68,7 @@ return [
         // Ordens de serviço (manutenção de produção e de tecnologia; cada um vê a fila da sua unidade)
         'os_material' => 'Ordens de serviço: solicitação de material (mantenedores pedem; o administrador da área aprova item a item)',
         'os_painel' => 'Ordens de serviço: painel da área (chamados, OS por mantenedor, mensagens sem resposta)',
+        'os_indicadores' => 'Ordens de serviço: indicadores da manutenção (horas por setor, tempos de atendimento e reparo, distribuição por área)',
         'os_solicitar' => 'Ordens de serviço: abrir solicitações de serviço (SS) e acompanhar as suas',
         'os_aprovar' => 'Ordens de serviço: analisar SS (aprovar/rejeitar), distribuir e editar OS',
         'solicitacoes_manutencao' => 'Ordens de serviço: executar OS (apontar horas, materiais, checklist e concluir)',

@@ -35,6 +35,7 @@ use App\Http\Controllers\Manutencao\AtivoManutencaoController;
 use App\Http\Controllers\Manutencao\CadastroManutencaoController;
 use App\Http\Controllers\Manutencao\ComponenteManutencaoController;
 use App\Http\Controllers\Manutencao\ComponenteOsController;
+use App\Http\Controllers\Manutencao\IndicadoresController;
 use App\Http\Controllers\Manutencao\InteracaoController;
 use App\Http\Controllers\Manutencao\MaterialController;
 use App\Http\Controllers\Manutencao\OrdemServicoController;
@@ -243,6 +244,11 @@ Route::middleware('auth')->group(function () {
             Route::post('da-ordem/{ordem}', [PedidoCompraController::class, 'daOrdem'])->whereNumber('ordem')->name('da-ordem');
             Route::post('{pedido}/cancelar', [PedidoCompraController::class, 'cancelar'])->whereNumber('pedido')->name('cancelar');
             Route::post('{pedido}/reenviar', [PedidoCompraController::class, 'reenviar'])->whereNumber('pedido')->name('reenviar');
+        });
+        // Indicadores da manutenção (reunião setorial): horas por setor, tempos de atendimento/reparo e distribuição.
+        Route::middleware('permissao:os_indicadores')->group(function () {
+            Route::get('indicadores', [IndicadoresController::class, 'index'])->name('indicadores');
+            Route::post('indicadores/unidade-padrao', [IndicadoresController::class, 'salvarPadrao'])->name('indicadores.padrao');
         });
         Route::middleware('permissao:os_painel')->group(function () {
             Route::get('painel', [PainelController::class, 'index'])->name('painel');

@@ -344,6 +344,18 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   **Compras no Protheus fora da tela da OS** (pedido do usuário em 04/12/2026, "não vamos usar"): `oee.os_compras_protheus`
   (env `OEE_OS_COMPRAS_PROTHEUS`, padrão false) esconde o box e recusa `os.pedidos-compra.da-ordem` (404); tabelas,
   pedidos já gerados e a solicitação de material continuam.
+- **Indicadores da manutenção** (Ordens de serviço › Indicadores, permissão `os_indicadores` — administradores pelo
+  `*`, demais por grupo/direto; pedido do usuário em 04/12/2026, a partir da apresentação da reunião setorial):
+  `IndicadoresController` + regra única `App\Services\Manutencao\IndicadoresManutencao`, tela `manutencao.indicadores`
+  (gráficos SVG `indicadores._meses` e `_rosca`, classes `ind-*`). Abas de unidade com padrão (`UnidadePadraoTela`,
+  tela `os_indicadores`) e De/Até que SEMPRE abre no mês atual (até hoje; não é salvo). Resumo (OS emitidas/concluídas,
+  backlog, horas homem × máquina, máquinas paradas, tempos médios e % na meta); horas apontadas por SETOR (linha,
+  planta ou centro de custo da máquina da OS, `?setor=`): período, anterior (`periodoAnterior`: período em meses
+  inteiros = os mesmos meses antes; senão os mesmos dias), média mensal dos 12 meses antes (só meses com apontamento),
+  rosca das 3 máquinas que mais consumiram e as OS de cada uma; tempo de ATENDIMENTO e de REPARO por área mês a mês no
+  ano do "Até" com a meta da área e a OS de maior tempo — a MESMA conta do Painel (`PainelManutencao::linhasDeTempo`,
+  público); distribuição por área (dias úteis seg–sex sem `Feriados`, colaboradores = mantenedores ativos de hora
+  homem da área, OS emitidas, OS por colaborador/dia/dia por colaborador, horas).
 - **Listas de OS e SS em painel** (pedido do usuário em 04/12/2026): sem rolagem lateral (`.tabela-chamados`,
   `table-layout:fixed`; em tela estreita cada linha vira cartão com `data-rotulo`), colunas Nº (OS + SS) · Título ·
   Solicitante (foto + setor, `partials.pessoa-cartao` = botão com cartão `popover` de detalhes; mantenedores em

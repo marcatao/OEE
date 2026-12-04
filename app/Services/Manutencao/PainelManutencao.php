@@ -153,7 +153,7 @@ final class PainelManutencao
      *
      * @return array{0: Collection<int, array{area_id: int, mes: string, atendimento: float, reparo: ?float, meta_atendimento: ?int, meta_reparo: ?int}>, 1: Collection<int, array<string, mixed>>}
      */
-    private function linhasDeTempo($consulta): array
+    public function linhasDeTempo($consulta): array
     {
         $ordens = $consulta->with(['solicitacao:id,criado_em', 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes()])
             ->get(['id', 'solicitacao_id', 'area_executante_id', 'criado_em', 'concluida_em']);
@@ -177,6 +177,7 @@ final class PainelManutencao
             $inicio = fn ($a) => CarbonImmutable::parse($a->primeiro, 'UTC');
             $primeiro = $deles->map($inicio)->sort()->first();
             $base = [
+                'os_id' => (int) $o->id,
                 'area_id' => (int) $o->area_executante_id,
                 'mes' => $o->concluida_em ? $o->concluida_em->copy()->setTimezone($fuso)->format('Y-m') : $primeiro->setTimezone($fuso)->format('Y-m'),
                 'meta_atendimento' => $o->areaExecutante?->meta_atendimento_min,
