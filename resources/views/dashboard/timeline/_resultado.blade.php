@@ -172,7 +172,6 @@
               <div @class(['tl-meta', 'tl-oee', \App\Support\Formato::nivel($oeeMaq), 'tl-meta-amarelo' => $conserto])
                    title="OEE (IoT) no período = disponibilidade {{ \App\Support\Formato::pct($oeeDados['disponibilidade'] ?? null, 0) }} × performance {{ ($oeeDados['performance'] ?? null) === null ? '—' : \App\Support\Formato::pct($oeeDados['performance'], 0) }} × qualidade {{ ($oeeDados['qualidade'] ?? null) === null ? '—' : \App\Support\Formato::pct($oeeDados['qualidade'], 0) }}{{ $oeeMaq === null ? ' · sem meta nas OPs do período: sem OEE' : '' }} · agora: {{ $sit ? \App\Support\Formato::quantidade($pm) : '—' }} pç/min{{ $metaPm ? ' (meta '.\App\Support\Formato::quantidade($metaPm).')' : ' (sem meta)' }}{{ $conserto ? ' · molde '.$conserto['codigo'].' com '.$conserto['ativas'].'/'.$conserto['total'].' cavidades abaixo da meta: indicar para conserto' : '' }}">
                 <div class="medidor mini" style="--pct: {{ \App\Support\Formato::pct100($oeeMaq) }}"><div><strong>{{ \App\Support\Formato::pct($oeeMaq, 0) }}</strong></div></div>
-                <small>OEE</small>
               </div>
             @endif
           </div>

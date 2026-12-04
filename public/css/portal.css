@@ -373,9 +373,9 @@ a.kpi:hover { border-color:var(--primaria); }
 .tl-meta small.tl-conserto { color:var(--alerta); font-weight:700; }
 /* Timeline: molde com cavidades desativadas e abaixo da meta = cartão em amarelo (sem o texto de conserto) */
 .tl-meta.tl-oee { border-style:solid; padding:.2rem; }
-.tl-meta.tl-oee .medidor.mini { width:3.1rem; height:3.1rem; }
-.tl-meta.tl-oee .medidor.mini > div { width:2.35rem; height:2.35rem; }
-.tl-meta.tl-oee small { color:var(--suave); font-size:.6rem; letter-spacing:.06em; text-transform:uppercase; }
+.tl-meta.tl-oee .medidor.mini { width:3.9rem; height:3.9rem; } /* sem o texto "OEE": anel maior e grosso (TV), mesma altura do cartão */
+.tl-meta.tl-oee .medidor.mini > div { width:2.45rem; height:2.45rem; }
+.tl-meta.tl-oee .medidor.mini strong { font-size:.95rem; font-weight:800; }
 .tl-meta.tl-meta-amarelo { background:color-mix(in srgb, var(--meta-media) 22%, var(--fundo)); border:1px solid var(--meta-media); }
 .tl-meta.tl-meta-amarelo .tl-meta-titulo, .tl-meta.tl-meta-amarelo small { color:var(--texto); }
 
