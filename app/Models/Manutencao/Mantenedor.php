@@ -25,10 +25,13 @@ class Mantenedor extends Model
     protected $table = 'os_mantenedores';
 
     protected $fillable = ['calendario_id', 'unidade', 'usuario_id', 'nome', 'matricula', 'area_executante_id', 'centro_custo',
-        'jornada_inicio', 'jornada_fim', 'intervalo_min', 'dias_semana', 'horarios_semana', 'turnos_semana', 'ativo'];
+        'jornada_inicio', 'jornada_fim', 'intervalo_min', 'dias_semana', 'horarios_semana', 'turnos_semana', 'ativo', 'tipo_hora'];
 
     protected $attributes = ['unidade' => 'manutencao', 'jornada_inicio' => '07:00', 'jornada_fim' => '17:00',
-        'intervalo_min' => 60, 'dias_semana' => '12345', 'ativo' => true];
+        'intervalo_min' => 60, 'dias_semana' => '12345', 'ativo' => true, 'tipo_hora' => 'homem'];
+
+    /** Tipo de hora do mantenedor (04/12/2026): homem (pessoa) ou máquina (equipamento que trabalha na OS). */
+    public const TIPOS_HORA = ['homem' => 'Hora homem', 'maquina' => 'Hora máquina'];
 
     protected function casts(): array
     {
@@ -65,6 +68,17 @@ class Mantenedor extends Model
             $this->areas()->attach($id, ['criado_em' => now(), 'criado_por_id' => auth()->id()]);
         }
         $this->forceFill(['area_executante_id' => $ids[0] ?? null])->save();
+    }
+
+    /** "Hora homem" | "Hora máquina" (sem valor = hora homem). */
+    public function rotuloTipoHora(): string
+    {
+        return self::TIPOS_HORA[$this->tipo_hora ?? 'homem'] ?? 'Hora homem';
+    }
+
+    public function horaMaquina(): bool
+    {
+        return $this->tipo_hora === 'maquina';
     }
 
     /** Nome exibido: o do login (Entra ID), senão o gravado no cadastro. */

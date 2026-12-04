@@ -138,6 +138,8 @@ class CadastroManutencaoController extends Controller
             'ferramentas' => ['nullable', 'array'], 'ferramentas.*' => ['integer', Rule::exists('os_ferramentas', 'id')],
             'ativo' => ['required', 'boolean'],
             'calendario_id' => ['nullable', 'integer'],
+            // Hora homem × hora máquina (formulário antigo sem o campo mantém o gravado).
+            'tipo_hora' => ['nullable', Rule::in(array_keys(Mantenedor::TIPOS_HORA))],
         ], [
             'usuario_id.required' => 'Escolha o usuário (login) do mantenedor.',
             'usuario_id.unique' => 'Esse usuário já é mantenedor.',
@@ -171,6 +173,7 @@ class CadastroManutencaoController extends Controller
                 'intervalo_min' => $dados['intervalo_min'],
                 'ativo' => (bool) $dados['ativo'],
                 'calendario_id' => $calendarioId,
+                'tipo_hora' => $dados['tipo_hora'] ?? ($m->tipo_hora ?: 'homem'),
             ])->save();
             $m->definirAreas($dados['areas']);
             $this->amarrarFerramentas($m, $dados['ferramentas'] ?? []);

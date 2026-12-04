@@ -2,6 +2,8 @@
 
 namespace App\Services\Notificacoes;
 
+use App\Models\Manutencao\ComponenteOs;
+use App\Models\Manutencao\OrdemServico;
 use App\Models\Usuario;
 use App\Services\Aplicativo\OrdensServicoAplicativo;
 use App\Services\InventarioTi\TermosResponsabilidade;
@@ -42,6 +44,15 @@ class NotificacoesUsuario
                 route('os.ordens.show', $os->id).'#avaliar', $os->concluida_em ?? null);
         }
 
+        // Componentes de OS com o prazo vencido (04/12/2026): para os mantenedores da OS e os administradores da unidade.
+        foreach ($this->fonte(fn () => $this->componentesAtrasados($u)) as $co) {
+            $os = $co->ordemServico;
+            $itens[] = $this->item('comp-prazo-'.$co->id.'-'.$co->prazo?->format('Ymd'), 'componente', 'Componente com prazo vencido',
+                $os->numeroFormatado().' — '.($co->componente?->rotulo() ?? 'componente').' em '.$co->percentual.'%, prazo '.$co->prazo?->format('d/m/Y')
+                .' ('.$co->diasAtraso().' '.($co->diasAtraso() === 1 ? 'dia' : 'dias').' de atraso)',
+                route('os.ordens.show', $os->id).'#componentes', null, $co->prioridade === 'alta');
+        }
+
         // Termos de responsabilidade do inventário de TI para assinar (como comodatário ou testemunha).
         foreach ($this->fonte(fn () => $this->termos->pendentesDe($u)) as $termo) {
             $comoTestemunha = (int) $termo->usuario_id !== (int) $u->id;
@@ -52,6 +63,28 @@ class NotificacoesUsuario
         }
 
         return $itens;
+    }
+
+    /**
+     * Componentes em andamento com o prazo vencido, em OS abertas que o usuário enxerga e das quais ele é mantenedor
+     * (principal ou atribuído) ou cuja unidade ele administra.
+     */
+    private function componentesAtrasados(Usuario $u): iterable
+    {
+        $mantenedor = AcessoOs::mantenedorDo($u);
+        $admin = AcessoOs::unidadesAdmin($u);
+        if (! $mantenedor && $admin === []) {
+            return [];
+        }
+        $ordens = AcessoOs::filtrar(OrdemServico::query(), $u)->whereIn('ordens_servico.status', OrdemServico::STATUS_ABERTOS)
+            ->where(fn ($q) => $q->when($admin !== [], fn ($w) => $w->orWhereIn('ordens_servico.unidade', $admin))
+                ->when($mantenedor, fn ($w) => $w->orWhere('ordens_servico.responsavel_id', $mantenedor->id)
+                    ->orWhereHas('mantenedores', fn ($m) => $m->where('os_mantenedores.id', $mantenedor->id))))
+            ->select('ordens_servico.id');
+
+        return ComponenteOs::atrasados()->whereIn('ordem_servico_id', $ordens)
+            ->with(['componente', 'ordemServico' => fn ($q) => $q->withoutGlobalScopes()])
+            ->orderBy('prazo')->limit(30)->get();
     }
 
     private function item(string $id, string $tipo, string $titulo, string $texto, string $url, mixed $quando, bool $urgente = false): array

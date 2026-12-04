@@ -57,6 +57,7 @@ class HistoricoOs extends Model
         'material_requisitado' => 'Material requisitado', 'assinatura' => 'Assinatura no aplicativo',
         'nao_aceita' => 'SS não aceita pelo mantenedor (aplicativo)',
         'desvinculada' => 'Apontamento de origem excluído',
+        'componente' => 'Componente da OS',
     ];
 
     /** Ações que marcam as etapas da SS/OS (destacadas). */

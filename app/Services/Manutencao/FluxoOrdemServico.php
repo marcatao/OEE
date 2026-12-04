@@ -136,7 +136,8 @@ final class FluxoOrdemServico
 
     /**
      * O que impede concluir a OS (pedido do usuário em 03/12/2026; portal e app): só conclui com NENHUM apontamento
-     * aberto e, com dois ou mais mantenedores, TODOS com apontamento (sem apontamento = remover da OS).
+     * aberto e, com dois ou mais mantenedores, TODOS com apontamento (sem apontamento = remover da OS); com componentes
+     * (04/12/2026), todos em 100% ou cancelados.
      * $mantenedorQueEncerra: o apontamento aberto dele não conta (ele está encerrando agora para concluir).
      *
      * @return list<string> mensagens (vazia = pode concluir)
@@ -159,6 +160,8 @@ final class FluxoOrdemServico
         foreach (Mantenedor::withoutGlobalScopes()->whereIn('id', $ids->values()->all())->get() as $m) {
             $faltas[] = $m->nomeExibicao().' está na OS sem apontamento: remova-o da OS ou peça para ele apontar as horas.';
         }
+        // OS com componentes (04/12/2026): só conclui com todos em 100% ou cancelados.
+        array_push($faltas, ...ComponentesOrdemServico::impedimentos($os));
 
         return $faltas;
     }

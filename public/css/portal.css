@@ -588,6 +588,49 @@ fieldset > p.suave:first-of-type { margin-top:.25rem; }
 .prioridade-alta { color:var(--alerta); font-weight:600; }
 .prioridade-media, .prioridade-baixa { color:var(--suave); }
 .os-parada { color:var(--erro); font-weight:600; }
+/* Componentes da OS (box "Componentes", 04/12/2026) e tipo de hora do mantenedor */
+.comp-andamento, .comp-andamento-link { color:var(--primaria); background:var(--primaria-suave); border-color:transparent; }
+.comp-concluido { color:var(--ok); background:var(--ok-suave); border-color:transparent; }
+.comp-cancelado { color:var(--suave); border-color:var(--borda-forte); }
+.comp-atrasado { color:var(--erro); background:var(--erro-suave); border-color:transparent; font-weight:700; }
+.tipo-hora-maquina { color:var(--protheus); background:var(--protheus-suave); border-color:transparent; }
+.comp-andamento-link { text-decoration:none; font-size:.72rem; margin-top:.2rem; }
+.comp-resumo { display:flex; flex-wrap:wrap; gap:.4rem .9rem; font-size:.88rem; color:var(--suave); }
+.comp-resumo strong { color:var(--texto); }
+.comp-resumo .comp-resumo-atraso, .comp-resumo .comp-resumo-atraso strong { color:var(--erro); }
+.comp-geral { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:.75rem; margin:.5rem 0 1rem; font-size:.88rem; color:var(--suave); }
+.comp-geral strong { color:var(--texto); font-size:1rem; }
+.comp-incluir { padding:.8rem; border:1px dashed var(--borda-forte); border-radius:10px; background:var(--fundo); }
+.comp-incluir .comp-campo-componente { flex:1 1 20rem; }
+.comp-lista { display:flex; flex-direction:column; gap:.75rem; margin-top:1rem; }
+.comp-item { border:1px solid var(--borda); border-left:5px solid var(--primaria); border-radius:10px; padding:.8rem 1rem; background:var(--cartao); display:flex; flex-direction:column; gap:.6rem; }
+.comp-item-concluido { border-left-color:var(--ok); }
+.comp-item-atrasado { border-left-color:var(--erro); }
+.comp-item-cancelado { border-left-color:var(--borda-forte); opacity:.8; }
+.comp-cabeca { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.5rem 1rem; align-items:flex-start; }
+.comp-nome { display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem .5rem; font-size:1.02rem; }
+.comp-nome small { flex-basis:100%; }
+.comp-chips { display:flex; flex-wrap:wrap; gap:.35rem; }
+.comp-dados { display:grid; grid-template-columns:minmax(12rem, 1fr) auto; gap:.6rem 1.5rem; align-items:center; }
+@media (max-width: 40em) { .comp-dados { grid-template-columns:1fr; } }
+.comp-progresso { display:grid; grid-template-columns:1fr 3.2rem; align-items:center; gap:.6rem; }
+.comp-progresso .barra { height:.85rem; }
+.comp-progresso .barra > div, .comp-geral .barra > div { height:100%; border-radius:inherit; }
+.comp-progresso strong { font-size:1.15rem; text-align:right; font-variant-numeric:tabular-nums; }
+.comp-numeros { display:flex; flex-wrap:wrap; gap:.4rem 1.4rem; margin:0; }
+.comp-numeros div { display:flex; flex-direction:column; }
+.comp-numeros dt { font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); }
+.comp-numeros dd { margin:0; font-weight:600; font-variant-numeric:tabular-nums; }
+.comp-obs { margin:0; font-size:.88rem; color:var(--suave); }
+.comp-rapido { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .8rem; margin:0; }
+.comp-rapido label { display:flex; align-items:center; gap:.5rem; font-size:.88rem; }
+.comp-rapido input[type=range] { width:min(18rem, 50vw); accent-color:var(--primaria); }
+.comp-rapido output { min-width:2.8rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.comp-acoes { display:flex; flex-wrap:wrap; gap:.4rem; align-items:flex-start; }
+.comp-acoes form { margin:0; }
+.comp-painel[open] { flex-basis:100%; }
+.comp-painel > form { margin-top:.5rem; padding:.6rem; border:1px solid var(--borda); border-radius:8px; background:var(--fundo); }
+.comp-apontamentos > summary { cursor:pointer; font-size:.88rem; color:var(--primaria); font-weight:600; }
 .os-totais { display:flex; flex-wrap:wrap; gap:.5rem; margin:1rem 0 .25rem; }
 .os-totais a { display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .7rem; border:1px solid var(--borda); border-radius:999px; text-decoration:none; color:var(--texto); font-size:.88rem; background:var(--cartao); }
 .os-totais a.ativo { border-color:var(--primaria); box-shadow:inset 0 0 0 1px var(--primaria); }

@@ -341,6 +341,22 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `.tlpp`, o LEIAME e `Tests\Concerns\TabelaMuroDeCompras`.
   Geração de preventivas (agendador × botão "Gerar agora") roda sob a trava `os-gerar-preventivas` e não duplica OS.
   Custo da OS (card na tela da OS): `App\Services\Manutencao\CustoOrdemServico`.
+  **Compras no Protheus fora da tela da OS** (pedido do usuário em 04/12/2026, "não vamos usar"): `oee.os_compras_protheus`
+  (env `OEE_OS_COMPRAS_PROTHEUS`, padrão false) esconde o box e recusa `os.pedidos-compra.da-ordem` (404); tabelas,
+  pedidos já gerados e a solicitação de material continuam.
+- **Componentes da OS** (pedido do usuário em 04/12/2026; SÓ no portal, o app não tem): cadastro Ordens de serviço ›
+  Componentes ("submáquina": `os_componentes`, `ComponenteManutencao`, TemUnidade + Auditavel, código único, máquina
+  opcional da mesma unidade, desativado nunca excluído; `ComponenteManutencaoController`, só administradores). Box
+  "Componentes" na tela da OS (`manutencao.ordens._componentes`, `#componentes`; regra única
+  `App\Services\Manutencao\ComponentesOrdemServico`, rotas `os.componentes-os.*` para quem executa a OS aberta):
+  `os_ordem_componentes` (`ComponenteOs`) com prioridade Alta|Média|Baixa, prazo (data local), % de andamento (100% =
+  concluído; menos volta a em andamento), cancelar com motivo/reativar, excluir só sem horas (`excluido_em/por`). Horas
+  do componente = apontamento de horas da OS com `os_apontamentos_horas.ordem_componente_id` (somam no `total_minutos`,
+  normal × extra pela jornada, entram nos relatórios), de mantenedor ATIVO da unidade da OS; o mantenedor entra na OS.
+  OS com componentes só conclui com todos em 100% ou cancelados (`FluxoOrdemServico::impedimentosConcluir`, vale também
+  para o cronômetro e o app). Prazo vencido = sino (`NotificacoesUsuario`, tipo `componente`) para os mantenedores da OS
+  e os administradores da unidade. **Tipo de hora do mantenedor**: `os_mantenedores.tipo_hora` homem | maquina
+  (`Mantenedor::TIPOS_HORA`, os antigos = homem pelo padrão da coluna); o box separa hora homem × hora máquina.
 - **Abertura de SS**: em etapas (unidade → área executante → máquina/CC → o que precisa → descrição); a unidade só
   lista as liberadas ao login (`SolicitacaoController::unidadesPermitidas`) e filtra áreas e máquinas; recurso = MÁQUINA ou FERRAMENTA/MOLDE (SH4, `ferramenta_id` na SS e na OS, só nas unidades de
   `oee.os_unidades_ferramenta` = Manutenção e Ferramentaria, da mesma unidade; nunca os dois; `AcessoOs::ferramentas()`); flags "máquina

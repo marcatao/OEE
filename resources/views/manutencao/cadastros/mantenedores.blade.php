@@ -15,7 +15,7 @@
   @include('partials.filtro-unidade')
   <div class="rolagem">
   <table class="tabela">
-    <thead><tr><th>Mantenedor</th><th>Unidade</th><th>Áreas executantes</th><th>Equipamentos</th><th>Matrícula</th><th>Jornada</th><th class="num">Horas/dia</th><th>Situação</th><th></th></tr></thead>
+    <thead><tr><th>Mantenedor</th><th>Tipo de hora</th><th>Unidade</th><th>Áreas executantes</th><th>Equipamentos</th><th>Matrícula</th><th>Jornada</th><th class="num">Horas/dia</th><th>Situação</th><th></th></tr></thead>
     <tbody>
     @forelse ($mantenedores as $m)
       <tr>
@@ -25,6 +25,7 @@
             <span><strong>{{ $m->nomeExibicao() }}</strong><br><small class="suave">{{ $m->usuario?->email ?? 'sem login' }}{{ $m->usuario?->departamento ? ' · '.$m->usuario->departamento : '' }}</small></span>
           </span>
         </td>
+        <td><span @class(['etiqueta', 'tipo-hora-maquina' => $m->horaMaquina()])>{{ $m->rotuloTipoHora() }}</span></td>
         <td><span class="etiqueta unidade-{{ $m->unidade }}">{{ $m->rotuloUnidade() }}</span></td>
         <td>{{ $m->areas->pluck('nome')->join(', ') ?: '—' }}</td>
         <td>@if ($m->ferramentas->isNotEmpty())<a href="{{ route('os.cadastros.ferramentas', ['mantenedor' => $m->id]) }}" title="{{ $m->ferramentas->map(fn ($f) => $f->codigo.' — '.$f->descricao)->join("\n") }}">{{ $m->ferramentas->count() }} {{ $m->ferramentas->count() === 1 ? 'equipamento' : 'equipamentos' }}</a>@else<span class="suave">—</span>@endif</td>
@@ -35,7 +36,7 @@
         <td><a class="botao pequeno secundario" href="{{ route('os.cadastros.mantenedores.edit', $m) }}">Editar</a></td>
       </tr>
     @empty
-      <tr><td colspan="9" class="suave">Nenhum mantenedor cadastrado.</td></tr>
+      <tr><td colspan="10" class="suave">Nenhum mantenedor cadastrado.</td></tr>
     @endforelse
     </tbody>
   </table>

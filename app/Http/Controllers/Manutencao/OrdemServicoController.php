@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\CentroCusto;
 use App\Models\Compras\PedidoCompra;
 use App\Models\Manutencao\AreaExecutante;
+use App\Models\Manutencao\ComponenteOs;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Services\Compras\PedidoCompraMuro;
+use App\Services\Manutencao\ComponentesOrdemServico;
 use App\Services\Manutencao\CustoOrdemServico;
 use App\Services\Manutencao\FluxoOrdemServico;
 use App\Services\Manutencao\HorasManutencao;
@@ -127,7 +129,7 @@ class OrdemServicoController extends Controller
             'marcos' => $this->marcos($os, $historico),
             // SQL Server ignora os espaços à direita do código do Protheus na comparação.
             'ccDescricao' => $os->centro_custo ? CentroCusto::withoutGlobalScope('unidade')->where('ctt_custo', trim((string) $os->centro_custo))->first()?->descricao() : null,
-            'apontamentos' => $os->apontamentos()->with(['mantenedor' => fn ($q) => $q->withoutGlobalScopes(), 'criadoPor'])->orderBy('inicio')->get(),
+            'apontamentos' => $os->apontamentos()->with(['mantenedor' => fn ($q) => $q->withoutGlobalScopes(), 'criadoPor', 'componenteOs.componente'])->orderBy('inicio')->get(),
             'materiais' => $materiais,
             'pedidos' => $pedidos,
             'muroOk' => $muroOk,
@@ -156,7 +158,27 @@ class OrdemServicoController extends Controller
             // Interações (mensagens e anexos) e histórico juntos, em ordem cronológica, como uma conversa só.
             'conversa' => $this->conversa($os->interacoes()->with(['usuario', 'anexos'])->orderBy('id')->get(), $historico),
             'limiteAnexoKb' => InteracaoController::limiteKb(),
-        ]);
+            // Compras no Protheus (pedido/solicitação pela tabela muro): fora da tela da OS por enquanto (04/12/2026).
+            'comprasProtheus' => (bool) config('oee.os_compras_protheus', false),
+        ] + $this->dadosComponentes($os, $u));
+    }
+
+    /** Box "Componentes" (04/12/2026; só no portal): componentes da OS, horas de cada um e o que dá para escolher. */
+    private function dadosComponentes(OrdemServico $os, $u): array
+    {
+        $componentes = $os->componentes()->with(['componente', 'criadoPor'])->get()
+            ->sortBy(fn ($c) => [$c->situacao === 'andamento' ? 0 : 1, array_search($c->prioridade, array_keys(ComponenteOs::PRIORIDADES), true),
+                $c->prazo?->format('Y-m-d') ?? '9999-12-31', $c->id])->values();
+        $pode = ComponentesOrdemServico::podeGerir($u, $os);
+
+        return [
+            'componentesOs' => $componentes,
+            'horasComponentes' => ComponentesOrdemServico::horas($os, $componentes),
+            'podeGerirComponentes' => $pode,
+            'componentesDisponiveis' => $pode ? ComponentesOrdemServico::disponiveis($os)
+                ->reject(fn ($c) => $componentes->contains('componente_id', $c->id))->values() : collect(),
+            'mantenedoresUnidade' => $pode ? ComponentesOrdemServico::mantenedoresDaUnidade($os) : collect(),
+        ];
     }
 
     public function imprimir(Request $request, int $ordem): View

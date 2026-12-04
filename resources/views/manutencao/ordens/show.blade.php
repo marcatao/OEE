@@ -214,9 +214,11 @@
         <h3>Quanto esta OS está custando</h3>
         <p class="os-custo-total">{{ \App\Services\Manutencao\CustoOrdemServico::reais($custo['total']) }}</p>
         <dl>
+          @if ($comprasProtheus || $custo['pedidos_qtd'])
           <dt>Compras (PC e SC)</dt>
           <dd>{{ \App\Services\Manutencao\CustoOrdemServico::reais($custo['pedidos']) }}
             <small class="suave">{{ $custo['pedidos_qtd'] }} pedido(s)/solicitação(ões)@if ($custo['pedidos_sem_valor']) · {{ $custo['pedidos_sem_valor'] }} ainda sem valor @endif</small></dd>
+          @endif
           <dt>Materiais (almoxarifado)</dt>
           <dd>{{ \App\Services\Manutencao\CustoOrdemServico::reais($custo['materiais']) }}
             @if ($custo['materiais_sem_custo'])<small class="suave">{{ $custo['materiais_sem_custo'] }} sem custo informado</small>@endif</dd>
@@ -227,6 +229,7 @@
   </div>
 </section>
 
+@include('manutencao.ordens._componentes')
 
 <section class="cartao">
   <div class="titulo-com-acao">
@@ -251,7 +254,8 @@
     <tbody>
     @forelse ($apontamentos as $ap)
       <tr>
-        <td>{{ $ap->mantenedor?->nome }}</td>
+        <td>{{ $ap->mantenedor?->nome }}@if ($ap->mantenedor?->horaMaquina()) <span class="etiqueta tipo-hora-maquina">hora máquina</span>@endif
+          @if ($ap->ordem_componente_id)<br><a class="etiqueta comp-andamento-link" href="#componentes" title="Horas do componente (somam no total da OS)">{{ $ap->componenteOs?->componente?->codigo ?? 'componente' }}</a>@endif</td>
         <td>@dataHora($ap->inicio)</td>
         <td>@if ($ap->fim) @dataHora($ap->fim) @else <span class="etiqueta os-em_execucao">rodando</span> @endif</td>
         <td class="num">{{ $ap->fim ? HorasManutencao::hhmm($ap->minutos_normais) : HorasManutencao::hhmm($ap->minutosTotais()) }}</td>
@@ -347,8 +351,9 @@
   @endif
 </section>
 
-{{-- OS aberta: os pedidos/SC e o formulário. OS fechada: só se houver pedido ou SC, com produto e valor do concluído. --}}
-@if ($editavel || $pedidos->isNotEmpty())
+{{-- OS aberta: os pedidos/SC e o formulário. OS fechada: só se houver pedido ou SC, com produto e valor do concluído.
+     Fora da tela por enquanto (pedido do usuário em 04/12/2026): só volta com config('oee.os_compras_protheus'). --}}
+@if ($comprasProtheus && ($editavel || $pedidos->isNotEmpty()))
 <section class="cartao" id="pedidos-compra">
   <h2>Compras no Protheus</h2>
   @if ($editavel)

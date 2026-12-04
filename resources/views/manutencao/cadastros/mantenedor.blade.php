@@ -74,6 +74,14 @@
         <small>Obrigatório para ativar: dias úteis, feriados e pontes (Administração › Calendários).</small></label>
       <label>Intervalo (min) <input type="number" name="intervalo_min" min="0" max="600" required value="{{ old('intervalo_min', $m->intervalo_min) }}"></label>
     </div>
+    {{-- Tipo de hora (04/12/2026): homem = pessoa; máquina = equipamento que trabalha na OS. Os antigos ficam hora homem. --}}
+    <fieldset class="opcoes-linha">
+      <legend>Tipo de hora</legend>
+      @foreach (\App\Models\Manutencao\Mantenedor::TIPOS_HORA as $valor => $rotulo)
+        <label class="opcao"><input type="radio" name="tipo_hora" value="{{ $valor }}" required @checked(old('tipo_hora', $m->tipo_hora ?? 'homem') === $valor)>
+          <span>{{ $rotulo }} <small>{{ $valor === 'homem' ? 'pessoa (mão de obra)' : 'equipamento que trabalha na OS' }}</small></span></label>
+      @endforeach
+    </fieldset>
     @include('partials.turnos-semana', ['registro' => $m, 'rotuloHoras' => 'Horas de trabalho',
       'ajuda' => 'Turno 1 obrigatório no dia marcado; turnos 2 e 3 só se o mantenedor trabalhar neles. Termina antes de começar = vira o dia (ex.: turno das 22:00 às 06:00). Dentro dos turnos = hora NORMAL; fora deles = hora EXTRA. O intervalo (almoço) acima sai das horas disponíveis do dia.'])
     <fieldset class="opcoes-linha">

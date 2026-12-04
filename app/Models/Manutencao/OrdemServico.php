@@ -288,6 +288,12 @@ class OrdemServico extends Model
             ->when($this->solicitacao_id, fn ($q) => $q->orWhere(fn ($w) => $w->where('solicitacao_id', $this->solicitacao_id)->whereNull('ordem_servico_id'))));
     }
 
+    /** Componentes incluídos na OS (sem os excluídos). */
+    public function componentes(): HasMany
+    {
+        return $this->hasMany(ComponenteOs::class, 'ordem_servico_id')->whereNull('os_ordem_componentes.excluido_em');
+    }
+
     public function checklist(): HasMany
     {
         return $this->hasMany(ChecklistOs::class, 'ordem_servico_id');

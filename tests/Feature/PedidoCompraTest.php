@@ -147,6 +147,7 @@ class PedidoCompraTest extends TestCase
 
     public function test_pedido_da_os_aberta_e_custo_da_os(): void
     {
+        config(['oee.os_compras_protheus' => true]); // fora da tela da OS desde 04/12/2026; o recurso continua com a opção ligada
         $adm = $this->usuario(['admin_producao'], 'adm@empresa.com');
         $area = AreaExecutante::create(['codigo' => 'MEC', 'nome' => 'Mecânica', 'unidade' => 'manutencao', 'ativo' => true]);
         $os = OrdemServico::create(['unidade' => 'manutencao', 'tipo' => 'corretiva', 'area_executante_id' => $area->id, 'centro_custo' => '1001',

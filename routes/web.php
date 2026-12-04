@@ -33,6 +33,8 @@ use App\Http\Controllers\InventarioTi\TermoResponsabilidadeController;
 use App\Http\Controllers\Manutencao\ApontamentoHorasController;
 use App\Http\Controllers\Manutencao\AtivoManutencaoController;
 use App\Http\Controllers\Manutencao\CadastroManutencaoController;
+use App\Http\Controllers\Manutencao\ComponenteManutencaoController;
+use App\Http\Controllers\Manutencao\ComponenteOsController;
 use App\Http\Controllers\Manutencao\InteracaoController;
 use App\Http\Controllers\Manutencao\MaterialController;
 use App\Http\Controllers\Manutencao\OrdemServicoController;
@@ -282,6 +284,13 @@ Route::middleware('auth')->group(function () {
             Route::post('apontamentos/{apontamento}/encerrar', [ApontamentoHorasController::class, 'encerrar'])->whereNumber('apontamento')->name('apontamentos.encerrar');
             Route::put('apontamentos/{apontamento}', [ApontamentoHorasController::class, 'update'])->whereNumber('apontamento')->name('apontamentos.update');
             Route::post('ordens/{ordem}/materiais', [MaterialController::class, 'store'])->whereNumber('ordem')->name('materiais.store');
+            // Componentes da OS (box da tela da OS; só no portal): regras em ComponentesOrdemServico.
+            Route::post('ordens/{ordem}/componentes', [ComponenteOsController::class, 'store'])->whereNumber('ordem')->name('componentes-os.store');
+            Route::put('componentes-os/{componente}', [ComponenteOsController::class, 'update'])->whereNumber('componente')->name('componentes-os.update');
+            Route::post('componentes-os/{componente}/cancelar', [ComponenteOsController::class, 'cancelar'])->whereNumber('componente')->name('componentes-os.cancelar');
+            Route::post('componentes-os/{componente}/reativar', [ComponenteOsController::class, 'reativar'])->whereNumber('componente')->name('componentes-os.reativar');
+            Route::delete('componentes-os/{componente}', [ComponenteOsController::class, 'destroy'])->whereNumber('componente')->name('componentes-os.destroy');
+            Route::post('componentes-os/{componente}/horas', [ComponenteOsController::class, 'horas'])->whereNumber('componente')->name('componentes-os.horas');
         });
         Route::middleware('permissao:os_almoxarifado,solicitacoes_manutencao,os_aprovar')->group(function () {
             Route::get('materiais', [MaterialController::class, 'index'])->name('materiais.index');
@@ -323,6 +332,12 @@ Route::middleware('auth')->group(function () {
             Route::post('ativos', [AtivoManutencaoController::class, 'salvar'])->name('ativos.store');
             Route::get('ativos/{ativo}/editar', [AtivoManutencaoController::class, 'form'])->whereNumber('ativo')->name('ativos.edit');
             Route::put('ativos/{ativo}', [AtivoManutencaoController::class, 'salvar'])->whereNumber('ativo')->name('ativos.update');
+            // Componentes ("submáquinas") que entram nas OS (box Componentes da OS).
+            Route::get('componentes', [ComponenteManutencaoController::class, 'index'])->name('componentes');
+            Route::get('componentes/novo', [ComponenteManutencaoController::class, 'form'])->name('componentes.create');
+            Route::post('componentes', [ComponenteManutencaoController::class, 'salvar'])->name('componentes.store');
+            Route::get('componentes/{componente}/editar', [ComponenteManutencaoController::class, 'form'])->whereNumber('componente')->name('componentes.edit');
+            Route::put('componentes/{componente}', [ComponenteManutencaoController::class, 'salvar'])->whereNumber('componente')->name('componentes.update');
             Route::get('sugestoes', [CadastroManutencaoController::class, 'sugestoes'])->name('sugestoes');
             Route::post('sugestoes', [CadastroManutencaoController::class, 'salvarSugestao'])->name('sugestoes.store');
             Route::put('sugestoes/{sugestao}', [CadastroManutencaoController::class, 'salvarSugestao'])->whereNumber('sugestao')->name('sugestoes.update');

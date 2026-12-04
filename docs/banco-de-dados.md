@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **95** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **97** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -623,6 +623,7 @@ erDiagram
         bigint criado_por_id FK
         datetime atualizado_em
         bigint atualizado_por_id FK
+        bigint ordem_componente_id FK
     }
     os_areas_executantes {
         bigint id PK
@@ -674,6 +675,19 @@ erDiagram
         nvarchar(300) observacao
         bigint respondido_por_id FK
         datetime respondido_em
+    }
+    os_componentes {
+        bigint id PK
+        nvarchar(20) unidade
+        nvarchar(30) codigo UK
+        nvarchar(150) descricao
+        bigint maquina_id FK
+        nvarchar(500) observacao
+        bit ativo
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
     }
     os_ferramentas {
         bigint id PK
@@ -767,6 +781,7 @@ erDiagram
         bigint calendario_id FK
         nvarchar(200) horarios_semana
         nvarchar(max) turnos_semana
+        nvarchar(10) tipo_hora
     }
     os_materiais {
         bigint id PK
@@ -779,6 +794,24 @@ erDiagram
         nvarchar(30) solicitacao_compra
         decimal(18, custo_unitario
         nvarchar(500) observacao
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    os_ordem_componentes {
+        bigint id PK
+        bigint ordem_servico_id FK
+        bigint componente_id FK
+        nvarchar(10) prioridade
+        date prazo
+        tinyint percentual
+        nvarchar(12) situacao
+        datetime concluido_em
+        nvarchar(500) cancelamento_motivo
+        nvarchar(500) observacao
+        datetime excluido_em
+        bigint excluido_por_id FK
         datetime criado_em
         bigint criado_por_id FK
         datetime atualizado_em
@@ -1484,12 +1517,14 @@ erDiagram
     os_ativos |o--o{ ordens_servico : "ativo_manutencao_id"
     ordens_servico ||--o{ os_apontamentos_horas : "ordem_servico_id"
     os_mantenedores ||--o{ os_apontamentos_horas : "mantenedor_id"
+    os_ordem_componentes |o--o{ os_apontamentos_horas : "ordem_componente_id"
     ordens_servico ||--o{ os_assinaturas : "ordem_servico_id"
     usuarios |o--o{ os_assinaturas : "assinado_por_id"
     usuarios |o--o{ os_assinaturas : "registrado_por_id"
     ordens_servico ||--o{ os_checklist : "ordem_servico_id"
     os_planos_itens |o--o{ os_checklist : "plano_item_id"
     usuarios |o--o{ os_checklist : "respondido_por_id"
+    maquinas |o--o{ os_componentes : "maquina_id"
     os_mantenedores |o--o{ os_ferramentas : "mantenedor_id"
     os_ferramentas ||--o{ os_ferramentas_atributos : "ferramenta_id"
     ordens_servico |o--o{ os_historico : "ordem_servico_id"
@@ -1504,6 +1539,9 @@ erDiagram
     os_areas_executantes |o--o{ os_mantenedores : "area_executante_id"
     calendarios |o--o{ os_mantenedores : "calendario_id"
     ordens_servico ||--o{ os_materiais : "ordem_servico_id"
+    ordens_servico ||--o{ os_ordem_componentes : "ordem_servico_id"
+    os_componentes ||--o{ os_ordem_componentes : "componente_id"
+    usuarios |o--o{ os_ordem_componentes : "excluido_por_id"
     ordens_servico ||--o{ os_ordem_mantenedores : "ordem_servico_id"
     os_mantenedores ||--o{ os_ordem_mantenedores : "mantenedor_id"
     os_planos_preventiva ||--o{ os_planos_itens : "plano_preventiva_id"
@@ -1667,11 +1705,12 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`notas_fiscais_op`](#notas_fiscais_op) | Protheus | `id` | 20 | 0 |
 | [`ordens_producao`](#ordens_producao) | Protheus | `id` | 30 | 0 |
 | [`ordens_servico`](#ordens_servico) | Sistema | `id` | 39 | 15 |
-| [`os_apontamentos_horas`](#os_apontamentos_horas) | Sistema | `id` | 12 | 4 |
+| [`os_apontamentos_horas`](#os_apontamentos_horas) | Sistema | `id` | 13 | 5 |
 | [`os_areas_executantes`](#os_areas_executantes) | Sistema | `id` | 11 | 2 |
 | [`os_assinaturas`](#os_assinaturas) | Sistema | `id` | 8 | 3 |
 | [`os_ativos`](#os_ativos) | Sistema | `id` | 15 | 2 |
 | [`os_checklist`](#os_checklist) | Sistema | `id` | 9 | 3 |
+| [`os_componentes`](#os_componentes) | Sistema | `id` | 11 | 3 |
 | [`os_ferramentas`](#os_ferramentas) | Sistema | `id` | 14 | 3 |
 | [`os_ferramentas_atributos`](#os_ferramentas_atributos) | Sistema | `id` | 9 | 3 |
 | [`os_historico`](#os_historico) | Sistema | `id` | 9 | 3 |
@@ -1679,8 +1718,9 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`os_interacoes`](#os_interacoes) | Sistema | `id` | 5 | 2 |
 | [`os_justificativas_setor`](#os_justificativas_setor) | Sistema | `id` | 9 | 2 |
 | [`os_mantenedor_areas`](#os_mantenedor_areas) | Sistema | `id` | 5 | 3 |
-| [`os_mantenedores`](#os_mantenedores) | Sistema | `id` | 19 | 5 |
+| [`os_mantenedores`](#os_mantenedores) | Sistema | `id` | 20 | 5 |
 | [`os_materiais`](#os_materiais) | Sistema | `id` | 14 | 3 |
+| [`os_ordem_componentes`](#os_ordem_componentes) | Sistema | `id` | 16 | 5 |
 | [`os_ordem_mantenedores`](#os_ordem_mantenedores) | Sistema | `id` | 5 | 3 |
 | [`os_planos_itens`](#os_planos_itens) | Sistema | `id` | 9 | 3 |
 | [`os_planos_preventiva`](#os_planos_preventiva) | Sistema | `id` | 21 | 6 |
@@ -2680,8 +2720,9 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 | `atualizado_em` | `datetime` | sim |  |  |
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `ordem_componente_id` | `bigint` | sim |  | FK → `os_ordem_componentes.id` |
 
-**Índices:** `ux_os_apontamentos_horas_aberto` único (mantenedor_id) filtrado `WHERE fim IS NULL` (só SQL Server) · `os_apontamentos_horas_ordem_servico_id_inicio_index` (ordem_servico_id, inicio) · `os_apontamentos_horas_mantenedor_id_inicio_index` (mantenedor_id, inicio) · `os_apontamentos_horas_inicio_index` (inicio)
+**Índices:** `ux_os_apontamentos_horas_aberto` único (mantenedor_id) filtrado `WHERE fim IS NULL` (só SQL Server) · `os_apontamentos_horas_ordem_servico_id_inicio_index` (ordem_servico_id, inicio) · `os_apontamentos_horas_mantenedor_id_inicio_index` (mantenedor_id, inicio) · `os_apontamentos_horas_inicio_index` (inicio) · `os_apontamentos_horas_ordem_componente_id_index` (ordem_componente_id)
 
 **Regras (CHECK, só no SQL Server):** `ck_os_apontamentos_horas_periodo`: `fim IS NULL OR fim >= inicio` · `ck_os_apontamentos_horas_minutos`: `(minutos_normais IS NULL OR minutos_normais >= 0) AND (minutos_extras IS NULL OR minutos_extras >= 0)`
 
@@ -2767,6 +2808,26 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 **Índices:** `os_checklist_ordem_servico_id_ordem_index` (ordem_servico_id, ordem)
 
 **Regras (CHECK, só no SQL Server):** `ck_os_checklist_resposta`: `resposta IS NULL OR resposta IN ('ok', 'nok', 'na')`
+
+### os_componentes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `unidade` | `nvarchar(20)` | não | `'manutencao'` |  |
+| `codigo` | `nvarchar(30)` | não |  |  |
+| `descricao` | `nvarchar(150)` | não |  |  |
+| `maquina_id` | `bigint` | sim |  | FK → `maquinas.id` |
+| `observacao` | `nvarchar(500)` | sim |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `os_componentes_codigo_unique` único (codigo) · `os_componentes_maquina_id_index` (maquina_id) · `os_componentes_unidade_index` (unidade)
 
 ### os_ferramentas
 
@@ -2920,6 +2981,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `calendario_id` | `bigint` | sim |  | FK → `calendarios.id` |
 | `horarios_semana` | `nvarchar(200)` | sim |  |  |
 | `turnos_semana` | `nvarchar(max)` | sim |  |  |
+| `tipo_hora` | `nvarchar(10)` | não | `'homem'` |  |
 
 **Índices:** `ux_os_mantenedores_usuario` único (usuario_id) filtrado `WHERE usuario_id IS NOT NULL` (só SQL Server) · `os_mantenedores_unidade_index` (unidade) · `os_mantenedores_area_executante_id_index` (area_executante_id)
 
@@ -2949,6 +3011,31 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 **Índices:** `os_materiais_status_id_index` (status, id) · `os_materiais_ordem_servico_id_index` (ordem_servico_id)
 
 **Regras (CHECK, só no SQL Server):** `ck_os_materiais_status`: `status IN ('requisitado', 'disponivel', 'em_compra', 'recebido', 'entregue', 'cancelado')` · `ck_os_materiais_quantidade`: `quantidade > 0` · `ck_os_materiais_custo`: `custo_unitario IS NULL OR custo_unitario >= 0`
+
+### os_ordem_componentes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `ordem_servico_id` | `bigint` | não |  | FK → `ordens_servico.id` |
+| `componente_id` | `bigint` | não |  | FK → `os_componentes.id` |
+| `prioridade` | `nvarchar(10)` | não | `'media'` |  |
+| `prazo` | `date` | sim |  |  |
+| `percentual` | `tinyint` | não | `'0'` |  |
+| `situacao` | `nvarchar(12)` | não | `'andamento'` |  |
+| `concluido_em` | `datetime` | sim |  |  |
+| `cancelamento_motivo` | `nvarchar(500)` | sim |  |  |
+| `observacao` | `nvarchar(500)` | sim |  |  |
+| `excluido_em` | `datetime` | sim |  |  |
+| `excluido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `os_ordem_componentes_ordem_servico_id_index` (ordem_servico_id) · `os_ordem_componentes_situacao_prazo_index` (situacao, prazo)
 
 ### os_ordem_mantenedores
 

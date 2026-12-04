@@ -61,6 +61,8 @@ class PedidoCompraController extends Controller
     /** Produtos escolhidos direto na OS (só com a OS aberta). */
     public function daOrdem(Request $request, int $ordem): RedirectResponse
     {
+        // Compras no Protheus pela OS: desligado por enquanto (config oee.os_compras_protheus, 04/12/2026).
+        abort_unless((bool) config('oee.os_compras_protheus', false), 404);
         $u = $request->user();
         $os = AcessoOs::filtrar(OrdemServico::query(), $u)->findOrFail($ordem);
         abort_unless(AcessoOs::ehAdminDa($u, $os->unidade), 403, 'Só o administrador da unidade gera pedido ou solicitação de compra.');

@@ -18,7 +18,7 @@ class ApontamentoHoras extends Model
 
     protected $table = 'os_apontamentos_horas';
 
-    protected $fillable = ['ordem_servico_id', 'mantenedor_id', 'inicio', 'fim', 'minutos_normais', 'minutos_extras', 'descricao'];
+    protected $fillable = ['ordem_servico_id', 'mantenedor_id', 'inicio', 'fim', 'minutos_normais', 'minutos_extras', 'descricao', 'ordem_componente_id'];
 
     protected function casts(): array
     {
@@ -51,6 +51,12 @@ class ApontamentoHoras extends Model
     public function mantenedor(): BelongsTo
     {
         return $this->belongsTo(Mantenedor::class, 'mantenedor_id')->withoutGlobalScope('unidade');
+    }
+
+    /** Componente da OS em que as horas foram feitas (vazio = horas da OS). */
+    public function componenteOs(): BelongsTo
+    {
+        return $this->belongsTo(ComponenteOs::class, 'ordem_componente_id');
     }
 
     /** Usuário que lançou o apontamento (= criado_por_id). */
