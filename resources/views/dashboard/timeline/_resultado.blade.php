@@ -143,6 +143,12 @@
                 <span class="tl-estado-titulo" title="{{ $sit['rotulo'] }}"><i class="tl-pulso" aria-hidden="true"></i><span class="tl-estado-texto">{{ $sit['rotulo'] }}</span></span>
                 <small>{{ $sit['legenda'] ? $sit['legenda']->codigo.' · '.$sit['legenda']->descricao : 'informada no cadastro' }}</small>
                 <small title="Início da situação atual · ciclo médio do apontamento atual (segundos por peça)">{{ ($sit['desde'] ? 'às '.$sit['desde']->copy()->setTimezone($fuso)->format($sit['desde']->copy()->setTimezone($fuso)->isSameDay(now($fuso)) ? 'H:i' : 'd/m H:i').' · ' : '').'cl: '.\App\Support\Segundos::ciclo($sit['cicloMedio']) }}</small>
+                {{-- Peças por minuto agora (60 ÷ ciclo médio × cavidades do molde) e a meta (item MO da estrutura da OP), na
+                     mesma caixa da situação (pedido do usuário em 04/12/2026): o quadrado ao lado fica com o OEE. --}}
+                @php($pmAgora = (float) ($sit['pecasPorMinuto'] ?? 0))
+                @php($metaAgora = $sit['metaPorMinuto'] ?? null)
+                <small @class(['tl-estado-pm', 'tl-na-meta' => $metaAgora && $pmAgora >= $metaAgora, 'tl-abaixo-meta' => $metaAgora && $pmAgora > 0 && $pmAgora < $metaAgora])
+                       title="Peças por minuto agora (ciclo médio × cavidades ativas do molde){{ $metaAgora ? ' · meta '.\App\Support\Formato::quantidade($metaAgora).' pç/min (item MO da estrutura da OP)' : ' · OP sem item MO na estrutura: sem meta' }}"><b>{{ \App\Support\Formato::quantidade($pmAgora) }}</b>{{ $metaAgora ? ' / '.\App\Support\Formato::quantidade($metaAgora).' pç/min' : ' pç/min · sem meta' }}</small>
               </div>
             @else
               <div class="tl-estado estado-sem"><span class="tl-estado-titulo" title="Sem informação"><i class="tl-pulso" aria-hidden="true"></i><span class="tl-estado-texto">Sem informação</span></span></div>
@@ -156,15 +162,17 @@
                 <small>{{ $ch['rotulo'] }}</small>
               </a>
             @else
-              {{-- Peças por minuto agora (60 ÷ ciclo médio × cavidades do molde) × meta (item MO da estrutura da OP). --}}
+              {{-- OEE (IoT) da máquina no período da timeline (D × P × Q, como no Dashboard de máquinas), no relógio redondo.
+                   As peças por minuto agora e a meta ficam na caixa da situação; molde com cavidades desativadas abaixo da meta: cartão em amarelo. --}}
               @php($pm = (float) ($sit['pecasPorMinuto'] ?? 0))
               @php($metaPm = $sit['metaPorMinuto'] ?? null)
               @php($conserto = $sit['moldeConserto'] ?? null)
-              {{-- Molde com cavidades desativadas e abaixo da meta: sem texto de conserto na Timeline, só o cartão em amarelo (a dica explica). --}}
-              <div @class(['tl-meta', 'tl-abaixo-meta' => $metaPm && $pm > 0 && $pm < $metaPm, 'tl-na-meta' => $metaPm && $pm >= $metaPm, 'tl-meta-amarelo' => $conserto])
-                   title="Peças por minuto agora (ciclo médio × cavidades ativas do molde){{ $metaPm ? ' · meta '.\App\Support\Formato::quantidade($metaPm).' pç/min (item MO da estrutura da OP)' : ' · OP sem item MO na estrutura: sem meta' }}{{ $conserto ? ' · molde '.$conserto['codigo'].' com '.$conserto['ativas'].'/'.$conserto['total'].' cavidades abaixo da meta: indicar para conserto' : '' }}">
-                <span class="tl-meta-titulo">{{ $sit ? \App\Support\Formato::quantidade($pm) : '—' }} <small>pç/min</small></span>
-                <small>{{ $metaPm ? 'meta '.\App\Support\Formato::quantidade($metaPm) : 'sem meta' }}</small>
+              @php($oeeDados = $oeePorMaquina[$maquina->id] ?? [])
+              @php($oeeMaq = $oeeDados['oeeIot'] ?? null)
+              <div @class(['tl-meta', 'tl-oee', \App\Support\Formato::nivel($oeeMaq), 'tl-meta-amarelo' => $conserto])
+                   title="OEE (IoT) no período = disponibilidade {{ \App\Support\Formato::pct($oeeDados['disponibilidade'] ?? null, 0) }} × performance {{ ($oeeDados['performance'] ?? null) === null ? '—' : \App\Support\Formato::pct($oeeDados['performance'], 0) }} × qualidade {{ ($oeeDados['qualidade'] ?? null) === null ? '—' : \App\Support\Formato::pct($oeeDados['qualidade'], 0) }}{{ $oeeMaq === null ? ' · sem meta nas OPs do período: sem OEE' : '' }} · agora: {{ $sit ? \App\Support\Formato::quantidade($pm) : '—' }} pç/min{{ $metaPm ? ' (meta '.\App\Support\Formato::quantidade($metaPm).')' : ' (sem meta)' }}{{ $conserto ? ' · molde '.$conserto['codigo'].' com '.$conserto['ativas'].'/'.$conserto['total'].' cavidades abaixo da meta: indicar para conserto' : '' }}">
+                <div class="medidor mini" style="--pct: {{ \App\Support\Formato::pct100($oeeMaq) }}"><div><strong>{{ \App\Support\Formato::pct($oeeMaq, 0) }}</strong></div></div>
+                <small>OEE</small>
               </div>
             @endif
           </div>

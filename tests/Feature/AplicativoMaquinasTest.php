@@ -334,7 +334,8 @@ class AplicativoMaquinasTest extends TestCase
 
         // Timeline: peças por minuto no cartão da máquina.
         $adm = Usuario::create(['entra_oid' => 'adm-tl', 'nome' => 'Adm', 'email' => 'adm-tl@alumbra.com.br', 'perfil' => 'admin']);
-        $this->actingAs($adm)->get('/dashboards/timeline?parcial=1')->assertOk()->assertSee('24 <small>pç/min</small>', false);
+        $this->actingAs($adm)->get('/dashboards/timeline?parcial=1')->assertOk()->assertSee('<b>24</b> pç/min · sem meta', false)
+            ->assertSee('class="tl-meta tl-oee', false); // o quadrado mostra o OEE (IoT) do período
         // A OP da Timeline abre a tela da OP em nova aba.
         $this->get('/dashboards/timeline?parcial=1')->assertSee('href="'.route('ordens-producao.show', $this->op1).'" target="_blank" rel="noopener"', false);
 
@@ -356,7 +357,7 @@ class AplicativoMaquinasTest extends TestCase
         $prod = $this->api('GET', "maquinas/{$this->maquina->id}")->assertOk()->json('producao');
         $this->assertSame([0, 0.04, '0,040 s'], [$prod['ciclo_medio'], $prod['ciclo_medio_s'], $prod['ciclo_medio_texto']]);
         $this->assertEquals(12000, $prod['pecas_por_minuto']);
-        $this->actingAs($adm)->get('/dashboards/timeline?parcial=1')->assertSee('cl: 0,040 s')->assertSee('12.000 <small>pç/min</small>', false);
+        $this->actingAs($adm)->get('/dashboards/timeline?parcial=1')->assertSee('cl: 0,040 s')->assertSee('<b>12.000</b> pç/min', false);
     }
 
     public function test_conferencia_refaz_pecas_desatualizadas_e_soma_a_op(): void

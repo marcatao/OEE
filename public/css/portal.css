@@ -370,6 +370,10 @@ a.kpi:hover { border-color:var(--primaria); }
 .tl-meta.tl-abaixo-meta .tl-meta-titulo { color:var(--alerta); }
 .tl-meta small.tl-conserto { color:var(--alerta); font-weight:700; }
 /* Timeline: molde com cavidades desativadas e abaixo da meta = cartão em amarelo (sem o texto de conserto) */
+.tl-meta.tl-oee { border-style:solid; padding:.2rem; }
+.tl-meta.tl-oee .medidor.mini { width:3.1rem; height:3.1rem; }
+.tl-meta.tl-oee .medidor.mini > div { width:2.35rem; height:2.35rem; }
+.tl-meta.tl-oee small { color:var(--suave); font-size:.6rem; letter-spacing:.06em; text-transform:uppercase; }
 .tl-meta.tl-meta-amarelo { background:color-mix(in srgb, var(--meta-media) 22%, var(--fundo)); border:1px solid var(--meta-media); }
 .tl-meta.tl-meta-amarelo .tl-meta-titulo, .tl-meta.tl-meta-amarelo small { color:var(--texto); }
 
@@ -377,6 +381,10 @@ a.kpi:hover { border-color:var(--primaria); }
 .tl-estado { --estado:var(--suave); --estado-suave:var(--fundo); display:flex; flex-direction:column; justify-content:center; align-self:stretch; gap:.05rem; padding:.3rem .5rem;
   border-radius:8px; border:1px solid var(--estado); border-left-width:4px; background:var(--estado-suave); min-width:0; line-height:1.2; }
 .tl-estado small { font-size:.66rem; color:var(--suave); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* Timeline: peças por minuto agora e meta na caixa da situação (o quadrado ao lado mostra o OEE) */
+.tl-estado small.tl-estado-pm b { color:var(--texto); font-size:.74rem; }
+.tl-estado small.tl-estado-pm.tl-na-meta b { color:var(--ok); }
+.tl-estado small.tl-estado-pm.tl-abaixo-meta b { color:var(--alerta); }
 .tl-estado-titulo { display:flex; align-items:center; gap:.35rem; font-weight:700; font-size:.72rem; color:var(--estado); text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; min-width:0; }
 /* Texto longo (ex.: "Parada planejada") não sai do cartão: corta com reticências; o nome inteiro fica na dica */
 .tl-estado-texto { min-width:0; overflow:hidden; text-overflow:ellipsis; }

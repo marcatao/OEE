@@ -39,10 +39,11 @@ class PanoramaMaquinas
      * @return array{maquinas: array<int, array>, situacoes: array<int, array>, contagem: array<string, int>,
      *     geral: array{disponibilidade: ?float, segundos: array<string, int>, totais: list<array>}}
      */
-    public function montar(Collection $maquinas, CarbonInterface $inicio, CarbonInterface $fim): array
+    public function montar(Collection $maquinas, CarbonInterface $inicio, CarbonInterface $fim, ?array $dados = null, ?array $situacoes = null): array
     {
-        $dados = $this->timeline->montar($maquinas, $inicio, $fim);
-        $situacoes = $this->timeline->situacoes($maquinas);
+        // $dados/$situacoes já calculados (Timeline::montar/situacoes) podem ser reaproveitados: a tela Timeline não refaz a consulta.
+        $dados ??= $this->timeline->montar($maquinas, $inicio, $fim);
+        $situacoes ??= $this->timeline->situacoes($maquinas);
 
         $porMaquina = [];
         $porLegenda = [];

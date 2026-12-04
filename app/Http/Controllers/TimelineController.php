@@ -8,6 +8,7 @@ use App\Models\Turno;
 use App\Services\Filtros\FiltroTimeline;
 use App\Services\HorarioApontamento;
 use App\Services\MotivoParada;
+use App\Services\PanoramaMaquinas;
 use App\Services\SituacaoMaquina;
 use App\Services\Timeline;
 use Illuminate\Http\RedirectResponse;
@@ -107,6 +108,9 @@ class TimelineController extends Controller
         $fim = $filtro->fimExclusivo();
         $maquinas = $filtro->maquinas()->get();
         $dados = $timeline->montar($maquinas, $inicio->utc(), $fim->utc());
+        $situacoes = $timeline->situacoes($maquinas);
+        // OEE (IoT) de cada máquina no período (D × P × Q), o mesmo do Dashboard de máquinas: vai no relógio do cartão da direita.
+        $oee = app(PanoramaMaquinas::class)->montar($maquinas, $inicio->utc(), $fim->utc(), $dados, $situacoes)['maquinas'];
         $agora = now()->getTimestamp();
 
         return [
@@ -120,7 +124,8 @@ class TimelineController extends Controller
             'pendentesOp' => $dados['pendentesOp'],
             'pendentes' => $dados['pendentes'],
             'semMotivo' => $dados['semMotivo'],
-            'situacoes' => $timeline->situacoes($maquinas),
+            'situacoes' => $situacoes,
+            'oeePorMaquina' => $oee,
             'marcas' => $timeline->marcas($inicio->utc(), $fim->utc()),
             'agora' => $agora > $inicio->getTimestamp() && $agora < $fim->getTimestamp()
                 ? round(($agora - $inicio->getTimestamp()) / ($fim->getTimestamp() - $inicio->getTimestamp()) * 100, 3) : null,
