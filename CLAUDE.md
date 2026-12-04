@@ -344,6 +344,10 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   **Compras no Protheus fora da tela da OS** (pedido do usuário em 04/12/2026, "não vamos usar"): `oee.os_compras_protheus`
   (env `OEE_OS_COMPRAS_PROTHEUS`, padrão false) esconde o box e recusa `os.pedidos-compra.da-ordem` (404); tabelas,
   pedidos já gerados e a solicitação de material continuam.
+- **Menu sem "Administração"** (pedido do usuário em 04/12/2026): Máquinas, Plantas e linhas e Calendários aparecem em
+  Produção E em Ordens de serviço (para os administradores, `ehAdmin()`; a seção aberta nessas telas é Ordens de
+  serviço); **Dispositivos IoT e Centros de custo** ficam na Segurança e as rotas `admin.iot.*`/`admin.centros-custo.*`
+  são `perfil:admin_tecnologia` (o cadastro da máquina só mostra o link do IoT para quem tem `podeSeguranca()`).
 - **Indicadores da manutenção** (Ordens de serviço › Indicadores, permissão `os_indicadores` — administradores pelo
   `*`, demais por grupo/direto; pedido do usuário em 04/12/2026, a partir da apresentação da reunião setorial):
   `IndicadoresController` + regra única `App\Services\Manutencao\IndicadoresManutencao`, tela `manutencao.indicadores`

@@ -438,6 +438,17 @@ Route::middleware('auth')->group(function () {
         Route::post('portaria/importar/etapa', [ImportacaoPortariaController::class, 'etapa'])->name('portaria.importar.etapa');
         Route::post('portaria/de-para/planilha', [ImportacaoPortariaController::class, 'carregarPlanilha'])->name('portaria.de-para.planilha');
         Route::post('portaria/de-para', [ImportacaoPortariaController::class, 'salvarDePara'])->name('portaria.de-para.salvar');
+        // Dispositivos IoT e Centros de custo: na aba Segurança, só o Administrador de Tecnologia (pedido do usuário em 04/12/2026).
+        Route::get('dispositivos-iot', [DispositivoIotController::class, 'index'])->name('iot.index');
+        Route::get('dispositivos-iot/novo', [DispositivoIotController::class, 'create'])->name('iot.create');
+        Route::post('dispositivos-iot', [DispositivoIotController::class, 'store'])->name('iot.store');
+        Route::get('dispositivos-iot/{dispositivo}/editar', [DispositivoIotController::class, 'edit'])->name('iot.edit');
+        Route::put('dispositivos-iot/{dispositivo}', [DispositivoIotController::class, 'update'])->name('iot.update');
+        Route::get('centros-de-custo', [CentroCustoController::class, 'index'])->name('centros-custo.index');
+        Route::get('centros-de-custo/novo', [CentroCustoController::class, 'create'])->name('centros-custo.create');
+        Route::post('centros-de-custo', [CentroCustoController::class, 'store'])->name('centros-custo.store');
+        Route::get('centros-de-custo/{centro}/editar', [CentroCustoController::class, 'edit'])->name('centros-custo.edit');
+        Route::put('centros-de-custo/{centro}', [CentroCustoController::class, 'update'])->name('centros-custo.update');
     });
 
     // Administração / cadastros (Administrador de Produção ou de Tecnologia; cada um vê as unidades dele)
@@ -456,12 +467,6 @@ Route::middleware('auth')->group(function () {
         Route::get('maquinas/{maquina}/editar', [MaquinaController::class, 'edit'])->name('maquinas.edit');
         Route::put('maquinas/{maquina}', [MaquinaController::class, 'update'])->name('maquinas.update');
 
-        Route::get('centros-de-custo', [CentroCustoController::class, 'index'])->name('centros-custo.index');
-        Route::get('centros-de-custo/novo', [CentroCustoController::class, 'create'])->name('centros-custo.create');
-        Route::post('centros-de-custo', [CentroCustoController::class, 'store'])->name('centros-custo.store');
-        Route::get('centros-de-custo/{centro}/editar', [CentroCustoController::class, 'edit'])->name('centros-custo.edit');
-        Route::put('centros-de-custo/{centro}', [CentroCustoController::class, 'update'])->name('centros-custo.update');
-
         Route::get('plantas-e-linhas', [EstruturaController::class, 'index'])->name('estrutura');
         Route::post('plantas', [EstruturaController::class, 'salvarPlanta'])->name('estrutura.plantas.store');
         Route::put('plantas/{planta}', [EstruturaController::class, 'atualizarPlanta'])->name('estrutura.plantas.update');
@@ -473,11 +478,5 @@ Route::middleware('auth')->group(function () {
         Route::post('legendas', [LegendaController::class, 'store'])->name('legendas.store');
         Route::get('legendas/{legenda}/editar', [LegendaController::class, 'edit'])->name('legendas.edit');
         Route::put('legendas/{legenda}', [LegendaController::class, 'update'])->name('legendas.update');
-
-        Route::get('dispositivos-iot', [DispositivoIotController::class, 'index'])->name('iot.index');
-        Route::get('dispositivos-iot/novo', [DispositivoIotController::class, 'create'])->name('iot.create');
-        Route::post('dispositivos-iot', [DispositivoIotController::class, 'store'])->name('iot.store');
-        Route::get('dispositivos-iot/{dispositivo}/editar', [DispositivoIotController::class, 'edit'])->name('iot.edit');
-        Route::put('dispositivos-iot/{dispositivo}', [DispositivoIotController::class, 'update'])->name('iot.update');
     });
 });

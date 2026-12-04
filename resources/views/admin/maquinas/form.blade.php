@@ -92,13 +92,14 @@
 
     <fieldset>
       <legend>Canais IoT</legend>
+      @php($linkIot = auth()->user()->podeSeguranca() ? '<a href="'.e(route('admin.iot.index')).'">Dispositivos IoT</a>' : 'Segurança › Dispositivos IoT, com o Administrador de Tecnologia')
       <p class="suave" style="margin-top:0">De onde vêm os dados da máquina: o dispositivo (cadastro em
-        <a href="{{ route('admin.iot.index') }}">Dispositivos IoT</a>, só os ativos), o canal (<code>chd1_value</code> a <code>chd6_value</code>) e o tipo.
+        {!! $linkIot !!}, só os ativos), o canal (<code>chd1_value</code> a <code>chd6_value</code>) e o tipo.
         Nas máquinas da <strong>Manutenção</strong>, para <strong>ativar</strong> é preciso pelo menos um canal com dispositivo ativo (sem canal, ela
         fica inativa), além do calendário e dos dias de trabalho; nas de Tecnologia e Ferramentaria esses campos são opcionais.
         Um dispositivo + canal só pode estar em uma máquina.</p>
       @if ($dispositivos->isEmpty())
-        <p class="aviso alerta">Nenhum dispositivo IoT ativo. Cadastre em <a href="{{ route('admin.iot.index') }}">Dispositivos IoT</a>.</p>
+        <p class="aviso alerta">Nenhum dispositivo IoT ativo. Cadastre em {!! $linkIot !!}.</p>
       @endif
       @foreach (\App\Models\Maquina::CANAIS_IOT as $n)
         {{-- Valor antigo (texto livre): sugere o dispositivo de mesmo código, mas só grava se o usuário salvar. --}}

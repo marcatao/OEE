@@ -38,7 +38,8 @@ class MenuLateralTest extends TestCase
         $this->assertSame(['ordens-servico'], $abertas('/ordens-de-servico/ordens'));
         $this->assertSame(['ordens-servico'], $abertas('/ordens-de-servico/cadastros/ativos/novo'));
         $this->assertSame(['dashboards'], $abertas('/dashboards/timeline'));
-        $this->assertSame(['administracao'], $abertas('/admin/maquinas'));
+        $this->assertSame(['ordens-servico'], $abertas('/admin/maquinas')); // Máquinas também está em Produção; abre Ordens de serviço
+        $this->assertSame(['seguranca'], $abertas('/admin/dispositivos-iot'));
         $this->assertSame(['seguranca'], $abertas('/cadastros/logins/usuarios'));
 
         // A escolha antiga de seções fechadas não é mais lida nem gravada.

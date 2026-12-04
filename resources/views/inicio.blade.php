@@ -48,7 +48,7 @@
         $u->pode('apontamentos_producao') ? ['apontamentos-producao.index', 'movimento', 'Apontamentos OP', 'Produções, baixas e notas das OPs no Protheus, com valores.'] : null,
         $u->pode('calculadora') ? ['calculadora', 'calculadora', 'Calculadora de OEE', 'Simule o OEE de um turno a partir de tempos e peças.'] : null,
         $u->ehAdmin() ? ['admin.maquinas.index', 'maquina', 'Máquinas', 'Cadastro das máquinas, linhas e ciclos ideais.'] : null,
-        $u->ehAdmin() ? ['admin.iot.index', 'iot', 'Dispositivos IoT', 'Sensores, CLPs e gateways que enviam os dados.'] : null,
+        $u->podeSeguranca() ? ['admin.iot.index', 'iot', 'Dispositivos IoT', 'Sensores, CLPs e gateways que enviam os dados.'] : null,
         $u->podeSeguranca() ? ['cadastros.usuarios.index', 'usuarios', 'Usuários e acessos', 'Libere usuários, defina os perfis e organize os grupos.'] : null,
         ['perfil', 'perfil', 'Meu perfil', 'Foto, setor, cargo e contatos.'],
       ]));

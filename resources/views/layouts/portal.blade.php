@@ -78,6 +78,10 @@
               @endif
               @if ($u->ehAdmin())
                 @include('layouts.partials.menu-link', ['rota' => 'admin.legendas.index', 'rotulo' => 'Legendas', 'icone' => 'legenda', 'ativo' => 'admin.legendas.*'])
+                {{-- Vindos de Administração (04/12/2026); também aparecem em Ordens de serviço. --}}
+                @include('layouts.partials.menu-link', ['rota' => 'admin.maquinas.index', 'rotulo' => 'Máquinas', 'icone' => 'maquina', 'ativo' => 'admin.maquinas.*'])
+                @include('layouts.partials.menu-link', ['rota' => 'admin.estrutura', 'rotulo' => 'Plantas e linhas', 'icone' => 'estrutura', 'ativo' => 'admin.estrutura*'])
+                @include('layouts.partials.menu-link', ['rota' => 'admin.calendarios.index', 'rotulo' => 'Calendários', 'icone' => 'calendario', 'ativo' => 'admin.calendarios.*'])
               @endif
               @if ($u->pode('calculadora'))
                 @include('layouts.partials.menu-link', ['rota' => 'calculadora', 'rotulo' => 'Calculadora de OEE', 'icone' => 'calculadora'])
@@ -135,7 +139,7 @@
         @endif
 
         @if ($u->pode('os_painel') || $u->pode('os_indicadores') || $u->pode('os_material') || $u->pode('os_solicitar') || $u->pode('os_aprovar') || $u->pode('solicitacoes_manutencao') || $u->pode('os_almoxarifado') || $u->pode('os_preventivas') || $u->pode('os_relatorios') || $u->ehAdmin())
-          <div class="menu-bloco" data-bloco="ordens-servico" @if (request()->routeIs(['os.*'])) data-modulo-atual @endif>
+          <div class="menu-bloco" data-bloco="ordens-servico" @if (request()->routeIs(['os.*', 'admin.maquinas.*', 'admin.estrutura*', 'admin.calendarios.*'])) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Ordens de serviço'])
             <div class="menu-itens">
               @if ($u->pode('os_painel'))
@@ -171,6 +175,10 @@
                 @include('layouts.partials.menu-link', ['rota' => 'os.cadastros.ativos', 'rotulo' => 'Ativos', 'icone' => 'estrutura', 'ativo' => 'os.cadastros.ativos*'])
                 @include('layouts.partials.menu-link', ['rota' => 'os.cadastros.componentes', 'rotulo' => 'Componentes', 'icone' => 'estrutura', 'ativo' => 'os.cadastros.componentes*'])
                 @include('layouts.partials.menu-link', ['rota' => 'os.cadastros.sugestoes', 'rotulo' => 'Sugestões de descrição', 'icone' => 'legenda'])
+                {{-- Vindos de Administração (04/12/2026); também aparecem em Produção. --}}
+                @include('layouts.partials.menu-link', ['rota' => 'admin.maquinas.index', 'rotulo' => 'Máquinas', 'icone' => 'maquina', 'ativo' => 'admin.maquinas.*'])
+                @include('layouts.partials.menu-link', ['rota' => 'admin.estrutura', 'rotulo' => 'Plantas e linhas', 'icone' => 'estrutura', 'ativo' => 'admin.estrutura*'])
+                @include('layouts.partials.menu-link', ['rota' => 'admin.calendarios.index', 'rotulo' => 'Calendários', 'icone' => 'calendario', 'ativo' => 'admin.calendarios.*'])
               @endif
             </div>
           </div>
@@ -191,21 +199,10 @@
           </div>
         @endif
 
-        @if ($u->ehAdmin())
-          <div class="menu-bloco" data-bloco="administracao" @if (request()->routeIs(['admin.maquinas.*', 'admin.centros-custo.*', 'admin.estrutura*', 'admin.iot.*', 'admin.calendarios.*'])) data-modulo-atual @endif>
-            @include('layouts.partials.menu-secao', ['titulo' => 'Administração'])
-            <div class="menu-itens">
-              @include('layouts.partials.menu-link', ['rota' => 'admin.maquinas.index', 'rotulo' => 'Máquinas', 'icone' => 'maquina', 'ativo' => 'admin.maquinas.*'])
-              @include('layouts.partials.menu-link', ['rota' => 'admin.centros-custo.index', 'rotulo' => 'Centros de custo', 'icone' => 'centro_custo', 'ativo' => 'admin.centros-custo.*'])
-              @include('layouts.partials.menu-link', ['rota' => 'admin.estrutura', 'rotulo' => 'Plantas e linhas', 'icone' => 'estrutura', 'ativo' => 'admin.estrutura*'])
-              @include('layouts.partials.menu-link', ['rota' => 'admin.iot.index', 'rotulo' => 'Dispositivos IoT', 'icone' => 'iot', 'ativo' => 'admin.iot.*'])
-              @include('layouts.partials.menu-link', ['rota' => 'admin.calendarios.index', 'rotulo' => 'Calendários', 'icone' => 'calendario', 'ativo' => 'admin.calendarios.*'])
-            </div>
-          </div>
-        @endif
-
+        {{-- Segurança (04/12/2026): Dispositivos IoT e Centros de custo saíram de Administração e ficam aqui, só para o
+             Administrador de Tecnologia. --}}
         @if ($u->podeSeguranca() || $u->podeControleAcessos())
-          <div class="menu-bloco" data-bloco="seguranca" @if (request()->routeIs(['cadastros.*', 'admin.banco*', 'admin.aplicativo*', 'admin.portaria.*'])) data-modulo-atual @endif>
+          <div class="menu-bloco" data-bloco="seguranca" @if (request()->routeIs(['cadastros.*', 'admin.banco*', 'admin.aplicativo*', 'admin.portaria.*', 'admin.iot.*', 'admin.centros-custo.*'])) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Segurança'])
             <div class="menu-itens">
               @if ($u->podeSeguranca())
@@ -226,6 +223,8 @@
                 @include('layouts.partials.menu-link', ['rota' => 'cadastros.sessoes', 'rotulo' => 'Sessões ativas', 'icone' => 'sinal', 'ativo' => 'cadastros.sessoes*'])
               @endif
               @if ($u->podeSeguranca())
+                @include('layouts.partials.menu-link', ['rota' => 'admin.iot.index', 'rotulo' => 'Dispositivos IoT', 'icone' => 'iot', 'ativo' => 'admin.iot.*'])
+                @include('layouts.partials.menu-link', ['rota' => 'admin.centros-custo.index', 'rotulo' => 'Centros de custo', 'icone' => 'centro_custo', 'ativo' => 'admin.centros-custo.*'])
                 @include('layouts.partials.menu-link', ['rota' => 'admin.banco', 'rotulo' => 'Banco de dados', 'icone' => 'banco'])
                 @include('layouts.partials.menu-link', ['rota' => 'admin.aplicativo', 'rotulo' => 'Aplicativo', 'icone' => 'celular'])
                 @include('layouts.partials.menu-link', ['rota' => 'admin.portaria.importar', 'rotulo' => 'Importar Portaria', 'icone' => 'atualizar', 'ativo' => 'admin.portaria.*'])

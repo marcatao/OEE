@@ -54,10 +54,32 @@ class PainelTest extends TestCase
 
     public function test_menu_do_admin_tem_producao_e_administracao(): void
     {
+        // 04/12/2026: sem a seção Administração — Máquinas, Plantas e linhas e Calendários em Produção e em Ordens de
+        // serviço; Dispositivos IoT e Centros de custo na Segurança (só o Administrador de Tecnologia).
         $this->actingAs($this->usuario('admin', 'admin@empresa.com'))->get('/')->assertOk()
             ->assertSeeInOrder(['Dashboards', 'Dashboard por máquina', 'Timeline', 'Produção', 'Apontamento real', 'Apontamentos OP', 'Ordens de produção',
-                'Legendas', 'Calculadora de OEE', 'Administração', 'Máquinas', 'Plantas e linhas', 'Dispositivos IoT',
-                'Segurança', 'Usuários', 'Grupos', 'Painel de logins', 'Histórico de logins', 'Acesso às páginas', 'Sessões ativas', 'Banco de dados']);
+                'Legendas', 'Máquinas', 'Plantas e linhas', 'Calendários', 'Calculadora de OEE',
+                'Ordens de serviço', 'Componentes', 'Máquinas', 'Plantas e linhas', 'Calendários',
+                'Segurança', 'Usuários', 'Grupos', 'Painel de logins', 'Histórico de logins', 'Acesso às páginas', 'Sessões ativas',
+                'Dispositivos IoT', 'Centros de custo', 'Banco de dados']);
+    }
+
+    public function test_dispositivos_iot_e_centros_de_custo_so_do_administrador_de_tecnologia(): void
+    {
+        $prod = $this->usuario('operador', 'adm.producao@empresa.com');
+        $prod->definirPerfis(['admin_producao']);
+        $this->actingAs($prod->fresh());
+        $this->get('/admin/dispositivos-iot')->assertForbidden();
+        $this->get('/admin/centros-de-custo')->assertForbidden();
+        $this->get('/admin/maquinas')->assertOk();
+        $this->get('/admin/calendarios')->assertOk();
+        $this->get('/')->assertDontSee('/admin/dispositivos-iot', false)->assertDontSee('/admin/centros-de-custo', false)->assertSee('Plantas e linhas');
+
+        $ti = $this->usuario('operador', 'adm.ti@empresa.com');
+        $ti->definirPerfis(['admin_tecnologia']);
+        $this->actingAs($ti->fresh());
+        $this->get('/admin/dispositivos-iot')->assertOk();
+        $this->get('/admin/centros-de-custo')->assertOk();
     }
 
     public function test_quem_nao_e_admin_nao_acessa_os_cadastros_novos(): void
