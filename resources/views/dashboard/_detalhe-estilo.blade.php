@@ -5,6 +5,8 @@
     [data-detalhe-url] { cursor:pointer; border-radius:.5rem; transition:box-shadow .15s, background-color .15s; }
     [data-detalhe-url]:hover { box-shadow:0 0 0 2px var(--primaria-suave); background-color:var(--primaria-suave); }
     [data-detalhe-url]:focus-visible { outline:3px solid var(--primaria); outline-offset:2px; }
+    /* O medidor de OEE continua redondo (anel), como na Timeline: o destaque do clique acompanha o círculo. */
+    .medidor[data-detalhe-url] { border-radius:50%; }
     .ph-clicavel:hover .ph-trilho, .ph-clicavel:focus .ph-trilho { stroke:var(--primaria); stroke-width:2; }
     .ph-clicavel:hover, .ph-clicavel:focus { box-shadow:none; background:none; outline:none; }
     .dialogo.dc-dialogo { width:min(72rem, 96vw); max-height:88vh; padding:0; overflow:hidden; display:flex; flex-direction:column; }
