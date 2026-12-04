@@ -1,0 +1,231 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Grupo;
+use App\Models\Integra\DeParaGrupoIntegra;
+use App\Models\Integra\ImagemIntegra;
+use App\Models\Integra\ImportacaoIntegra;
+use App\Models\Integra\Postagem;
+use App\Models\Integra\PostagemPortal;
+use App\Models\Integra\PublicoPostagem;
+use App\Models\Portaria\DeParaUsuarioPortaria;
+use App\Models\Usuario;
+use App\Services\Integra\AcessoIntegra;
+use App\Services\Integra\ImportadorIntegra;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/**
+ * Integra (fase 2): importação do histórico da Intranet 4 (REP001–REP005, REP001_) para as tabelas de mesmo nome, com
+ * o De-Para das pessoas (o da Portaria), o De-Para dos grupos (público), as imagens e sem duplicar.
+ */
+class IntegraImportacaoTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Usuario $admin;
+
+    private Usuario $ana;
+
+    private Grupo $producao;
+
+    private string $pastaImagens;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow(Carbon::parse('2026-12-04 15:00:00', 'UTC'));
+        Storage::fake('local');
+        config(['database.connections.intranet' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
+        DB::purge('intranet');
+        foreach (config('integra.tabelas') as $tabela => $cfg) {
+            Schema::connection('intranet')->create($tabela, function (Blueprint $t) use ($cfg) {
+                foreach ($cfg['colunas'] as $coluna) {
+                    $coluna === $cfg['chave'] ? $t->integer($coluna)->primary() : $t->text($coluna)->nullable();
+                }
+            });
+        }
+        Schema::connection('intranet')->create('PRT016', function (Blueprint $t) {
+            $t->integer('ID_GRUPO')->primary();
+            $t->text('DN_GRUPO')->nullable();
+        });
+
+        $this->pastaImagens = sys_get_temp_dir().DIRECTORY_SEPARATOR.'integra-teste-'.uniqid();
+        mkdir($this->pastaImagens);
+        file_put_contents($this->pastaImagens.DIRECTORY_SEPARATOR.'abc123.jpeg', 'imagem-jpeg');
+        config(['integra.pasta_imagens_origem' => $this->pastaImagens]);
+
+        $this->admin = Usuario::create(['entra_oid' => 'oid-adm', 'nome' => 'Admin TI', 'email' => 'adm@alumbra.com.br']);
+        $this->admin->definirPerfis(['admin_tecnologia']);
+        $this->ana = Usuario::create(['entra_oid' => 'oid-ana', 'nome' => 'Ana', 'email' => 'ana@alumbra.com.br']);
+        $this->producao = Grupo::create(['nome' => 'Produção', 'ativo' => true]);
+        $this->producao->usuarios()->attach($this->ana->id);
+        DeParaUsuarioPortaria::create(['cd_func' => 2812, 'usuario_id' => $this->admin->id, 'origem' => 'planilha']);
+        DeParaUsuarioPortaria::create(['cd_func' => 1500, 'usuario_id' => $this->ana->id, 'origem' => 'planilha']);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        foreach (glob($this->pastaImagens.DIRECTORY_SEPARATOR.'*') ?: [] as $arquivo) {
+            @unlink($arquivo);
+        }
+        @rmdir($this->pastaImagens);
+        parent::tearDown();
+    }
+
+    private function intranet(string $tabela, array $linhas): void
+    {
+        DB::connection('intranet')->table($tabela)->insert($linhas);
+    }
+
+    private function historico(): void
+    {
+        $this->intranet('PRT016', [['ID_GRUPO' => 33, 'DN_GRUPO' => 'TODOS'], ['ID_GRUPO' => 12, 'DN_GRUPO' => 'produção'],
+            ['ID_GRUPO' => 40, 'DN_GRUPO' => 'DIRETORIA']]);
+        $this->intranet('REP002', [['ID_TAG' => 3, 'NOME_TAG' => 'Comunicado', 'DN_USUARIO' => 2812]]);
+        $this->intranet('REP001', [
+            // Para todos (33), com imagem da Intranet 4 (uma existe na pasta, a outra não).
+            ['ID_POST' => 100, 'AUTOR' => 2812, 'TAG' => 3, 'ID_GRUPO' => '33', 'STATUS' => 1,
+                'MENSAGEM' => '<p>Festa</p><a href="https://www.alumbra.com.br/intranet4/images/abc123.jpeg"><img src="https://www.alumbra.com.br/intranet4/images/abc123.jpeg"></a><img src="images/sumiu.png">',
+                'DT_POST' => '2024-12-10 09:00:00.000', 'DT_DESTAQUE' => '2024-12-10 09:00:00.000'],
+            // Só para o grupo 12 (ligado à Produção pelo nome) e o 40 (sem grupo no portal).
+            ['ID_POST' => 101, 'AUTOR' => 9999, 'TAG' => 3, 'ID_GRUPO' => '12, 40', 'STATUS' => 1, 'MENSAGEM' => '<p>Produção</p>',
+                'DT_POST' => '2025-01-05 14:30:00.000', 'DT_DESTAQUE' => '2025-01-05 14:30:00.000'],
+            // Rascunho de quem tem De-Para.
+            ['ID_POST' => 102, 'AUTOR' => 1500, 'TAG' => null, 'ID_GRUPO' => null, 'STATUS' => 0, 'MENSAGEM' => '<p>Rascunho</p>',
+                'DT_POST' => '2025-02-01 08:00:00.000', 'DT_DESTAQUE' => '2025-02-01 08:00:00.000'],
+        ]);
+        $this->intranet('REP001_', [['ID_POST' => 100, 'ID_GRUPO' => 33], ['ID_POST' => 101, 'ID_GRUPO' => 12], ['ID_POST' => 101, 'ID_GRUPO' => 40]]);
+        $this->intranet('REP003', [['ID_CURTIDA' => 7, 'ID_POST' => 100, 'ID_FUNC' => 1500, 'DT_CURTIU' => '2024-12-10 10:00:00.000']]);
+        $this->intranet('REP004', [['ID_COMENTARIO' => 8, 'ID_POST' => 100, 'ID_FUNC' => 1500, 'DN_COMENTARIO' => 'Oba!', 'DT_COMENTARIO' => '2024-12-10 10:05:00.000'],
+            ['ID_COMENTARIO' => 9, 'ID_POST' => 100, 'ID_FUNC' => 7777, 'DN_COMENTARIO' => 'Legal', 'DT_COMENTARIO' => '2024-12-10 10:06:00.000']]);
+        $this->intranet('REP005', [['ID_VISUALIZACAO' => 11, 'ID_POST' => 100, 'ID_FUNC' => 1500, 'DT_VISUALIZACAO' => '2024-12-10 09:30:00.000']]);
+    }
+
+    private function importar(): ImportacaoIntegra
+    {
+        $importador = app(ImportadorIntegra::class);
+        $registro = $importador->iniciar($this->admin);
+        for ($i = 0; $i < 50 && $registro->situacao === 'executando'; $i++) {
+            $registro = $importador->continuar($registro, 5);
+        }
+
+        return $registro;
+    }
+
+    public function test_importa_o_historico_com_pessoas_grupos_e_imagens(): void
+    {
+        $this->historico();
+        $r = $this->importar();
+        $this->assertSame('sucesso', $r->situacao, (string) $r->mensagem);
+
+        // Mesmo ID; autor pelo De-Para; sem De-Para (9999) fica vazio; datas em UTC; HTML como veio.
+        $festa = Postagem::find(100);
+        $this->assertSame($this->admin->id, $festa->AUTOR);
+        $this->assertSame('2024-12-10 12:00:00', $festa->DT_POST->format('Y-m-d H:i:s'));
+        $this->assertStringContainsString('intranet4/images/abc123.jpeg', $festa->MENSAGEM);
+        $this->assertNull(Postagem::find(101)->AUTOR);
+        $this->assertSame(Postagem::RASCUNHO, Postagem::find(102)->STATUS);
+        $this->assertSame('Comunicado', $festa->tag->NOME_TAG);
+        $this->assertSame($this->admin->id, (int) DB::table('REP002')->where('ID_TAG', 3)->value('DN_USUARIO'));
+
+        // Dados do portal: origem intranet, publicada com a data da postagem.
+        $this->assertSame('intranet', PostagemPortal::find(100)->origem);
+        $this->assertNotNull(PostagemPortal::find(100)->publicado_em);
+        $this->assertNull(PostagemPortal::find(102)->publicado_em);
+
+        // REP001_ copiada; público: 33 = Todos, 12 = Produção (mesmo nome); 40 sem De-Para não dá público.
+        $this->assertSame(3, DB::table('REP001_')->count());
+        $this->assertTrue(DeParaGrupoIntegra::where('id_grupo_intranet', 33)->value('todos'));
+        $this->assertSame($this->producao->id, (int) DeParaGrupoIntegra::where('id_grupo_intranet', 12)->value('grupo_id'));
+        $this->assertNull(DeParaGrupoIntegra::where('id_grupo_intranet', 40)->value('grupo_id'));
+        $this->assertSame([null], PublicoPostagem::where('id_post', 100)->pluck('grupo_id')->all());
+        $this->assertSame([$this->producao->id], PublicoPostagem::where('id_post', 101)->pluck('grupo_id')->map(fn ($g) => (int) $g)->all());
+
+        // Interações: pessoas pelo De-Para; comentário de quem não tem De-Para fica sem a pessoa.
+        $this->assertSame($this->ana->id, (int) DB::table('REP003')->where('ID_CURTIDA', 7)->value('ID_FUNC'));
+        $this->assertNull(DB::table('REP004')->where('ID_COMENTARIO', 9)->value('ID_FUNC'));
+        $this->assertSame(1, DB::table('REP005')->count());
+
+        // Imagem citada copiada para o disco do portal; a que não existe na pasta só é contada.
+        $imagem = ImagemIntegra::sole();
+        $this->assertSame('abc123.jpeg', $imagem->nome_original);
+        $this->assertSame(100, $imagem->id_post);
+        Storage::disk('local')->assertExists($imagem->arquivo);
+        $this->assertSame(1, (int) $r->progresso['imagens']['faltando']);
+
+        $this->assertStringContainsString('ATENÇÃO', $r->mensagem);
+
+        // O mural do portal já respeita o público importado.
+        $visiveis = app(AcessoIntegra::class)->visiveis($this->ana->fresh())->pluck('ID_POST')->map(fn ($i) => (int) $i)->sort()->values()->all();
+        $this->assertSame([100, 101, 102], $visiveis, 'Ana vê a de todos, a da Produção e o rascunho dela.');
+    }
+
+    public function test_importar_de_novo_nao_duplica_e_completa_pessoas_e_publico(): void
+    {
+        $this->historico();
+        $this->importar();
+
+        // Depois da 1ª importação: o código 9999 ganha De-Para e o grupo 40 é ligado a um grupo do portal.
+        DeParaUsuarioPortaria::create(['cd_func' => 9999, 'usuario_id' => $this->ana->id, 'origem' => 'manual']);
+        $diretoria = Grupo::create(['nome' => 'Diretoria', 'ativo' => true]);
+        app(ImportadorIntegra::class)->definirDeParaGrupo(40, $diretoria->id, false, $this->admin);
+
+        $r = $this->importar();
+        $this->assertSame('sucesso', $r->situacao, (string) $r->mensagem);
+        $this->assertSame(3, Postagem::count());
+        $this->assertSame(3, DB::table('REP001_')->count());
+        $this->assertSame(2, DB::table('REP004')->count());
+        $this->assertSame(1, ImagemIntegra::count());
+        $this->assertSame($this->ana->id, Postagem::find(101)->AUTOR, 'O autor que faltava foi completado.');
+        $this->assertEqualsCanonicalizing([$this->producao->id, $diretoria->id],
+            PublicoPostagem::where('id_post', 101)->pluck('grupo_id')->map(fn ($g) => (int) $g)->all());
+        $this->assertSame(3, (int) $r->progresso['REP001']['ja_existiam']);
+    }
+
+    public function test_sem_de_para_das_pessoas_nao_comeca(): void
+    {
+        DeParaUsuarioPortaria::query()->delete();
+        $this->expectExceptionMessage('De-Para das pessoas está vazio');
+        app(ImportadorIntegra::class)->iniciar($this->admin);
+    }
+
+    public function test_so_pega_imagens_da_pasta_images_sem_caminho(): void
+    {
+        $nomes = app(ImportadorIntegra::class)->imagensDoHtml(
+            '<img src="https://www.alumbra.com.br/intranet4/images/a.jpeg"><img src="images/b.PNG?x=1">'
+            .'<img src="https://outro.site/c.jpg"><img src="images/../../web.config"><a href="images/d.pdf">x</a>');
+        $this->assertSame(['a.jpeg', 'b.PNG'], $nomes);
+    }
+
+    public function test_tela_e_etapas_so_para_o_administrador_de_tecnologia(): void
+    {
+        $this->historico();
+        $moderador = Usuario::create(['entra_oid' => 'oid-mod', 'nome' => 'Mod', 'email' => 'mod@alumbra.com.br']);
+        $moderador->definirPerfis(['admin_producao']);
+        $moderador->definirPermissoesDiretas(['integra_moderar']);
+
+        $this->actingAs($moderador->fresh())->get(route('admin.integra.importar'))->assertForbidden();
+        $this->actingAs($moderador->fresh())->postJson(route('admin.integra.importar.etapa'))->assertForbidden();
+
+        $this->actingAs($this->admin->fresh())->get(route('admin.integra.importar'))
+            ->assertOk()->assertSee('Importar histórico do Integra')->assertSee('DIRETORIA');
+
+        $r = $this->actingAs($this->admin->fresh())->postJson(route('admin.integra.importar.etapa'))->assertOk()->json();
+        while (! $r['terminou']) {
+            $r = $this->postJson(route('admin.integra.importar.etapa'), ['id' => $r['id']])->assertOk()->json();
+        }
+        $this->assertSame('sucesso', $r['situacao']);
+
+        $this->post(route('admin.integra.de-para-grupos.salvar'), ['id_grupo_intranet' => 40, 'destino' => 'todos'])
+            ->assertRedirect()->assertSessionHas('ok');
+        $this->assertTrue(DeParaGrupoIntegra::where('id_grupo_intranet', 40)->value('todos'));
+    }
+}

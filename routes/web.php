@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\CalendarioController;
 use App\Http\Controllers\Admin\CentroCustoController;
 use App\Http\Controllers\Admin\DispositivoIotController;
 use App\Http\Controllers\Admin\EstruturaController;
+use App\Http\Controllers\Admin\ImportacaoIntegraController;
 use App\Http\Controllers\Admin\ImportacaoPortariaController;
 use App\Http\Controllers\Admin\LegendaController;
 use App\Http\Controllers\Admin\MaquinaController;
@@ -438,6 +439,10 @@ Route::middleware('auth')->group(function () {
         Route::post('portaria/importar/etapa', [ImportacaoPortariaController::class, 'etapa'])->name('portaria.importar.etapa');
         Route::post('portaria/de-para/planilha', [ImportacaoPortariaController::class, 'carregarPlanilha'])->name('portaria.de-para.planilha');
         Route::post('portaria/de-para', [ImportacaoPortariaController::class, 'salvarDePara'])->name('portaria.de-para.salvar');
+        // Integra: importação do histórico da Intranet 4 (em etapas, JSON) e De-Para dos grupos (público das postagens).
+        Route::get('integra/importar', [ImportacaoIntegraController::class, 'index'])->name('integra.importar');
+        Route::post('integra/importar/etapa', [ImportacaoIntegraController::class, 'etapa'])->name('integra.importar.etapa');
+        Route::post('integra/de-para-grupos', [ImportacaoIntegraController::class, 'salvarDeParaGrupo'])->name('integra.de-para-grupos.salvar');
         // Dispositivos IoT e Centros de custo: na aba Segurança, só o Administrador de Tecnologia (pedido do usuário em 04/12/2026).
         Route::get('dispositivos-iot', [DispositivoIotController::class, 'index'])->name('iot.index');
         Route::get('dispositivos-iot/novo', [DispositivoIotController::class, 'create'])->name('iot.create');

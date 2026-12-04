@@ -24,4 +24,10 @@ class ImportacaoIntegra extends Model
     {
         return $this->belongsTo(Usuario::class);
     }
+
+    /** Soma de um contador em todas as etapas (lidos, novos, ja_existiam, sem_de_para...). */
+    public function total(string $contador): int
+    {
+        return (int) collect($this->progresso ?? [])->sum(fn ($p) => (int) ($p[$contador] ?? 0));
+    }
 }

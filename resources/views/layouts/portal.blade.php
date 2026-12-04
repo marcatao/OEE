@@ -228,6 +228,7 @@
                 @include('layouts.partials.menu-link', ['rota' => 'admin.banco', 'rotulo' => 'Banco de dados', 'icone' => 'banco'])
                 @include('layouts.partials.menu-link', ['rota' => 'admin.aplicativo', 'rotulo' => 'Aplicativo', 'icone' => 'celular'])
                 @include('layouts.partials.menu-link', ['rota' => 'admin.portaria.importar', 'rotulo' => 'Importar Portaria', 'icone' => 'atualizar', 'ativo' => 'admin.portaria.*'])
+                @include('layouts.partials.menu-link', ['rota' => 'admin.integra.importar', 'rotulo' => 'Importar Integra', 'icone' => 'atualizar', 'ativo' => 'admin.integra.*'])
               @endif
             </div>
           </div>

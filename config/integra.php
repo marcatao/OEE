@@ -17,6 +17,63 @@ return [
     // Tempo de trabalho de cada etapa da importação (nunca a importação inteira numa requisição: tempo limite do IIS).
     'segundos_por_etapa' => (int) env('INTEGRA_SEGUNDOS_POR_ETAPA', 20),
 
+    // Tabelas na ORDEM da importação (App\Services\Integra\ImportadorIntegra). "chave" = ID da Intranet mantido no
+    // portal (REP001_ não tem: casa por ID_POST + ID_GRUPO); "pessoas" = CD_FUNC → usuarios.id pelo De-Para (sem De-Para
+    // = vazio); "datas" = horário local → UTC; "lote" = registros lidos por vez (postagens com HTML grande, menos).
+    'tabelas' => [
+        'REP002' => [
+            'descricao' => 'Tags',
+            'chave' => 'ID_TAG',
+            'colunas' => ['ID_TAG', 'NOME_TAG', 'DN_USUARIO'],
+            'pessoas' => ['DN_USUARIO'],
+            'datas' => [],
+            'lote' => 1000,
+        ],
+        'REP001' => [
+            'descricao' => 'Postagens',
+            'chave' => 'ID_POST',
+            'colunas' => ['ID_POST', 'AUTOR', 'MENSAGEM', 'TAG', 'ID_GRUPO', 'STATUS', 'DT_POST', 'DT_DESTAQUE'],
+            'pessoas' => ['AUTOR'],
+            'datas' => ['DT_POST', 'DT_DESTAQUE'],
+            'lote' => 50,
+        ],
+        'REP001_' => [
+            'descricao' => 'Grupos das postagens',
+            'chave' => null,
+            'colunas' => ['ID_POST', 'ID_GRUPO'],
+            'pessoas' => [],
+            'datas' => [],
+            'lote' => 500, // postagens por lote (todas as linhas de cada uma)
+        ],
+        'REP003' => [
+            'descricao' => 'Curtidas',
+            'chave' => 'ID_CURTIDA',
+            'colunas' => ['ID_CURTIDA', 'ID_POST', 'ID_FUNC', 'DT_CURTIU'],
+            'pessoas' => ['ID_FUNC'],
+            'datas' => ['DT_CURTIU'],
+            'lote' => 2000,
+        ],
+        'REP004' => [
+            'descricao' => 'Comentários',
+            'chave' => 'ID_COMENTARIO',
+            'colunas' => ['ID_COMENTARIO', 'ID_POST', 'ID_FUNC', 'DN_COMENTARIO', 'DT_COMENTARIO'],
+            'pessoas' => ['ID_FUNC'],
+            'datas' => ['DT_COMENTARIO'],
+            'lote' => 1000,
+        ],
+        'REP005' => [
+            'descricao' => 'Visualizações',
+            'chave' => 'ID_VISUALIZACAO',
+            'colunas' => ['ID_VISUALIZACAO', 'ID_POST', 'ID_FUNC', 'DT_VISUALIZACAO'],
+            'pessoas' => ['ID_FUNC'],
+            'datas' => ['DT_VISUALIZACAO'],
+            'lote' => 2000,
+        ],
+    ],
+
+    // Tabela de grupos da Intranet (lida só para o nome no De-Para dos grupos).
+    'tabela_grupos_origem' => 'PRT016',
+
     // Grupo da Intranet que valia para TODOS (o código da Intranet 4 trata o 33 assim).
     'grupo_todos_intranet' => (int) env('INTEGRA_GRUPO_TODOS_INTRANET', 33),
 

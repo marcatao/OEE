@@ -590,8 +590,19 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   ATIVO, mesmo sem perfil (`oee.permissoes_todos_ativos`, conferido em `Usuario::pode()`): vê as postagens no ar do
   público dele (Todos ou grupo ATIVO de que é membro), curte e comenta; `integra_publicar` cria e mexe só nas SUAS;
   `integra_moderar` (RESTRITA) edita/exclui/fixa qualquer uma, exclui comentários e vê todas as publicadas; rascunho só o
-  autor vê. Fases: 1 base (feita), 2 importação em etapas (como a Portaria, imagens citadas copiadas de
-  `INTRANET4\public\images`), 3 mural (sino `NotificacoesUsuario`, card na página inicial), 4 publicação (editor,
+  autor vê. **Importação do histórico** (fase 2, feita; Segurança › Importar Integra, `perfil:admin_tecnologia`, rotas
+  `admin.integra.*`, `Admin\ImportacaoIntegraController`, tela `admin.integra-importacao`): regra única
+  `App\Services\Integra\ImportadorIntegra`, no MESMO molde do `ImportadorPortaria` (etapas JSON, trava
+  `integra-importar`, conexão `intranet` só leitura, `config('integra.tabelas')` na ordem REP002 → REP001 → REP001_ →
+  REP003–REP005 + etapas `publicos` e `imagens`): mantém o ID (IDENTITY_INSERT), nunca duplica (REP001_ por ID_POST +
+  ID_GRUPO), pessoas pelo De-Para da Portaria (vazio = recusa começar; sem De-Para = nulo; importar de novo completa só
+  as vazias), datas locais → UTC, HTML e STATUS como vieram (rascunhos também), `integra_postagens` com `origem`
+  intranet. Público = grupos da REP001_ + do texto `REP001.ID_GRUPO` pelo De-Para dos grupos (`prepararGruposDePara`:
+  grupos usados entram com o nome da PRT016, o 33 = Todos, os outros ligados ao grupo do portal de MESMO nome; a tela
+  troca por grupo/Todos/Nenhum); sem De-Para = só moderadores; importar de novo só ACRESCENTA público. Imagens citadas
+  (`…/intranet4/images/arquivo` ou `images/arquivo`, só o nome, sem "..") copiadas de `integra.pasta_imagens_origem`
+  (o usuário do IIS precisa ler a pasta) para o disco `integra/intranet/`, uma vez por arquivo; a que falta só conta.
+  Fases seguintes: 3 mural (sino `NotificacoesUsuario`, card na página inicial), 4 publicação (editor,
   rascunho automático, agendar, Minhas postagens, tags, moderação), 5 assistente/app. HTML das postagens SEMPRE
   sanitizado na exibição; sem e-mail automático (só o sino; e-mail opcional por postagem, `avisar_email`).
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
