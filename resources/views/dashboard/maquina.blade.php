@@ -103,34 +103,6 @@
   </section>
 @endif
 
-<section class="cartao" style="margin-top:1.25rem">
-  <h3>Apontamentos reais — {{ $periodo->rotulo() }}</h3>
-  <div class="rolagem" tabindex="0" role="region" aria-label="Apontamentos reais">
-  {{-- Clique no título ordena (componentes.js 8); datas e durações ordenam pelo data-valor. --}}
-  <table class="tabela" data-ordenavel>
-    <thead><tr><th>Dia</th><th>Legenda</th><th>Início</th><th>Fim</th><th class="num">Duração</th><th>OP</th><th>Referência</th>
-      @if (auth()->user()->pode('apontamentos'))<th></th>@endif</tr></thead>
-    <tbody>
-    @forelse ($apontamentosReais as $a)
-      @php($ini = $a->inicio->copy()->setTimezone(config('oee.fuso_exibicao')))
-      <tr>
-        <td data-valor="{{ $ini->format('Y-m-d H:i:s') }}">{{ $ini->format('d/m/Y') }}</td>
-        <td>@if ($a->legenda)<span class="tl-chip"><i class="tl-cor" style="background: {{ $a->legenda->cor }}"></i>{{ $a->legenda->codigo }}</span> <small>{{ $a->legenda->descricao }}</small>@endif</td>
-        <td data-valor="{{ $ini->format('H:i:s') }}">{{ $ini->format('H:i:s') }}</td>
-        <td data-valor="{{ $a->fim ? $a->fim->copy()->setTimezone(config('oee.fuso_exibicao'))->format('H:i:s') : '99:99:99' }}">@if ($a->fim){{ $a->fim->copy()->setTimezone(config('oee.fuso_exibicao'))->format('H:i:s') }}@else<span class="etiqueta situacao-online">em aberto</span>@endif</td>
-        <td class="num" data-valor="{{ round($a->duracaoMin() * 60) }}">{{ Formato::minutos($a->duracaoMin()) }}</td>
-        <td>@if ($a->ordemProducao)<code>@include('partials.link-op', ['op' => $a->ordemProducao])</code>@elseif ($a->legenda?->exige_op)<small class="texto-alerta">sem OP</small>@else - @endif</td>
-        <td>{{ $a->referencia ?: '-' }}</td>
-        @if (auth()->user()->pode('apontamentos'))<td><a href="{{ route('apontamentos.edit', $a) }}">Editar</a></td>@endif
-      </tr>
-    @empty
-      <tr><td colspan="8" class="suave">Nenhum apontamento real nesse período.</td></tr>
-    @endforelse
-    </tbody>
-  </table>
-  </div>
-</section>
-
 {{-- OEE (IoT) da máquina no período: D × P × Q pelos apontamentos reais, o IoT e as perdas apontadas (PanoramaMaquinas).
      Substitui o "OEE completo" antigo, que lia as tabelas de peças do sistema anterior (vazias). --}}
 @php($oeeIot = $dadosMaq['oeeIot'] ?? null)
@@ -174,6 +146,34 @@
     </div>
   </section>
 </div>
+
+<section class="cartao" style="margin-top:1.25rem">
+  <h3>Apontamentos reais — {{ $periodo->rotulo() }}</h3>
+  <div class="rolagem" tabindex="0" role="region" aria-label="Apontamentos reais">
+  {{-- Clique no título ordena (componentes.js 8); datas e durações ordenam pelo data-valor. --}}
+  <table class="tabela" data-ordenavel>
+    <thead><tr><th>Dia</th><th>Legenda</th><th>Início</th><th>Fim</th><th class="num">Duração</th><th>OP</th><th>Referência</th>
+      @if (auth()->user()->pode('apontamentos'))<th></th>@endif</tr></thead>
+    <tbody>
+    @forelse ($apontamentosReais as $a)
+      @php($ini = $a->inicio->copy()->setTimezone(config('oee.fuso_exibicao')))
+      <tr>
+        <td data-valor="{{ $ini->format('Y-m-d H:i:s') }}">{{ $ini->format('d/m/Y') }}</td>
+        <td>@if ($a->legenda)<span class="tl-chip"><i class="tl-cor" style="background: {{ $a->legenda->cor }}"></i>{{ $a->legenda->codigo }}</span> <small>{{ $a->legenda->descricao }}</small>@endif</td>
+        <td data-valor="{{ $ini->format('H:i:s') }}">{{ $ini->format('H:i:s') }}</td>
+        <td data-valor="{{ $a->fim ? $a->fim->copy()->setTimezone(config('oee.fuso_exibicao'))->format('H:i:s') : '99:99:99' }}">@if ($a->fim){{ $a->fim->copy()->setTimezone(config('oee.fuso_exibicao'))->format('H:i:s') }}@else<span class="etiqueta situacao-online">em aberto</span>@endif</td>
+        <td class="num" data-valor="{{ round($a->duracaoMin() * 60) }}">{{ Formato::minutos($a->duracaoMin()) }}</td>
+        <td>@if ($a->ordemProducao)<code>@include('partials.link-op', ['op' => $a->ordemProducao])</code>@elseif ($a->legenda?->exige_op)<small class="texto-alerta">sem OP</small>@else - @endif</td>
+        <td>{{ $a->referencia ?: '-' }}</td>
+        @if (auth()->user()->pode('apontamentos'))<td><a href="{{ route('apontamentos.edit', $a) }}">Editar</a></td>@endif
+      </tr>
+    @empty
+      <tr><td colspan="8" class="suave">Nenhum apontamento real nesse período.</td></tr>
+    @endforelse
+    </tbody>
+  </table>
+  </div>
+</section>
 
 @include('dashboard._ciclos-iot')
 
