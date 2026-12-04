@@ -1865,6 +1865,7 @@ circle.ind-cor-outras { stroke:var(--suave); } i.ind-cor-outras { background:var
 .integra-renomear { display:flex; gap:.4rem; align-items:center; }
 .integra-renomear input { min-width:10rem; }
 .integra-salvo.erro { color:var(--erro); }
+.integra-planilhas { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
 @media (max-width: 66rem) {
   .integra-grade { grid-template-columns:minmax(0, 1fr); }
   .integra-filtros { position:static; }

@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -64,7 +65,7 @@ class IntegraImportacaoTest extends TestCase
         $this->admin = Usuario::create(['entra_oid' => 'oid-adm', 'nome' => 'Admin TI', 'email' => 'adm@alumbra.com.br']);
         $this->admin->definirPerfis(['admin_tecnologia']);
         $this->ana = Usuario::create(['entra_oid' => 'oid-ana', 'nome' => 'Ana', 'email' => 'ana@alumbra.com.br']);
-        $this->producao = Grupo::create(['nome' => 'Produção', 'ativo' => true]);
+        $this->producao = Grupo::create(['entra_id' => (string) Str::uuid(), 'nome' => 'Produção', 'ativo' => true]);
         $this->producao->usuarios()->attach($this->ana->id);
         DeParaUsuarioPortaria::create(['cd_func' => 2812, 'usuario_id' => $this->admin->id, 'origem' => 'planilha']);
         DeParaUsuarioPortaria::create(['cd_func' => 1500, 'usuario_id' => $this->ana->id, 'origem' => 'planilha']);
@@ -175,7 +176,7 @@ class IntegraImportacaoTest extends TestCase
 
         // Depois da 1ª importação: o código 9999 ganha De-Para e o grupo 40 é ligado a um grupo do portal.
         DeParaUsuarioPortaria::create(['cd_func' => 9999, 'usuario_id' => $this->ana->id, 'origem' => 'manual']);
-        $diretoria = Grupo::create(['nome' => 'Diretoria', 'ativo' => true]);
+        $diretoria = Grupo::create(['entra_id' => (string) Str::uuid(), 'nome' => 'Diretoria', 'ativo' => true]);
         app(ImportadorIntegra::class)->definirDeParaGrupo(40, $diretoria->id, false, $this->admin);
 
         $r = $this->importar();

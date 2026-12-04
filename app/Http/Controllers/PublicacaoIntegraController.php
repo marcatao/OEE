@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Grupo;
 use App\Models\Integra\Curtida;
 use App\Models\Integra\Postagem;
 use App\Models\Integra\PostagemPortal;
@@ -10,6 +9,7 @@ use App\Models\Integra\Tag;
 use App\Models\Integra\TagDesativada;
 use App\Models\Integra\Visualizacao;
 use App\Services\Integra\AcessoIntegra;
+use App\Services\Integra\DeParaIntegra;
 use App\Services\Integra\HtmlPostagem;
 use App\Services\Integra\MuralIntegra;
 use App\Services\Integra\PublicacaoIntegra;
@@ -80,7 +80,7 @@ class PublicacaoIntegraController extends Controller
         return view('integra.editar', [
             'post' => $p,
             'tags' => Tag::query()->where(fn ($q) => $q->ativas()->orWhere('ID_TAG', (int) $p->TAG))->orderBy('NOME_TAG')->get(),
-            'grupos' => Grupo::query()->where('ativo', true)->withCount(['usuarios' => fn ($q) => $q->where('ativo', true)])->orderBy('nome')->get(),
+            'grupos' => DeParaIntegra::gruposEntra()->withCount(['usuarios' => fn ($q) => $q->where('ativo', true)])->orderBy('nome')->get(),
             'todos' => $todos,
             'marcados' => $marcados,
             'totalPublico' => $this->publicacao->tamanhoDoPublico($todos, $marcados),

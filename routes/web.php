@@ -485,6 +485,10 @@ Route::middleware('auth')->group(function () {
         Route::get('integra/importar', [ImportacaoIntegraController::class, 'index'])->name('integra.importar');
         Route::post('integra/importar/etapa', [ImportacaoIntegraController::class, 'etapa'])->name('integra.importar.etapa');
         Route::post('integra/de-para-grupos', [ImportacaoIntegraController::class, 'salvarDeParaGrupo'])->name('integra.de-para-grupos.salvar');
+        // De-Para pela planilha: baixar (grupos, usuários, grupos do Entra ID), enviar preenchida e aplicar nas postagens.
+        Route::get('integra/de-para/planilha', [ImportacaoIntegraController::class, 'planilha'])->name('integra.de-para.planilha');
+        Route::post('integra/de-para/planilha', [ImportacaoIntegraController::class, 'importarPlanilha'])->name('integra.de-para.importar');
+        Route::post('integra/de-para/aplicar', [ImportacaoIntegraController::class, 'aplicar'])->name('integra.de-para.aplicar');
         // Dispositivos IoT e Centros de custo: na aba Segurança, só o Administrador de Tecnologia (pedido do usuário em 04/12/2026).
         Route::get('dispositivos-iot', [DispositivoIotController::class, 'index'])->name('iot.index');
         Route::get('dispositivos-iot/novo', [DispositivoIotController::class, 'create'])->name('iot.create');

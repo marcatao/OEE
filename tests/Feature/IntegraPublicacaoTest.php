@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -161,9 +162,9 @@ class IntegraPublicacaoTest extends TestCase
 
     public function test_publico_por_grupos_e_contagem(): void
     {
-        $producao = Grupo::create(['nome' => 'Produção', 'ativo' => true]);
+        $producao = Grupo::create(['entra_id' => (string) Str::uuid(), 'nome' => 'Produção', 'ativo' => true]);
         $producao->usuarios()->attach([$this->leitor->id, $this->colega->id]);
-        $inativo = Grupo::create(['nome' => 'Antigo', 'ativo' => false]);
+        $inativo = Grupo::create(['entra_id' => (string) Str::uuid(), 'nome' => 'Antigo', 'ativo' => false]);
         $p = $this->novo();
 
         $this->getJson(route('integra.publico', ['todos' => 0, 'grupos' => [$producao->id]]))->assertJson(['total' => 2]);

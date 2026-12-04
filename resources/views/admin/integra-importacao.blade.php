@@ -125,11 +125,48 @@
 </section>
 
 <section class="cartao">
+  <h2>De-Para pela planilha (grupos e usuários da Intranet → Entra ID)</h2>
+  <p class="suave">O Integra no portal considera <strong>só os grupos do Entra ID</strong>. Baixe as planilhas, preencha e
+    envie de volta:</p>
+  <ol class="suave">
+    <li><strong>Grupos da Intranet</strong>: cada grupo (<code>PRT016</code>) com membros, postagens e as páginas do Integra que
+      ele liberava. Preencha a coluna <code>grupo_entra</code> com o <strong>nome</strong> (ou o id do Entra) do grupo do Entra ID,
+      <code>TODOS</code> (para todo mundo) ou deixe em branco (não muda).</li>
+    <li><strong>Usuários da Intranet</strong>: cada código de funcionário (<code>CD_FUNC</code>) com os grupos e as páginas do
+      Integra liberadas direto para ele, o usuário do portal atual e os grupos do Entra ID dele. Preencha
+      <code>usuario_portal</code> com o <strong>e-mail</strong> do usuário do portal (em branco = não muda). Vale também para a
+      Portaria (é o mesmo De-Para). Nome e e-mail da Intranet aparecem só na planilha, para reconhecer o código.</li>
+    <li><strong>Grupos do Entra ID</strong>: os nomes que valem na coluna <code>grupo_entra</code>, com as permissões de cada um
+      no portal (quem publica e quem modera vem daqui: Segurança › Grupos).</li>
+  </ol>
+  <p class="texto-alerta"><small>Faça o De-Para dos <strong>usuários antes de importar</strong>: o autor, quem curtiu e quem comentou
+    são trocados pelo usuário do portal na importação (importar de novo só completa quem ficou vazio). O dos grupos pode ser
+    refeito a qualquer momento com "Aplicar nas postagens".</small></p>
+  <div class="integra-planilhas">
+    <a class="botao secundario" href="{{ route('admin.integra.de-para.planilha', ['tipo' => 'grupos']) }}">Baixar grupos da Intranet</a>
+    <a class="botao secundario" href="{{ route('admin.integra.de-para.planilha', ['tipo' => 'usuarios']) }}">Baixar usuários da Intranet</a>
+    <a class="botao secundario" href="{{ route('admin.integra.de-para.planilha', ['tipo' => 'entra']) }}">Baixar grupos do Entra ID</a>
+  </div>
+  <form method="post" action="{{ route('admin.integra.de-para.importar') }}" enctype="multipart/form-data" class="filtros">
+    @csrf
+    <label>Planilha preenchida (CSV)
+      <input type="file" name="planilha" accept=".csv,text/csv" required data-rotulo="Planilha"></label>
+    <button class="botao" type="submit">Enviar De-Para</button>
+  </form>
+  <form method="post" action="{{ route('admin.integra.de-para.aplicar') }}"
+        onsubmit="return confirm('Trocar o público das postagens vindas da Intranet pelo De-Para dos grupos? As postagens editadas no portal ficam como estão.')">
+    @csrf
+    <button class="botao secundario" type="submit">Aplicar nas postagens já importadas</button>
+    <small class="suave">O público de cada postagem da Intranet (não editada no portal) passa a ser exatamente o do De-Para; cada troca fica no histórico.</small>
+  </form>
+</section>
+
+<section class="cartao">
   <h2>De-Para dos grupos (público das postagens)</h2>
-  <p class="suave">Grupos da Intranet (<code>PRT016</code>) usados nas postagens → grupo do portal (grupos de segurança do
-    Entra ID), <strong>Todos</strong> (a postagem aparece para todo mundo) ou <strong>Nenhum</strong> (só os moderadores
-    veem). O grupo {{ (int) config('integra.grupo_todos_intranet', 33) }} da Intranet já nasce como Todos; os outros vêm ligados ao
-    grupo do portal de mesmo nome, quando existe.</p>
+  <p class="suave">Grupos da Intranet (<code>PRT016</code>) usados nas postagens → <strong>grupo do Entra ID</strong>,
+    <strong>Todos</strong> (a postagem aparece para todo mundo) ou <strong>Nenhum</strong> (só os moderadores veem). O grupo
+    {{ (int) config('integra.grupo_todos_intranet', 33) }} da Intranet já nasce como Todos; os outros vêm ligados ao grupo do
+    Entra ID de mesmo nome, quando existe um só. Ajuste aqui um a um ou pela planilha acima.</p>
 
   @if ($deParaGrupos->isEmpty())
     <p class="suave">Nenhum grupo da Intranet encontrado ainda (aparecem aqui quando a Intranet é lida).</p>

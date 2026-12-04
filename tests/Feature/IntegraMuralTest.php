@@ -18,6 +18,7 @@ use App\Services\Notificacoes\NotificacoesUsuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -43,7 +44,7 @@ class IntegraMuralTest extends TestCase
         $this->autor = $this->usuario('autor', ['operador'], ['integra_publicar']);
         $this->ana = $this->usuario('ana');           // sem perfil: só o Integra
         $this->beto = $this->usuario('beto', ['operador']);
-        $this->producao = Grupo::create(['nome' => 'Produção', 'ativo' => true]);
+        $this->producao = Grupo::create(['entra_id' => (string) Str::uuid(), 'nome' => 'Produção', 'ativo' => true]);
         $this->producao->usuarios()->attach($this->ana->id);
     }
 
@@ -78,7 +79,7 @@ class IntegraMuralTest extends TestCase
     public function test_usuario_sem_perfil_abre_o_mural_e_ve_so_o_publico_dele(): void
     {
         $todos = $this->postagem('<p>Festa de fim de ano</p>');
-        $this->postagem('<p>Só da diretoria</p>', [Grupo::create(['nome' => 'Diretoria', 'ativo' => true])->id]);
+        $this->postagem('<p>Só da diretoria</p>', [Grupo::create(['entra_id' => (string) Str::uuid(), 'nome' => 'Diretoria', 'ativo' => true])->id]);
         $this->postagem('<p>Aviso da produção</p>', [$this->producao->id]);
 
         $this->actingAs($this->ana)->get(route('integra.index'))->assertOk()
@@ -120,7 +121,7 @@ class IntegraMuralTest extends TestCase
         $this->postJson(route('integra.curtir', $p->ID_POST))->assertOk()->assertJson(['curtiu' => false, 'total' => 0]);
 
         // Postagem de outro público: 404 (nem existe para ela).
-        $outra = $this->postagem('<p>Diretoria</p>', [Grupo::create(['nome' => 'Diretoria', 'ativo' => true])->id]);
+        $outra = $this->postagem('<p>Diretoria</p>', [Grupo::create(['entra_id' => (string) Str::uuid(), 'nome' => 'Diretoria', 'ativo' => true])->id]);
         $this->postJson(route('integra.curtir', $outra->ID_POST))->assertNotFound();
         $this->assertSame(0, Curtida::where('ID_POST', $outra->ID_POST)->count());
     }
@@ -151,7 +152,7 @@ class IntegraMuralTest extends TestCase
     public function test_visualizacao_uma_por_pessoa_e_so_do_que_ela_ve(): void
     {
         $p = $this->postagem('<p>Vista</p>');
-        $escondida = $this->postagem('<p>Escondida</p>', [Grupo::create(['nome' => 'Diretoria', 'ativo' => true])->id]);
+        $escondida = $this->postagem('<p>Escondida</p>', [Grupo::create(['entra_id' => (string) Str::uuid(), 'nome' => 'Diretoria', 'ativo' => true])->id]);
         $this->actingAs($this->ana)->postJson(route('integra.visualizacoes'), ['ids' => [$p->ID_POST, $escondida->ID_POST]])
             ->assertOk()->assertJson(['registradas' => 1]);
         $this->postJson(route('integra.visualizacoes'), ['ids' => [$p->ID_POST]])->assertJson(['registradas' => 0]);

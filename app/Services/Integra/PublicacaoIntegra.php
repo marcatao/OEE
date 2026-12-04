@@ -2,7 +2,6 @@
 
 namespace App\Services\Integra;
 
-use App\Models\Grupo;
 use App\Models\Integra\EventoIntegra;
 use App\Models\Integra\ImagemIntegra;
 use App\Models\Integra\Postagem;
@@ -293,9 +292,9 @@ class PublicacaoIntegra
         $todos = (bool) ($dados['todos'] ?? false);
         $grupos = array_values(array_unique(array_filter(array_map('intval', (array) ($dados['grupos'] ?? [])), fn ($g) => $g > 0)));
         if (! $todos && $grupos !== []) {
-            $validos = Grupo::query()->whereIntegerInRaw('id', $grupos)->where('ativo', true)->pluck('id')->map(fn ($i) => (int) $i)->all();
+            $validos = DeParaIntegra::gruposEntra()->whereIntegerInRaw('id', $grupos)->pluck('id')->map(fn ($i) => (int) $i)->all();
             if (count($validos) !== count($grupos)) {
-                throw ValidationException::withMessages(['grupos' => 'Escolha só grupos ativos.']);
+                throw ValidationException::withMessages(['grupos' => 'Escolha só grupos do Entra ID ativos.']);
             }
         }
 

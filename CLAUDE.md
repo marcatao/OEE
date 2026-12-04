@@ -637,6 +637,22 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   devolve o existente; desativado = recusa); o moderador renomeia e desativa/reativa (`integra_tags_desativadas`).
   "Minhas postagens" (`integra.minhas`): situação, busca, contagens; moderador vê "De todos". Cada operação em
   `integra_eventos`. E-mail a cada postagem NÃO existe (decisão: só o sino; `avisar_email` fica sem uso).
+  **Só grupos do Entra ID** (pedido do usuário em 04/12/2026): no Integra (público do mural, escolha na publicação,
+  De-Para dos grupos) valem SÓ os grupos com `entra_id` e ativos (`DeParaIntegra::gruposEntra()`,
+  `AcessoIntegra::gruposDo`); grupo local do portal não dá acesso a postagem. Quem publica/modera = permissão
+  `integra_publicar`/`integra_moderar` dada aos grupos em Segurança › Grupos (ou direto no usuário). **De-Para pela
+  planilha** (Segurança › Importar Integra; regra única `App\Services\Integra\DeParaIntegra`, rotas
+  `admin.integra.de-para.planilha|importar|aplicar`, `perfil:admin_tecnologia`): baixa CSV (`;`, BOM) de grupos da
+  Intranet (PRT016 + membros PRT017 + postagens + páginas do Integra pela PRT019/PRT003; coluna `grupo_entra` = nome
+  ou id do Entra, `TODOS` ou vazio), de usuários da Intranet (CD_FUNC dos grupos e do Integra, grupos, páginas pela
+  PRT013, usuário do portal atual e os grupos do Entra dele; coluna `usuario_portal` = e-mail; nome/e-mail da GER001 SÓ
+  na planilha, nada gravado) e dos grupos do Entra ID (com as permissões); a planilha preenchida volta pelo mesmo
+  lugar (reconhecida pelo cabeçalho; vazio = não muda; linha com grupo local, nome repetido ou e-mail sem usuário =
+  erro listado, o resto entra); usuários vão para `portaria_de_para_usuarios` (o mesmo da Portaria — faça ANTES de
+  importar: a importação troca as pessoas e depois só completa as vazias). "Aplicar nas postagens"
+  (`aplicarNasPostagens`) e a etapa `publicos` da importação usam `recalcularPublicos(..., substituir: true)`: o público
+  das postagens da Intranet NÃO editadas no portal fica exatamente o do De-Para (evento `publico_de_para`); as editadas
+  no portal ficam como estão (pedido do usuário: "realizar as devidas substituições do De-Para").
   Fase seguinte: 5 assistente/app. HTML das postagens SEMPRE
   sanitizado na exibição; sem e-mail automático (só o sino; e-mail opcional por postagem, `avisar_email`).
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão

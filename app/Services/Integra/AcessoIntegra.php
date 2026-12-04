@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
  * Regra ÚNICA de quem vê e quem mexe no Integra (telas, rotas, assistente e app usam esta classe).
  *
  * - `integra` (todo usuário ATIVO, mesmo sem perfil: `oee.permissoes_todos_ativos`): vê as postagens no ar do público
- *   dele ("Todos" ou um grupo ATIVO do portal de que é membro), curte, comenta e exclui o próprio comentário.
+ *   dele ("Todos" ou um grupo do ENTRA ID, ativo, de que é membro — grupos locais do portal não contam), curte, comenta
+ *   e exclui o próprio comentário.
  * - `integra_publicar`: cria postagens e edita/exclui/agenda as SUAS.
  * - `integra_moderar` (restrita): edita, exclui e fixa QUALQUER postagem, exclui comentários, mantém tags e vê todas as
  *   postagens publicadas (também as agendadas e as de público sem De-Para).
@@ -37,11 +38,12 @@ class AcessoIntegra
         return $u->pode('integra_moderar');
     }
 
-    /** Ids dos grupos ATIVOS do portal de que o usuário é membro. @return list<int> */
+    /** Ids dos grupos do ENTRA ID, ativos, de que o usuário é membro (o Integra só considera esses). @return list<int> */
     public function gruposDo(Usuario $u): array
     {
         return DB::table('grupo_usuario')->join('grupos', 'grupos.id', '=', 'grupo_usuario.grupo_id')
             ->where('grupo_usuario.usuario_id', $u->id)->where('grupos.ativo', true)
+            ->whereNotNull('grupos.entra_id')->where('grupos.entra_id', '<>', '')
             ->pluck('grupos.id')->map(fn ($id) => (int) $id)->all();
     }
 

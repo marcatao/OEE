@@ -17,6 +17,7 @@ use App\Services\Integra\AcessoIntegra;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -53,7 +54,7 @@ class IntegraBaseTest extends TestCase
 
     private function grupo(string $nome, array $membros, bool $ativo = true): Grupo
     {
-        $g = Grupo::create(['nome' => $nome, 'ativo' => $ativo]);
+        $g = Grupo::create(['entra_id' => (string) Str::uuid(), 'nome' => $nome, 'ativo' => $ativo]);
         $g->usuarios()->attach(array_map(fn (Usuario $u) => $u->id, $membros));
 
         return $g;

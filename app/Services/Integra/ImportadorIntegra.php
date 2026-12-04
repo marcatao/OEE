@@ -8,7 +8,6 @@ use App\Models\Integra\ImagemIntegra;
 use App\Models\Integra\ImportacaoIntegra;
 use App\Models\Integra\Postagem;
 use App\Models\Integra\PostagemPortal;
-use App\Models\Integra\PublicoPostagem;
 use App\Models\Portaria\DeParaUsuarioPortaria;
 use App\Models\Usuario;
 use Illuminate\Database\Connection;
@@ -18,6 +17,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 
@@ -49,9 +49,6 @@ class ImportadorIntegra
 
     /** @var array<int, int>|null CD_FUNC => usuarios.id */
     private ?array $dePara = null;
-
-    /** @var array<int, array{grupo_id: ?int, todos: bool}>|null */
-    private ?array $deParaGrupos = null;
 
     /** @return array<string, array> */
     public function tabelas(): array
@@ -149,7 +146,9 @@ class ImportadorIntegra
                 $nomes[(int) $g->ID_GRUPO] = trim((string) $g->DN_GRUPO);
             }
         }
-        $portal = Grupo::query()->get(['id', 'nome'])->mapWithKeys(fn ($g) => [mb_strtoupper(trim($g->nome)) => (int) $g->id])->all();
+        // Sugestão inicial: o grupo do ENTRA ID de mesmo nome (só um com esse nome); o administrador confere na planilha.
+        $portal = DeParaIntegra::gruposEntra()->get(['id', 'nome'])->groupBy(fn ($g) => mb_strtoupper(trim($g->nome)))
+            ->filter(fn ($l) => $l->count() === 1)->map(fn ($l) => (int) $l->first()->id)->all();
         $todos = (int) config('integra.grupo_todos_intranet', 33);
         foreach ($faltam as $id) {
             $nome = $nomes[$id] ?? null;
@@ -161,19 +160,20 @@ class ImportadorIntegra
                 'criado_por_id' => $por?->id,
             ]);
         }
-        $this->deParaGrupos = null;
 
         return count($faltam);
     }
 
-    /** Liga um grupo da Intranet a um grupo do portal, a "Todos" ou a nada (só moderadores). */
+    /** Liga um grupo da Intranet a um grupo do ENTRA ID, a "Todos" ou a nada (só moderadores). */
     public function definirDeParaGrupo(int $idGrupoIntranet, ?int $grupoId, bool $todos, ?Usuario $por = null): DeParaGrupoIntegra
     {
+        if (! $todos && $grupoId !== null && ! DeParaIntegra::gruposEntra()->whereKey($grupoId)->exists()) {
+            throw ValidationException::withMessages(['destino' => 'Escolha um grupo do Entra ID ativo.']);
+        }
         $item = DeParaGrupoIntegra::firstOrNew(['id_grupo_intranet' => $idGrupoIntranet]);
         $item->fill(['grupo_id' => $todos ? null : $grupoId, 'todos' => $todos]);
         $item->criado_por_id ??= $por?->id;
         $item->save();
-        $this->deParaGrupos = null;
 
         return $item;
     }
@@ -347,56 +347,25 @@ class ImportadorIntegra
 
     /**
      * Público no portal das postagens vindas da Intranet: grupos da REP001_ + os do texto REP001.ID_GRUPO, pelo De-Para
-     * dos grupos. Só acrescenta (o que o moderador mudou no portal fica).
+     * dos grupos (só grupos do Entra ID). O público das NÃO editadas no portal fica exatamente o do De-Para (regra única
+     * DeParaIntegra::recalcularPublicos); as editadas no portal ficam como estão.
      */
     private function loteDePublicos(array &$p): bool
     {
         $lote = 500;
         $posts = PostagemPortal::query()->where('origem', 'intranet')->where('id_post', '>', (int) $p['ultimo_id'])
-            ->orderBy('id_post')->limit($lote)->pluck('id_post')->map(fn ($i) => (int) $i)->all();
-        if ($posts === []) {
+            ->orderBy('id_post')->limit($lote)->get(['id_post', 'editado_em']);
+        if ($posts->isEmpty()) {
             return true;
         }
-        $grupos = [];
-        foreach (DB::table('REP001_')->whereIntegerInRaw('ID_POST', $posts)->get(['ID_POST', 'ID_GRUPO']) as $r) {
-            $grupos[(int) $r->ID_POST][] = (int) $r->ID_GRUPO;
-        }
-        foreach (Postagem::query()->whereIntegerInRaw('ID_POST', $posts)->get(['ID_POST', 'ID_GRUPO']) as $post) {
-            $grupos[(int) $post->ID_POST] = [...($grupos[(int) $post->ID_POST] ?? []), ...$this->gruposDoTexto($post->ID_GRUPO)];
-        }
-        $atuais = PublicoPostagem::query()->whereIntegerInRaw('id_post', $posts)->get(['id_post', 'grupo_id'])
-            ->mapWithKeys(fn ($r) => [((int) $r->id_post).'|'.($r->grupo_id === null ? 'todos' : (int) $r->grupo_id) => true])->all();
-        $deParaGrupos = $this->deParaGrupos();
-        $novos = [];
-        foreach ($posts as $post) {
-            $p['lidos']++;
-            $semDePara = false;
-            foreach (array_unique($grupos[$post] ?? []) as $g) {
-                $d = $deParaGrupos[$g] ?? null;
-                if ($d === null || (! $d['todos'] && $d['grupo_id'] === null)) {
-                    $semDePara = true;
+        $ids = $posts->whereNull('editado_em')->pluck('id_post')->map(fn ($i) => (int) $i)->values()->all();
+        $r = app(DeParaIntegra::class)->recalcularPublicos($ids, substituir: true);
+        $p['lidos'] += $posts->count();
+        $p['novos'] += $r['novos'];
+        $p['sem_de_para'] += $r['sem_de_para'];
+        $p['ultimo_id'] = (int) $posts->max('id_post');
 
-                    continue;
-                }
-                $grupoId = $d['todos'] ? null : $d['grupo_id'];
-                $k = $post.'|'.($grupoId ?? 'todos');
-                if (isset($atuais[$k])) {
-                    continue;
-                }
-                $atuais[$k] = true;
-                $novos[] = ['id_post' => $post, 'grupo_id' => $grupoId];
-            }
-            if ($semDePara) {
-                $p['sem_de_para']++;
-            }
-        }
-        foreach (array_chunk($novos, 500) as $bloco) {
-            PublicoPostagem::insert($bloco);
-        }
-        $p['novos'] += count($novos);
-        $p['ultimo_id'] = max($posts);
-
-        return count($posts) < $lote;
+        return $posts->count() < $lote;
     }
 
     /** Copia as imagens citadas no HTML das postagens vindas da Intranet (uma vez cada arquivo). */
@@ -580,14 +549,6 @@ class ImportadorIntegra
         return in_array((int) ($e->errorInfo[1] ?? 0), [2627, 2601], true)
             || str_contains($e->getMessage(), 'Violation of PRIMARY KEY constraint')
             || str_contains($e->getMessage(), 'UNIQUE constraint failed');
-    }
-
-    /** @return array<int, array{grupo_id: ?int, todos: bool}> */
-    private function deParaGrupos(): array
-    {
-        return $this->deParaGrupos ??= DeParaGrupoIntegra::query()->get()
-            ->mapWithKeys(fn ($d) => [(int) $d->id_grupo_intranet => [
-                'grupo_id' => $d->grupo_id === null ? null : (int) $d->grupo_id, 'todos' => (bool) $d->todos]])->all();
     }
 
     /** "12, 33" → [12, 33] (texto REP001.ID_GRUPO da Intranet). @return list<int> */
