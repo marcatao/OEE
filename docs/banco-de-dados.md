@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **97** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **111** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -94,6 +94,44 @@ erDiagram
         int STATUS
         nvarchar(50) CNPJ
         int CD_FORNECEDOR
+    }
+    REP001 {
+        int ID_POST PK
+        int AUTOR
+        varchar(max) MENSAGEM
+        int TAG
+        varchar(500) ID_GRUPO
+        int STATUS
+        datetime DT_POST
+        datetime DT_DESTAQUE
+    }
+    REP001_ {
+        int ID_POST
+        int ID_GRUPO
+    }
+    REP002 {
+        int ID_TAG PK
+        varchar(100) NOME_TAG
+        int DN_USUARIO
+    }
+    REP003 {
+        int ID_CURTIDA PK
+        int ID_POST
+        int ID_FUNC
+        datetime DT_CURTIU
+    }
+    REP004 {
+        int ID_COMENTARIO PK
+        int ID_POST
+        int ID_FUNC
+        varchar(max) DN_COMENTARIO
+        datetime DT_COMENTARIO
+    }
+    REP005 {
+        int ID_VISUALIZACAO PK
+        int ID_POST
+        int ID_FUNC
+        datetime DT_VISUALIZACAO
     }
     acessos_paginas {
         bigint id PK
@@ -368,6 +406,80 @@ erDiagram
         nvarchar(36) entra_id
         datetime entra_sincronizado_em
         nvarchar(max) perfis
+    }
+    integra_comentarios {
+        int id_comentario PK
+        datetime editado_em
+        datetime excluido_em
+        bigint excluido_por_id FK
+    }
+    integra_de_para_grupos {
+        bigint id PK
+        int id_grupo_intranet UK
+        nvarchar(150) nome_intranet
+        bigint grupo_id FK
+        bit todos
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    integra_eventos {
+        bigint id PK
+        int id_post
+        int id_comentario
+        int id_tag
+        nvarchar(30) acao
+        nvarchar(max) detalhes
+        bigint usuario_id FK
+        nvarchar(45) ip
+        datetime em
+    }
+    integra_imagens {
+        bigint id PK
+        int id_post
+        nvarchar(255) arquivo UK
+        nvarchar(255) nome_original
+        nvarchar(100) tipo
+        bigint tamanho
+        nvarchar(20) origem
+        bigint enviado_por_id FK
+        datetime enviado_em
+    }
+    integra_importacoes {
+        bigint id PK
+        nvarchar(20) situacao
+        nvarchar(20) tabela_atual
+        nvarchar(max) progresso
+        nvarchar(max) mensagem
+        bigint usuario_id FK
+        datetime iniciado_em
+        datetime sinal_em
+        datetime concluido_em
+    }
+    integra_postagens {
+        int id_post PK
+        nvarchar(150) titulo
+        datetime publicar_em
+        datetime publicado_em
+        bigint publicado_por_id FK
+        datetime fixado_ate
+        bit avisar_email
+        datetime editado_em
+        bigint editado_por_id FK
+        datetime excluido_em
+        bigint excluido_por_id FK
+        nvarchar(20) origem
+    }
+    integra_publicos {
+        bigint id PK
+        int id_post
+        bigint grupo_id FK
+    }
+    integra_tags_desativadas {
+        int id_tag PK
+        datetime desativada_em
+        bigint desativada_por_id FK
     }
     legendas {
         bigint id PK
@@ -1491,6 +1603,16 @@ erDiagram
     grupos ||--o{ grupo_permissoes : "grupo_id"
     grupos ||--o{ grupo_usuario : "grupo_id"
     usuarios ||--o{ grupo_usuario : "usuario_id"
+    usuarios |o--o{ integra_comentarios : "excluido_por_id"
+    grupos |o--o{ integra_de_para_grupos : "grupo_id"
+    usuarios |o--o{ integra_eventos : "usuario_id"
+    usuarios |o--o{ integra_imagens : "enviado_por_id"
+    usuarios |o--o{ integra_importacoes : "usuario_id"
+    usuarios |o--o{ integra_postagens : "publicado_por_id"
+    usuarios |o--o{ integra_postagens : "editado_por_id"
+    usuarios |o--o{ integra_postagens : "excluido_por_id"
+    grupos |o--o{ integra_publicos : "grupo_id"
+    usuarios |o--o{ integra_tags_desativadas : "desativada_por_id"
     os_areas_executantes |o--o{ legendas : "abre_ss_area_executante_id"
     plantas ||--o{ linhas : "planta_id"
     linhas ||--o{ maquinas : "linha_id"
@@ -1670,6 +1792,12 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`PORT005`](#PORT005) | Sistema | `ID` | 8 | 0 |
 | [`PORT006`](#PORT006) | Sistema | `ID` | 11 | 0 |
 | [`PORT007`](#PORT007) | Sistema | `ID` | 17 | 0 |
+| [`REP001`](#REP001) | Sistema | `ID_POST` | 8 | 0 |
+| [`REP001_`](#REP001_) | Sistema | `—` | 2 | 0 |
+| [`REP002`](#REP002) | Sistema | `ID_TAG` | 3 | 0 |
+| [`REP003`](#REP003) | Sistema | `ID_CURTIDA` | 4 | 0 |
+| [`REP004`](#REP004) | Sistema | `ID_COMENTARIO` | 5 | 0 |
+| [`REP005`](#REP005) | Sistema | `ID_VISUALIZACAO` | 4 | 0 |
 | [`acessos_paginas`](#acessos_paginas) | Sistema | `id` | 6 | 1 |
 | [`agendas_sincronizacao`](#agendas_sincronizacao) | Sistema | `id` | 10 | 2 |
 | [`apontamentos`](#apontamentos) | Sistema | `id` | 13 | 5 |
@@ -1692,6 +1820,14 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`grupo_permissoes`](#grupo_permissoes) | Sistema | `grupo_id, permissao` | 2 | 1 |
 | [`grupo_usuario`](#grupo_usuario) | Sistema | `grupo_id, usuario_id` | 2 | 2 |
 | [`grupos`](#grupos) | Sistema | `id` | 11 | 2 |
+| [`integra_comentarios`](#integra_comentarios) | Sistema | `id_comentario` | 4 | 1 |
+| [`integra_de_para_grupos`](#integra_de_para_grupos) | Sistema | `id` | 9 | 3 |
+| [`integra_eventos`](#integra_eventos) | Sistema | `id` | 9 | 1 |
+| [`integra_imagens`](#integra_imagens) | Sistema | `id` | 9 | 1 |
+| [`integra_importacoes`](#integra_importacoes) | Sistema | `id` | 9 | 1 |
+| [`integra_postagens`](#integra_postagens) | Sistema | `id_post` | 12 | 3 |
+| [`integra_publicos`](#integra_publicos) | Sistema | `id` | 3 | 1 |
+| [`integra_tags_desativadas`](#integra_tags_desativadas) | Sistema | `id_tag` | 3 | 1 |
 | [`job_batches`](#job_batches) | Infra | `id` | 10 | 0 |
 | [`jobs`](#jobs) | Infra | `id` | 7 | 0 |
 | [`legendas`](#legendas) | Sistema | `id` | 16 | 3 |
@@ -1883,6 +2019,84 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `STATUS` | `int` | sim |  |  |
 | `CNPJ` | `nvarchar(50)` | sim |  |  |
 | `CD_FORNECEDOR` | `int` | sim |  |  |
+
+### REP001
+
+**Origem:** Sistema OEE · **Chave primária:** `ID_POST`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `ID_POST` | `int` | não |  | PK (identity) |
+| `AUTOR` | `int` | sim |  |  |
+| `MENSAGEM` | `varchar(max)` | sim |  |  |
+| `TAG` | `int` | sim |  |  |
+| `ID_GRUPO` | `varchar(500)` | sim |  |  |
+| `STATUS` | `int` | sim |  |  |
+| `DT_POST` | `datetime` | sim |  |  |
+| `DT_DESTAQUE` | `datetime` | sim |  |  |
+
+**Índices:** `IX_REP001_STATUS_DESTAQUE` (STATUS, DT_DESTAQUE) · `IX_REP001_AUTOR` (AUTOR)
+
+### REP001_
+
+**Origem:** Sistema OEE · **Chave primária:** `—`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `ID_POST` | `int` | não |  |  |
+| `ID_GRUPO` | `int` | não |  |  |
+
+**Índices:** `IX_REP001__POST` (ID_POST, ID_GRUPO)
+
+### REP002
+
+**Origem:** Sistema OEE · **Chave primária:** `ID_TAG`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `ID_TAG` | `int` | não |  | PK (identity) |
+| `NOME_TAG` | `varchar(100)` | sim |  |  |
+| `DN_USUARIO` | `int` | sim |  |  |
+
+### REP003
+
+**Origem:** Sistema OEE · **Chave primária:** `ID_CURTIDA`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `ID_CURTIDA` | `int` | não |  | PK (identity) |
+| `ID_POST` | `int` | sim |  |  |
+| `ID_FUNC` | `int` | sim |  |  |
+| `DT_CURTIU` | `datetime` | sim |  |  |
+
+**Índices:** `IX_REP003_POST_FUNC` (ID_POST, ID_FUNC)
+
+### REP004
+
+**Origem:** Sistema OEE · **Chave primária:** `ID_COMENTARIO`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `ID_COMENTARIO` | `int` | não |  | PK (identity) |
+| `ID_POST` | `int` | sim |  |  |
+| `ID_FUNC` | `int` | sim |  |  |
+| `DN_COMENTARIO` | `varchar(max)` | sim |  |  |
+| `DT_COMENTARIO` | `datetime` | sim |  |  |
+
+**Índices:** `IX_REP004_POST` (ID_POST, DT_COMENTARIO)
+
+### REP005
+
+**Origem:** Sistema OEE · **Chave primária:** `ID_VISUALIZACAO`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `ID_VISUALIZACAO` | `int` | não |  | PK (identity) |
+| `ID_POST` | `int` | sim |  |  |
+| `ID_FUNC` | `int` | sim |  |  |
+| `DT_VISUALIZACAO` | `datetime` | sim |  |  |
+
+**Índices:** `IX_REP005_POST_FUNC` (ID_POST, ID_FUNC)
 
 ### acessos_paginas
 
@@ -2340,6 +2554,132 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `perfis` | `nvarchar(max)` | sim |  |  |
 
 **Índices:** `grupos_nome_unique` único (nome) · `grupos_entra_id_index` (entra_id)
+
+### integra_comentarios
+
+**Origem:** Sistema OEE · **Chave primária:** `id_comentario`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id_comentario` | `int` | não |  | PK |
+| `editado_em` | `datetime` | sim |  |  |
+| `excluido_em` | `datetime` | sim |  |  |
+| `excluido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+### integra_de_para_grupos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `id_grupo_intranet` | `int` | não |  |  |
+| `nome_intranet` | `nvarchar(150)` | sim |  |  |
+| `grupo_id` | `bigint` | sim |  | FK → `grupos.id` |
+| `todos` | `bit` | não | `'0'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `integra_de_para_grupos_id_grupo_intranet_unique` único (id_grupo_intranet)
+
+### integra_eventos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `id_post` | `int` | sim |  |  |
+| `id_comentario` | `int` | sim |  |  |
+| `id_tag` | `int` | sim |  |  |
+| `acao` | `nvarchar(30)` | não |  |  |
+| `detalhes` | `nvarchar(max)` | sim |  |  |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `ip` | `nvarchar(45)` | sim |  |  |
+| `em` | `datetime` | não |  |  |
+
+**Índices:** `integra_eventos_id_post_em_index` (id_post, em) · `integra_eventos_em_index` (em)
+
+### integra_imagens
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `id_post` | `int` | sim |  |  |
+| `arquivo` | `nvarchar(255)` | não |  |  |
+| `nome_original` | `nvarchar(255)` | sim |  |  |
+| `tipo` | `nvarchar(100)` | sim |  |  |
+| `tamanho` | `bigint` | sim |  |  |
+| `origem` | `nvarchar(20)` | não | `'portal'` |  |
+| `enviado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `enviado_em` | `datetime` | não |  |  |
+
+**Índices:** `integra_imagens_arquivo_unique` único (arquivo) · `integra_imagens_id_post_index` (id_post) · `integra_imagens_nome_original_index` (nome_original)
+
+### integra_importacoes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `situacao` | `nvarchar(20)` | não | `'executando'` |  |
+| `tabela_atual` | `nvarchar(20)` | sim |  |  |
+| `progresso` | `nvarchar(max)` | sim |  |  |
+| `mensagem` | `nvarchar(max)` | sim |  |  |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `iniciado_em` | `datetime` | não |  |  |
+| `sinal_em` | `datetime` | sim |  |  |
+| `concluido_em` | `datetime` | sim |  |  |
+
+**Índices:** `integra_importacoes_situacao_iniciado_em_index` (situacao, iniciado_em)
+
+### integra_postagens
+
+**Origem:** Sistema OEE · **Chave primária:** `id_post`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id_post` | `int` | não |  | PK |
+| `titulo` | `nvarchar(150)` | sim |  |  |
+| `publicar_em` | `datetime` | sim |  |  |
+| `publicado_em` | `datetime` | sim |  |  |
+| `publicado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `fixado_ate` | `datetime` | sim |  |  |
+| `avisar_email` | `bit` | não | `'0'` |  |
+| `editado_em` | `datetime` | sim |  |  |
+| `editado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `excluido_em` | `datetime` | sim |  |  |
+| `excluido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `origem` | `nvarchar(20)` | não | `'portal'` |  |
+
+**Índices:** `integra_postagens_publicar_em_index` (publicar_em) · `integra_postagens_fixado_ate_index` (fixado_ate)
+
+### integra_publicos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `id_post` | `int` | não |  |  |
+| `grupo_id` | `bigint` | sim |  | FK → `grupos.id` |
+
+**Índices:** `integra_publicos_id_post_grupo_id_unique` único (id_post, grupo_id) · `integra_publicos_grupo_id_index` (grupo_id)
+
+### integra_tags_desativadas
+
+**Origem:** Sistema OEE · **Chave primária:** `id_tag`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id_tag` | `int` | não |  | PK |
+| `desativada_em` | `datetime` | não |  |  |
+| `desativada_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 ### job_batches
 

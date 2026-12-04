@@ -84,6 +84,11 @@ return [
         'portaria_frotas_relatorio' => 'Portaria: relatório de frotas',
         'portaria_gestores_relatorio' => 'Portaria: relatório de gestores',
         'portaria_notas_relatorio' => 'Portaria: relatório de notas fiscais',
+        // Integra (mural da empresa; tabelas REP001–REP005 da Intranet 4). "integra" vale para todo usuário ativo, mesmo sem
+        // perfil ('permissoes_todos_ativos'); quem publica e quem modera vem de grupo ou liberação direta.
+        'integra' => 'Integra: ver o mural da empresa, curtir e comentar',
+        'integra_publicar' => 'Integra: criar postagens e editar ou excluir as suas',
+        'integra_moderar' => 'Integra: moderar (editar, excluir e fixar qualquer postagem, excluir comentários, tags, De-Para dos grupos)',
         // Tecnologia
         'inventario_ti' => 'Inventário de TI (equipamentos, licenças e linhas; consulta — os administradores da unidade cadastram)',
         // Segurança › controle de acessos (dados PESSOAIS: veja 'permissoes_restritas'). O Administrador de Tecnologia
@@ -96,7 +101,11 @@ return [
 
     // Permissões que o "*" dos perfis de administrador de área NÃO cobre: só o Administrador de Tecnologia (que pode
     // tudo) ou quem as recebe num grupo ou direto no usuário (`usuario_permissoes`).
-    'permissoes_restritas' => ['seguranca_painel', 'seguranca_historico', 'seguranca_paginas', 'seguranca_sessoes'],
+    'permissoes_restritas' => ['seguranca_painel', 'seguranca_historico', 'seguranca_paginas', 'seguranca_sessoes', 'integra_moderar'],
+
+    // Permissões de TODO usuário ATIVO, mesmo sem perfil (o resto do portal continua fechado para ele): o mural da
+    // empresa (Integra) é para todos. Usuario::pode().
+    'permissoes_todos_ativos' => ['integra'],
 
     // Módulos que só abrem para quem tem o PERFIL do módulo (pedido do usuário em 03/12/2026): a permissão vale apenas
     // junto com o perfil — nem o "*" dos administradores, nem grupo, nem liberação direta abrem sem ele (os relatórios

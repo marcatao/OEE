@@ -574,6 +574,26 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   chave, várias NFs por entrada), registro de quem deu entrada e saída numa tabela própria (as PORT não mudam),
   relatórios no padrão do portal (mês atual, filtros salvos, paginação, permanência, totais, CSV) e consultas no
   assistente.
+- **Integra** (mural da empresa; pedido do usuário em 04/12/2026, conceito aprovado com as sugestões — documento
+  "Integra no portal"; origem: Intranet 4 em `\\192.168.100.7\c$\INTRANET4`, `IntegraController` e
+  `app/Modulos/Integra`): tabelas com os MESMOS nomes e campos da Intranet — `REP001` postagens (`STATUS` 0 rascunho,
+  1 publicada, 9 excluída só no portal; `ID_GRUPO` = texto da Intranet), `REP001_` grupos da Intranet de cada postagem,
+  `REP002` tags, `REP003` curtidas, `REP004` comentários, `REP005` visualizações (modelos em `App\Models\Integra`);
+  pessoas = `usuarios.id` (De-Para da Intranet = `portaria_de_para_usuarios`, o mesmo CD_FUNC); tipos lidos do código
+  (confirmar com `Claude outputs/integra-mapear-tabelas.sql` antes da 1ª importação). O que é do portal fica em
+  tabelas `integra_*`: `integra_postagens` (1:1, título, agendamento `publicar_em`, `fixado_ate`, editado/excluído),
+  `integra_publicos` (público: grupo do portal ou `grupo_id` nulo = Todos), `integra_de_para_grupos` (PRT016 → grupo;
+  `todos` = o 33 da Intranet), `integra_tags_desativadas`, `integra_comentarios` (comentário excluído = escondido),
+  `integra_eventos` (quem fez cada operação), `integra_imagens` (disco privado, pasta `integra/`),
+  `integra_importacoes`. Nada é apagado (curtida desfeita apaga a linha, como na Intranet). Configuração em
+  `config/integra.php`. Acesso = regra ÚNICA `App\Services\Integra\AcessoIntegra`: `integra` vale para TODO usuário
+  ATIVO, mesmo sem perfil (`oee.permissoes_todos_ativos`, conferido em `Usuario::pode()`): vê as postagens no ar do
+  público dele (Todos ou grupo ATIVO de que é membro), curte e comenta; `integra_publicar` cria e mexe só nas SUAS;
+  `integra_moderar` (RESTRITA) edita/exclui/fixa qualquer uma, exclui comentários e vê todas as publicadas; rascunho só o
+  autor vê. Fases: 1 base (feita), 2 importação em etapas (como a Portaria, imagens citadas copiadas de
+  `INTRANET4\public\images`), 3 mural (sino `NotificacoesUsuario`, card na página inicial), 4 publicação (editor,
+  rascunho automático, agendar, Minhas postagens, tags, moderação), 5 assistente/app. HTML das postagens SEMPRE
+  sanitizado na exibição; sem e-mail automático (só o sino; e-mail opcional por postagem, `avisar_email`).
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no
   `.env`). Só responde sobre o portal e só com os dados do usuário logado: as consultas ficam em

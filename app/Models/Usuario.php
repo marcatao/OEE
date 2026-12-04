@@ -233,6 +233,10 @@ class Usuario extends Authenticatable
      */
     public function pode(string $permissao): bool
     {
+        // Permissão de todo usuário ativo (Integra), mesmo sem perfil.
+        if ($this->ativo && in_array($permissao, config('oee.permissoes_todos_ativos', []), true)) {
+            return true;
+        }
         if (! $this->temAcesso()) {
             return false;
         }
