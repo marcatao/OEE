@@ -160,6 +160,17 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Timeline no mesmo formato do de OP, 2 por vez (as mais antigas primeiro), e bloco piscando "INFORMAR MOTIVO"; troca a
   legenda só daquele apontamento por uma do tipo parada (rota `apontamentos.informar-motivo`, JSON) — regra única em
   `App\Services\MotivoParada` (a mesma do app).
+- **Lista do Apontamento real** (pedido do usuário em 04/12/2026): filtros máquina (`<select data-busca>`), dia
+  (`ApontamentoEstadoController::PERIODOS`: hoje, ontem, últimos 7/15/30 dias ou escolher a data; `?data=` sozinha
+  ainda vale), OP (`partials.campo-op` com `vazio`/`compacto`) e legenda; títulos ordenam no SERVIDOR (lista paginada;
+  `partials.th-ordenar`, `ORDENAVEIS`). Tabelas de apontamentos SEM paginação (tela da máquina, aba da OP) ordenam no
+  navegador: `<table data-ordenavel>` (componentes.js 8; `data-valor` nas datas e durações).
+  **Dividir em duas OPs** (mesmo pedido): editar um apontamento de legenda PRODUZINDO e ENCURTAR o horário final (já
+  tinha fim; 1 min ou mais) exige "OP do restante" (`op_restante`) e cria outro apontamento colado (1 s depois, mesma
+  legenda, até o fim antigo, observação "Troca de OP …" = ponto de corte do integrador) — regra única
+  `App\Services\DivisaoApontamentoOp`: ciclos repartidos pelo tempo, peças/Contagem IoT das duas OPs, status das OPs, OP
+  atual da máquina e metas por hora do dia (`ProducaoPorHora::montar` grava a `MetaPorHora`) refeitos. Parada encurtada
+  continua virando 98 no buraco; encerrar um em aberto não divide.
 - Horário do apontamento real (`App\Services\HorarioApontamento`): campos Dia + horário inicial/final (com segundos);
   um apontamento não passa de um dia (máx. 23:59:59). Se a máquina já tem apontamento no dia, o novo começa
   OBRIGATORIAMENTE 1 segundo depois do fim do último (campo travado; rota `apontamentos.proximo-inicio`); o primeiro do

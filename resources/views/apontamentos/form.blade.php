@@ -30,7 +30,7 @@
         <select name="legenda_id" required>
           <option value="">Escolha…</option>
           @foreach ($legendas as $l)
-            <option value="{{ $l->id }}" data-exige-op="{{ $l->exige_op ? 1 : 0 }}" @selected((int) old('legenda_id', $apontamento->legenda_id) === $l->id)>{{ $l->codigo }} — {{ $l->descricao }}@if ($l->exige_op) (exige OP)@endif</option>
+            <option value="{{ $l->id }}" data-exige-op="{{ $l->exige_op ? 1 : 0 }}" data-tipo="{{ $l->tipo }}" @selected((int) old('legenda_id', $apontamento->legenda_id) === $l->id)>{{ $l->codigo }} — {{ $l->descricao }}@if ($l->exige_op) (exige OP)@endif</option>
           @endforeach
         </select>
       </label>
@@ -50,6 +50,16 @@
       </label>
       @include('partials.campo-op', ['op' => $apontamento->ordemProducao,
         'ajuda' => 'Busque pela OP ou pelo produto. Vem com a OP atual da máquina; "Sem OP" desvincula a OP da máquina. Obrigatória quando a legenda exige OP.'])
+      @if ($apontamento->exists)
+        {{-- Divisão em duas OPs (04/12/2026): legenda PRODUZINDO e horário final menor que o atual (só quem já tinha fim;
+             encerrar um em aberto não divide) → o restante vira outro apontamento com esta OP. Aparece só nesse caso (e o servidor exige). --}}
+        <div class="aviso alerta" data-divisao-op hidden style="grid-column:1/-1;color:var(--texto)">
+          <p style="margin:0 0 .5rem"><strong>Dividir o apontamento em duas OPs.</strong> Você encurtou o horário final de um
+            apontamento produzindo: o restante, de <b data-divisao-de></b> até <b>{{ $horaFim }}</b>, vira outro
+            apontamento com a OP abaixo. Os ciclos do IoT são repartidos pelo tempo e as metas por hora são refeitas.</p>
+          @include('partials.campo-op', ['op' => null, 'nome' => 'op_restante', 'rotulo' => 'OP do restante (obrigatória)', 'vazio' => 'Escolha a OP…'])
+        </div>
+      @endif
       <label>Referência
         <input name="referencia" maxlength="40" value="{{ old('referencia', $apontamento->referencia) }}" placeholder="Ex.: OP 509859">
         <small>Aparece na dica da barra na timeline (ordem de produção, lote ou produto).</small>
@@ -124,6 +134,40 @@
     }
     campoDia.addEventListener('change', atualizarInicio);
     document.querySelector('select[name="maquina_id"]').addEventListener('change', atualizarInicio);
+
+    // Divisão em duas OPs: legenda PRODUZINDO + horário final menor que o atual (ou um em aberto que ganhou fim) mostra
+    // e exige a "OP do restante" (o servidor confere a mesma regra).
+    var divisao = document.querySelector('[data-divisao-op]');
+    if (divisao) {
+      var horaFim = document.querySelector('input[name="hora_fim"]');
+      var fimOriginal = @json($horaFim);
+      var maquinaOriginal = @json((string) $apontamento->maquina_id);
+      var opRestante = divisao.querySelector('select[name="op_restante"]');
+      var de = divisao.querySelector('[data-divisao-de]');
+      var mais1s = function (h) {
+        var p = (h.length === 5 ? h + ':00' : h).split(':').map(Number);
+        var t = p[0] * 3600 + p[1] * 60 + p[2] + 1;
+        var d = function (n) { return String(n).padStart(2, '0'); };
+        return d(Math.floor(t / 3600) % 24) + ':' + d(Math.floor(t / 60) % 60) + ':' + d(t % 60);
+      };
+      var normal = function (h) { return h && h.length === 5 ? h + ':00' : (h || ''); };
+      var conferirDivisao = function () {
+        var opcao = legenda.options[legenda.selectedIndex];
+        var produzindo = !!(opcao && opcao.dataset.tipo === 'produzindo');
+        var maq = document.querySelector('select[name="maquina_id"]');
+        var novo = normal(horaFim.value);
+        var seg = function (h) { var p = normal(h).split(':').map(Number); return p[0] * 3600 + p[1] * 60 + (p[2] || 0); };
+        var encurtou = novo !== '' && !!fimOriginal && seg(fimOriginal) - seg(novo) >= 60; // 1 min ou mais (como o servidor)
+        var mostrar = produzindo && encurtou && (!maq || maq.value === maquinaOriginal);
+        divisao.hidden = !mostrar;
+        opRestante.required = mostrar;
+        if (mostrar) de.textContent = mais1s(novo);
+      };
+      horaFim.addEventListener('input', conferirDivisao);
+      horaFim.addEventListener('change', conferirDivisao);
+      legenda.addEventListener('change', conferirDivisao);
+      conferirDivisao();
+    }
 
     // Apontamento novo: ao trocar a máquina, a OP vira a OP atual dela (se estava vazia ou com a da máquina anterior).
     var maquina = document.querySelector('select[name="maquina_id"]');

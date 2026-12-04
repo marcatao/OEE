@@ -158,8 +158,9 @@
         @if ($apontamentosReais->isNotEmpty()) Tempo total: <strong>{{ Formato::minutos($temposApontamentos['total']) }}</strong>
           · produzindo: <strong>{{ Formato::minutos($temposApontamentos['produzindo']) }}</strong>.@endif
         @if ($temposApontamentos['quantidade'] > $apontamentosReais->count()) Mostrando os {{ $apontamentosReais->count() }} mais recentes de {{ $temposApontamentos['quantidade'] }}.@endif</p>
-      <div class="rolagem">
-      <table class="tabela">
+      <div class="rolagem" tabindex="0" role="region" aria-label="Apontamentos reais da OP">
+      {{-- Clique no título ordena (componentes.js 8); datas e durações ordenam pelo data-valor. --}}
+      <table class="tabela" data-ordenavel>
         <thead><tr><th>Dia</th><th>Máquina</th><th>Legenda</th><th>Início</th><th>Fim</th><th class="num">Duração</th><th>Referência / observação</th>
           @if ($u->pode('apontamentos'))<th></th>@endif</tr></thead>
         <tbody>
@@ -169,13 +170,13 @@
             $fim = $a->fim?->copy()->setTimezone(config('oee.fuso_exibicao'));
           @endphp
           <tr>
-            <td>{{ $ini->format('d/m/Y') }}</td>
+            <td data-valor="{{ $ini->format('Y-m-d H:i:s') }}">{{ $ini->format('d/m/Y') }}</td>
             <td class="quebra">{{ $a->maquina?->nome ?? 'máquina de outra unidade' }}@if ($a->maquina)<br><small class="suave">{{ $a->maquina->codigo }}</small>@endif</td>
             <td class="quebra">@if ($a->legenda)<span class="tl-chip"><i class="tl-cor" style="background: {{ $a->legenda->cor }}"></i>{{ $a->legenda->codigo }}</span>
               <small>{{ $a->legenda->descricao }}</small>@endif</td>
-            <td>{{ $ini->format('H:i:s') }}</td>
-            <td>@if ($fim){{ $fim->format('H:i:s') }}@else<span class="etiqueta situacao-online">em aberto</span>@endif</td>
-            <td class="num">{{ Formato::minutos($a->duracaoMin()) }}</td>
+            <td data-valor="{{ $ini->format('H:i:s') }}">{{ $ini->format('H:i:s') }}</td>
+            <td data-valor="{{ $fim ? $fim->format('H:i:s') : '99:99:99' }}">@if ($fim){{ $fim->format('H:i:s') }}@else<span class="etiqueta situacao-online">em aberto</span>@endif</td>
+            <td class="num" data-valor="{{ round($a->duracaoMin() * 60) }}">{{ Formato::minutos($a->duracaoMin()) }}</td>
             <td class="quebra">{{ $a->referencia ?: '' }}@if ($a->observacao)<br><small class="suave">{{ $a->observacao }}</small>@endif
               @if (! $a->referencia && ! $a->observacao)<span class="suave">-</span>@endif</td>
             @if ($u->pode('apontamentos'))

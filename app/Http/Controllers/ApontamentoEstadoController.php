@@ -6,8 +6,10 @@ use App\Models\ApontamentoEstado;
 use App\Models\Legenda;
 use App\Models\Maquina;
 use App\Models\OrdemProducao;
+use App\Models\Usuario;
 use App\Providers\AppServiceProvider;
 use App\Services\CustoOrdemProducao;
+use App\Services\DivisaoApontamentoOp;
 use App\Services\HorarioApontamento;
 use App\Services\Manutencao\ExclusaoApontamento;
 use App\Services\Manutencao\SsAutomatica;
@@ -31,24 +33,82 @@ use Illuminate\View\View;
  */
 class ApontamentoEstadoController extends Controller
 {
+    /** Períodos rápidos do filtro "Dia" (chave => [rótulo, dias para trás contando hoje]). */
+    public const PERIODOS = ['hoje' => ['Hoje', 1], 'ontem' => ['Ontem', 1], '7' => ['Últimos 7 dias', 7], '15' => ['Últimos 15 dias', 15],
+        '30' => ['Últimos 30 dias', 30], 'data' => ['Escolher a data…', 1]];
+
+    /** Colunas que se ordenam clicando no título (lista paginada: a ordem vem do banco). */
+    public const ORDENAVEIS = ['maquina', 'legenda', 'inicio', 'fim', 'duracao', 'op', 'referencia', 'registrado', 'alterado'];
+
+    /**
+     * Lista com filtros (pedido do usuário em 04/12/2026): máquina (lista com busca), dia (hoje, ontem, últimos N dias ou
+     * uma data), OP (busca pela OP ou pelo produto) e legenda; clicar no título da coluna ordena (crescente/decrescente).
+     */
     public function index(Request $request): View
     {
         $fuso = config('oee.fuso_exibicao');
         $data = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('data')) ? $request->query('data') : null;
+        // "data" sozinha (links antigos) = escolher a data.
+        $periodo = array_key_exists((string) $request->query('periodo'), self::PERIODOS) ? (string) $request->query('periodo') : ($data ? 'data' : '');
+        $hoje = CarbonImmutable::now($fuso)->startOfDay();
+        [$de, $ate] = match ($periodo) {
+            'hoje' => [$hoje, $hoje->addDay()],
+            'ontem' => [$hoje->subDay(), $hoje],
+            '7', '15', '30' => [$hoje->subDays((int) $periodo - 1), $hoje->addDay()],
+            'data' => $data ? [CarbonImmutable::parse($data, $fuso)->startOfDay(), CarbonImmutable::parse($data, $fuso)->startOfDay()->addDay()] : [null, null],
+            default => [null, null],
+        };
+        $numeroOp = trim((string) $request->query('op'));
+        $op = $numeroOp !== '' ? OrdemProducao::where('numero', $numeroOp)->first() : null;
+        $legendaId = $request->integer('legenda_id') ?: null;
+        $ordenar = in_array($request->query('ordenar'), self::ORDENAVEIS, true) ? $request->query('ordenar') : 'inicio';
+        $direcao = $request->query('direcao') === 'asc' ? 'asc' : 'desc';
+
+        $consulta = ApontamentoEstado::with(['maquina', 'legenda', 'criadoPor', 'atualizadoPor', 'iotDispositivo', 'ordemProducao'])
+            ->whereHas('maquina') // só das máquinas que o usuário enxerga (unidades dos perfis dele)
+            ->when($request->integer('maquina_id'), fn ($q, $id) => $q->where('maquina_id', $id))
+            ->when($de, fn ($q) => $q->tocando($de->utc(), $ate->utc()))
+            ->when($numeroOp !== '', fn ($q) => $q->where('ordem_producao_id', $op?->id ?? 0))
+            ->when($legendaId, fn ($q, $id) => $q->where('legenda_id', $id));
+        $this->ordenar($consulta, $ordenar, $direcao);
 
         return view('apontamentos.index', [
             'maquinas' => Maquina::orderBy('nome')->get(['id', 'codigo', 'nome']),
+            'legendas' => Legenda::withoutGlobalScopes()->orderBy('ordem')->orderBy('codigo')->get(['id', 'codigo', 'descricao', 'cor']),
             'filtroMaquina' => $request->integer('maquina_id') ?: null,
+            'filtroPeriodo' => $periodo,
             'filtroData' => $data,
-            'apontamentos' => ApontamentoEstado::with(['maquina', 'legenda', 'criadoPor', 'atualizadoPor', 'iotDispositivo', 'ordemProducao'])
-                ->whereHas('maquina') // só das máquinas que o usuário enxerga (unidades dos perfis dele)
-                ->when($request->integer('maquina_id'), fn ($q, $id) => $q->where('maquina_id', $id))
-                ->when($data, function ($q, $d) use ($fuso) {
-                    $ini = CarbonImmutable::parse($d, $fuso)->startOfDay();
-                    $q->tocando($ini->utc(), $ini->addDay()->utc());
-                })
-                ->orderByDesc('inicio')->paginate(30)->withQueryString(),
+            'filtroOp' => $op,
+            'filtroOpNumero' => $numeroOp,
+            'filtroLegenda' => $legendaId,
+            'ordenar' => $ordenar,
+            'direcao' => $direcao,
+            'apontamentos' => $consulta->paginate(30)->withQueryString(),
         ]);
+    }
+
+    /** Ordem da lista pela coluna clicada (o desempate é sempre o início, do mais novo para o mais antigo). */
+    private function ordenar($consulta, string $coluna, string $direcao): void
+    {
+        $t = 'apontamentos_estado';
+        match ($coluna) {
+            'maquina' => $consulta->orderBy(Maquina::withoutGlobalScopes()->select('nome')->whereColumn('maquinas.id', "{$t}.maquina_id"), $direcao),
+            'legenda' => $consulta->orderBy(Legenda::withoutGlobalScopes()->select('codigo')->whereColumn('legendas.id', "{$t}.legenda_id"), $direcao),
+            'op' => $consulta->orderBy(OrdemProducao::select('numero')->whereColumn('ordens_producao.id', "{$t}.ordem_producao_id"), $direcao),
+            'registrado' => $consulta->orderBy(Usuario::select('nome')->whereColumn('usuarios.id', "{$t}.criado_por_id"), $direcao),
+            'alterado' => $consulta->orderBy("{$t}.atualizado_em", $direcao),
+            'referencia' => $consulta->orderBy("{$t}.referencia", $direcao),
+            // Em aberto = até agora (na ordem do fim, o em aberto é o "maior").
+            'fim' => $consulta->orderByRaw('CASE WHEN fim IS NULL THEN 1 ELSE 0 END '.$direcao)->orderBy("{$t}.fim", $direcao),
+            'duracao' => $consulta->orderByRaw((DB::getDriverName() === 'sqlsrv'
+                ? 'DATEDIFF(second, inicio, COALESCE(fim, GETUTCDATE()))'
+                : "(julianday(COALESCE(fim, datetime('now'))) - julianday(inicio))").' '.$direcao),
+            default => $consulta->orderBy("{$t}.inicio", $direcao),
+        };
+        if ($coluna !== 'inicio') {
+            $consulta->orderByDesc("{$t}.inicio");
+        }
+        $consulta->orderByDesc("{$t}.id");
     }
 
     public function create(Request $request): View
@@ -86,7 +146,7 @@ class ApontamentoEstadoController extends Controller
         $this->conferirMaquina($apontamento);
         $this->salvar($request, $apontamento);
 
-        return $this->voltar($request, $apontamento, 'Apontamento atualizado.');
+        return $this->voltar($request, $apontamento, 'Apontamento atualizado.'.$request->attributes->get('divisao', ''));
     }
 
     public function destroy(Request $request, ApontamentoEstado $apontamento, StatusOrdemProducao $status, SituacaoMaquina $situacao): RedirectResponse
@@ -236,8 +296,33 @@ class ApontamentoEstadoController extends Controller
         $opAnterior = $apontamento->ordemProducao;
         $inicioAntes = $apontamento->inicio; // edição: o buraco pode ficar perto do horário antigo
 
+        // Divisão em duas OPs (04/12/2026): legenda PRODUZINDO com o horário final ENCURTADO (já tinha fim e ficou menor) — o
+        // restante do horário vira outro apontamento com a OP informada em "OP do restante" (obrigatória). Encerrar um em aberto
+        // continua como antes.
+        $fimAntes = $apontamento->exists ? $apontamento->fim?->copy() : null;
+        $ciclosAntes = $apontamento->exists ? $apontamento->ciclos : null;
+        $divide = $apontamento->exists && $legenda?->tipo === 'produzindo' && $fim !== null
+            && (int) $dados['maquina_id'] === (int) $apontamento->maquina_id
+            && $fimAntes !== null && $fimAntes->getTimestamp() - $fim->getTimestamp() >= 60; // 1 min ou mais (segundos perdidos no formulário antigo, só com minutos, não dividem)
+        $opRestante = null;
+        if ($divide) {
+            $numeroRestante = trim((string) $request->input('op_restante'));
+            $ate = $fimAntes ? AppServiceProvider::dataHora($fimAntes) : 'agora';
+            if ($numeroRestante === '') {
+                throw ValidationException::withMessages(['op_restante' => 'Você encurtou um apontamento PRODUZINDO: informe a OP do restante '
+                    .'(de '.AppServiceProvider::dataHora($fim->addSecond()).' até '.$ate.'). O apontamento será dividido em dois.']);
+            }
+            $opRestante = OrdemProducao::where('numero', $numeroRestante)->where('d_e_l_e_t_', '<>', '*')->orderBy('status')->first();
+            if (! $opRestante) {
+                throw ValidationException::withMessages(['op_restante' => "Ordem de produção {$numeroRestante} não encontrada."]);
+            }
+            if ($opRestante->status === 'fechada') {
+                throw ValidationException::withMessages(['op_restante' => "A ordem de produção {$numeroRestante} está fechada no Protheus."]);
+            }
+        }
+
         $afetadas = [];
-        $encerrado = DB::transaction(function () use ($apontamento, $dados, $inicio, $fim, $op, &$afetadas) {
+        $encerrado = DB::transaction(function () use ($apontamento, $dados, $inicio, $fim, $op, $divide, $opRestante, $fimAntes, $ciclosAntes, $request, &$afetadas) {
             $encerrado = null;
             if (! $apontamento->exists) {
                 $aberto = ApontamentoEstado::with('legenda')->where('maquina_id', $dados['maquina_id'])
@@ -276,8 +361,19 @@ class ApontamentoEstadoController extends Controller
                 'observacao' => $dados['observacao'] ?? null,
             ])->save();
 
+            if ($divide) {
+                $parte2 = app(DivisaoApontamentoOp::class)->dividir($apontamento, $fimAntes, $ciclosAntes, $opRestante, $request->user()->nome);
+                $afetadas[] = $opRestante->id;
+                app(SituacaoMaquina::class)->aplicar($parte2); // se a parte nova é a mais recente, a OP da máquina vira a dela
+                $request->attributes->set('divisao', ' Dividido em dois: o restante (a partir de '
+                    .AppServiceProvider::dataHora($parte2->inicio).') ficou com a OP '.$opRestante->numero.'.');
+            }
+
             return $encerrado;
         });
+        if ($divide) {
+            app(DivisaoApontamentoOp::class)->recalcularMetas((int) $apontamento->maquina_id, $apontamento->inicio); // metas por hora do dia
+        }
 
         // Encurtou/mudou o horário: o buraco que sobrou vira 98 "Parada sem motivo" para ser editado.
         foreach (array_filter([$inicioAntes, $apontamento->inicio]) as $perto) {

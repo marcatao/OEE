@@ -31,6 +31,10 @@
  *    (ou Enter) busca o quadro no servidor SÓ nessa hora (a tela continua leve) e mostra numa janela; dentro dela, outros
  *    [data-detalhe-url] abrem o detalhe de cada parte e [data-detalhe-fechar] fecha. Links (<a>) dentro do elemento
  *    continuam funcionando como antes. data-detalhe-dica vira a dica (title) quando o elemento não tem outra.
+ *
+ * 8) <table data-ordenavel> — tabela SEM paginação que se ordena clicando no título (crescente, depois decrescente):
+ *    cada <th> vira clicável (menos os com data-sem-ordem ou vazios); o valor da célula é data-valor (números, datas em
+ *    AAAA-MM-DD HH:MM:SS, segundos) ou o texto. Listas paginadas ordenam no servidor (partials.th-ordenar).
  */
 (function () {
   'use strict';
@@ -257,7 +261,56 @@
     (raiz || document).querySelectorAll('[data-calculadora-pu]').forEach(function (f) { if (!f.dataset.calcPronta) { f.dataset.calcPronta = '1'; montarCalculadoraPu(f); } });
     (raiz || document).querySelectorAll('[data-expandir-linhas]').forEach(function (b) { if (!b.dataset.expandirPronto) { b.dataset.expandirPronto = '1'; montarExpandirLinhas(b); } });
     (raiz || document).querySelectorAll('[data-detalhe-dica]').forEach(function (el) { if (!el.getAttribute('title')) el.setAttribute('title', el.getAttribute('data-detalhe-dica')); });
+    (raiz || document).querySelectorAll('table[data-ordenavel]').forEach(function (t) { if (!t.dataset.ordenavelPronta) { t.dataset.ordenavelPronta = '1'; montarOrdenavel(t); } });
     prepararFormularios(raiz);
+  }
+
+  // ---------- 8) Tabela sem paginação que ordena clicando no título ----------
+  function montarOrdenavel(tabela) {
+    var corpo = tabela.tBodies[0];
+    var titulos = tabela.tHead ? Array.prototype.slice.call(tabela.tHead.rows[0].cells) : [];
+    if (!corpo) return;
+    function valor(linha, indice) {
+      var celula = linha.cells[indice];
+      if (!celula) return '';
+      return celula.hasAttribute('data-valor') ? celula.getAttribute('data-valor') : (celula.textContent || '').trim();
+    }
+    function comparar(a, b) {
+      var na = parseFloat(a), nb = parseFloat(b);
+      var numeros = a !== '' && b !== '' && !isNaN(na) && !isNaN(nb) && /^-?[\d.]+$/.test(a) && /^-?[\d.]+$/.test(b);
+      if (numeros) return na - nb;
+      if (a === '' && b !== '') return 1; // vazios sempre no fim
+      if (b === '' && a !== '') return -1;
+      return semAcento(a).localeCompare(semAcento(b), 'pt-BR', { numeric: true });
+    }
+    titulos.forEach(function (th, indice) {
+      if (th.hasAttribute('data-sem-ordem') || !(th.textContent || '').trim()) return;
+      th.setAttribute('data-ordenar', '');
+      th.setAttribute('tabindex', '0');
+      th.setAttribute('aria-sort', 'none');
+      th.setAttribute('title', 'Clique para ordenar');
+      var seta = document.createElement('span');
+      seta.className = 'th-seta';
+      seta.setAttribute('aria-hidden', 'true');
+      seta.textContent = '↕';
+      th.appendChild(seta);
+      function ordenar() {
+        var crescente = th.getAttribute('aria-sort') !== 'ascending';
+        titulos.forEach(function (outro) {
+          if (!outro.hasAttribute('data-ordenar')) return;
+          outro.setAttribute('aria-sort', 'none');
+          var s = outro.querySelector('.th-seta'); if (s) s.textContent = '↕';
+        });
+        th.setAttribute('aria-sort', crescente ? 'ascending' : 'descending');
+        seta.textContent = crescente ? '▲' : '▼';
+        // Só as linhas com dados (a linha "nenhum registro", de uma célula só, fica onde está).
+        var linhas = Array.prototype.slice.call(corpo.rows).filter(function (l) { return l.cells.length > 1; });
+        linhas.sort(function (x, y) { var r = comparar(valor(x, indice), valor(y, indice)); return crescente ? r : -r; });
+        linhas.forEach(function (l) { corpo.appendChild(l); });
+      }
+      th.addEventListener('click', ordenar);
+      th.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ordenar(); } });
+    });
   }
 
   // ---------- 7) "Como chegamos neste número" (quadro carregado só ao clicar) ----------

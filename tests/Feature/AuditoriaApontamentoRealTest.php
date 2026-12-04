@@ -101,7 +101,7 @@ class AuditoriaApontamentoRealTest extends TestCase
         $this->get("/producao/apontamentos/{$ap->id}/editar")->assertOk()
             ->assertSee('Registrado por Ana Autora')->assertSee('Alterado por Beto Editor em 18/11/2026 18:30')
             ->assertDontSee('Automático (IoT');
-        $this->get('/producao/apontamentos')->assertOk()->assertSee('<th>Alterado</th>', false)
+        $this->get('/producao/apontamentos')->assertOk()->assertSee('>Alterado<span class="th-seta"', false)
             ->assertSee('Beto Editor')->assertSee('18/11 18:30');
     }
 
