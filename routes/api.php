@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Aplicativo\ApiAplicativoController;
+use App\Http\Controllers\Aplicativo\ConsumoMateriaisAplicativoController;
 use App\Http\Controllers\Aplicativo\MaquinasAplicativoController;
 use App\Http\Controllers\Aplicativo\OrdensServicoAplicativoController as OsApp;
 use App\Http\Controllers\Aplicativo\PerdasAplicativoController;
@@ -37,6 +38,10 @@ Route::prefix('app')->name('api.app.')->group(function () {
             // Detalhes da OP (kardex, empenhos, engenharia): a mesma permissão da tela da OP no portal.
             Route::get('ops/{ordem}/detalhes', [MaquinasAplicativoController::class, 'detalhesOp'])->whereNumber('ordem')
                 ->middleware('permissao:ordens_producao')->name('ops.detalhes');
+            // Apontamento de consumo de materiais (antes o papel "Requisição de Material"): empenho da OP atual da máquina.
+            Route::get('maquinas/{maquina}/consumos', [ConsumoMateriaisAplicativoController::class, 'index'])->whereNumber('maquina')->name('maquinas.consumos');
+            Route::post('maquinas/{maquina}/consumos', [ConsumoMateriaisAplicativoController::class, 'store'])->whereNumber('maquina')->name('maquinas.consumos.store');
+            Route::delete('consumos/{consumo}', [ConsumoMateriaisAplicativoController::class, 'destroy'])->whereNumber('consumo')->name('consumos.destroy');
             // Apontamento de perdas da OP (calculadora pelo PU): a mesma regra e permissão da aba da OP no portal.
             Route::middleware('permissao:perdas_op')->group(function () {
                 Route::get('ops/{ordem}/perdas', [PerdasAplicativoController::class, 'index'])->whereNumber('ordem')->name('ops.perdas');

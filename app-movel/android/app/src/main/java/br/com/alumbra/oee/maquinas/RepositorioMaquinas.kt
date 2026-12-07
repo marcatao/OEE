@@ -69,6 +69,20 @@ class RepositorioMaquinas(private val pastaGuardada: java.io.File? = null, priva
 
     suspend fun excluirPerda(id: Int): PerdasOp = perdasOpDe(ApiPortal.delete("perdas/$id", token()))
 
+    /** Apontar consumo: produtos do empenho da OP atual, resumo e apontamentos da máquina na OP. */
+    suspend fun consumos(maquinaId: Int): PainelConsumo = painelConsumoDe(ApiPortal.get("maquinas/$maquinaId/consumos", token()))
+
+    /** Grava um apontamento (só os produtos com alguma quantidade). Devolve o painel atualizado. */
+    suspend fun apontarConsumo(maquinaId: Int, itens: Map<String, FormProdutoConsumo>, observacao: String?): PainelConsumo {
+        val lista = org.json.JSONArray()
+        itens.filterValues { !it.vazio }.forEach { (produto, f) -> lista.put(f.json(produto)) }
+        val corpo = JSONObject().put("itens", lista)
+        if (!observacao.isNullOrBlank()) corpo.put("observacao", observacao.trim())
+        return painelConsumoDe(ApiPortal.post("maquinas/$maquinaId/consumos", token(), corpo))
+    }
+
+    suspend fun excluirConsumo(id: Int): PainelConsumo = painelConsumoDe(ApiPortal.delete("consumos/$id", token()))
+
     /**
      * Máquina parada: encerra a parada atual e começa um 98 "sem motivo" (o operador escolhe o motivo em seguida).
      * Devolve o detalhe e o id do apontamento em que o motivo vai ser escolhido.

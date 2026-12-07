@@ -1,5 +1,23 @@
 # Versões do aplicativo
 
+## 0.19.0 (build 36)
+
+- **Apontar consumo** (novo; substitui o papel "Requisição de Material"): botão na tela da máquina, no cartão da OP.
+  A tela já vem com os **produtos do empenho da OP atual da máquina** (SD4; sem mão de obra) — o operador só digita
+  as quantidades em kg de cada produto:
+  - **Consumo do turno**: Material, Master, Aditivo e Moído;
+  - **Saídas**: Descarte, Moído e Sobra final;
+  - **Observação** (opcional).
+  Responsável (quem está logado), data/hora (agora) e **turno** (o da máquina no horário, como nas perdas) são
+  preenchidos sozinhos. Abas **Apontar · Resumo · Histórico**: o resumo mostra, por produto, (1º turno + 2º turno) −
+  descarte − moído − sobra final = consumo líquido; o histórico lista os apontamentos da máquina na OP e permite
+  **excluir** (não apaga: fica riscado com "Excluído por Fulano" e sai do resumo). O botão **Enviar resumo para o
+  Protheus** aparece desabilitado ("em breve"). APIs: `GET|POST /api/app/maquinas/{id}/consumos`,
+  `DELETE /api/app/consumos/{id}`.
+- **Tela inicial nova**: topo com a marca OEE Alumbra, saudação pela hora ("Bom dia, Maria") e a data por extenso;
+  rede e sincronização lado a lado em ladrilhos coloridos (verde = ok, âmbar = atenção, vermelho = bloqueado);
+  funções em cartões maiores com o ícone no quadrado verde do topo e as pendências das OS em destaque âmbar.
+
 ## 0.18.0 (build 35)
 
 - **Avaliar SS** (os mesmos passos do detalhe da SS no portal): na lista de solicitações o botão agora é

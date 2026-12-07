@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **112** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **114** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -280,6 +280,37 @@ erDiagram
         nchar(1) a1_msblql
         int r_e_c_n_o_ UK
         datetime sincronizado_em
+    }
+    consumos_materiais {
+        bigint id PK
+        nvarchar(20) unidade
+        bigint maquina_id FK
+        bigint ordem_producao_id FK
+        tinyint turno
+        datetime apontado_em
+        date dia
+        nvarchar(12) origem
+        nvarchar(500) observacao
+        datetime excluido_em
+        bigint excluido_por_id FK
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    consumos_materiais_itens {
+        bigint id PK
+        bigint consumo_material_id FK
+        nvarchar(30) produto
+        nvarchar(120) descricao
+        nvarchar(2) um
+        decimal(18, consumo_material
+        decimal(18, consumo_master
+        decimal(18, consumo_aditivo
+        decimal(18, consumo_moido
+        decimal(18, descarte
+        decimal(18, moido_gerado
+        decimal(18, sobra_final
     }
     dispositivos_iot {
         bigint id PK
@@ -1604,6 +1635,10 @@ erDiagram
     assistente_conversas ||--o{ assistente_perguntas : "conversa_id"
     usuarios ||--o{ assistente_perguntas : "usuario_id"
     calendarios ||--o{ calendario_dias : "calendario_id"
+    maquinas ||--o{ consumos_materiais : "maquina_id"
+    ordens_producao ||--o{ consumos_materiais : "ordem_producao_id"
+    usuarios |o--o{ consumos_materiais : "excluido_por_id"
+    consumos_materiais ||--o{ consumos_materiais_itens : "consumo_material_id"
     maquinas |o--o{ dispositivos_iot : "maquina_id"
     usuarios ||--o{ filtros_usuarios : "usuario_id"
     grupos ||--o{ grupo_permissoes : "grupo_id"
@@ -1817,6 +1852,8 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`calendarios`](#calendarios) | Sistema | `id` | 10 | 2 |
 | [`centros_custo`](#centros_custo) | Protheus | `id` | 16 | 2 |
 | [`clientes`](#clientes) | Protheus | `id` | 22 | 0 |
+| [`consumos_materiais`](#consumos_materiais) | Sistema | `id` | 15 | 5 |
+| [`consumos_materiais_itens`](#consumos_materiais_itens) | Sistema | `id` | 12 | 1 |
 | [`dispositivos_iot`](#dispositivos_iot) | Sistema | `id` | 17 | 3 |
 | [`empenhos_op`](#empenhos_op) | Protheus | `id` | 15 | 0 |
 | [`estruturas_produto`](#estruturas_produto) | Protheus | `id` | 15 | 0 |
@@ -2357,6 +2394,51 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `sincronizado_em` | `datetime` | sim |  |  |
 
 **Índices:** `clientes_r_e_c_n_o__unique` único (r_e_c_n_o_) · `clientes_a1_cod_a1_loja_index` (a1_cod, a1_loja) · `clientes_a1_nome_index` (a1_nome)
+
+### consumos_materiais
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `unidade` | `nvarchar(20)` | não | `'manutencao'` |  |
+| `maquina_id` | `bigint` | não |  | FK → `maquinas.id` |
+| `ordem_producao_id` | `bigint` | não |  | FK → `ordens_producao.id` |
+| `turno` | `tinyint` | sim |  |  |
+| `apontado_em` | `datetime` | não |  |  |
+| `dia` | `date` | não |  |  |
+| `origem` | `nvarchar(12)` | não | `'aplicativo'` |  |
+| `observacao` | `nvarchar(500)` | sim |  |  |
+| `excluido_em` | `datetime` | sim |  |  |
+| `excluido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `consumos_materiais_maquina_op` (maquina_id, ordem_producao_id, excluido_em) · `consumos_materiais_ordem_producao_id_excluido_em_index` (ordem_producao_id, excluido_em)
+
+### consumos_materiais_itens
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `consumo_material_id` | `bigint` | não |  | FK → `consumos_materiais.id` |
+| `produto` | `nvarchar(30)` | não |  |  |
+| `descricao` | `nvarchar(120)` | sim |  |  |
+| `um` | `nvarchar(2)` | sim |  |  |
+| `consumo_material` | `decimal(18,` | sim | `'0'` |  |
+| `consumo_master` | `decimal(18,` | sim | `'0'` |  |
+| `consumo_aditivo` | `decimal(18,` | sim | `'0'` |  |
+| `consumo_moido` | `decimal(18,` | sim | `'0'` |  |
+| `descarte` | `decimal(18,` | sim | `'0'` |  |
+| `moido_gerado` | `decimal(18,` | sim | `'0'` |  |
+| `sobra_final` | `decimal(18,` | sim | `'0'` |  |
+
+**Índices:** `consumos_materiais_itens_consumo_material_id_produto_index` (consumo_material_id, produto)
 
 ### dispositivos_iot
 

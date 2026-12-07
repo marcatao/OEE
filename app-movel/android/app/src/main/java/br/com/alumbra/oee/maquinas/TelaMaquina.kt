@@ -104,6 +104,7 @@ fun TelaMaquina(
     aoDetalhesOp: (OpResumo) -> Unit = {},
     aoAbrirApontamento: (ApontamentoApp) -> Unit = {},
     aoPerdas: (OpResumo) -> Unit = {},
+    aoConsumo: () -> Unit = {},
 ) {
     val contexto = LocalContext.current
     val escopo = rememberCoroutineScope()
@@ -238,6 +239,7 @@ fun TelaMaquina(
         aoDetalhesOp = aoDetalhesOp,
         aoAbrirApontamento = aoAbrirApontamento,
         aoPerdas = aoPerdas,
+        aoConsumo = aoConsumo,
         aoTrocarMotivo = { erroAcao = null; confirmarTrocaMotivo = true },
     )
     if (esmaecida && !alerta) {
@@ -310,6 +312,7 @@ fun ConteudoMaquina(
     aoDetalhesOp: (OpResumo) -> Unit = {},
     aoAbrirApontamento: (ApontamentoApp) -> Unit = {},
     aoPerdas: (OpResumo) -> Unit = {},
+    aoConsumo: () -> Unit = {},
     aoTrocarMotivo: () -> Unit = {},
     agora: Long = System.currentTimeMillis(),
 ) {
@@ -342,7 +345,7 @@ fun ConteudoMaquina(
             detalhe.producao?.let { CartaoProducao(it, agora, detalhe.situacao == "produzindo") }
 
             TituloSecao("Ordem de produção")
-            CartaoOp(detalhe.op, podeAlterar, aoTrocarOp, aoDetalhesOp, aoPerdas)
+            CartaoOp(detalhe.op, podeAlterar, aoTrocarOp, aoDetalhesOp, aoPerdas, aoConsumo)
             if (detalhe.op != null) {
                 CartaoMoldes(detalhe.op.moldes, podeAlterar, aoAlterarCavidades)
                 CartaoRoteiro(detalhe.op)
@@ -750,7 +753,14 @@ private fun CartaoProducao(p: ProducaoApp, agora: Long, produzindo: Boolean) {
 }
 
 @Composable
-private fun CartaoOp(op: OpDetalhe?, podeAlterar: Boolean, aoTrocarOp: () -> Unit, aoDetalhesOp: (OpResumo) -> Unit, aoPerdas: (OpResumo) -> Unit) {
+private fun CartaoOp(
+    op: OpDetalhe?,
+    podeAlterar: Boolean,
+    aoTrocarOp: () -> Unit,
+    aoDetalhesOp: (OpResumo) -> Unit,
+    aoPerdas: (OpResumo) -> Unit,
+    aoConsumo: () -> Unit,
+) {
     Cartao {
         if (op == null) {
             Aviso("Nenhuma ordem de produção nesta máquina.", Situacao.ALERTA)
@@ -807,6 +817,17 @@ private fun CartaoOp(op: OpDetalhe?, podeAlterar: Boolean, aoTrocarOp: () -> Uni
             }
         }
         if (op != null && podeAlterar) {
+            // Apontar consumo de materiais (antes o papel "Requisição de Material"): produtos do empenho da OP.
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.material3.Button(
+                onClick = aoConsumo,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Icon(painterResource(R.drawable.ic_consumo), null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Apontar consumo")
+            }
             Spacer(Modifier.height(8.dp))
             androidx.compose.material3.OutlinedButton(
                 onClick = { aoPerdas(op.resumo) },

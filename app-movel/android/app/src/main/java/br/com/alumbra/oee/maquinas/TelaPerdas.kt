@@ -365,7 +365,7 @@ internal fun LinhaPerda(p: PerdaApp, aoExcluir: () -> Unit) {
 
 /** Janela de confirmação (gravar / excluir). */
 @Composable
-private fun Confirmacao(
+internal fun Confirmacao(
     titulo: String,
     texto: String,
     botao: String,

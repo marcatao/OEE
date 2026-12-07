@@ -83,7 +83,7 @@ fun TelaPrincipal(
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState()),
     ) {
-        Cabecalho(usuario, aoSair = { confirmarSaida = true })
+        Cabecalho(usuario, agora, aoSair = { confirmarSaida = true })
 
         Column(
             Modifier
@@ -97,14 +97,14 @@ fun TelaPrincipal(
 
             if (itensAlerta != null) CartaoAlertas(itensAlerta, aoAjustarAlerta, aoTestarAlerta)
 
-            TituloSecao("Funções")
+            TituloSecao("O que você quer fazer?")
             // Máquinas: só o perfil Operador; Ordens de serviço: só os perfis de Mantenedor.
             val temFuncao = usuario.operador || usuario.mantenedor
             if (usuario.operador) {
                 AtalhoFuncao(
                     icone = R.drawable.ic_maquina,
                     titulo = "Máquinas",
-                    descricao = "Apontamentos da máquina, motivo das paradas, OP, roteiro e cavidades do molde.",
+                    descricao = "Situação, motivo das paradas, OP, consumo de materiais, perdas e cavidades do molde.",
                     selo = if (bloqueada) "Bloqueado" else null,
                     habilitado = !bloqueada,
                     aoTocar = { aoAbrirFuncao("maquinas") },
@@ -114,8 +114,9 @@ fun TelaPrincipal(
                 AtalhoFuncao(
                     vetor = Icons.Filled.Build,
                     titulo = "Ordens de serviço",
-                    descricao = "Assumir e abrir SS, minhas OS, apontamento com cronômetro e avaliação com assinatura.",
+                    descricao = "Avaliar e abrir SS, minhas OS, cronômetro das horas e avaliação com assinatura.",
                     selo = if (bloqueada) "Bloqueado" else if (pendenciasOs > 0) "$pendenciasOs pendente(s)" else null,
+                    situacaoSelo = if (!bloqueada && pendenciasOs > 0) Situacao.ALERTA else Situacao.NEUTRA,
                     habilitado = !bloqueada,
                     aoTocar = { aoAbrirFuncao("ordens_servico") },
                 )
@@ -208,15 +209,28 @@ private fun CartaoAlertas(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Cabecalho(usuario: UsuarioApp, aoSair: () -> Unit) {
+private fun Cabecalho(usuario: UsuarioApp, agora: Long, aoSair: () -> Unit) {
     val c = CoresOee.atual
     FundoHeroi {
         Column(
             Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(start = 20.dp, end = 8.dp, top = 20.dp, bottom = 60.dp),
+                .padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 60.dp),
         ) {
+            // Marca: logo + nome do app (o mesmo verde do portal).
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LogoAlumbra(34.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("OEE Alumbra", style = MaterialTheme.typography.titleMedium, color = c.heroiTexto)
+                    Text("Chão de fábrica", style = MaterialTheme.typography.labelSmall, color = c.heroiSuave)
+                }
+                IconButton(onClick = aoSair) {
+                    Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Sair", tint = c.heroiTexto)
+                }
+            }
+            Spacer(Modifier.height(22.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
@@ -229,16 +243,12 @@ private fun Cabecalho(usuario: UsuarioApp, aoSair: () -> Unit) {
                     Text(iniciais(usuario.nome), style = MaterialTheme.typography.titleLarge, color = c.heroiTexto)
                 }
                 Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Olá, ${usuario.primeiroNome}", style = MaterialTheme.typography.headlineMedium, color = c.heroiTexto,
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("${saudacao(agora)},", style = MaterialTheme.typography.bodyLarge, color = c.heroiSuave)
+                    Text(usuario.primeiroNome, style = MaterialTheme.typography.headlineMedium, color = c.heroiTexto,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (usuario.email.isNotBlank()) {
-                        Text(usuario.email, style = MaterialTheme.typography.bodyMedium, color = c.heroiSuave,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                IconButton(onClick = aoSair) {
-                    Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Sair", tint = c.heroiTexto)
+                    Text(dataPorExtenso(agora), style = MaterialTheme.typography.bodyMedium, color = c.heroiSuave,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (usuario.perfis.isNotEmpty()) {
@@ -272,34 +282,34 @@ private fun CartaoSincronizacao(
     aoSincronizar: () -> Unit,
     agora: Long,
 ) {
-    Cartao {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconeRedondo(
-                vetor = if (bloqueada) Icons.Filled.Lock else Icons.Filled.Refresh,
-                situacao = if (bloqueada) Situacao.ERRO else Situacao.OK,
-                tamanho = 48.dp,
+    Cartao(preenchimento = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+        // Rede e sincronização lado a lado: o operador vê de relance se pode gravar.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LadrilhoSituacao(
+                vetor = null,
+                icone = if (naRedeDaFabrica) R.drawable.ic_wifi else R.drawable.ic_wifi_off,
+                rotulo = "Rede",
+                valor = if (naRedeDaFabrica) BuildConfig.REDE_WIFI else "Fora da fábrica",
+                situacao = if (naRedeDaFabrica) Situacao.OK else Situacao.ALERTA,
+                modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(if (bloqueada) "Sincronização necessária" else "Dados sincronizados", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (ultima > 0) "Última: ${tempoDesde(ultima, agora)}" else "Ainda não sincronizado",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            LadrilhoSituacao(
+                vetor = if (bloqueada) Icons.Filled.Lock else Icons.Filled.Refresh,
+                rotulo = if (bloqueada) "Bloqueado" else "Sincronizado",
+                valor = if (ultima > 0) tempoCurto(ultima, agora) else "Nunca",
+                situacao = if (bloqueada) Situacao.ERRO else if (ultima > 0) Situacao.OK else Situacao.ALERTA,
+                modifier = Modifier.weight(1f),
+            )
         }
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Rede", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.weight(1f))
-            if (naRedeDaFabrica) {
-                Selo(BuildConfig.REDE_WIFI, Situacao.OK)
-            } else {
-                Selo("Fora da rede da fábrica", Situacao.ALERTA)
-            }
+        if (ultima > 0) {
+            Text(
+                "Última sincronização: ${tempoDesde(ultima, agora)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+            )
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         FilledTonalButton(
             onClick = aoSincronizar,
             enabled = naRedeDaFabrica && !sincronizando,
@@ -350,5 +360,32 @@ private fun tempoDesde(momento: Long, agora: Long): String {
         minutos < 60 -> "há $minutos min ($hora)"
         minutos < 48 * 60 -> "há ${minutos / 60} h ($hora)"
         else -> hora
+    }
+}
+
+/** "Bom dia", "Boa tarde" ou "Boa noite" pela hora local. */
+private fun saudacao(agora: Long): String {
+    val hora = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("America/Sao_Paulo")).apply { timeInMillis = agora }
+        .get(java.util.Calendar.HOUR_OF_DAY)
+    return when (hora) {
+        in 5..11 -> "Bom dia"
+        in 12..17 -> "Boa tarde"
+        else -> "Boa noite"
+    }
+}
+
+/** "segunda-feira, 7 de dezembro". */
+private fun dataPorExtenso(agora: Long): String =
+    SimpleDateFormat("EEEE, d 'de' MMMM", Locale("pt", "BR")).apply { timeZone = java.util.TimeZone.getTimeZone("America/Sao_Paulo") }
+        .format(Date(agora))
+
+/** "agora", "5 min", "3 h" ou "2 dias" (para o ladrilho). */
+private fun tempoCurto(momento: Long, agora: Long): String {
+    val minutos = (agora - momento) / 60_000
+    return when {
+        minutos < 1 -> "agora"
+        minutos < 60 -> "há $minutos min"
+        minutos < 48 * 60 -> "há ${minutos / 60} h"
+        else -> "há ${minutos / (24 * 60)} dias"
     }
 }

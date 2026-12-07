@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -216,7 +217,10 @@ fun Aviso(texto: String, situacao: Situacao, modifier: Modifier = Modifier, titu
     }
 }
 
-/** Atalho de função do app: ícone, título, descrição, selo e seta. */
+/**
+ * Atalho de função do app: ícone num quadrado verde em degradê (o do topo), título, descrição, selo e seta.
+ * [situacaoSelo]: ALERTA para pendências, NEUTRA para avisos ("Bloqueado").
+ */
 @Composable
 fun AtalhoFuncao(
     @DrawableRes icone: Int? = null,
@@ -225,8 +229,10 @@ fun AtalhoFuncao(
     descricao: String,
     selo: String?,
     habilitado: Boolean,
+    situacaoSelo: Situacao = Situacao.NEUTRA,
     aoTocar: () -> Unit,
 ) {
+    val c = CoresOee.atual
     Cartao(
         Modifier
             .alpha(if (habilitado) 1f else .55f)
@@ -235,20 +241,62 @@ fun AtalhoFuncao(
         preenchimento = PaddingValues(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconeRedondo(recurso = icone, vetor = vetor, tamanho = 52.dp)
+            Box(
+                Modifier
+                    .size(56.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(Brush.linearGradient(listOf(c.heroiInicio, c.heroiFim))),
+                contentAlignment = Alignment.Center,
+            ) {
+                val mod = Modifier.size(28.dp)
+                if (icone != null) Icon(painterResource(icone), null, mod, tint = c.heroiTexto)
+                if (vetor != null) Icon(vetor, null, mod, tint = c.heroiTexto)
+            }
             Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
-                    if (selo != null) {
-                        Spacer(Modifier.width(8.dp))
-                        Selo(selo, Situacao.NEUTRA)
-                    }
-                }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(titulo, style = MaterialTheme.typography.titleMedium)
                 Text(descricao, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (selo != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Selo(selo, situacaoSelo)
+                }
             }
             Spacer(Modifier.width(8.dp))
-            Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.outline)
+            Box(
+                Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
+                    Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+    }
+}
+
+/** Ladrilho de situação (ícone, rótulo e valor) — usado lado a lado nos cartões de resumo. */
+@Composable
+fun LadrilhoSituacao(
+    vetor: ImageVector?,
+    @DrawableRes icone: Int? = null,
+    rotulo: String,
+    valor: String,
+    situacao: Situacao,
+    modifier: Modifier = Modifier,
+) {
+    val (cor, fundo) = corDa(situacao)
+    Row(
+        modifier.clip(MaterialTheme.shapes.medium).background(fundo).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val mod = Modifier.size(22.dp)
+        if (icone != null) Icon(painterResource(icone), null, mod, tint = cor)
+        if (vetor != null) Icon(vetor, null, mod, tint = cor)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(rotulo.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(valor, style = MaterialTheme.typography.labelLarge, color = cor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
