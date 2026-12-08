@@ -29,11 +29,12 @@ class PerdaOpController extends Controller
             }],
             'observacao' => ['nullable', 'string', 'max:500'],
             'turno' => ['required', 'integer', 'between:1,3'],
-        ], ['turno.required' => 'Escolha o turno da perda.', 'turno.between' => 'Escolha o turno da perda (1, 2 ou 3).', 'dia.date_format' => 'Dia inválido.', 'maquina_id.required' => 'Escolha a máquina em que a perda aconteceu.', '*.max' => 'Texto muito longo.']);
+            'defeito' => ['required', 'string', 'in:'.implode(',', array_keys(PerdaOp::DEFEITOS))],
+        ], ['defeito.required' => 'Escolha o defeito da perda.', 'defeito.in' => 'Escolha o defeito da perda.', 'turno.required' => 'Escolha o turno da perda.', 'turno.between' => 'Escolha o turno da perda (1, 2 ou 3).', 'dia.date_format' => 'Dia inválido.', 'maquina_id.required' => 'Escolha a máquina em que a perda aconteceu.', '*.max' => 'Texto muito longo.']);
         $perda = $perdas->registrar($ordem, $request->user(), $dados);
 
         return redirect()->to(route('ordens-producao.show', $ordem).'#aba-perdas')
-            ->with('ok', 'Perda apontada: '.Formato::quantidade($perda->quantidade).' pç'.($perda->peso ? ' ('.Formato::quantidade($perda->peso).' kg)' : '').'.');
+            ->with('ok', 'Perda apontada: '.Formato::quantidade($perda->quantidade).' pç'.($perda->peso ? ' ('.Formato::quantidade($perda->peso).' kg)' : '').' — '.$perda->rotuloDefeito().'.');
     }
 
     public function destroy(Request $request, PerdaOp $perda, PerdasOrdemProducao $perdas): RedirectResponse

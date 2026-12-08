@@ -59,11 +59,10 @@ class RepositorioMaquinas(private val pastaGuardada: java.io.File? = null, priva
 
     suspend fun perdas(opId: Int): PerdasOp = perdasOpDe(ApiPortal.get("ops/$opId/perdas", token()))
 
-    /** Inclui uma perda: só a quantidade OU só o peso (o portal calcula o outro pelo PU). Devolve a lista atualizada. */
-    suspend fun apontarPerda(opId: Int, quantidade: Double?, peso: Double?, dia: String, maquinaId: Int, observacao: String?): PerdasOp {
-        val corpo = JSONObject().put("dia", dia).put("maquina_id", maquinaId)
+    /** Inclui uma perda: só a quantidade OU só o peso (o portal calcula o outro pelo PU) e o defeito da lista. Devolve a lista atualizada. */
+    suspend fun apontarPerda(opId: Int, quantidade: Double?, peso: Double?, dia: String, maquinaId: Int, defeito: String): PerdasOp {
+        val corpo = JSONObject().put("dia", dia).put("maquina_id", maquinaId).put("defeito", defeito)
         if (quantidade != null) corpo.put("quantidade", quantidade) else if (peso != null) corpo.put("peso", peso)
-        if (!observacao.isNullOrBlank()) corpo.put("observacao", observacao.trim())
         return perdasOpDe(ApiPortal.post("ops/$opId/perdas", token(), corpo))
     }
 
@@ -77,7 +76,6 @@ class RepositorioMaquinas(private val pastaGuardada: java.io.File? = null, priva
         val lista = org.json.JSONArray()
         itens.filterValues { !it.vazio }.forEach { (produto, f) -> lista.put(f.json(produto)) }
         val corpo = JSONObject().put("itens", lista)
-        if (!observacao.isNullOrBlank()) corpo.put("observacao", observacao.trim())
         return painelConsumoDe(ApiPortal.post("maquinas/$maquinaId/consumos", token(), corpo))
     }
 

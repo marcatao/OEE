@@ -1176,6 +1176,7 @@ erDiagram
         datetime atualizado_em
         bigint atualizado_por_id FK
         tinyint turno
+        nvarchar(30) defeito
     }
     plantas {
         bigint id PK
@@ -1918,7 +1919,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`pedidos_venda`](#pedidos_venda) | Protheus | `id` | 38 | 0 |
 | [`pedidos_venda_etapas`](#pedidos_venda_etapas) | Sistema | `id` | 16 | 0 |
 | [`pedidos_venda_liberacoes`](#pedidos_venda_liberacoes) | Protheus | `id` | 17 | 0 |
-| [`perdas_op`](#perdas_op) | Sistema | `id` | 16 | 5 |
+| [`perdas_op`](#perdas_op) | Sistema | `id` | 17 | 5 |
 | [`plantas`](#plantas) | Sistema | `id` | 9 | 2 |
 | [`portaria_de_para_usuarios`](#portaria_de_para_usuarios) | Sistema | `id` | 8 | 3 |
 | [`portaria_eventos`](#portaria_eventos) | Sistema | `id` | 8 | 1 |
@@ -3787,6 +3788,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_em` | `datetime` | sim |  |  |
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 | `turno` | `tinyint` | sim |  |  |
+| `defeito` | `nvarchar(30)` | sim |  |  |
 
 **Índices:** `perdas_op_ordem_producao_id_excluido_em_index` (ordem_producao_id, excluido_em)
 

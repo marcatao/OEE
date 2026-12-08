@@ -196,7 +196,7 @@
     <h3>Perdas apontadas</h3>
     <div class="rolagem" tabindex="0" role="region" aria-label="Perdas apontadas">
     <table class="tabela dc-tabela">
-      <thead><tr><th>Dia</th><th>Turno</th><th>OP</th><th class="num">Quantidade</th><th class="num">Peso (kg)</th><th>Origem</th><th>Observação</th><th>Lançada em</th></tr></thead>
+      <thead><tr><th>Dia</th><th>Turno</th><th>OP</th><th class="num">Quantidade</th><th class="num">Peso (kg)</th><th>Origem</th><th>Defeito</th><th>Lançada em</th></tr></thead>
       <tbody>
       @forelse ($perdas as $p)
         <tr>
@@ -206,7 +206,7 @@
           <td class="num">{{ Formato::quantidade($p->quantidade) }}</td>
           <td class="num">{{ $p->peso !== null ? Formato::quantidade($p->peso) : '—' }}</td>
           <td>{{ $p->origem ?: '—' }}</td>
-          <td>{{ $p->observacao ?: '' }}</td>
+          <td>{{ $p->rotuloDefeito() ?? ($p->observacao ?: '') }}</td>
           <td>@dataHora($p->criado_em)</td>
         </tr>
       @empty

@@ -206,17 +206,18 @@ class CapturasMaquinasTest {
     }
 
     private val perdas = PerdasOp(1, "06267801001", "PA0910755", 12000.0, 0.0125, 140.0, 1.75, 2, listOf(
-        PerdaApp(3, "2026-11-17", 100.0, 1.25, 0.0125, "100 pç · 1,25 kg", "INJ-01 Injetora 01", "Rebarba no lote da manhã", "aplicativo",
-            "Maria Souza", "2026-11-17T13:10:00Z", false, null, null, turno = 2, temTurno = true),
+        PerdaApp(3, "2026-11-17", 100.0, 1.25, 0.0125, "100 pç · 1,25 kg", "INJ-01 Injetora 01", null, "aplicativo",
+            "Maria Souza", "2026-11-17T13:10:00Z", false, null, null, turno = 2, temTurno = true, defeito = "rebarba", defeitoNome = "Rebarba"),
         PerdaApp(2, "2026-11-17", 25.0, 0.3125, 0.0125, "25 pç · 0,3125 kg", "INJ-01 Injetora 01", null, "aplicativo",
-            "Maria Souza", "2026-11-17T12:00:00Z", true, "João Lima", "2026-11-17T12:30:00Z", turno = 1, temTurno = true),
-        PerdaApp(1, "2026-11-16", 40.0, 0.5, 0.0125, "40 pç · 0,5 kg", null, null, "portal", "Carlos Dias", "2026-11-16T18:00:00Z", false, null, null, turno = null, temTurno = true),
+            "Maria Souza", "2026-11-17T12:00:00Z", true, "João Lima", "2026-11-17T12:30:00Z", turno = 1, temTurno = true,
+            defeito = "marca_extrator", defeitoNome = "Marca de extrator"),
+        PerdaApp(1, "2026-11-16", 40.0, 0.5, 0.0125, "40 pç · 0,5 kg", null, "Bolha no canto (antes da lista)", "portal", "Carlos Dias", "2026-11-16T18:00:00Z", false, null, null, turno = null, temTurno = true),
     ))
 
     @Test
     fun perdas_da_op() = paparazzi.snapshot {
         TemaOee(escuro = false) {
-            ConteudoPerdas("06267801001", "Injetora 01", perdas, null, FormPerda(quantidade = "40", peso = "0,5"), {}, null, null, {}, {}, {}, {})
+            ConteudoPerdas("06267801001", "Injetora 01", perdas, null, FormPerda(quantidade = "40", peso = "0,5", defeito = "queimada"), {}, null, null, {}, {}, {}, {})
         }
     }
 

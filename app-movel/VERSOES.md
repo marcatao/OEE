@@ -1,5 +1,13 @@
 # Versões do aplicativo
 
+## 0.19.2 (build 38)
+
+- **Apontar perdas — defeito da lista**: no lugar da observação digitada, o operador escolhe o **defeito** numa
+  lista fixa (a mesma do portal): Falha, Cor, Rebarba, Pinta, Mancha, Umidade, Quebrada, Rechupe, Empenamento, Marca
+  de extrator, Sujeira, Riscos, Queimada, Marca de trinca, Marca d'água e Dispersão do material. É obrigatório; a
+  lista de perdas mostra o defeito de cada uma. As perdas antigas ficam sem defeito (com a observação de antes).
+  O portal passa a exigir o defeito: os aparelhos com a versão anterior não conseguem apontar perda até atualizar.
+
 ## 0.19.1 (build 37)
 
 - **Apontar consumo — editar**: no Histórico, **Editar** abre o apontamento na primeira aba (que vira "Editar") já

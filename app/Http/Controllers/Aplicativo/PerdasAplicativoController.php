@@ -34,7 +34,8 @@ class PerdasAplicativoController extends Controller
             'dia' => ['nullable', 'date_format:Y-m-d'],
             'maquina_id' => ['nullable', 'integer'],
             'observacao' => ['nullable', 'string', 'max:500'],
-        ]);
+            'defeito' => ['required', 'string', 'max:30'], // código de PerdaOp::DEFEITOS (a regra confere)
+        ], ['defeito.required' => 'Escolha o defeito da perda. Atualize o aplicativo se a lista de defeitos não aparecer.']);
         $this->perdas->registrar($op, $request->user(), $dados, 'aplicativo');
 
         return response()->json($this->lista($op), 201);
@@ -63,7 +64,11 @@ class PerdasAplicativoController extends Controller
         return ['op' => ['id' => (int) $op->id, 'numero' => $op->numero, 'produto' => rtrim((string) $op->c2_produto),
             'quantidade' => (float) $op->c2_quant]]
             + $this->perdas->resumo($op, $perdas)
+            // Lista fixa dos defeitos (o app monta a escolha por ela).
+            + ['defeitos' => PerdaOp::listaDefeitos()]
             + ['perdas' => $perdas->map(fn (PerdaOp $p) => [
+                'defeito' => $p->defeito,
+                'defeito_nome' => $p->rotuloDefeito(), // null nas perdas antigas (sem defeito)
                 'id' => (int) $p->id,
                 'dia' => $p->dia->format('Y-m-d'),
                 'turno' => $p->turno, // 1, 2, 3 ou null (fora de turno); no app vem do horário do lançamento

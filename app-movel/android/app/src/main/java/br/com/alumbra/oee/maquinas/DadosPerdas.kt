@@ -20,6 +20,9 @@ data class PerdaApp(
     val excluidoEm: String?,
     /** Turno da máquina no horário do lançamento: 1, 2, 3 ou null (fora de turno / portal antigo). */
     val turno: Int? = null,
+    /** Defeito da lista fixa (código e nome); null nas perdas antigas, que têm só a observação. */
+    val defeito: String? = null,
+    val defeitoNome: String? = null,
     /** O portal mandou o campo "turno" (para não mostrar "fora de turno" com portal antigo). */
     val temTurno: Boolean = false,
 )
@@ -35,6 +38,8 @@ data class PerdasOp(
     val totalPeso: Double,
     val apontamentos: Int,
     val perdas: List<PerdaApp>,
+    /** Lista fixa dos defeitos (código, nome), vinda do portal; vazia = usa DEFEITOS_PERDA. */
+    val defeitos: List<Pair<String, String>> = DEFEITOS_PERDA,
 )
 
 fun perdasOpDe(j: JSONObject): PerdasOp {
@@ -51,6 +56,8 @@ fun perdasOpDe(j: JSONObject): PerdasOp {
         totalQuantidade = j.optDouble("total_quantidade", 0.0),
         totalPeso = j.optDouble("total_peso", 0.0),
         apontamentos = j.optInt("apontamentos"),
+        defeitos = j.optJSONArray("defeitos")?.let { a -> List(a.length()) { a.getJSONObject(it).let { d -> d.optString("codigo") to d.optString("nome") } } }
+            ?.filter { it.first.isNotBlank() }?.takeIf { it.isNotEmpty() } ?: DEFEITOS_PERDA,
         perdas = if (lista == null) emptyList() else List(lista.length()) { i ->
             val p = lista.getJSONObject(i)
             PerdaApp(
@@ -59,7 +66,17 @@ fun perdasOpDe(j: JSONObject): PerdasOp {
                 p.t("criado_em"), p.optBoolean("excluida"), p.t("excluido_por"), p.t("excluido_em"),
                 turno = if (!p.has("turno") || p.isNull("turno")) null else p.optInt("turno"),
                 temTurno = p.has("turno"),
+                defeito = p.t("defeito"),
+                defeitoNome = p.t("defeito_nome"),
             )
         },
     )
 }
+
+/** Os mesmos defeitos de PerdaOp::DEFEITOS no portal (usados só se o portal não mandar a lista). */
+val DEFEITOS_PERDA: List<Pair<String, String>> = listOf(
+    "falha" to "Falha", "cor" to "Cor", "rebarba" to "Rebarba", "pinta" to "Pinta", "mancha" to "Mancha",
+    "umidade" to "Umidade", "quebrada" to "Quebrada", "rechupe" to "Rechupe", "empenamento" to "Empenamento",
+    "marca_extrator" to "Marca de extrator", "sujeira" to "Sujeira", "riscos" to "Riscos", "queimada" to "Queimada",
+    "marca_trinca" to "Marca de trinca", "marca_agua" to "Marca d'água", "dispersao_material" to "Dispersão do material",
+)

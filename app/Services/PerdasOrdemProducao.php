@@ -24,6 +24,8 @@ use Illuminate\Validation\ValidationException;
  * - Máquina obrigatória: a qualidade do OEE (PanoramaMaquinas) desconta a perda da máquina e do dia.
  * - Total: ordens_producao.quantidade_perda = soma das perdas NÃO excluídas (campo só do portal; C2_PERDA não muda).
  * - Excluir não apaga: grava quem e quando; a lista mostra "Excluído por Fulano" e o total desconta.
+ * - Defeito (08/12/2026): escolhido da lista fixa PerdaOp::DEFEITOS (obrigatório), no lugar da observação digitada;
+ *   as perdas antigas ficam sem defeito e mantêm a observação.
  */
 class PerdasOrdemProducao
 {
@@ -75,17 +77,23 @@ class PerdasOrdemProducao
                 throw ValidationException::withMessages(['turno' => 'Escolha o turno da perda (1, 2 ou 3).']);
             }
         }
+        // Defeito da lista fixa (08/12/2026) no lugar da observação digitada: obrigatório nas perdas novas.
+        $defeito = trim((string) ($dados['defeito'] ?? ''));
+        if (! array_key_exists($defeito, PerdaOp::DEFEITOS)) {
+            throw ValidationException::withMessages(['defeito' => 'Escolha o defeito da perda.']);
+        }
         $fuso = HorarioApontamento::fuso();
         $dia = isset($dados['dia']) && $dados['dia'] !== '' ? CarbonImmutable::parse($dados['dia'], $fuso)->startOfDay() : CarbonImmutable::now($fuso)->startOfDay();
         if ($dia->greaterThan(CarbonImmutable::now($fuso)->startOfDay())) {
             throw ValidationException::withMessages(['dia' => 'O dia da perda não pode ser no futuro.']);
         }
 
-        return DB::transaction(function () use ($op, $usuario, $dados, $origem, $pu, $quantidade, $peso, $dia, $turno) {
+        return DB::transaction(function () use ($op, $usuario, $dados, $origem, $pu, $quantidade, $peso, $dia, $turno, $defeito) {
             $perda = new PerdaOp([
                 'ordem_producao_id' => $op->id,
                 'maquina_id' => (int) $dados['maquina_id'],
                 'turno' => $turno,
+                'defeito' => $defeito,
                 'dia' => $dia->format('Y-m-d'),
                 'quantidade' => $quantidade,
                 'peso' => $peso,

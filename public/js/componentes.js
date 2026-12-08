@@ -412,7 +412,9 @@
       var q = lerNumero(qtd.value);
       if (q <= 0) { e.preventDefault(); qtd.focus(); if (conta) { conta.textContent = 'Informe a quantidade de peças' + (pu ? ' ou o peso' : '') + '.'; conta.classList.add('texto-alerta'); } return; }
       var p = peso ? lerNumero(peso.value) : 0;
-      if (!confirm('Apontar perda de ' + numeroBr(q, 4) + ' peças' + (p > 0 ? ' (' + numeroBr(p, 4) + ' kg)' : '') + '?')) e.preventDefault();
+      var defeito = form.querySelector('select[name="defeito"]');
+      var nomeDefeito = defeito && defeito.value ? ' — ' + defeito.options[defeito.selectedIndex].text : '';
+      if (!confirm('Apontar perda de ' + numeroBr(q, 4) + ' peças' + (p > 0 ? ' (' + numeroBr(p, 4) + ' kg)' : '') + nomeDefeito + '?')) e.preventDefault();
     });
     mostrar();
   }

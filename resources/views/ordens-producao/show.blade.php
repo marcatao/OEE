@@ -17,7 +17,7 @@
 @php
   $u = auth()->user();
   $podeEditarCavidades = $u->ehAdmin();
-  $abaInicial = $errors->has('h4_qtdcavativas') ? 'ferramenta' : ($errors->hasAny(['quantidade', 'peso', 'dia', 'turno', 'maquina_id', 'perda']) ? 'perdas'
+  $abaInicial = $errors->has('h4_qtdcavativas') ? 'ferramenta' : ($errors->hasAny(['quantidade', 'peso', 'dia', 'turno', 'maquina_id', 'perda', 'defeito']) ? 'perdas'
       : ($errors->hasAny(['consumo', 'itens']) || $errors->has('itens.*') ? 'consumo' : 'op'));
   $podePerdas = $u->pode('perdas_op');
   $pu = $resumoPerdas['peso_unitario'];
@@ -413,8 +413,8 @@
         <form method="post" action="{{ route('perdas-op.store', $op) }}" class="perda-form" data-calculadora-pu="{{ $pu ?? '' }}">
           @csrf
           <h3>Apontar perda</h3>
-          @if ($errors->hasAny(['quantidade', 'peso', 'dia', 'turno', 'maquina_id', 'perda']))
-            <p class="aviso erro">{{ $errors->first('quantidade') ?: $errors->first('peso') ?: $errors->first('dia') ?: $errors->first('turno') ?: $errors->first('maquina_id') ?: $errors->first('perda') }}</p>
+          @if ($errors->hasAny(['quantidade', 'peso', 'dia', 'turno', 'maquina_id', 'perda', 'defeito']))
+            <p class="aviso erro">{{ $errors->first('quantidade') ?: $errors->first('peso') ?: $errors->first('dia') ?: $errors->first('turno') ?: $errors->first('maquina_id') ?: $errors->first('defeito') ?: $errors->first('perda') }}</p>
           @endif
           @unless ($pu)
             <p class="aviso alerta">Este produto não tem peso unitário (B1_PESO) no Protheus: informe a <strong>quantidade de peças</strong>.</p>
@@ -448,8 +448,13 @@
                 @endforeach
               </select>
             </label>
-            <label>Observação <small>(opcional)</small>
-              <input type="text" name="observacao" maxlength="500" value="{{ old('observacao') }}" placeholder="Ex.: rebarba, bolha, setup">
+            <label>Defeito
+              <select name="defeito" required data-rotulo="Defeito">
+                <option value="">— escolha o defeito —</option>
+                @foreach (\App\Models\PerdaOp::DEFEITOS as $codigo => $nome)
+                  <option value="{{ $codigo }}" @selected(old('defeito') === $codigo)>{{ $nome }}</option>
+                @endforeach
+              </select>
             </label>
           </div>
           <div class="acoes"><button class="botao" type="submit" data-confirmar-perda>@include('layouts.partials.icone', ['nome' => 'mais']) Apontar perda</button></div>
@@ -462,7 +467,7 @@
       @else
         <div class="rolagem">
         <table class="tabela perdas-tabela">
-          <thead><tr><th>Dia</th><th>Turno</th><th class="num">Quantidade</th><th class="num">Peso</th><th class="num">PU</th><th>Máquina</th><th>Apontado por</th><th>Observação</th><th></th></tr></thead>
+          <thead><tr><th>Dia</th><th>Turno</th><th class="num">Quantidade</th><th class="num">Peso</th><th class="num">PU</th><th>Máquina</th><th>Apontado por</th><th>Defeito</th><th></th></tr></thead>
           <tbody>
           @foreach ($perdas as $p)
             <tr @class(['perda-excluida' => $p->excluida()])>
@@ -473,7 +478,7 @@
               <td class="num suave">{{ $p->peso_unitario ? Formato::quantidade($p->peso_unitario) : '—' }}</td>
               <td>{{ $p->maquina ? $p->maquina->codigo : '—' }}</td>
               <td>{{ $p->criadoPor?->nome ?? '-' }} <small class="suave">@dataHora($p->criado_em){{ $p->origem === 'aplicativo' ? ' · app' : '' }}</small></td>
-              <td>{{ $p->observacao ?? '' }}</td>
+              <td>{{ $p->rotuloDefeito() ?? '' }}@if ($p->observacao)<small class="suave auditoria-linha">{{ $p->observacao }}</small>@endif</td>
               <td>
                 @if ($p->excluida())
                   <span class="etiqueta situacao-inativo">Excluído por {{ $p->excluidoPor?->nome ?? '-' }}</span> <small class="suave">@dataHora($p->excluido_em)</small>

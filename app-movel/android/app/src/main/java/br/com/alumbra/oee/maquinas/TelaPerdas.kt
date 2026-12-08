@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.alumbra.oee.api.ErroApi
 import br.com.alumbra.oee.ui.Aviso
@@ -64,7 +66,8 @@ data class FormPerda(
     val digitado: String = "quantidade",
     /** 0 = hoje, 1 = ontem, 2 = anteontem (nunca no futuro). */
     val diasAtras: Int = 0,
-    val observacao: String = "",
+    /** Código do defeito escolhido na lista (obrigatório; no lugar da antiga observação digitada). */
+    val defeito: String? = null,
 )
 
 /**
@@ -138,7 +141,7 @@ fun TelaPerdas(
         Confirmacao(
             titulo = "Confirmar a perda",
             texto = "Apontar ${textoPerda(calc.first, calc.second)} de perda na OP ${d.numero}, " +
-                "dia ${diaTexto(form.diasAtras)}, máquina $maquinaNome?",
+                "dia ${diaTexto(form.diasAtras)}, máquina $maquinaNome, defeito ${d.defeitos.firstOrNull { it.first == form.defeito }?.second ?: "—"}?",
             botao = "Sim, apontar a perda",
             situacao = Situacao.ALERTA,
             ocupado = ocupado,
@@ -146,7 +149,7 @@ fun TelaPerdas(
             aoConfirmar = {
                 val q = if (form.digitado == "quantidade" || d.pesoUnitario == null) numeroDe(form.quantidade) else null
                 val p = if (q == null) numeroDe(form.peso) else null
-                executar({ repositorio.apontarPerda(d.opId, q, p, diaIso(form.diasAtras), maquinaId, form.observacao) }) {
+                executar({ repositorio.apontarPerda(d.opId, q, p, diaIso(form.diasAtras), maquinaId, form.defeito.orEmpty()) }) {
                     confirmarGravar = false
                     form = FormPerda()
                     aviso = "Perda apontada."
@@ -293,15 +296,28 @@ fun ConteudoPerdas(
                 }
                 Text("Turno: definido pelo horário do lançamento", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = form.observacao,
-                    onValueChange = { aoMudarForm(form.copy(observacao = it.take(500))) },
-                    label = { Text("Observação (opcional)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                )
                 Spacer(Modifier.height(12.dp))
+                // Defeito: lista fixa (a mesma do portal), no lugar da observação digitada. Obrigatório.
+                Text("Defeito", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(4.dp))
+                dados.defeitos.chunked(2).forEach { par ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                        par.forEach { (codigo, nome) ->
+                            FilterChip(
+                                selected = form.defeito == codigo,
+                                onClick = { aoMudarForm(form.copy(defeito = codigo)) },
+                                modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                                shape = MaterialTheme.shapes.medium,
+                                label = {
+                                    Text(nome, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                                },
+                            )
+                        }
+                        if (par.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
                 if (erroAcao != null) {
                     Aviso(erroAcao, Situacao.ERRO)
                     Spacer(Modifier.height(8.dp))
@@ -311,9 +327,14 @@ fun ConteudoPerdas(
                     Spacer(Modifier.height(8.dp))
                 }
                 BotaoPrincipal(
-                    texto = calc.first?.let { "Apontar ${textoPerda(calc.first, calc.second)}" } ?: "Informe a quantidade ou o peso",
+                    texto = when {
+                        calc.first == null -> "Informe a quantidade ou o peso"
+                        form.defeito == null -> "Escolha o defeito"
+                        else -> "Apontar ${textoPerda(calc.first, calc.second)}"
+                    },
                     aoTocar = aoApontar,
-                    habilitado = (calc.first ?: 0.0) > 0 || (pu == null && (numeroDe(form.quantidade) ?: 0.0) > 0),
+                    habilitado = form.defeito != null &&
+                        ((calc.first ?: 0.0) > 0 || (pu == null && (numeroDe(form.quantidade) ?: 0.0) > 0)),
                 )
                 Text("Gravar e excluir precisam da rede da fábrica.", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
@@ -338,6 +359,11 @@ internal fun LinhaPerda(p: PerdaApp, aoExcluir: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(p.texto, style = MaterialTheme.typography.titleMedium, color = corTexto,
                     textDecoration = if (apagada) TextDecoration.LineThrough else null)
+                // Defeito da lista (as perdas antigas não têm: fica em branco, só com a observação de antes).
+                p.defeitoNome?.let {
+                    Text(it, style = MaterialTheme.typography.labelLarge, color = if (apagada) corTexto else CoresOee.atual.erro,
+                        textDecoration = if (apagada) TextDecoration.LineThrough else null)
+                }
                 Text(
                     listOfNotNull(
                         dataCurta(p.dia),

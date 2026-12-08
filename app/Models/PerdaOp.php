@@ -16,7 +16,42 @@ class PerdaOp extends Model
 
     protected $table = 'perdas_op';
 
-    protected $fillable = ['ordem_producao_id', 'maquina_id', 'dia', 'quantidade', 'peso', 'peso_unitario', 'origem', 'observacao', 'turno'];
+    /**
+     * Defeitos da perda (lista fixa do formulário da qualidade; pedido do usuário em 08/12/2026), na ordem da tela.
+     * O código é gravado em perdas_op.defeito; as perdas antigas ficam sem defeito (só com a observação digitada).
+     */
+    public const DEFEITOS = [
+        'falha' => 'Falha',
+        'cor' => 'Cor',
+        'rebarba' => 'Rebarba',
+        'pinta' => 'Pinta',
+        'mancha' => 'Mancha',
+        'umidade' => 'Umidade',
+        'quebrada' => 'Quebrada',
+        'rechupe' => 'Rechupe',
+        'empenamento' => 'Empenamento',
+        'marca_extrator' => 'Marca de extrator',
+        'sujeira' => 'Sujeira',
+        'riscos' => 'Riscos',
+        'queimada' => 'Queimada',
+        'marca_trinca' => 'Marca de trinca',
+        'marca_agua' => "Marca d'água",
+        'dispersao_material' => 'Dispersão do material',
+    ];
+
+    protected $fillable = ['ordem_producao_id', 'maquina_id', 'dia', 'quantidade', 'peso', 'peso_unitario', 'origem', 'observacao', 'turno', 'defeito'];
+
+    /** Nome do defeito (null nas perdas antigas, sem defeito). */
+    public function rotuloDefeito(): ?string
+    {
+        return $this->defeito ? (self::DEFEITOS[$this->defeito] ?? $this->defeito) : null;
+    }
+
+    /** Lista para o app e para a tela: [codigo, nome]. */
+    public static function listaDefeitos(): array
+    {
+        return array_map(fn ($c, $n) => ['codigo' => $c, 'nome' => $n], array_keys(self::DEFEITOS), self::DEFEITOS);
+    }
 
     protected function casts(): array
     {

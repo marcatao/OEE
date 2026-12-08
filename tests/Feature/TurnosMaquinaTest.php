@@ -91,7 +91,7 @@ class TurnosMaquinaTest extends TestCase
         // Perda pelo app: turno do horário do lançamento (ignora o que vier).
         $op = OrdemProducao::create(['numero' => '00010001001', 'c2_num' => '000100', 'c2_item' => '01', 'c2_sequen' => '001',
             'c2_produto' => 'PA1', 'c2_datrf' => '', 'status' => 'aberta', 'd_e_l_e_t_' => ' ', 'r_e_c_n_o_' => 1]);
-        $perda = app(PerdasOrdemProducao::class)->registrar($op, auth()->user(), ['quantidade' => 3, 'maquina_id' => $m->id, 'turno' => 1], 'aplicativo');
+        $perda = app(PerdasOrdemProducao::class)->registrar($op, auth()->user(), ['quantidade' => 3, 'maquina_id' => $m->id, 'turno' => 1, 'defeito' => 'falha'], 'aplicativo');
         $this->assertSame(2, $perda->turno);
         Carbon::setTestNow();
     }
