@@ -170,6 +170,12 @@ private fun PainelEncerrar(
         Text("Quer concluir a OS?", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))
         EscolhaBotoes(listOf("sim" to "Sim, concluir", "nao" to "Não, continua aberta"), concluir) { concluir = it }
+        Text(
+            "Se a OS ainda tiver pendência (outro mantenedor apontando, por exemplo), o seu apontamento é encerrado do " +
+                "mesmo jeito e a OS continua aberta.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
+        )
         if (temMaquina) {
             Spacer(Modifier.height(14.dp))
             Text("A máquina estava ou está parada?", style = MaterialTheme.typography.titleMedium)

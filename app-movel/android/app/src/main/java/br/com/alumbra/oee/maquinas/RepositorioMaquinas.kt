@@ -81,6 +81,14 @@ class RepositorioMaquinas(private val pastaGuardada: java.io.File? = null, priva
         return painelConsumoDe(ApiPortal.post("maquinas/$maquinaId/consumos", token(), corpo))
     }
 
+    /** Edita um apontamento (só pendente): os itens enviados substituem os gravados; o que não vier fica zerado. */
+    suspend fun editarConsumo(id: Int, itens: Map<String, FormProdutoConsumo>, observacao: String?): PainelConsumo {
+        val lista = org.json.JSONArray()
+        itens.filterValues { !it.vazio }.forEach { (produto, f) -> lista.put(f.json(produto)) }
+        val corpo = JSONObject().put("itens", lista).put("observacao", observacao?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
+        return painelConsumoDe(ApiPortal.post("consumos/$id/editar", token(), corpo))
+    }
+
     suspend fun excluirConsumo(id: Int): PainelConsumo = painelConsumoDe(ApiPortal.delete("consumos/$id", token()))
 
     /**

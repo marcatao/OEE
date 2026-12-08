@@ -41,6 +41,9 @@ use Illuminate\Validation\ValidationException;
  */
 class OrdensServicoAplicativo
 {
+    /** Depois de encerrar(): por que a OS não foi concluída (pedido de concluir com pendências), ou null. */
+    public ?string $avisoEncerramento = null;
+
     public function __construct(private FluxoOrdemServico $fluxo) {}
 
     /** Resumo para o menu e para os alertas (consultado de tempos em tempos pelo app). */
@@ -462,9 +465,13 @@ class OrdensServicoAplicativo
             return $os; // já encerrado (ex.: o celular reenviou): nada a fazer
         }
         AcessoOs::exigirAberta($os);
-        // Concluir: confere ANTES de encerrar (outro com apontamento aberto, mantenedor sem apontamento).
-        if ($concluir) {
-            $this->fluxo->exigirPodeConcluir($os, (int) $m->id);
+        // Concluir (pedido do usuário em 08/12/2026): o que impede concluir a OS (outro mantenedor ainda apontando,
+        // mantenedor sem apontamento, componentes) NUNCA impede encerrar o próprio apontamento — as horas fecham e
+        // a OS continua aberta, com o aviso do que falta.
+        $this->avisoEncerramento = null;
+        if ($concluir && ($faltas = $this->fluxo->impedimentosConcluir($os, (int) $m->id))) {
+            $concluir = false;
+            $this->avisoEncerramento = 'Apontamento encerrado, mas a OS continua aberta. '.implode(' ', $faltas);
         }
 
         $agora = CarbonImmutable::now()->startOfMinute();

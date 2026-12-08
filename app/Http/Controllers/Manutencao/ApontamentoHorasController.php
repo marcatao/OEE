@@ -62,16 +62,22 @@ class ApontamentoHorasController extends Controller
         $dados = $request->validate(['descricao' => ['required', 'string', 'max:1000'], 'concluir_os' => ['nullable', 'boolean']],
             ['descricao.required' => 'Descreva o serviço feito neste apontamento.']);
         $os = $ap->ordemServico()->first();
-        // "Concluir a OS também": só sem outro apontamento aberto e com todo mantenedor da OS tendo apontado — confere
-        // ANTES de encerrar, para o cronômetro não fechar à toa.
-        if ($request->boolean('concluir_os')) {
+        // "Concluir a OS também": só sem outro apontamento aberto e com todo mantenedor da OS tendo apontado. O que
+        // impede concluir NUNCA impede encerrar as horas (pedido do usuário em 08/12/2026): encerra e a OS continua aberta.
+        $concluir = $request->boolean('concluir_os');
+        $faltas = [];
+        if ($concluir) {
             abort_unless(AcessoOs::podeExecutar($request->user(), $os), 403, 'Esta OS não é de uma área executante que você atende.');
             AcessoOs::exigirAberta($os);
-            $this->fluxo->exigirPodeConcluir($os, (int) $ap->mantenedor_id);
+            $faltas = $this->fluxo->impedimentosConcluir($os, (int) $ap->mantenedor_id);
+            $concluir = $faltas === [];
         }
         $this->fluxo->encerrarApontamento($ap, $dados['descricao']);
+        if ($faltas !== []) {
+            return back()->with('ok', 'Apontamento encerrado.')->with('erro', 'A OS continua aberta: '.implode(' ', $faltas));
+        }
 
-        if ($request->boolean('concluir_os')) {
+        if ($concluir) {
             $this->fluxo->executarAcao($os->fresh(), 'concluir', $request->user(), $dados['descricao']);
 
             return redirect()->route('os.ordens.show', $os)->with('ok', 'Apontamento encerrado e OS concluída: agora é com o solicitante, que vai avaliar.');

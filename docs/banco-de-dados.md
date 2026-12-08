@@ -297,6 +297,10 @@ erDiagram
         bigint criado_por_id FK
         datetime atualizado_em
         bigint atualizado_por_id FK
+        nvarchar(12) status_protheus
+        datetime aprovado_em
+        bigint aprovado_por_id FK
+        datetime enviado_protheus_em
     }
     consumos_materiais_itens {
         bigint id PK
@@ -1638,6 +1642,7 @@ erDiagram
     maquinas ||--o{ consumos_materiais : "maquina_id"
     ordens_producao ||--o{ consumos_materiais : "ordem_producao_id"
     usuarios |o--o{ consumos_materiais : "excluido_por_id"
+    usuarios |o--o{ consumos_materiais : "aprovado_por_id"
     consumos_materiais ||--o{ consumos_materiais_itens : "consumo_material_id"
     maquinas |o--o{ dispositivos_iot : "maquina_id"
     usuarios ||--o{ filtros_usuarios : "usuario_id"
@@ -1852,7 +1857,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`calendarios`](#calendarios) | Sistema | `id` | 10 | 2 |
 | [`centros_custo`](#centros_custo) | Protheus | `id` | 16 | 2 |
 | [`clientes`](#clientes) | Protheus | `id` | 22 | 0 |
-| [`consumos_materiais`](#consumos_materiais) | Sistema | `id` | 15 | 5 |
+| [`consumos_materiais`](#consumos_materiais) | Sistema | `id` | 19 | 6 |
 | [`consumos_materiais_itens`](#consumos_materiais_itens) | Sistema | `id` | 12 | 1 |
 | [`dispositivos_iot`](#dispositivos_iot) | Sistema | `id` | 17 | 3 |
 | [`empenhos_op`](#empenhos_op) | Protheus | `id` | 15 | 0 |
@@ -2416,6 +2421,10 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 | `atualizado_em` | `datetime` | sim |  |  |
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `status_protheus` | `nvarchar(12)` | não | `'pendente'` |  |
+| `aprovado_em` | `datetime` | sim |  |  |
+| `aprovado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `enviado_protheus_em` | `datetime` | sim |  |  |
 
 **Índices:** `consumos_materiais_maquina_op` (maquina_id, ordem_producao_id, excluido_em) · `consumos_materiais_ordem_producao_id_excluido_em_index` (ordem_producao_id, excluido_em)
 

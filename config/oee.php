@@ -54,6 +54,7 @@ return [
         'apontamentos_producao' => 'Apontamentos OP (produções, baixas e notas das OPs no Protheus)',
         'ordens_producao' => 'Ordens de produção (consulta, custos e kardex)',
         'perdas_op' => 'Apontamento de perdas (registrar e excluir perdas das OPs, no portal e no aplicativo)',
+        'consumo_materiais_aprovar' => 'Consumo manual: aprovar o envio ao Protheus do consumo de materiais apontado no aplicativo (aba da OP)',
         'empenhos_op' => 'Empenhos OP (SD4: materiais reservados para cada OP, consulta)',
         'falta_produtos' => 'Falta de produtos (ZB5: produtos faltando, com OP, máquina e apontamento real; painéis)',
         'estruturas' => 'Estruturas de produto (SG1, consulta)',

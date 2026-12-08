@@ -17,7 +17,8 @@
 @php
   $u = auth()->user();
   $podeEditarCavidades = $u->ehAdmin();
-  $abaInicial = $errors->has('h4_qtdcavativas') ? 'ferramenta' : ($errors->hasAny(['quantidade', 'peso', 'dia', 'turno', 'maquina_id', 'perda']) ? 'perdas' : 'op');
+  $abaInicial = $errors->has('h4_qtdcavativas') ? 'ferramenta' : ($errors->hasAny(['quantidade', 'peso', 'dia', 'turno', 'maquina_id', 'perda']) ? 'perdas'
+      : ($errors->hasAny(['consumo', 'itens']) || $errors->has('itens.*') ? 'consumo' : 'op'));
   $podePerdas = $u->pode('perdas_op');
   $pu = $resumoPerdas['peso_unitario'];
 @endphp
@@ -49,6 +50,7 @@
       <button type="button" role="tab" data-aba="roteiro">Roteiro <span class="abas-contador">{{ $roteiro['operacoes']->count() }}</span></button>
       <button type="button" role="tab" data-aba="ferramenta">Ferramenta <span class="abas-contador">{{ count($roteiro['ferramentas_codigos']) }}</span></button>
       <button type="button" role="tab" data-aba="perdas">Apontamento de perdas <span class="abas-contador">{{ $resumoPerdas['apontamentos'] }}</span></button>
+      <button type="button" role="tab" data-aba="consumo">Consumo manual <span class="abas-contador">{{ $consumos->reject(fn ($c) => $c->excluido())->count() }}</span></button>
     </div>
 
     {{-- OP: dados da SC2 e custo --}}
@@ -488,6 +490,11 @@
         </table>
         </div>
       @endif
+    </div>
+
+    {{-- Consumo manual: consumo de materiais apontado no aplicativo, edição e aprovação do envio ao Protheus --}}
+    <div class="abas-painel" role="tabpanel" data-painel="consumo" hidden>
+      @include('ordens-producao._consumo')
     </div>
   </div>
 </section>

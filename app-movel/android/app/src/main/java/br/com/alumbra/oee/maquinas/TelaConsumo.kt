@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.CircularProgressIndicator
@@ -91,6 +92,8 @@ fun TelaConsumo(
     var form by remember { mutableStateOf<Map<String, FormProdutoConsumo>>(emptyMap()) }
     var observacao by remember { mutableStateOf("") }
     var aba by remember { mutableIntStateOf(0) }
+    /** Apontamento em edição (o formulário da aba Apontar foi preenchido com ele); null = apontamento novo. */
+    var editando by remember { mutableStateOf<ApontamentoConsumo?>(null) }
     var confirmarGravar by remember { mutableStateOf(false) }
     var excluir by remember { mutableStateOf<ApontamentoConsumo?>(null) }
     var ocupado by remember { mutableStateOf(false) }
@@ -122,6 +125,12 @@ fun TelaConsumo(
         }
     }
 
+    fun limparFormulario() {
+        form = emptyMap()
+        observacao = ""
+        editando = null
+    }
+
     ConteudoConsumo(
         maquinaNome = maquinaNome,
         dados = dados,
@@ -138,26 +147,50 @@ fun TelaConsumo(
         aoExcluir = { excluir = it; erroAcao = null },
         aoVoltar = aoVoltar,
         aoAtualizar = { recarregar++ },
+        editando = editando,
+        aoEditar = { a ->
+            editando = a
+            form = formDe(a)
+            observacao = a.observacao.orEmpty()
+            erroAcao = null
+            aviso = null
+            aba = 0
+        },
+        aoCancelarEdicao = { limparFormulario(); erroAcao = null },
     )
 
     val d = dados
     if (confirmarGravar && d != null) {
         val preenchidos = form.filterValues { !it.vazio }
+        val emEdicao = editando
         Confirmacao(
-            titulo = "Confirmar o consumo",
-            texto = "Gravar ${preenchidos.size} ${if (preenchidos.size == 1) "produto" else "produtos"} na OP ${d.opNumero ?: "—"} " +
-                "(${turnoTexto(d.turnoAgora)}), em nome de ${d.responsavel}?\n\n" +
-                preenchidos.entries.joinToString("\n") { (p, f) -> "• $p: consumo ${kg(f.consumoTurno)} · saídas ${kg(f.saidas)}" },
-            botao = "Sim, gravar",
+            titulo = if (emEdicao != null) "Salvar as alterações" else "Confirmar o consumo",
+            texto = (
+                if (emEdicao != null) {
+                    "Alterar o apontamento de ${emEdicao.apontadoEm?.let { dataHoraConsumo(it) } ?: "—"} (${turnoTexto(emEdicao.turno)})? " +
+                        "As quantidades abaixo substituem as gravadas.\n\n"
+                } else {
+                    "Gravar ${preenchidos.size} ${if (preenchidos.size == 1) "produto" else "produtos"} na OP ${d.opNumero ?: "—"} " +
+                        "(${turnoTexto(d.turnoAgora)}), em nome de ${d.responsavel}?\n\n"
+                }
+                ) + preenchidos.entries.joinToString("\n") { (p, f) -> "• $p: consumo ${kg(f.consumoTurno)} · saídas ${kg(f.saidas)}" },
+            botao = if (emEdicao != null) "Sim, salvar" else "Sim, gravar",
             situacao = Situacao.OK,
             ocupado = ocupado,
             erro = erroAcao,
             aoConfirmar = {
-                executar({ repositorio.apontarConsumo(maquinaId, form, observacao) }) {
-                    confirmarGravar = false
-                    form = emptyMap()
-                    observacao = ""
-                    aviso = "Consumo gravado. Veja o total na aba Resumo."
+                if (emEdicao != null) {
+                    executar({ repositorio.editarConsumo(emEdicao.id, form, observacao) }) {
+                        confirmarGravar = false
+                        limparFormulario()
+                        aviso = "Apontamento alterado."
+                    }
+                } else {
+                    executar({ repositorio.apontarConsumo(maquinaId, form, observacao) }) {
+                        confirmarGravar = false
+                        limparFormulario()
+                        aviso = "Consumo gravado. Veja o total na aba Resumo."
+                    }
                 }
             },
             aoCancelar = { if (!ocupado) confirmarGravar = false },
@@ -172,7 +205,13 @@ fun TelaConsumo(
             situacao = Situacao.ERRO,
             ocupado = ocupado,
             erro = erroAcao,
-            aoConfirmar = { executar({ repositorio.excluirConsumo(a.id) }) { excluir = null; aviso = "Apontamento excluído." } },
+            aoConfirmar = {
+                executar({ repositorio.excluirConsumo(a.id) }) {
+                    if (editando?.id == a.id) limparFormulario()
+                    excluir = null
+                    aviso = "Apontamento excluído."
+                }
+            },
             aoCancelar = { if (!ocupado) excluir = null },
         )
     }
@@ -196,6 +235,9 @@ fun ConteudoConsumo(
     aoVoltar: () -> Unit,
     aoAtualizar: () -> Unit,
     agora: Long = System.currentTimeMillis(),
+    editando: ApontamentoConsumo? = null,
+    aoEditar: (ApontamentoConsumo) -> Unit = {},
+    aoCancelarEdicao: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         BarraTopo(
@@ -222,14 +264,14 @@ fun ConteudoConsumo(
             }
             val ativos = dados.apontamentos.count { !it.excluido }
             AbasConsumo(
-                listOf("Apontar", "Resumo", "Histórico" + if (ativos > 0) " ($ativos)" else ""),
+                listOf(if (editando != null) "Editar" else "Apontar", "Resumo", "Histórico" + if (ativos > 0) " ($ativos)" else ""),
                 aba,
                 aoMudarAba,
             )
             when (aba) {
-                0 -> AbaApontar(dados, form, observacao, aoMudarProduto, aoMudarObservacao, erroAcao, aviso, aoGravar)
+                0 -> AbaApontar(dados, form, observacao, aoMudarProduto, aoMudarObservacao, erroAcao, aviso, aoGravar, editando, aoCancelarEdicao)
                 1 -> AbaResumo(dados)
-                else -> AbaHistorico(dados, aoExcluir)
+                else -> AbaHistorico(dados, aoExcluir, aoEditar)
             }
         }
     }
@@ -312,14 +354,31 @@ private fun AbaApontar(
     erroAcao: String?,
     aviso: String?,
     aoGravar: () -> Unit,
+    editando: ApontamentoConsumo?,
+    aoCancelarEdicao: () -> Unit,
 ) {
-    if (dados.produtos.isEmpty()) {
+    // Produtos do formulário: o empenho da OP + (editando) os que o apontamento já tem, mesmo fora do empenho.
+    val produtos = dados.produtos + (editando?.itens.orEmpty()
+        .filter { i -> dados.produtos.none { it.produto == i.produto } }
+        .map { ProdutoConsumo(it.produto, it.descricao, null, 0.0, 0.0) })
+    if (produtos.isEmpty()) {
         Aviso("A OP ${dados.opNumero} não tem empenho de materiais no Protheus. Não há o que apontar.", Situacao.ALERTA)
         return
     }
     if (aviso != null) Aviso(aviso, Situacao.OK)
-    dados.produtos.forEach { p ->
-        CartaoProdutoConsumo(p, form[p.produto] ?: FormProdutoConsumo(), dados.turnoAgora) { aoMudarProduto(p.produto, it) }
+    if (editando != null) {
+        Cartao(preenchimento = PaddingValues(16.dp)) {
+            Aviso(
+                "As quantidades abaixo substituem as gravadas; produto deixado em branco sai do apontamento. Turno, data e " +
+                    "responsável não mudam.",
+                Situacao.ALERTA,
+                titulo = "Editando o apontamento de ${editando.apontadoEm?.let { dataHoraConsumo(it) } ?: "—"} (${turnoTexto(editando.turno)})",
+            )
+            TextButton(onClick = aoCancelarEdicao, modifier = Modifier.align(Alignment.End)) { Text("Cancelar edição") }
+        }
+    }
+    produtos.forEach { p ->
+        CartaoProdutoConsumo(p, form[p.produto] ?: FormProdutoConsumo(), if (editando != null) editando.turno else dados.turnoAgora) { aoMudarProduto(p.produto, it) }
     }
     Cartao(preenchimento = PaddingValues(16.dp)) {
         Text("Observação", style = MaterialTheme.typography.titleMedium)
@@ -337,7 +396,11 @@ private fun AbaApontar(
     val preenchidos = form.values.count { !it.vazio }
     val total = form.values.sumOf { it.consumoTurno }
     BotaoPrincipal(
-        texto = if (preenchidos == 0) "Informe as quantidades" else "Gravar consumo · ${kg(total)}",
+        texto = when {
+            preenchidos == 0 -> "Informe as quantidades"
+            editando != null -> "Salvar alterações · ${kg(total)}"
+            else -> "Gravar consumo · ${kg(total)}"
+        },
         aoTocar = aoGravar,
         habilitado = preenchidos > 0,
         vetor = Icons.Filled.Send,
@@ -430,26 +493,12 @@ private fun AbaResumo(dados: PainelConsumo) {
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    Spacer(Modifier.height(4.dp))
-    Cartao(preenchimento = PaddingValues(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Protheus", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Selo(if (dados.protheusDisponivel) "Disponível" else "Em breve", Situacao.NEUTRA)
-        }
-        Text(dados.protheusTexto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-        // Ainda não implementado no portal: o botão fica desabilitado e não grava nada no Protheus.
-        OutlinedButton(
-            onClick = {},
-            enabled = false,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Icon(Icons.Filled.Send, null, Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Enviar resumo para o Protheus")
-        }
-    }
+    // O envio ao Protheus é aprovado no portal (tela da OP › Consumo manual), não no app.
+    Aviso(
+        "O envio ao Protheus é aprovado no portal, na tela da OP (aba Consumo manual). Depois de aprovado, o apontamento " +
+            "não pode mais ser editado nem excluído.",
+        Situacao.NEUTRA,
+    )
 }
 
 @Composable
@@ -500,7 +549,7 @@ private fun LinhaConta(rotulo: String, sinal: String, valor: Double, destaque: B
 }
 
 @Composable
-private fun AbaHistorico(dados: PainelConsumo, aoExcluir: (ApontamentoConsumo) -> Unit) {
+private fun AbaHistorico(dados: PainelConsumo, aoExcluir: (ApontamentoConsumo) -> Unit, aoEditar: (ApontamentoConsumo) -> Unit) {
     TituloSecao("Apontamentos desta máquina na OP")
     if (dados.apontamentos.isEmpty()) {
         Text("Nenhum apontamento ainda.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -517,8 +566,21 @@ private fun AbaHistorico(dados: PainelConsumo, aoExcluir: (ApontamentoConsumo) -
                     Text("${turnoTexto(a.turno)} · ${a.criadoPor ?: "—"}", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, textDecoration = risco)
                 }
-                if (apagado) Selo("Excluído", Situacao.ERRO)
-                else TextButton(onClick = { aoExcluir(a) }) { Text("Excluir", color = CoresOee.atual.erro) }
+                when {
+                    apagado -> Selo("Excluído", Situacao.ERRO)
+                    a.editavel -> Selo("Pendente", Situacao.ALERTA)
+                    else -> Selo(if (a.statusProtheus == "enviado") "Enviado" else "Aprovado", Situacao.OK)
+                }
+            }
+            if (!apagado && a.editavel) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { aoEditar(a) }) {
+                        Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Editar")
+                    }
+                    TextButton(onClick = { aoExcluir(a) }) { Text("Excluir", color = CoresOee.atual.erro) }
+                }
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = CoresOee.atual.borda)
             a.itens.forEach { i ->
@@ -536,6 +598,14 @@ private fun AbaHistorico(dados: PainelConsumo, aoExcluir: (ApontamentoConsumo) -
                 )
             }
             a.observacao?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = corTexto, modifier = Modifier.padding(top = 6.dp)) }
+            if (a.editadoPor != null) {
+                Text("Editado por ${a.editadoPor}${a.editadoEm?.let { " em ${dataHoraConsumo(it)}" } ?: ""}",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+            }
+            if (!apagado && !a.editavel) {
+                Text("${a.statusTexto}${a.aprovadoPor?.let { " por $it" } ?: ""} — não pode mais ser alterado.",
+                    style = MaterialTheme.typography.labelSmall, color = CoresOee.atual.ok, modifier = Modifier.padding(top = 6.dp))
+            }
             if (apagado) {
                 Text("Excluído por ${a.excluidoPor ?: "—"}${a.excluidoEm?.let { " em ${dataHoraConsumo(it)}" } ?: ""}",
                     style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = CoresOee.atual.erro,

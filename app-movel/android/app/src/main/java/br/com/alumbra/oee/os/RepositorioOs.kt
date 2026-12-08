@@ -84,13 +84,15 @@ class RepositorioOs(private val token: () -> String?) {
 
     suspend fun iniciar(osId: Int): OsApp = osDe(ApiPortal.post("os/ordens/$osId/iniciar", token()))
 
-    suspend fun encerrar(p: EncerramentoPendente): OsApp = osDe(
-        ApiPortal.post(
+    /** Encerra o apontamento; devolve a OS e o aviso do portal (pediu para concluir, mas a OS ainda tem pendências). */
+    suspend fun encerrar(p: EncerramentoPendente): Pair<OsApp, String?> {
+        val j = ApiPortal.post(
             "os/apontamentos/${p.apontamentoId}/encerrar", token(),
             JSONObject().put("descricao", p.descricao).put("concluir_os", p.concluir)
                 .put("maquina_parada", p.maquinaParada ?: JSONObject.NULL).put("fim_utc", p.fimUtc),
-        ),
-    )
+        )
+        return osDe(j) to (if (j.has("aviso") && !j.isNull("aviso")) j.optString("aviso").takeIf { it.isNotBlank() } else null)
+    }
 
     suspend fun acao(osId: Int, acao: String, obs: String?): OsApp =
         osDe(ApiPortal.post("os/ordens/$osId/acao", token(), JSONObject().put("acao", acao).put("observacao", obs ?: JSONObject.NULL)))

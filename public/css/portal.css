@@ -1419,6 +1419,22 @@ a.link-op:hover { color:var(--primaria); text-decoration-color:var(--primaria); 
 .perdas-tabela tr.perda-excluida td { color:var(--suave); }
 .perdas-tabela tr.perda-excluida td:not(:last-child) { text-decoration:line-through; }
 
+/* Consumo manual (aba da OP): consumo de materiais apontado no aplicativo, edição e aprovação do envio ao Protheus */
+.consumo-status-pendente { color:var(--alerta); background:var(--alerta-suave); border-color:transparent; }
+.consumo-status-aprovado, .consumo-status-enviado { color:var(--ok); background:var(--ok-suave); border-color:transparent; }
+.consumo-itens { margin:0; padding:0; list-style:none; font-size:.88rem; }
+.consumo-itens li + li { margin-top:.25rem; }
+.consumo-itens small { display:block; color:var(--suave); }
+.consumo-liquido { font-weight:700; color:var(--primaria); }
+.consumo-negativo { color:var(--erro); }
+.consumo-aprovar { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; justify-content:space-between; margin:0 0 1.25rem;
+  padding:1rem 1.25rem; border:1px solid var(--borda); border-radius:12px; background:var(--fundo); }
+.consumo-aprovar p { margin:0; }
+.consumo-editar { margin-top:.5rem; }
+.consumo-editar > summary { cursor:pointer; color:var(--primaria); font-weight:600; }
+.consumo-editar table input { width:5.5rem; text-align:right; padding:.3rem .45rem; }
+.consumo-editar .acoes { margin-top:.6rem; }
+
 /* Dashboard por máquina: engrenagem para o cadastro e a timeline da máquina no período */
 .dm-engrenagem { display:inline-flex; vertical-align:middle; margin-left:.4rem; padding:.3rem; border-radius:8px; color:var(--suave); }
 .dm-engrenagem:hover { color:var(--primaria); background:var(--fundo); }

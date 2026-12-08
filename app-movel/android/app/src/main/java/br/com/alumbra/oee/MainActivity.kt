@@ -450,12 +450,17 @@ class MainActivity : ComponentActivity() {
         erroEncerramento = null
         lifecycleScope.launch {
             try {
-                val os = repositorioOs.encerrar(p)
+                val (os, aviso) = repositorioOs.encerrar(p)
                 sessao.encerramentoPendente = null
                 encerramento = null
                 resumoOs = resumoOs?.copy(rodando = null, rodandoOs = null)
                 tela = Tela.OsDetalhe(os.id)
-                Toast.makeText(this@MainActivity, if (p.concluir) "OS concluída: o solicitante vai avaliar." else "Apontamento encerrado.", Toast.LENGTH_LONG).show()
+                // Pediu para concluir com pendências (outro mantenedor ainda apontando…): as horas fecham e a OS fica aberta.
+                Toast.makeText(
+                    this@MainActivity,
+                    aviso ?: if (p.concluir) "OS concluída: o solicitante vai avaliar." else "Apontamento encerrado.",
+                    Toast.LENGTH_LONG,
+                ).show()
             } catch (e: ErroApi) {
                 if (e.semAcesso) perderAcesso(e.message ?: "") else erroEncerramento = e.message
             } finally {

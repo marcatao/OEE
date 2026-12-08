@@ -41,6 +41,7 @@ Route::prefix('app')->name('api.app.')->group(function () {
             // Apontamento de consumo de materiais (antes o papel "Requisição de Material"): empenho da OP atual da máquina.
             Route::get('maquinas/{maquina}/consumos', [ConsumoMateriaisAplicativoController::class, 'index'])->whereNumber('maquina')->name('maquinas.consumos');
             Route::post('maquinas/{maquina}/consumos', [ConsumoMateriaisAplicativoController::class, 'store'])->whereNumber('maquina')->name('maquinas.consumos.store');
+            Route::post('consumos/{consumo}/editar', [ConsumoMateriaisAplicativoController::class, 'update'])->whereNumber('consumo')->name('consumos.update');
             Route::delete('consumos/{consumo}', [ConsumoMateriaisAplicativoController::class, 'destroy'])->whereNumber('consumo')->name('consumos.destroy');
             // Apontamento de perdas da OP (calculadora pelo PU): a mesma regra e permissão da aba da OP no portal.
             Route::middleware('permissao:perdas_op')->group(function () {

@@ -36,29 +36,33 @@ class CapturasConsumoTest {
         ),
         apontamentos = listOf(
             ApontamentoConsumo(
+                3, "2026-11-17T19:40:00+00:00", 2, "Lote novo", "Maria Aparecida Souza", false, null, null,
+                listOf(ItemConsumo("MP0001", "POLIPROPILENO HOMOPOLIMERO H503", 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 10.0)),
+                editadoPor = "Maria Aparecida Souza", editadoEm = "2026-11-17T19:45:00+00:00",
+            ),
+            ApontamentoConsumo(
                 2, "2026-11-17T18:10:00+00:00", 2, null, "Maria Aparecida Souza", false, null, null,
                 listOf(
                     ItemConsumo("MP0001", "POLIPROPILENO HOMOPOLIMERO H503", 20.0, 0.0, 0.0, 0.0, 2.0, 1.5, 4.0, 20.0),
                     ItemConsumo("MB0042", "MASTERBATCH AZUL 2%", 0.0, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8),
                 ),
+                statusProtheus = "aprovado", statusTexto = "Aprovado para o Protheus", aprovadoPor = "Carlos Lima", editavel = false,
             ),
             ApontamentoConsumo(
                 1, "2026-11-17T13:00:00+00:00", 1, "Troca de lote", "João Pedro", true, "Maria Aparecida Souza", "2026-11-17T13:20:00+00:00",
                 listOf(ItemConsumo("MP0001", "POLIPROPILENO HOMOPOLIMERO H503", 25.5, 1.0, 0.5, 3.0, 0.0, 0.0, 0.0, 30.0)),
             ),
         ),
-        protheusDisponivel = false,
-        protheusTexto = "Envio do resumo ao Protheus em breve.",
     )
 
     private val form = mapOf("MP0001" to FormProdutoConsumo(material = "25,5", master = "1", aditivo = "0,5", moido = "3", descarte = "2"))
 
-    private fun tela(aba: Int, escuro: Boolean = false) = paparazzi.snapshot {
+    private fun tela(aba: Int, escuro: Boolean = false, editando: ApontamentoConsumo? = null) = paparazzi.snapshot {
         TemaOee(escuro = escuro) {
             ConteudoConsumo(
                 maquinaNome = "INJ-01 Injetora 01", dados = painel, erro = null, form = form, observacao = "", aba = aba,
                 aoMudarAba = {}, aoMudarProduto = { _, _ -> }, aoMudarObservacao = {}, erroAcao = null, aviso = null,
-                aoGravar = {}, aoExcluir = {}, aoVoltar = {}, aoAtualizar = {}, agora = agora,
+                aoGravar = {}, aoExcluir = {}, aoVoltar = {}, aoAtualizar = {}, agora = agora, editando = editando,
             )
         }
     }
@@ -74,6 +78,9 @@ class CapturasConsumoTest {
 
     @Test
     fun historico() = tela(2)
+
+    @Test
+    fun editando() = tela(0, editando = painel.apontamentos.first())
 
     @Test
     fun contas_do_formulario() {

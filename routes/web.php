@@ -21,6 +21,7 @@ use App\Http\Controllers\Cadastros\GrupoController;
 use App\Http\Controllers\Cadastros\PainelAcessosController;
 use App\Http\Controllers\Cadastros\SessaoController;
 use App\Http\Controllers\Cadastros\UsuarioController;
+use App\Http\Controllers\ConsumoMaterialController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmpenhoOpController;
 use App\Http\Controllers\EstruturaProdutoController;
@@ -255,6 +256,16 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permissao:perdas_op')->group(function () {
         Route::post('producao/ordens-de-producao/{ordem}/perdas', [PerdaOpController::class, 'store'])->whereNumber('ordem')->name('perdas-op.store');
         Route::delete('producao/perdas-op/{perda}', [PerdaOpController::class, 'destroy'])->whereNumber('perda')->name('perdas-op.destroy');
+    });
+    // Consumo manual (aba da tela da OP): o consumo de materiais apontado no aplicativo. Editar/excluir = quem aponta
+    // (a mesma permissão do app); aprovar o envio ao Protheus = permissão própria (o envio em si vem depois).
+    Route::middleware('permissao:apontamentos')->group(function () {
+        Route::put('producao/consumos-materiais/{consumo}', [ConsumoMaterialController::class, 'update'])->whereNumber('consumo')->name('consumos-materiais.update');
+        Route::delete('producao/consumos-materiais/{consumo}', [ConsumoMaterialController::class, 'destroy'])->whereNumber('consumo')->name('consumos-materiais.destroy');
+    });
+    Route::middleware('permissao:consumo_materiais_aprovar')->group(function () {
+        Route::post('producao/ordens-de-producao/{ordem}/consumos/aprovar', [ConsumoMaterialController::class, 'aprovar'])->whereNumber('ordem')->name('consumos-materiais.aprovar');
+        Route::post('producao/consumos-materiais/{consumo}/desfazer-aprovacao', [ConsumoMaterialController::class, 'desfazerAprovacao'])->whereNumber('consumo')->name('consumos-materiais.desfazer');
     });
     // Pergunte para Alumbra (assistente de IA da página inicial; JSON, em etapas curtas)
     Route::middleware('permissao:assistente')->prefix('assistente')->name('assistente.')->controller(AssistenteController::class)->group(function () {

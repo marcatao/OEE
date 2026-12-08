@@ -7,6 +7,7 @@ use App\Models\Maquina;
 use App\Models\OrdemProducao;
 use App\Models\ProdutoProtheus;
 use App\Models\Sincronizacao;
+use App\Services\ConsumoMateriais;
 use App\Services\CustoOrdemProducao;
 use App\Services\EngenhariaOrdemProducao;
 use App\Services\PecasProduzidas;
@@ -58,7 +59,7 @@ class OrdemProducaoController extends Controller
      * Detalhes da OP: kardex com os movimentos (SD3 e SD2), resumos e comparação com o custo meta (SB9); empenhos (SD4),
      * estrutura atual (SG1), roteiro (SG2) e ferramenta/molde (SH4) da OP.
      */
-    public function show(OrdemProducao $ordem, CustoOrdemProducao $custo, TiposMovimento $tipos, EngenhariaOrdemProducao $engenharia, PecasProduzidas $pecas, PerdasOrdemProducao $perdasOp): View
+    public function show(OrdemProducao $ordem, CustoOrdemProducao $custo, TiposMovimento $tipos, EngenhariaOrdemProducao $engenharia, PecasProduzidas $pecas, PerdasOrdemProducao $perdasOp, ConsumoMateriais $consumoMateriais): View
     {
         abort_if($ordem->d_e_l_e_t_ === '*', 404);
         // Contagem IoT: as mesmas peças da Produção por hora; acerta a quantidade real gravada na OP se estiver diferente.
@@ -87,7 +88,10 @@ class OrdemProducaoController extends Controller
             // turno sugerido: o de agora na máquina que está com esta OP (senão o 1)
             'turnoSugerido' => ($m = $maquinasPerda->first(fn ($m) => (int) $m->ordem_producao_id === (int) $ordem->id))
                 ? (app(TurnoDaMaquina::class)->turnoEm(Maquina::withoutGlobalScopes()->find($m->id), CarbonImmutable::now()) ?? 1) : 1,
-            'apontamentosReais' => $apontamentosReais, 'temposApontamentos' => $tempos, 'contagemIot' => $contagemIot]
+            'apontamentosReais' => $apontamentosReais, 'temposApontamentos' => $tempos, 'contagemIot' => $contagemIot,
+            // Consumo manual: o consumo de materiais apontado no aplicativo (todas as máquinas), resumo e aprovação.
+            'consumos' => $consumos = $consumoMateriais->daOp($ordem), 'produtosConsumo' => $produtosConsumo = $consumoMateriais->produtosDaOp($ordem),
+            'resumoConsumo' => array_values(array_filter($consumoMateriais->resumo($consumos, $produtosConsumo), fn ($l) => $l['apontamentos'] > 0))]
             + $custo->kardex($ordem) + $engenharia->daOp($ordem));
     }
 

@@ -58,6 +58,14 @@ data class ApontamentoConsumo(
     val excluidoPor: String?,
     val excluidoEm: String?,
     val itens: List<ItemConsumo>,
+    /** Envio ao Protheus (aprovado no portal): pendente | aprovado | enviado. */
+    val statusProtheus: String = "pendente",
+    val statusTexto: String = "Pendente de aprovação",
+    val aprovadoPor: String? = null,
+    /** Só pendente (não aprovado no portal) e não excluído pode ser editado ou excluído. */
+    val editavel: Boolean = true,
+    val editadoPor: String? = null,
+    val editadoEm: String? = null,
 )
 
 data class PainelConsumo(
@@ -73,8 +81,6 @@ data class PainelConsumo(
     val produtos: List<ProdutoConsumo>,
     val resumo: List<ResumoConsumo>,
     val apontamentos: List<ApontamentoConsumo>,
-    val protheusDisponivel: Boolean,
-    val protheusTexto: String,
 )
 
 /** Quantidades digitadas de um produto (texto, como no campo). */
@@ -100,6 +106,16 @@ data class FormProdutoConsumo(
     }
 }
 
+/** Formulário preenchido com um apontamento gravado (para editar). */
+fun formDe(a: ApontamentoConsumo): Map<String, FormProdutoConsumo> {
+    // Sem separador de milhar: "1.234" seria lido de volta como 1,234.
+    val formato = java.text.NumberFormat.getNumberInstance(java.util.Locale("pt", "BR")).apply { isGroupingUsed = false; maximumFractionDigits = 4 }
+    fun t(v: Double) = if (v > 0) formato.format(v) else ""
+    return a.itens.associate { i ->
+        i.produto to FormProdutoConsumo(t(i.material), t(i.master), t(i.aditivo), t(i.moido), t(i.descarte), t(i.moidoGerado), t(i.sobraFinal))
+    }
+}
+
 /** Aceita "1,5", "1.5" e "1.234,5"; vazio ou inválido = null. */
 fun numeroConsumo(t: String): Double? {
     val s = t.trim()
@@ -114,7 +130,6 @@ fun painelConsumoDe(j: JSONObject): PainelConsumo {
     fun <T> JSONArray?.lista(f: (JSONObject) -> T): List<T> = if (this == null) emptyList() else List(length()) { f(getJSONObject(it)) }
     val maquina = j.optJSONObject("maquina") ?: JSONObject()
     val op = j.optJSONObject("op")
-    val protheus = j.optJSONObject("protheus") ?: JSONObject()
     return PainelConsumo(
         maquinaId = maquina.optInt("id"),
         maquinaNome = maquina.optString("nome"),
@@ -144,9 +159,13 @@ fun painelConsumoDe(j: JSONObject): PainelConsumo {
                         i.optDouble("moido_gerado", 0.0), i.optDouble("sobra_final", 0.0), i.optDouble("consumo_turno", 0.0),
                     )
                 },
+                statusProtheus = a.optString("status_protheus", "pendente"),
+                statusTexto = a.optString("status_texto", "Pendente de aprovação"),
+                aprovadoPor = a.t("aprovado_por"),
+                editavel = a.optBoolean("editavel", !a.optBoolean("excluido")),
+                editadoPor = a.t("editado_por"),
+                editadoEm = a.t("editado_em"),
             )
         },
-        protheusDisponivel = protheus.optBoolean("disponivel"),
-        protheusTexto = protheus.optString("texto", "Envio ao Protheus em breve."),
     )
 }

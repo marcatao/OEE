@@ -86,7 +86,7 @@ class ConsumoMateriaisAplicativoTest extends TestCase
         $r = $this->api($token, 'GET', "maquinas/{$this->maquina->id}/consumos")->assertOk();
         $this->assertSame(['MB1', 'MP1'], array_column($r->json('produtos'), 'produto'));
         $this->assertEquals([100, 80], [$r->json('produtos.1.empenhado'), $r->json('produtos.1.saldo')]);
-        $this->assertSame([1, 'Operador Um', '00010001001', false], [$r->json('turno_agora'), $r->json('responsavel'), $r->json('op.numero'), $r->json('protheus.disponivel')]);
+        $this->assertSame([1, 'Operador Um', '00010001001'], [$r->json('turno_agora'), $r->json('responsavel'), $r->json('op.numero')]);
 
         // Turno 1 (10:00): material + master + aditivo + moído.
         $this->api($token, 'POST', "maquinas/{$this->maquina->id}/consumos", ['itens' => [
@@ -133,6 +133,56 @@ class ConsumoMateriaisAplicativoTest extends TestCase
         $this->api($token, 'GET', "maquinas/{$this->maquina->id}/consumos")->assertOk()->assertJsonPath('op', null)->assertJsonCount(0, 'produtos');
         $this->api($token, 'POST', "maquinas/{$this->maquina->id}/consumos", ['itens' => [['produto' => 'MP1', 'consumo_material' => 1]]])
             ->assertStatus(422)->assertJsonValidationErrors('itens');
+    }
+
+    public function test_editar_no_app_e_no_portal_aprovar_trava_e_aba_consumo_manual(): void
+    {
+        $operador = Usuario::create(['entra_oid' => 'op', 'nome' => 'Operador Um', 'email' => 'op@alumbra.com.br', 'perfil' => 'operador']);
+        $token = $this->token($operador);
+        $this->travar('10:00');
+        $r = $this->api($token, 'POST', "maquinas/{$this->maquina->id}/consumos", ['itens' => [
+            ['produto' => 'MP1', 'consumo_material' => 10, 'descarte' => 1], ['produto' => 'MB1', 'consumo_master' => 2],
+        ]])->assertCreated();
+        $id = $r->json('apontamentos.0.id');
+        $this->assertSame([true, 'pendente'], [$r->json('apontamentos.0.editavel'), $r->json('apontamentos.0.status_protheus')]);
+        $this->assertArrayNotHasKey('protheus', $r->json());
+
+        // App: editar substitui os itens (o MB1 que não veio fica zerado e some da lista e do resumo).
+        $r = $this->api($token, 'POST', "consumos/{$id}/editar", ['itens' => [['produto' => 'MP1', 'consumo_material' => 12, 'sobra_final' => 2]], 'observacao' => 'Corrigido'])->assertOk();
+        $this->assertCount(1, $r->json('apontamentos.0.itens'));
+        $this->assertSame(['Corrigido', 'Operador Um'], [$r->json('apontamentos.0.observacao'), $r->json('apontamentos.0.editado_por')]);
+        $resumo = collect($r->json('resumo'));
+        $this->assertEquals([10, 0], [$resumo->firstWhere('produto', 'MP1')['liquido'], $resumo->firstWhere('produto', 'MB1')['apontamentos']]);
+
+        // Portal: aba "Consumo manual" na tela da OP; o operador edita (vírgula), mas não aprova.
+        $this->actingAs($operador->fresh());
+        $url = route('ordens-producao.show', $this->op);
+        $this->get($url)->assertOk()->assertSee('Consumo manual')->assertSee('Resumo por produto')->assertSee('Editar este apontamento')
+            ->assertSee('Pendente de aprovação')->assertDontSee('Aprovar envio ao Protheus');
+        $this->put(route('consumos-materiais.update', $id), ['itens' => [['produto' => 'MP1', 'consumo_material' => '12,5'], ['produto' => 'MB1', 'consumo_master' => '1']]])
+            ->assertRedirect($url.'#aba-consumo');
+        $this->put(route('consumos-materiais.update', $id), ['itens' => [['produto' => 'MP1', 'consumo_material' => '-3']]])->assertSessionHasErrors();
+        $this->post(route('consumos-materiais.aprovar', $this->op))->assertForbidden();
+
+        // Administrador aprova: trava a edição e a exclusão (portal e app) até desfazer a aprovação.
+        $admin = Usuario::create(['entra_oid' => 'adm', 'nome' => 'Admin', 'email' => 'adm@alumbra.com.br']);
+        $admin->definirPerfis(['admin_producao']);
+        app('auth')->forgetGuards();
+        $this->actingAs($admin->fresh());
+        $this->get($url)->assertSee('Aprovar envio ao Protheus');
+        $this->post(route('consumos-materiais.aprovar', $this->op))->assertRedirect($url.'#aba-consumo')->assertSessionHas('ok', fn ($m) => str_contains($m, '1 apontamento aprovado'));
+        $c = ConsumoMaterial::findOrFail($id);
+        $this->assertSame(['aprovado', (int) $admin->id], [$c->status_protheus, (int) $c->aprovado_por_id]);
+        $this->get($url)->assertSee('Aprovado para o Protheus')->assertSee('Desfazer aprovação')->assertDontSee('Editar este apontamento');
+        $this->api($token, 'POST', "consumos/{$id}/editar", ['itens' => [['produto' => 'MP1', 'consumo_material' => 1]]])->assertStatus(422);
+        $this->api($token, 'DELETE', "consumos/{$id}")->assertStatus(422);
+        $this->assertFalse($this->api($token, 'GET', "maquinas/{$this->maquina->id}/consumos")->json('apontamentos.0.editavel'));
+        app('auth')->forgetGuards();
+        $this->actingAs($admin->fresh());
+        $this->post(route('consumos-materiais.aprovar', $this->op))->assertSessionHasErrors('consumo'); // nada pendente
+        $this->post(route('consumos-materiais.desfazer', $id))->assertRedirect();
+        $this->assertSame('pendente', $c->fresh()->status_protheus);
+        $this->assertEquals(12.5, $c->fresh()->itens->firstWhere('produto', 'MP1')->consumo_material);
     }
 
     public function test_so_operador_e_so_maquina_da_unidade_dele(): void

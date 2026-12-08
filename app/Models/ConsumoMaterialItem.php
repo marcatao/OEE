@@ -34,6 +34,12 @@ class ConsumoMaterialItem extends Model
         return array_sum(array_map(fn ($c) => (float) $this->{$c}, self::CONSUMO));
     }
 
+    /** Item zerado (o produto foi tirado numa edição): não conta nem aparece nas listas. */
+    public function zerado(): bool
+    {
+        return array_sum(array_map(fn ($c) => (float) $this->{$c}, [...self::CONSUMO, ...self::SAIDAS])) <= 0;
+    }
+
     public function consumo(): BelongsTo
     {
         return $this->belongsTo(ConsumoMaterial::class, 'consumo_material_id');

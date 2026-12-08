@@ -1,5 +1,17 @@
 # Versões do aplicativo
 
+## 0.19.1 (build 37)
+
+- **Apontar consumo — editar**: no Histórico, **Editar** abre o apontamento na primeira aba (que vira "Editar") já
+  preenchido; as quantidades salvas substituem as gravadas (produto deixado em branco sai do apontamento). Turno, data
+  e responsável não mudam; a lista mostra "Editado por Fulano". API: `POST /api/app/consumos/{id}/editar`.
+- **Envio ao Protheus sai do app**: agora é **aprovado no portal**, na tela da OP (aba Consumo manual). Cada apontamento
+  mostra a situação: **Pendente** (pode editar e excluir) ou **Aprovado** (travado, com quem aprovou).
+- **Encerrar apontamento de horas com outro mantenedor apontando junto**: antes, responder "Sim, concluir" com outro
+  mantenedor ainda apontando fazia o portal recusar tudo, e o encerramento ficava preso no celular. Agora o SEU
+  apontamento é sempre encerrado; só a OS continua aberta, com o aviso do que falta (ex.: "Pedro ainda está com o
+  apontamento aberto"). O painel de encerrar explica isso.
+
 ## 0.19.0 (build 36)
 
 - **Apontar consumo** (novo; substitui o papel "Requisição de Material"): botão na tela da máquina, no cartão da OP.

@@ -213,19 +213,21 @@ class AplicativoOrdensServicoTest extends TestCase
         $osId = $this->api($this->joao, 'POST', "solicitacoes/{$ss->id}/assumir")->json('ordem.id');
         $os = OrdemServico::findOrFail($osId);
         $os->incluirMantenedor((int) $this->mPedro->id);
-        // Os dois apontam; o João tenta concluir com o Pedro ainda apontando: não deixa (e o cronômetro dele NÃO fecha).
+        // Os dois apontam; o João pede para concluir com o Pedro ainda apontando: as horas DELE fecham assim mesmo
+        // (pedido do usuário em 08/12/2026) e a OS continua aberta, com o aviso do que falta.
         $apJoao = $this->api($this->joao, 'POST', "ordens/{$osId}/iniciar")->json('meu_apontamento.id');
         $this->api($this->pedro, 'POST', "ordens/{$osId}/iniciar")->assertOk();
         $this->api($this->joao, 'GET', "ordens/{$osId}")->assertJsonPath('impedimentos_concluir.0', fn ($m) => str_contains($m, 'Pedro ainda está com o apontamento aberto'))
             ->assertJsonPath('mantenedores.1.apontando', true)->assertJsonPath('mantenedores.1.pode_remover', false);
         $this->api($this->joao, 'POST', "apontamentos/{$apJoao}/encerrar", ['descricao' => 'Troca', 'concluir_os' => true])
-            ->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'Pedro ainda está com o apontamento aberto'));
-        $this->assertNull(ApontamentoHoras::findOrFail($apJoao)->fim);
-        // O Pedro encerra o dele; aí o João encerra e conclui.
+            ->assertOk()->assertJsonPath('aviso', fn ($m) => str_contains($m, 'Pedro ainda está com o apontamento aberto'))
+            ->assertJsonPath('status', fn ($s) => $s !== 'concluida');
+        $this->assertNotNull(ApontamentoHoras::findOrFail($apJoao)->fim);
+        $this->assertNull(ApontamentoHoras::where('mantenedor_id', $this->mPedro->id)->value('fim'));
+        // O Pedro encerra o dele concluindo: agora conclui.
         $apPedro = ApontamentoHoras::where('mantenedor_id', $this->mPedro->id)->value('id');
-        $this->api($this->pedro, 'POST', "apontamentos/{$apPedro}/encerrar", ['descricao' => 'Ajudei'])->assertOk();
-        $this->api($this->joao, 'POST', "apontamentos/{$apJoao}/encerrar", ['descricao' => 'Troca', 'concluir_os' => true])
-            ->assertOk()->assertJsonPath('status', 'concluida');
+        $this->api($this->pedro, 'POST', "apontamentos/{$apPedro}/encerrar", ['descricao' => 'Ajudei', 'concluir_os' => true])
+            ->assertOk()->assertJsonPath('status', 'concluida')->assertJsonPath('aviso', null);
 
         // Portal: "Remover" só para quem não apontou; "Salvar mantenedores" não tira quem apontou.
         $ss2 = $this->abrirSs();
@@ -242,6 +244,15 @@ class AplicativoOrdensServicoTest extends TestCase
         $this->assertSame([(int) $this->mJoao->id], $os2->fresh()->mantenedores()->pluck('os_mantenedores.id')->map(fn ($i) => (int) $i)->all());
         // Com o próprio apontamento aberto, o botão Concluir também recusa.
         $this->post("/ordens-de-servico/ordens/{$os2->id}/acao", ['acao' => 'concluir'])->assertSessionHasErrors('concluir');
+        // Portal: com o Pedro apontando junto, "Encerrar e concluir a OS" do João fecha as horas dele e a OS fica aberta.
+        $this->api($this->pedro, 'POST', "ordens/{$os2->id}/iniciar")->assertOk();
+        app('auth')->forgetGuards();
+        $apJoao2 = ApontamentoHoras::where('ordem_servico_id', $os2->id)->where('mantenedor_id', $this->mJoao->id)->value('id');
+        $this->actingAs($this->joao)->post("/ordens-de-servico/apontamentos/{$apJoao2}/encerrar", ['descricao' => 'Troca', 'concluir_os' => '1'])
+            ->assertRedirect()->assertSessionHas('ok', 'Apontamento encerrado.')
+            ->assertSessionHas('erro', fn ($m) => str_contains($m, 'Pedro ainda está com o apontamento aberto'));
+        $this->assertNotNull(ApontamentoHoras::findOrFail($apJoao2)->fim);
+        $this->assertNotSame('concluida', $os2->fresh()->status);
     }
 
     public function test_avaliacao_do_solicitante_no_celular_do_mantenedor_com_assinatura(): void

@@ -31,16 +31,19 @@ class ConsumoMateriaisAplicativoController extends Controller
     public function store(Request $request, int $maquina): JsonResponse
     {
         $registro = $this->maquinas->conferirMaquina($maquina);
-        $campos = [...ConsumoMaterialItem::CONSUMO, ...ConsumoMaterialItem::SAIDAS];
-        $regras = ['itens' => ['required', 'array', 'max:200'], 'itens.*.produto' => ['required', 'string', 'max:30'],
-            'observacao' => ['nullable', 'string', 'max:500']];
-        foreach ($campos as $c) {
-            $regras["itens.*.{$c}"] = ['nullable', 'numeric', 'min:0'];
-        }
-        $dados = $request->validate($regras, ['itens.required' => 'Informe a quantidade de pelo menos um produto.']);
-        $this->consumos->registrar($registro, $request->user(), $dados, 'aplicativo');
+        $this->consumos->registrar($registro, $request->user(), $this->validar($request), 'aplicativo');
 
         return response()->json($this->painel($request, $registro), 201);
+    }
+
+    /** Edita as quantidades e a observação (só pendente, não aprovado para o Protheus): a mesma regra do portal. */
+    public function update(Request $request, int $consumo): JsonResponse
+    {
+        $consumo = ConsumoMaterial::findOrFail($consumo); // escopo de unidade do usuário
+        $maquina = $this->maquinas->conferirMaquina((int) $consumo->maquina_id);
+        $this->consumos->editar($consumo, $request->user(), $this->validar($request));
+
+        return response()->json($this->painel($request, $maquina));
     }
 
     public function destroy(Request $request, int $consumo): JsonResponse
@@ -50,6 +53,17 @@ class ConsumoMateriaisAplicativoController extends Controller
         $this->consumos->excluir($consumo, $request->user());
 
         return response()->json($this->painel($request, $maquina));
+    }
+
+    private function validar(Request $request): array
+    {
+        $regras = ['itens' => ['required', 'array', 'max:200'], 'itens.*.produto' => ['required', 'string', 'max:30'],
+            'observacao' => ['nullable', 'string', 'max:500']];
+        foreach ([...ConsumoMaterialItem::CONSUMO, ...ConsumoMaterialItem::SAIDAS] as $c) {
+            $regras["itens.*.{$c}"] = ['nullable', 'numeric', 'min:0'];
+        }
+
+        return $request->validate($regras, ['itens.required' => 'Informe a quantidade de pelo menos um produto.']);
     }
 
     private function painel(Request $request, Maquina $maquina): array
@@ -77,12 +91,18 @@ class ConsumoMateriaisAplicativoController extends Controller
                 'excluido' => $c->excluido(),
                 'excluido_por' => $c->excluidoPor?->nome,
                 'excluido_em' => $c->excluido_em?->toIso8601String(),
-                'itens' => $c->itens->map(fn (ConsumoMaterialItem $i) => ['produto' => $i->produto, 'descricao' => $i->descricao,
-                    'um' => $i->um, 'consumo_turno' => round($i->consumoTurno(), 4)]
-                    + array_map(fn ($v) => (float) $v, $i->only([...ConsumoMaterialItem::CONSUMO, ...ConsumoMaterialItem::SAIDAS])))->values()->all(),
+                // Envio ao Protheus: aprovado no portal (pendente | aprovado | enviado). Só pendente se edita/exclui.
+                'status_protheus' => $c->status_protheus ?? 'pendente',
+                'status_texto' => $c->rotuloStatus(),
+                'aprovado_por' => $c->aprovadoPor?->nome,
+                'editavel' => $c->editavel(),
+                'editado_por' => $c->atualizado_por_id ? $c->atualizadoPor?->nome : null,
+                'editado_em' => $c->atualizado_por_id ? $c->atualizado_em?->toIso8601String() : null,
+                'itens' => $c->itens->reject(fn (ConsumoMaterialItem $i) => $i->zerado())
+                    ->map(fn (ConsumoMaterialItem $i) => ['produto' => $i->produto, 'descricao' => $i->descricao,
+                        'um' => $i->um, 'consumo_turno' => round($i->consumoTurno(), 4)]
+                        + array_map(fn ($v) => (float) $v, $i->only([...ConsumoMaterialItem::CONSUMO, ...ConsumoMaterialItem::SAIDAS])))->values()->all(),
             ])->values()->all(),
-            // Envio do resumo ao Protheus: ainda não existe (o app mostra o botão desabilitado).
-            'protheus' => ['disponivel' => false, 'texto' => 'Envio do resumo ao Protheus em breve.'],
         ];
     }
 }

@@ -166,7 +166,8 @@ class OrdensServicoAplicativoController extends Controller
             array_key_exists('maquina_parada', $dados) && $dados['maquina_parada'] !== null ? (bool) $dados['maquina_parada'] : null,
             $dados['fim_utc'] ?? null);
 
-        return $this->show($request, $os->id);
+        // "aviso": pediu para concluir, mas a OS ainda tem pendências — o apontamento foi encerrado assim mesmo.
+        return response()->json($this->os->detalhe($request->user(), $os) + ['aviso' => $this->os->avisoEncerramento]);
     }
 
     public function acao(Request $request, int $ordem): JsonResponse
