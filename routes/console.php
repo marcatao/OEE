@@ -24,6 +24,7 @@ use App\Services\Protheus\AgendaSincronizacoes;
 use App\Services\Protheus\SincronizadorProtheus;
 use App\Services\Seguranca\PainelAcessos;
 use App\Services\SituacaoMaquina;
+use App\Services\Teams\GatilhosTeams;
 use App\Services\TurnoDaMaquina;
 use App\Support\ProceduresBanco;
 use Illuminate\Support\Facades\Artisan;
@@ -402,3 +403,12 @@ Artisan::command('locais:propor-dos-ativos {--csv= : Também grava a lista neste
 
     return 0;
 })->purpose('Prévia (só leitura): ativos que parecem lugares e como ficariam no cadastro de Locais');
+
+// Gatilhos de mensagens pelo Teams (Segurança › Parâmetros do Teams, 09/12/2026): detecta o que mudou nas tabelas
+// sincronizadas (ex.: Falta de produtos) e envia os avisos pela conta remetente. Fora da sincronização, para não pesar
+// nela: a mensagem sai em até 1 minuto. Sem gatilho ligado não faz nada.
+Artisan::command('teams:gatilhos', function (GatilhosTeams $gatilhos) {
+    $r = $gatilhos->verificar();
+    $this->info("Gatilhos do Teams: {$r['detectados']} novos avisos, {$r['enviados']} enviados, {$r['erros']} com erro.");
+})->purpose('Detecta os acontecimentos dos gatilhos do Teams e envia as mensagens');
+Schedule::command('teams:gatilhos')->everyMinute()->withoutOverlapping(15)->runInBackground();

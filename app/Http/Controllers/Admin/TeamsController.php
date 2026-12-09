@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Teams\AvisoGatilhoTeams;
+use App\Models\Teams\GatilhoTeams;
 use App\Models\Teams\MensagemTeams;
 use App\Models\Usuario;
 use App\Services\Teams\ContaRemetenteTeams;
+use App\Services\Teams\GatilhosTeams;
 use App\Services\Teams\MensageiroTeams;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +25,8 @@ use RuntimeException;
  */
 class TeamsController extends Controller
 {
-    public function __construct(private readonly ContaRemetenteTeams $conta, private readonly MensageiroTeams $mensageiro) {}
+    public function __construct(private readonly ContaRemetenteTeams $conta, private readonly MensageiroTeams $mensageiro,
+        private readonly GatilhosTeams $gatilhos) {}
 
     public function index(): View
     {
@@ -32,7 +36,13 @@ class TeamsController extends Controller
             'retorno' => $this->conta->retorno(),
             'escopos' => ContaRemetenteTeams::ESCOPOS,
             'usuarios' => MensageiroTeams::usuariosDestino(),
-            'historico' => MensagemTeams::with(['usuario:id,nome', 'enviadoPor:id,nome'])->orderByDesc('id')->paginate(30),
+            'historico' => MensagemTeams::with(['usuario:id,nome', 'enviadoPor:id,nome', 'gatilho:id,chave'])->orderByDesc('id')->paginate(30),
+            'gatilhos' => $gatilhos = $this->gatilhos->todos(),
+            'catalogo' => GatilhosTeams::CATALOGO,
+            // Grupos do Teams para os destinos dos gatilhos (lista da conta remetente; guardada 10 min). Sem conta ou
+            // com erro, a tela mostra só os grupos já escolhidos.
+            'gruposTeams' => $this->conta->conectada() ? rescue(fn () => $this->mensageiro->gruposDoTeams(), [], false) : [],
+            'ultimosAvisos' => AvisoGatilhoTeams::whereIn('gatilho_id', $gatilhos->pluck('id'))->orderByDesc('id')->limit(10)->get(),
         ]);
     }
 
@@ -107,5 +117,30 @@ class TeamsController extends Controller
         return $msg->status === 'enviada'
             ? redirect()->route('admin.teams')->with('ok', "Mensagem enviada para {$msg->destino_nome}.")
             : back()->withInput()->with('erro', "Não enviada para {$msg->destino_nome}: {$msg->erro}");
+    }
+
+    /** Liga/desliga um gatilho e escolhe quem recebe (usuários do portal e grupos do Teams). */
+    public function salvarGatilho(Request $request, GatilhoTeams $gatilho): RedirectResponse
+    {
+        abort_unless(isset(GatilhosTeams::CATALOGO[$gatilho->chave]), 404);
+        $dados = $request->validate([
+            'ativo' => ['nullable', 'boolean'],
+            'usuarios' => ['nullable', 'array'], 'usuarios.*' => ['integer'],
+            'grupos' => ['nullable', 'array'], 'grupos.*' => ['string', 'max:400'],
+            'grupos_nomes' => ['nullable', 'array'], 'grupos_nomes.*' => ['nullable', 'string', 'max:300'],
+        ]);
+        $nomes = (array) ($dados['grupos_nomes'] ?? []);
+        $grupos = [];
+        foreach ((array) ($dados['grupos'] ?? []) as $ref) {
+            $grupos[$ref] = $nomes[$ref] ?? 'Grupo do Teams';
+        }
+        if ($request->boolean('ativo') && empty($dados['usuarios']) && ! $grupos) {
+            return back()->with('erro', 'Escolha pelo menos um usuário ou grupo do Teams para ligar o gatilho.');
+        }
+        $this->gatilhos->salvar($gatilho, $request->boolean('ativo'), (array) ($dados['usuarios'] ?? []), $grupos, $request->user());
+        $nome = GatilhosTeams::CATALOGO[$gatilho->chave]['nome'];
+
+        return redirect()->to(route('admin.teams').'#gatilho-'.$gatilho->id)
+            ->with('ok', "Gatilho \"{$nome}\" ".($request->boolean('ativo') ? 'ligado' : 'desligado').'.');
     }
 }

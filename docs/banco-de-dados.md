@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **118** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **121** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1464,6 +1464,39 @@ erDiagram
         datetime criado_em
         datetime atualizado_em
     }
+    teams_gatilho_avisos {
+        bigint id PK
+        bigint gatilho_id FK
+        nvarchar(200) chave
+        bigint registro_id
+        nvarchar(max) texto
+        nvarchar(20) situacao
+        smallint tentativas
+        nvarchar(2000) enviados
+        nvarchar(1000) erro
+        datetime criado_em
+        datetime enviado_em
+    }
+    teams_gatilho_destinos {
+        bigint id PK
+        bigint gatilho_id FK
+        nvarchar(20) tipo
+        bigint usuario_id FK
+        nvarchar(400) grupo_ref
+        nvarchar(300) grupo_nome
+        datetime criado_em
+    }
+    teams_gatilhos {
+        bigint id PK
+        nvarchar(60) chave UK
+        bit ativo
+        datetime ativado_em
+        bigint ultimo_id
+        datetime verificado_em
+        bigint atualizado_por_id FK
+        datetime criado_em
+        datetime atualizado_em
+    }
     teams_mensagens {
         bigint id PK
         nvarchar(20) destino_tipo
@@ -1478,6 +1511,7 @@ erDiagram
         nvarchar(320) remetente_email
         bigint enviado_por_id FK
         datetime criado_em
+        bigint gatilho_id FK
     }
     ti_descricoes {
         bigint id PK
@@ -1824,8 +1858,12 @@ erDiagram
     solicitacoes_servico ||--o{ ss_anexos : "solicitacao_id"
     usuarios |o--o{ ss_anexos : "usuario_id"
     usuarios |o--o{ teams_conta : "conectado_por_id"
+    teams_gatilhos ||--o{ teams_gatilho_avisos : "gatilho_id"
+    teams_gatilhos ||--o{ teams_gatilho_destinos : "gatilho_id"
+    usuarios |o--o{ teams_gatilho_destinos : "usuario_id"
     usuarios |o--o{ teams_mensagens : "usuario_id"
     usuarios |o--o{ teams_mensagens : "enviado_por_id"
+    teams_gatilhos |o--o{ teams_mensagens : "gatilho_id"
     ti_tipos |o--o{ ti_descricoes : "tipo_id"
     ti_itens ||--o{ ti_item_atributos : "item_id"
     ti_tipos ||--o{ ti_itens : "tipo_id"
@@ -2016,7 +2054,10 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`solicitacoes_servico`](#solicitacoes_servico) | Sistema | `id` | 30 | 13 |
 | [`ss_anexos`](#ss_anexos) | Sistema | `id` | 8 | 2 |
 | [`teams_conta`](#teams_conta) | Sistema | `id` | 14 | 1 |
-| [`teams_mensagens`](#teams_mensagens) | Sistema | `id` | 13 | 2 |
+| [`teams_gatilho_avisos`](#teams_gatilho_avisos) | Sistema | `id` | 11 | 1 |
+| [`teams_gatilho_destinos`](#teams_gatilho_destinos) | Sistema | `id` | 7 | 2 |
+| [`teams_gatilhos`](#teams_gatilhos) | Sistema | `id` | 9 | 1 |
+| [`teams_mensagens`](#teams_mensagens) | Sistema | `id` | 14 | 3 |
 | [`ti_descricoes`](#ti_descricoes) | Sistema | `id` | 9 | 3 |
 | [`ti_item_atributos`](#ti_item_atributos) | Sistema | `id` | 7 | 1 |
 | [`ti_itens`](#ti_itens) | Sistema | `id` | 37 | 6 |
@@ -4326,6 +4367,58 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `criado_em` | `datetime` | sim |  |  |
 | `atualizado_em` | `datetime` | sim |  |  |
 
+### teams_gatilho_avisos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `gatilho_id` | `bigint` | não |  | FK → `teams_gatilhos.id` |
+| `chave` | `nvarchar(200)` | não |  |  |
+| `registro_id` | `bigint` | sim |  |  |
+| `texto` | `nvarchar(max)` | não |  |  |
+| `situacao` | `nvarchar(20)` | não |  |  |
+| `tentativas` | `smallint` | não | `'0'` |  |
+| `enviados` | `nvarchar(2000)` | sim |  |  |
+| `erro` | `nvarchar(1000)` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `enviado_em` | `datetime` | sim |  |  |
+
+**Índices:** `teams_gatilho_avisos_gatilho_id_chave_unique` único (gatilho_id, chave) · `teams_gatilho_avisos_situacao_index` (situacao)
+
+### teams_gatilho_destinos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `gatilho_id` | `bigint` | não |  | FK → `teams_gatilhos.id` |
+| `tipo` | `nvarchar(20)` | não |  |  |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `grupo_ref` | `nvarchar(400)` | sim |  |  |
+| `grupo_nome` | `nvarchar(300)` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+
+### teams_gatilhos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `chave` | `nvarchar(60)` | não |  |  |
+| `ativo` | `bit` | não | `'0'` |  |
+| `ativado_em` | `datetime` | sim |  |  |
+| `ultimo_id` | `bigint` | sim |  |  |
+| `verificado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `criado_em` | `datetime` | sim |  |  |
+| `atualizado_em` | `datetime` | sim |  |  |
+
+**Índices:** `teams_gatilhos_chave_unique` único (chave)
+
 ### teams_mensagens
 
 **Origem:** Sistema OEE · **Chave primária:** `id`
@@ -4345,6 +4438,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `remetente_email` | `nvarchar(320)` | sim |  |  |
 | `enviado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 | `criado_em` | `datetime` | sim |  |  |
+| `gatilho_id` | `bigint` | sim |  | FK → `teams_gatilhos.id` |
 
 **Índices:** `teams_mensagens_criado_em_index` (criado_em)
 

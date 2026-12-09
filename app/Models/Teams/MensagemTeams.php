@@ -18,11 +18,16 @@ class MensagemTeams extends Model
     public const TIPOS = ['usuario' => 'Usuário', 'canal' => 'Canal de equipe', 'chat' => 'Chat em grupo'];
 
     protected $fillable = ['destino_tipo', 'usuario_id', 'destino_ref', 'destino_nome', 'texto', 'status', 'erro',
-        'chat_id', 'mensagem_id', 'remetente_email', 'enviado_por_id'];
+        'chat_id', 'mensagem_id', 'remetente_email', 'enviado_por_id', 'gatilho_id'];
 
     public function usuario(): BelongsTo
     {
         return $this->belongsTo(Usuario::class, 'usuario_id');
+    }
+
+    public function gatilho(): BelongsTo
+    {
+        return $this->belongsTo(GatilhoTeams::class, 'gatilho_id');
     }
 
     public function enviadoPor(): BelongsTo

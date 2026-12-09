@@ -100,6 +100,81 @@
   </form>
 </section>
 
+<section class="cartao" style="margin-top:1.25rem" id="gatilhos">
+  <h2 style="margin-top:0">Gatilhos</h2>
+  <p class="suave">Mensagens automáticas: cada gatilho vigia uma informação do portal e avisa pelo Teams quem você escolher.
+    Verificados a cada minuto (a mensagem sai em até 1 minuto depois da sincronização). Ao ligar, só o que acontecer
+    dali para frente é avisado.</p>
+  @unless ($conectada)
+    <p class="aviso alerta" role="status">Sem conta remetente conectada os avisos ficam na fila e saem quando ela for conectada.</p>
+  @endunless
+  <div class="teams-gatilhos">
+    @foreach ($gatilhos as $g)
+      @php
+        $info = $catalogo[$g->chave];
+        $usuariosMarcados = $g->destinos->where('tipo', 'usuario')->pluck('usuario_id')->map(fn ($id) => (int) $id)->all();
+        $gruposMarcados = $g->destinos->where('tipo', 'grupo')->pluck('grupo_nome', 'grupo_ref')->all();
+        $gruposLista = collect($gruposTeams)->pluck('nome', 'valor')->all() + $gruposMarcados;
+      @endphp
+      <form method="post" action="{{ route('admin.teams.gatilhos.salvar', $g) }}" class="teams-gatilho" id="gatilho-{{ $g->id }}">
+        @csrf @method('put')
+        <div class="teams-gatilho-topo">
+          <div>
+            <h3>{{ $info['nome'] }} <span class="etiqueta {{ $g->ativo ? 'situacao-online' : 'situacao-inativo' }}">{{ $g->ativo ? 'Ligado' : 'Desligado' }}</span></h3>
+            <p class="suave">{{ $info['descricao'] }}</p>
+            @if ($g->ativo && $g->ativado_em)
+              <small class="suave">Ligado em @dataHora($g->ativado_em)@if ($g->verificado_em) · última verificação @dataHora($g->verificado_em)@endif</small>
+            @endif
+          </div>
+          <label class="opcao"><input type="hidden" name="ativo" value="0"><input type="checkbox" name="ativo" value="1" @checked($g->ativo)> <span>Ligado</span></label>
+        </div>
+        <div class="teams-gatilho-destinos">
+          @include('partials.escolha-multipla', [
+            'nome' => 'usuarios[]', 'titulo' => 'Usuários', 'vazio' => 'Nenhum usuário',
+            'busca' => 'Buscar por nome ou e-mail…', 'semItens' => 'Nenhum usuário ativo entrou pelo Office 365 ainda.',
+            'itens' => $usuarios->map(fn ($us) => ['valor' => $us->id, 'nome' => $us->nome, 'detalhe' => $us->email,
+                'marcado' => in_array((int) $us->id, $usuariosMarcados, true)])->all(),
+          ])
+          @include('partials.escolha-multipla', [
+            'nome' => 'grupos[]', 'titulo' => 'Grupos do Teams', 'vazio' => 'Nenhum grupo',
+            'busca' => 'Buscar equipe, canal ou chat…',
+            'semItens' => $conectada ? 'A conta remetente não participa de equipes nem chats em grupo.' : 'Conecte a conta remetente para escolher grupos do Teams.',
+            'itens' => collect($gruposLista)->map(fn ($nome, $ref) => ['valor' => $ref, 'nome' => $nome,
+                'marcado' => array_key_exists($ref, $gruposMarcados)])->values()->all(),
+          ])
+          @foreach ($gruposLista as $ref => $nome)<input type="hidden" name="grupos_nomes[{{ $ref }}]" value="{{ $nome }}">@endforeach
+        </div>
+        <div class="acoes"><button class="botao" type="submit">Salvar gatilho</button></div>
+      </form>
+    @endforeach
+  </div>
+
+  @if ($ultimosAvisos->isNotEmpty())
+    <h3>Últimos avisos dos gatilhos</h3>
+    <div class="rolagem">
+      <table class="tabela">
+        <thead><tr><th>Quando</th><th>Gatilho</th><th>Mensagem</th><th>Situação</th></tr></thead>
+        <tbody>
+        @foreach ($ultimosAvisos as $a)
+          <tr>
+            <td style="white-space:nowrap">@dataHora($a->criado_em)</td>
+            <td><small>{{ $catalogo[$gatilhos->firstWhere('id', $a->gatilho_id)?->chave]['nome'] ?? '—' }}</small></td>
+            <td class="quebra"><small>{{ $a->texto }}</small></td>
+            <td>
+              @if ($a->situacao === 'enviado')<span class="etiqueta situacao-online">Enviado</span>
+              @elseif ($a->situacao === 'pendente')<span class="etiqueta situacao-inativo">Na fila</span>
+              @else<span class="etiqueta teams-erro">Erro</span><br><small class="erro">{{ $a->erro }}</small>
+                @if ($a->tentativas >= \App\Services\Teams\GatilhosTeams::TENTATIVAS)<br><small class="suave">desistiu após {{ $a->tentativas }} tentativas</small>@endif
+              @endif
+            </td>
+          </tr>
+        @endforeach
+        </tbody>
+      </table>
+    </div>
+  @endif
+</section>
+
 <section class="cartao" style="margin-top:1.25rem">
   <h2 style="margin-top:0">Mensagens enviadas</h2>
   @if ($historico->isEmpty())
@@ -112,7 +187,7 @@
         @foreach ($historico as $m)
           <tr>
             <td style="white-space:nowrap">@dataHora($m->criado_em)</td>
-            <td><strong>{{ $m->destino_nome }}</strong><br><small class="suave">{{ \App\Models\Teams\MensagemTeams::TIPOS[$m->destino_tipo] ?? $m->destino_tipo }}</small></td>
+            <td><strong>{{ $m->destino_nome }}</strong><br><small class="suave">{{ \App\Models\Teams\MensagemTeams::TIPOS[$m->destino_tipo] ?? $m->destino_tipo }}@if ($m->gatilho) · gatilho {{ $catalogo[$m->gatilho->chave]['nome'] ?? '' }}@endif</small></td>
             <td class="quebra"><small>{{ \Illuminate\Support\Str::limit($m->texto, 160) }}</small></td>
             <td>
               @if ($m->status === 'enviada')<span class="etiqueta situacao-online">Enviada</span>

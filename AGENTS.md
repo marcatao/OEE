@@ -61,8 +61,19 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   portal (ativo, que já entrou pelo Office 365: `ultimo_login_em` + `entra_oid`) = chat individual da conta remetente
   (`POST /chats` oneOnOne) + mensagem; para GRUPO DO TEAMS (escolha do usuário) = canal de equipe ou chat em grupo de
   que a conta remetente participa (`gruposDoTeams`, cache 10 min). Texto simples escapado (quebras = `<br>`), até
-  `TEXTO_MAX`. Próxima etapa pedida: agendar avisos, relatórios e mensagens (por usuário/grupo e frequência) sobre esta
-  mesma regra — novos avisos devem chamar o `MensageiroTeams`, nunca o Graph direto.
+  `TEXTO_MAX`. Novos avisos SEMPRE pelo `MensageiroTeams`, nunca o Graph direto.
+  **Gatilhos** (mesma tela, 09/12/2026): catálogo `App\Services\Teams\GatilhosTeams::CATALOGO` (linha em
+  `teams_gatilhos` criada na 1ª vez, desligada); na tela cada gatilho liga/desliga e escolhe usuários e grupos do Teams
+  (`teams_gatilho_destinos`; ligar sem destino é recusado). Comando `teams:gatilhos` (agendador, a cada minuto, NUNCA
+  dentro da sincronização) detecta e envia: cada acontecimento vira UM aviso (`teams_gatilho_avisos`, chave única por
+  gatilho = nunca avisa duas vezes; erro tenta de novo até `TENTATIVAS`, só para os destinos que faltaram, `enviados`);
+  ao LIGAR, o que já existia não vira mensagem (`ultimo_id` / `ativado_em`); `teams_mensagens.gatilho_id` no histórico.
+  `falta_produto_nova`: faltas (`faltas_produto`) com id > `ultimo_id` ainda em falta (P/A) — "O produto COD - DESC está
+  em falta (N solicitadas), solicitada por ZB5_SOLICI em dd/mm/aaaa às HH:MM." (`solicitado_em` local).
+  `falta_produto_atendida`: faltas A ou C com `sincronizado_em` (a procedure só muda quando a linha mudou) desde o ligar
+  (no máx. `DIAS_JANELA`), chave = id + situação + quantidade atendida (parcial várias vezes e depois total = um aviso
+  cada) — "A falta do produto … foi atendida parcialmente|totalmente (atendida de solicitada) por ZB5_ATENDI em …".
+  Gatilho novo: entrada no `CATALOGO` + `detectar…` no `detectar()`.
 - Todo cadastro tem **unidade** (`manutencao` | `tecnologia` | `ferramentaria` | `ambos` = "Todas", trait
   `App\Models\Concerns\TemUnidade`): escopo global mostra ao usuário logado só as unidades dele + "ambos" (quem tem
   perfis das três unidades vê tudo; sem usuário logado, sem filtro). No formulário use `@include('partials.campo-unidade')` e

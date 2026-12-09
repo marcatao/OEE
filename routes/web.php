@@ -516,6 +516,7 @@ Route::middleware('auth')->group(function () {
         Route::post('teams/desconectar', [TeamsController::class, 'desconectar'])->name('teams.desconectar');
         Route::get('teams/grupos', [TeamsController::class, 'grupos'])->name('teams.grupos');
         Route::post('teams/enviar', [TeamsController::class, 'enviar'])->middleware('throttle:30,1')->name('teams.enviar');
+        Route::put('teams/gatilhos/{gatilho}', [TeamsController::class, 'salvarGatilho'])->whereNumber('gatilho')->name('teams.gatilhos.salvar');
         // Dispositivos IoT e Centros de custo: na aba Segurança, só o Administrador de Tecnologia (pedido do usuário em 04/12/2026).
         Route::get('dispositivos-iot', [DispositivoIotController::class, 'index'])->name('iot.index');
         Route::get('dispositivos-iot/novo', [DispositivoIotController::class, 'create'])->name('iot.create');

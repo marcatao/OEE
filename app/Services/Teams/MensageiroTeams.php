@@ -30,9 +30,9 @@ class MensageiroTeams
             ->orderBy('nome')->get(['id', 'nome', 'email', 'entra_oid']);
     }
 
-    public function paraUsuario(Usuario $destino, string $texto, ?Usuario $quem): MensagemTeams
+    public function paraUsuario(Usuario $destino, string $texto, ?Usuario $quem, ?int $gatilhoId = null): MensagemTeams
     {
-        return $this->registrar('usuario', $texto, $quem, ['usuario_id' => $destino->id, 'destino_nome' => $destino->nome],
+        return $this->registrar('usuario', $texto, $quem, ['usuario_id' => $destino->id, 'destino_nome' => $destino->nome, 'gatilho_id' => $gatilhoId],
             function () use ($destino) {
                 $conta = $this->conta->conta();
                 if (! $destino->entra_oid) {
@@ -54,18 +54,18 @@ class MensageiroTeams
     }
 
     /** `$destino` = "canal:{equipe}|{canal}" ou "chat:{id}" (lista de `gruposDoTeams`). */
-    public function paraGrupo(string $destino, string $nome, string $texto, ?Usuario $quem): MensagemTeams
+    public function paraGrupo(string $destino, string $nome, string $texto, ?Usuario $quem, ?int $gatilhoId = null): MensagemTeams
     {
         if (str_starts_with($destino, 'canal:') && str_contains($destino, '|')) {
             [$equipe, $canal] = explode('|', substr($destino, 6), 2);
 
-            return $this->registrar('canal', $texto, $quem, ['destino_ref' => $destino, 'destino_nome' => $nome],
+            return $this->registrar('canal', $texto, $quem, ['destino_ref' => $destino, 'destino_nome' => $nome, 'gatilho_id' => $gatilhoId],
                 fn () => $this->postar('/teams/'.rawurlencode($equipe).'/channels/'.rawurlencode($canal).'/messages', null));
         }
         if (str_starts_with($destino, 'chat:')) {
             $chat = substr($destino, 5);
 
-            return $this->registrar('chat', $texto, $quem, ['destino_ref' => $destino, 'destino_nome' => $nome],
+            return $this->registrar('chat', $texto, $quem, ['destino_ref' => $destino, 'destino_nome' => $nome, 'gatilho_id' => $gatilhoId],
                 fn () => $this->postar('/chats/'.rawurlencode($chat).'/messages', $chat));
         }
         throw new RuntimeException('Grupo do Teams inválido.');
