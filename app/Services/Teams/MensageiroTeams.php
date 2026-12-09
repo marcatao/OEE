@@ -107,10 +107,19 @@ class MensageiroTeams
         });
     }
 
-    /** Texto simples → HTML do Teams (escapado; quebras de linha viram <br>). */
+    /** Texto simples → HTML do Teams (escapado; **negrito**; quebras de linha viram <br>). */
     public static function html(string $texto): string
     {
-        return nl2br(e(trim($texto)), false);
+        // Escapa tudo e só depois aceita **negrito** (gatilhos e mensagens da tela); quebras de linha = <br>.
+        $html = preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', e(trim($texto)));
+
+        return nl2br((string) $html, false);
+    }
+
+    /** O texto sem as marcas de negrito (listas e histórico da tela). */
+    public static function semMarcas(string $texto): string
+    {
+        return str_replace('**', '', $texto);
     }
 
     /** @return array{chat_id: ?string, mensagem_id: ?string} */

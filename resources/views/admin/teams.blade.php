@@ -108,35 +108,52 @@
   @unless ($conectada)
     <p class="aviso alerta" role="status">Sem conta remetente conectada os avisos ficam na fila e saem quando ela for conectada.</p>
   @endunless
-  <div class="teams-gatilhos">
+  <div class="teams-gt-filtros" data-teams-gt-filtros>
+    <label>Buscar
+      <input type="search" data-teams-gt-busca placeholder="Gatilho, usuário ou grupo…" aria-label="Buscar gatilho, usuário ou grupo">
+    </label>
+    <label>Situação
+      <select data-teams-gt-situacao aria-label="Filtrar pela situação">
+        <option value="">Todos</option><option value="1">Ligados</option><option value="0">Desligados</option>
+      </select>
+    </label>
+    <span class="suave" data-teams-gt-contagem aria-live="polite">{{ $gatilhos->count() }} gatilhos</span>
+  </div>
+
+  <div class="teams-gt" role="table" aria-label="Gatilhos de mensagens">
+    <div class="teams-gt-linha teams-gt-cabecalho" role="row">
+      <span role="columnheader">Gatilho</span><span role="columnheader">Usuários</span><span role="columnheader">Grupos do Teams</span>
+      <span role="columnheader">Ligado</span><span role="columnheader"><span class="sr-only">Salvar</span></span>
+    </div>
     @foreach ($gatilhos as $g)
       @php
         $info = $catalogo[$g->chave];
         $usuariosMarcados = $g->destinos->where('tipo', 'usuario')->pluck('usuario_id')->map(fn ($id) => (int) $id)->all();
         $gruposMarcados = $g->destinos->where('tipo', 'grupo')->pluck('grupo_nome', 'grupo_ref')->all();
         $gruposLista = collect($gruposTeams)->pluck('nome', 'valor')->all() + $gruposMarcados;
+        $textoBusca = mb_strtolower($info['nome'].' '.$info['descricao'].' '.$g->destinos->map(fn ($d) => $d->nome())->implode(' '));
       @endphp
-      <form method="post" action="{{ route('admin.teams.gatilhos.salvar', $g) }}" class="teams-gatilho" id="gatilho-{{ $g->id }}">
+      <form method="post" action="{{ route('admin.teams.gatilhos.salvar', $g) }}" class="teams-gt-linha" role="row" id="gatilho-{{ $g->id }}"
+            data-teams-gt data-busca-texto="{{ $textoBusca }}" data-ativo="{{ $g->ativo ? 1 : 0 }}">
         @csrf @method('put')
-        <div class="teams-gatilho-topo">
-          <div>
-            <h3>{{ $info['nome'] }} <span class="etiqueta {{ $g->ativo ? 'situacao-online' : 'situacao-inativo' }}">{{ $g->ativo ? 'Ligado' : 'Desligado' }}</span></h3>
-            <p class="suave">{{ $info['descricao'] }}</p>
-            @if ($g->ativo && $g->ativado_em)
-              <small class="suave">Ligado em @dataHora($g->ativado_em)@if ($g->verificado_em) · última verificação @dataHora($g->verificado_em)@endif</small>
-            @endif
-          </div>
-          <label class="opcao"><input type="hidden" name="ativo" value="0"><input type="checkbox" name="ativo" value="1" @checked($g->ativo)> <span>Ligado</span></label>
+        <div class="teams-gt-info" role="cell">
+          <strong>{{ $info['nome'] }}</strong>
+          <small class="suave">{{ $info['descricao'] }}</small>
+          @if ($g->ativo && $g->ativado_em)
+            <small class="suave">Ligado em @dataHora($g->ativado_em)@if ($g->verificado_em) · verificado @dataHora($g->verificado_em)@endif</small>
+          @endif
         </div>
-        <div class="teams-gatilho-destinos">
+        <div role="cell" data-rotulo="Usuários">
           @include('partials.escolha-multipla', [
-            'nome' => 'usuarios[]', 'titulo' => 'Usuários', 'vazio' => 'Nenhum usuário',
+            'nome' => 'usuarios[]', 'titulo' => '', 'vazio' => 'Nenhum usuário',
             'busca' => 'Buscar por nome ou e-mail…', 'semItens' => 'Nenhum usuário ativo entrou pelo Office 365 ainda.',
             'itens' => $usuarios->map(fn ($us) => ['valor' => $us->id, 'nome' => $us->nome, 'detalhe' => $us->email,
                 'marcado' => in_array((int) $us->id, $usuariosMarcados, true)])->all(),
           ])
+        </div>
+        <div role="cell" data-rotulo="Grupos do Teams">
           @include('partials.escolha-multipla', [
-            'nome' => 'grupos[]', 'titulo' => 'Grupos do Teams', 'vazio' => 'Nenhum grupo',
+            'nome' => 'grupos[]', 'titulo' => '', 'vazio' => 'Nenhum grupo',
             'busca' => 'Buscar equipe, canal ou chat…',
             'semItens' => $conectada ? 'A conta remetente não participa de equipes nem chats em grupo.' : 'Conecte a conta remetente para escolher grupos do Teams.',
             'itens' => collect($gruposLista)->map(fn ($nome, $ref) => ['valor' => $ref, 'nome' => $nome,
@@ -144,14 +161,23 @@
           ])
           @foreach ($gruposLista as $ref => $nome)<input type="hidden" name="grupos_nomes[{{ $ref }}]" value="{{ $nome }}">@endforeach
         </div>
-        <div class="acoes"><button class="botao" type="submit">Salvar gatilho</button></div>
+        <div role="cell" data-rotulo="Ligado">
+          <input type="hidden" name="ativo" value="0">
+          <label class="teams-chave" title="Ligar ou desligar este gatilho">
+            <input type="checkbox" name="ativo" value="1" role="switch" @checked($g->ativo) aria-label="Gatilho {{ $info['nome'] }} ligado">
+            <span class="teams-chave-trilho" aria-hidden="true"></span>
+            <span class="teams-chave-texto">{{ $g->ativo ? 'Ligado' : 'Desligado' }}</span>
+          </label>
+        </div>
+        <div role="cell"><button class="botao pequeno" type="submit">Salvar alterações</button></div>
       </form>
     @endforeach
+    <p class="suave teams-gt-vazio" data-teams-gt-vazio hidden>Nenhum gatilho com esse filtro.</p>
   </div>
 
   @if ($ultimosAvisos->isNotEmpty())
-    <h3>Últimos avisos dos gatilhos</h3>
-    <div class="rolagem">
+    <h3 style="margin-top:1.5rem">Últimos avisos dos gatilhos</h3>
+    <div class="rolagem" tabindex="0" role="region" aria-label="Últimos avisos dos gatilhos">
       <table class="tabela">
         <thead><tr><th>Quando</th><th>Gatilho</th><th>Mensagem</th><th>Situação</th></tr></thead>
         <tbody>
@@ -159,7 +185,7 @@
           <tr>
             <td style="white-space:nowrap">@dataHora($a->criado_em)</td>
             <td><small>{{ $catalogo[$gatilhos->firstWhere('id', $a->gatilho_id)?->chave]['nome'] ?? '—' }}</small></td>
-            <td class="quebra"><small>{{ $a->texto }}</small></td>
+            <td class="quebra"><small class="teams-texto">{!! \App\Services\Teams\MensageiroTeams::html($a->texto) !!}</small></td>
             <td>
               @if ($a->situacao === 'enviado')<span class="etiqueta situacao-online">Enviado</span>
               @elseif ($a->situacao === 'pendente')<span class="etiqueta situacao-inativo">Na fila</span>
@@ -188,7 +214,7 @@
           <tr>
             <td style="white-space:nowrap">@dataHora($m->criado_em)</td>
             <td><strong>{{ $m->destino_nome }}</strong><br><small class="suave">{{ \App\Models\Teams\MensagemTeams::TIPOS[$m->destino_tipo] ?? $m->destino_tipo }}@if ($m->gatilho) · gatilho {{ $catalogo[$m->gatilho->chave]['nome'] ?? '' }}@endif</small></td>
-            <td class="quebra"><small>{{ \Illuminate\Support\Str::limit($m->texto, 160) }}</small></td>
+            <td class="quebra"><small>{{ \Illuminate\Support\Str::limit(\App\Services\Teams\MensageiroTeams::semMarcas($m->texto), 160) }}</small></td>
             <td>
               @if ($m->status === 'enviada')<span class="etiqueta situacao-online">Enviada</span>
               @else<span class="etiqueta teams-erro">Erro</span><br><small class="erro">{{ $m->erro }}</small>@endif
@@ -245,6 +271,29 @@
     grupos.addEventListener('change', atualizarNome);
     form.querySelector('[data-teams-atualizar]').addEventListener('click', function () { carregar(true); });
     if (!form.querySelector('fieldset[disabled]')) aplicar();
+  })();
+</script>
+<script>
+  // Gatilhos: busca e filtro de situação na própria tela; a chave Ligado/Desligado troca o texto na hora.
+  (function () {
+    var busca = document.querySelector('[data-teams-gt-busca]'), situacao = document.querySelector('[data-teams-gt-situacao]');
+    var linhas = Array.prototype.slice.call(document.querySelectorAll('[data-teams-gt]'));
+    var contagem = document.querySelector('[data-teams-gt-contagem]'), vazio = document.querySelector('[data-teams-gt-vazio]');
+    function semAcento(s) { return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+    function filtrar() {
+      var termos = semAcento(busca.value).split(/\s+/).filter(Boolean), sit = situacao.value, vistos = 0;
+      linhas.forEach(function (l) {
+        var texto = semAcento(l.dataset.buscaTexto);
+        var ok = termos.every(function (t) { return texto.indexOf(t) >= 0; }) && (sit === '' || l.dataset.ativo === sit);
+        l.hidden = !ok; if (ok) vistos++;
+      });
+      contagem.textContent = vistos === linhas.length ? linhas.length + ' gatilhos' : vistos + ' de ' + linhas.length + ' gatilhos';
+      vazio.hidden = vistos > 0;
+    }
+    if (busca) { busca.addEventListener('input', filtrar); situacao.addEventListener('change', filtrar); }
+    document.querySelectorAll('.teams-chave input').forEach(function (c) {
+      c.addEventListener('change', function () { c.closest('.teams-chave').querySelector('.teams-chave-texto').textContent = c.checked ? 'Ligado' : 'Desligado'; });
+    });
   })();
 </script>
 @endsection

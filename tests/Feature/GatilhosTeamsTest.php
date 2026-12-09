@@ -79,12 +79,16 @@ class GatilhosTeamsTest extends TestCase
 
         $avisos = AvisoGatilhoTeams::where('gatilho_id', $g->id)->get();
         $this->assertCount(1, $avisos);
-        $this->assertSame('O produto PA100 - TAMPA 28MM está em falta (1.200 solicitadas), solicitada por Carlos Vendas em 09/12/2026 às 10:05.', $avisos[0]->texto);
+        $this->assertSame("**Aviso de falta de produto**\n\nInformamos que o produto abaixo está em falta.\n\n"
+            ."**Produto:** PA100 – TAMPA 28MM\n**Quantidade solicitada:** 1.200\n**Solicitado por:** Carlos Vendas\n"
+            ."**Data da solicitação:** 09/12/2026 às 10:05\n\nMensagem automática do OEE Alumbra.", $avisos[0]->texto);
         $this->assertSame('enviado', $avisos[0]->situacao);
         $this->assertSame((int) $nova->id, (int) $avisos[0]->registro_id);
         $m = MensagemTeams::first();
         $this->assertSame([(int) $g->id, 'enviada', 'usuario'], [(int) $m->gatilho_id, $m->status, $m->destino_tipo]);
-        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/messages') && str_contains($r['body']['content'], 'está em falta'));
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/messages')
+            && str_contains($r['body']['content'], '<strong>Aviso de falta de produto</strong><br>')
+            && str_contains($r['body']['content'], '<strong>Produto:</strong> PA100 – TAMPA 28MM<br>'));
 
         $this->artisan('teams:gatilhos')->assertSuccessful();               // de novo: nada novo
         $this->assertSame(1, MensagemTeams::count());
@@ -108,10 +112,11 @@ class GatilhosTeamsTest extends TestCase
         $this->artisan('teams:gatilhos');                                   // repetição não duplica
 
         $textos = AvisoGatilhoTeams::orderBy('id')->pluck('texto')->all();
-        $this->assertSame([
-            'A falta do produto PA100 - TAMPA 28MM foi atendida parcialmente (200 de 500) por Rui Produção em 09/12/2026 às 14:30.',
-            'A falta do produto PA100 - TAMPA 28MM foi atendida totalmente (500 de 500) por Rui Produção em 10/12/2026 às 09:00.',
-        ], $textos);
+        $this->assertCount(2, $textos);
+        $this->assertStringStartsWith('**Falta de produto atendida parcialmente**', $textos[0]);
+        $this->assertStringContainsString("**Quantidade atendida:** 200 de 500 (faltam 300)\n**Atendido por:** Rui Produção\n**Data do atendimento:** 09/12/2026 às 14:30", $textos[0]);
+        $this->assertStringStartsWith('**Falta de produto atendida totalmente**', $textos[1]);
+        $this->assertStringContainsString("**Quantidade atendida:** 500 de 500\n**Atendido por:** Rui Produção\n**Data do atendimento:** 10/12/2026 às 09:00", $textos[1]);
         $this->assertSame(2, MensagemTeams::where('destino_tipo', 'canal')->where('status', 'enviada')->count());
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/teams/eq1/channels/19%3Ageral/messages'));
     }

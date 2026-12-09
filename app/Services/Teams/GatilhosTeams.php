@@ -32,13 +32,11 @@ class GatilhosTeams
     public const CATALOGO = [
         'falta_produto_nova' => [
             'nome' => 'Falta de produto incluída',
-            'descricao' => 'A cada sincronização da Falta de produtos (ZB5), avisa cada produto que entrou em falta: '
-                .'"O produto … está em falta, solicitada por … em …".',
+            'descricao' => 'Falta de produtos (ZB5): avisa cada produto que entrou em falta.',
         ],
         'falta_produto_atendida' => [
             'nome' => 'Falta de produto atendida',
-            'descricao' => 'A cada sincronização da Falta de produtos (ZB5), avisa quando uma falta foi atendida '
-                .'totalmente (concluída) ou parcialmente: "A falta do produto … foi atendida … por … em …".',
+            'descricao' => 'Falta de produtos (ZB5): avisa quando a falta é atendida total ou parcialmente.',
         ],
     ];
 
@@ -161,22 +159,45 @@ class GatilhosTeams
         return $novos;
     }
 
+    /** Mensagem formal, uma informação por linha (o MensageiroTeams converte **negrito** e as quebras). */
     public function textoFaltaNova(FaltaProduto $f, ?string $descricao): string
     {
-        $quem = trim((string) $f->zb5_solici);
-
-        return 'O produto '.$this->produto($f, $descricao).' está em falta ('.Formato::quantidade($f->zb5_qtdsol).' solicitadas)'
-            .', solicitada'.($quem !== '' ? ' por '.$quem : '').($f->solicitado_em ? ' em '.$this->quando($f->solicitado_em) : '').'.';
+        return $this->mensagem('Aviso de falta de produto', [
+            'Informamos que o produto abaixo está em falta.',
+            '',
+            '**Produto:** '.$this->produto($f, $descricao),
+            '**Quantidade solicitada:** '.Formato::quantidade($f->zb5_qtdsol),
+            '**Solicitado por:** '.$this->nome($f->zb5_solici),
+            '**Data da solicitação:** '.($f->solicitado_em ? $this->quando($f->solicitado_em) : 'não informada'),
+        ]);
     }
 
     public function textoFaltaAtendida(FaltaProduto $f, ?string $descricao): string
     {
-        $quem = trim((string) $f->zb5_atendi);
-        $como = $f->status() === 'C' ? 'totalmente' : 'parcialmente';
+        $total = $f->status() === 'C';
 
-        return 'A falta do produto '.$this->produto($f, $descricao).' foi atendida '.$como
-            .' ('.Formato::quantidade($f->zb5_qtdate).' de '.Formato::quantidade($f->zb5_qtdsol).')'
-            .($quem !== '' ? ' por '.$quem : '').($f->atendido_em ? ' em '.$this->quando($f->atendido_em) : '').'.';
+        return $this->mensagem($total ? 'Falta de produto atendida totalmente' : 'Falta de produto atendida parcialmente', [
+            'Informamos que a falta do produto abaixo foi atendida '.($total ? 'totalmente' : 'parcialmente').'.',
+            '',
+            '**Produto:** '.$this->produto($f, $descricao),
+            '**Quantidade atendida:** '.Formato::quantidade($f->zb5_qtdate).' de '.Formato::quantidade($f->zb5_qtdsol)
+                .($total ? '' : ' (faltam '.Formato::quantidade(max(0, $f->zb5_qtdsol - $f->zb5_qtdate)).')'),
+            '**Atendido por:** '.$this->nome($f->zb5_atendi),
+            '**Data do atendimento:** '.($f->atendido_em ? $this->quando($f->atendido_em) : 'não informada'),
+        ]);
+    }
+
+    /** @param  list<string>  $linhas */
+    private function mensagem(string $titulo, array $linhas): string
+    {
+        return '**'.$titulo.'**'."\n\n".implode("\n", $linhas)."\n\n".'Mensagem automática do '.config('oee.nome').'.';
+    }
+
+    private function nome(?string $nome): string
+    {
+        $nome = trim((string) $nome);
+
+        return $nome !== '' ? $nome : 'não informado';
     }
 
     /** Envia um aviso a todos os destinos do gatilho que ainda não receberam; true = todos receberam. */
@@ -244,7 +265,7 @@ class GatilhosTeams
 
     private function produto(FaltaProduto $f, ?string $descricao): string
     {
-        return $f->produto().($descricao ? ' - '.trim($descricao) : '');
+        return $f->produto().($descricao ? ' – '.trim($descricao) : '');
     }
 
     private function quando(CarbonInterface $em): string

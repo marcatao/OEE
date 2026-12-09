@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Teams\ContaTeams;
 use App\Models\Teams\MensagemTeams;
 use App\Models\Usuario;
+use App\Services\Teams\MensageiroTeams;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -91,6 +92,8 @@ class TeamsTest extends TestCase
             && str_contains(json_encode($r['members']), "users('oid-bia')") && str_contains(json_encode($r['members']), "users('oid-remetente')"));
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/chats/19%3Achat-bia/messages')
             && $r['body']['content'] === "Olá &lt;b&gt;Bia&lt;/b&gt;<br>\nsegunda linha");
+        $this->assertSame('<strong>Atenção</strong>: &lt;script&gt;<br>
+fim', MensageiroTeams::html("**Atenção**: <script>\nfim"));
         $m = MensagemTeams::first();
         $this->assertSame(['usuario', 'enviada', '19:chat-bia', '1700000000', 'oee@empresa.com'], [$m->destino_tipo, $m->status, $m->chat_id, $m->mensagem_id, $m->remetente_email]);
 
