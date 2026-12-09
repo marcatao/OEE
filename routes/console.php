@@ -8,6 +8,7 @@ use App\Models\Usuario;
 use App\Services\Assistente\ClienteClaude;
 use App\Services\Assistente\DiagnosticoErro;
 use App\Services\Compras\PedidoCompraMuro;
+use App\Services\Estrutura\OrganizacaoEdificacoes;
 use App\Services\HorarioApontamento;
 use App\Services\ImportadorGruposEntra;
 use App\Services\ImportadorUsuariosEntra;
@@ -338,3 +339,36 @@ Artisan::command('assistente:testar', function (ClienteClaude $cliente) {
         return 1;
     }
 })->purpose('Testa a configuração do assistente "Pergunte para Alumbra" com uma chamada mínima à Claude');
+
+// Plantas atuais → edificações da planta MATRIZ (decisão do usuário em 09/12/2026). Mexe em registros existentes, por
+// isso fica num comando separado (sem --confirmar só mostra a prévia; com --confirmar grava tudo numa transação).
+Artisan::command('estrutura:organizar-edificacoes {--confirmar : Grava de verdade}', function (OrganizacaoEdificacoes $organizacao) {
+    $plano = $organizacao->plano();
+    $this->line($plano['matriz_existe'] ? 'Planta MATRIZ: já existe.' : 'Planta MATRIZ: será criada (unidade "Todas").');
+    if (! $plano['itens']) {
+        $this->info('Nada a reorganizar: as plantas já estão organizadas em edificações da MATRIZ.');
+
+        return 0;
+    }
+    foreach ($plano['itens'] as $item) {
+        $p = $item['planta'];
+        $this->line("  Planta {$p->codigo} \"{$p->nome}\" → edificação \"{$item['edificacao']}\" da MATRIZ"
+            .($item['edificacao_existe'] ? ' (já existe)' : '').($p->ativo ? '; a planta fica desativada' : ''));
+        foreach ($item['linhas'] as $l) {
+            $this->line("    Linha {$l->codigo} — {$l->nome} ({$l->maquinas_count} máquina(s), continuam nela)");
+        }
+    }
+    foreach ($plano['conflitos'] as $c) {
+        $this->error($c);
+    }
+    if ($plano['conflitos']) {
+        return 1;
+    }
+    if (! $this->option('confirmar')) {
+        $this->warn('Nada foi alterado. Para gravar: php artisan estrutura:organizar-edificacoes --confirmar');
+
+        return 0;
+    }
+    $t = $organizacao->aplicar();
+    $this->info("Feito: {$t['edificacoes']} edificação(ões) criada(s), {$t['linhas']} linha(s) na MATRIZ, {$t['plantas']} planta(s) desativada(s).");
+})->purpose('Transforma as plantas atuais em edificações da planta MATRIZ (linhas e máquinas mantidas)');
