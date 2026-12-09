@@ -49,6 +49,20 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   retenção `oee.acessos_paginas.dias_retencao` (180; 0 = para sempre) pelo `acessos:limpar-paginas` (diário 03:23, em
   lotes, apaga SÓ dessa tabela — `registros_login` nunca é apagado). Tela nova de Segurança com dados de pessoas: use
   `partials.usuario-seguranca` (link para o cadastro só para quem tem `podeSeguranca()`).
+- **Mensagens pelo Microsoft Teams** (Segurança › Parâmetros do Teams, `admin.teams*`, `perfil:admin_tecnologia`;
+  pedido do usuário em 09/12/2026): a Microsoft não deixa o aplicativo mandar chat sozinho, então as mensagens saem em
+  nome de uma **conta remetente** do Office 365 (escolha do usuário; com licença do Teams) conectada UMA vez na tela por
+  OAuth "authorization code" com o MESMO registro do Entra ID do login e permissões DELEGADAS
+  (`ContaRemetenteTeams::ESCOPOS`: Chat.Create, ChatMessage.Send, ChannelMessage.Send, Team.ReadBasic.All,
+  Channel.ReadBasic.All, Chat.ReadBasic, offline_access; consentimento do administrador) — o retorno
+  `admin.teams.retorno` precisa estar nos URIs de redirecionamento (Web) do registro. `teams_conta` (uma linha; refresh
+  e access token CRIPTOGRAFADOS pela APP_KEY, renovados sozinhos; desconectar apaga os tokens) e `teams_mensagens`
+  (histórico de todo envio, com erro). Regra ÚNICA de envio `App\Services\Teams\MensageiroTeams`: para USUÁRIO do
+  portal (ativo, que já entrou pelo Office 365: `ultimo_login_em` + `entra_oid`) = chat individual da conta remetente
+  (`POST /chats` oneOnOne) + mensagem; para GRUPO DO TEAMS (escolha do usuário) = canal de equipe ou chat em grupo de
+  que a conta remetente participa (`gruposDoTeams`, cache 10 min). Texto simples escapado (quebras = `<br>`), até
+  `TEXTO_MAX`. Próxima etapa pedida: agendar avisos, relatórios e mensagens (por usuário/grupo e frequência) sobre esta
+  mesma regra — novos avisos devem chamar o `MensageiroTeams`, nunca o Graph direto.
 - Todo cadastro tem **unidade** (`manutencao` | `tecnologia` | `ferramentaria` | `ambos` = "Todas", trait
   `App\Models\Concerns\TemUnidade`): escopo global mostra ao usuário logado só as unidades dele + "ambos" (quem tem
   perfis das três unidades vê tudo; sem usuário logado, sem filtro). No formulário use `@include('partials.campo-unidade')` e

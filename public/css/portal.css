@@ -1908,3 +1908,17 @@ circle.ind-cor-outras { stroke:var(--suave); } i.ind-cor-outras { background:var
   .integra-filtros { position:static; }
   .integra-publico { margin-left:0; }
 }
+
+/* ---------- Segurança › Parâmetros do Teams (admin.teams) ---------- */
+.teams-config { margin-top:1rem; }
+.teams-config summary { cursor:pointer; font-weight:600; }
+.teams-config ol { margin:.6rem 0 0; padding-left:1.25rem; display:grid; gap:.5rem; }
+.teams-config code { word-break:break-all; }
+.teams-envio > fieldset { border:0; padding:0; margin:0; display:grid; gap:1rem; min-width:0; }
+.teams-destino { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; border:0; padding:0; margin:0; }
+.teams-destino legend { font-size:.88rem; color:var(--suave); padding:0; margin-bottom:.3rem; }
+.teams-grupos-info { margin:.4rem 0 0; }
+.teams-envio label:not(.opcao) { display:flex; flex-direction:column; gap:.3rem; color:var(--suave); font-size:.88rem; }
+.teams-envio label:not(.opcao) select, .teams-envio textarea { width:100%; color:var(--texto); font-size:.9375rem; }
+.teams-conta small { display:block; margin-top:.15rem; }
+.etiqueta.teams-erro { color:var(--erro); background:var(--erro-suave); border-color:transparent; }

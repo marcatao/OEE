@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\ImportacaoIntegraController;
 use App\Http\Controllers\Admin\ImportacaoPortariaController;
 use App\Http\Controllers\Admin\LegendaController;
 use App\Http\Controllers\Admin\MaquinaController;
+use App\Http\Controllers\Admin\TeamsController;
 use App\Http\Controllers\Aplicativo\LoginAplicativoController;
 use App\Http\Controllers\ApontamentoEstadoController;
 use App\Http\Controllers\ApontamentoProducaoController;
@@ -500,6 +501,14 @@ Route::middleware('auth')->group(function () {
         Route::get('integra/de-para/planilha', [ImportacaoIntegraController::class, 'planilha'])->name('integra.de-para.planilha');
         Route::post('integra/de-para/planilha', [ImportacaoIntegraController::class, 'importarPlanilha'])->name('integra.de-para.importar');
         Route::post('integra/de-para/aplicar', [ImportacaoIntegraController::class, 'aplicar'])->name('integra.de-para.aplicar');
+        // Parâmetros do Teams (09/12/2026): conta remetente, envio de mensagem e histórico. O retorno precisa estar nos
+        // URIs de redirecionamento do registro do app no Entra ID.
+        Route::get('teams', [TeamsController::class, 'index'])->name('teams');
+        Route::post('teams/conectar', [TeamsController::class, 'conectar'])->name('teams.conectar');
+        Route::get('teams/retorno', [TeamsController::class, 'retorno'])->name('teams.retorno');
+        Route::post('teams/desconectar', [TeamsController::class, 'desconectar'])->name('teams.desconectar');
+        Route::get('teams/grupos', [TeamsController::class, 'grupos'])->name('teams.grupos');
+        Route::post('teams/enviar', [TeamsController::class, 'enviar'])->middleware('throttle:30,1')->name('teams.enviar');
         // Dispositivos IoT e Centros de custo: na aba Segurança, só o Administrador de Tecnologia (pedido do usuário em 04/12/2026).
         Route::get('dispositivos-iot', [DispositivoIotController::class, 'index'])->name('iot.index');
         Route::get('dispositivos-iot/novo', [DispositivoIotController::class, 'create'])->name('iot.create');

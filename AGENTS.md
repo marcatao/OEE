@@ -15,7 +15,16 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   administrador de cada área — `solicitante_manutencao|tecnologia|ferramentaria`, `mantenedor_producao|tecnologia|
   ferramentaria`, `admin_producao|tecnologia|ferramentaria`; mapas `oee.admins_area` e `oee.mantenedores_area`; cada
   perfil com unidades e permissões de página) + **grupos** (somam páginas, `grupo_permissoes`, catálogo em
-  `config('oee.permissoes')`). Usuário sem linhas em `usuario_perfis` segue a coluna antiga `perfil` (admin = todos os
+  `config('oee.permissoes')`, e, se o administrador marcar, PERFIS: `grupos.perfis` JSON; `Usuario::perfisAcesso()` =
+  `perfisProprios()` + `perfisDosGrupos()` dos grupos ATIVOS; o cadastro do usuário mostra "pelo grupo" e grava só os
+  próprios). **Grupos do Entra ID** (pedido do usuário em 30/11/2026): só GRUPOS DE SEGURANÇA (Microsoft 365/Unified
+  fora), `App\Services\ImportadorGruposEntra` (botão em Segurança › Grupos — em ETAPAS JSON com progresso, estado no
+  cache, membros por `$batch` de 20 grupos, cada grupo gravado numa transação, sumidos só desativados no fim e lista
+  vazia = erro: parar no meio não apaga nada; a lista tem busca e filtros — + `grupos:importar-entra` diário 04:57;
+  permissão de APLICATIVO `GroupMember.Read.All`); "Entra manda": membros (transitivos) só no Entra, copiados a cada
+  importação (`grupos.entra_id`; nome/descrição do Entra; grupo que some = inativo e sem membros, nunca apagado); no
+  portal o administrador só escolhe situação, páginas e perfis; quem ENTRA num grupo ativo que dá perfil (ou quando o
+  administrador marca perfil no grupo) é desbloqueado (`ativo`); o cadastro do usuário não mexe nos grupos do Entra. **Módulos só com o perfil** (pedido do usuário em 03/12/2026; `oee.permissoes_exigem_perfil`, conferido em `Usuario::pode()`): Portaria (`portaria_*`, inclusive relatórios) só com o perfil `portaria`, Faturamento (`faturamento_*`) só com o perfil `faturamento` (área própria no cadastro do usuário) e a aba Tecnologia (`inventario_ti`) só com `admin_tecnologia` — nem o `*` dos administradores, nem grupo, nem liberação direta abrem sem o perfil; "Meus equipamentos" fica no Meu perfil e no aviso do termo. Perfil NOVO em `perfis_acesso` = migração que refaz a regra CHECK `ck_usuario_perfis_perfil` do SQL Server (sem ela o cadastro do usuário dá erro 500 só no servidor; `RegraPerfisBancoTest` confere). Usuário sem linhas em `usuario_perfis` segue a coluna antiga `perfil` (admin = todos os
   perfis, operador = operador). Administrador de Tecnologia abre todas as PÁGINAS e é o único na aba **Segurança**
   (usuários, grupos, banco, aplicativo: `perfil:admin_tecnologia`; controle de acessos por permissão restrita, ver abaixo), mas DADOS só da Tecnologia: ninguém vê unidade que
   não está habilitada nos perfis dele (cadastros, filtros, listas, SS/OS, app; `AcessoOs::unidadesHabilitadas` =
@@ -40,6 +49,20 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   retenção `oee.acessos_paginas.dias_retencao` (180; 0 = para sempre) pelo `acessos:limpar-paginas` (diário 03:23, em
   lotes, apaga SÓ dessa tabela — `registros_login` nunca é apagado). Tela nova de Segurança com dados de pessoas: use
   `partials.usuario-seguranca` (link para o cadastro só para quem tem `podeSeguranca()`).
+- **Mensagens pelo Microsoft Teams** (Segurança › Parâmetros do Teams, `admin.teams*`, `perfil:admin_tecnologia`;
+  pedido do usuário em 09/12/2026): a Microsoft não deixa o aplicativo mandar chat sozinho, então as mensagens saem em
+  nome de uma **conta remetente** do Office 365 (escolha do usuário; com licença do Teams) conectada UMA vez na tela por
+  OAuth "authorization code" com o MESMO registro do Entra ID do login e permissões DELEGADAS
+  (`ContaRemetenteTeams::ESCOPOS`: Chat.Create, ChatMessage.Send, ChannelMessage.Send, Team.ReadBasic.All,
+  Channel.ReadBasic.All, Chat.ReadBasic, offline_access; consentimento do administrador) — o retorno
+  `admin.teams.retorno` precisa estar nos URIs de redirecionamento (Web) do registro. `teams_conta` (uma linha; refresh
+  e access token CRIPTOGRAFADOS pela APP_KEY, renovados sozinhos; desconectar apaga os tokens) e `teams_mensagens`
+  (histórico de todo envio, com erro). Regra ÚNICA de envio `App\Services\Teams\MensageiroTeams`: para USUÁRIO do
+  portal (ativo, que já entrou pelo Office 365: `ultimo_login_em` + `entra_oid`) = chat individual da conta remetente
+  (`POST /chats` oneOnOne) + mensagem; para GRUPO DO TEAMS (escolha do usuário) = canal de equipe ou chat em grupo de
+  que a conta remetente participa (`gruposDoTeams`, cache 10 min). Texto simples escapado (quebras = `<br>`), até
+  `TEXTO_MAX`. Próxima etapa pedida: agendar avisos, relatórios e mensagens (por usuário/grupo e frequência) sobre esta
+  mesma regra — novos avisos devem chamar o `MensageiroTeams`, nunca o Graph direto.
 - Todo cadastro tem **unidade** (`manutencao` | `tecnologia` | `ferramentaria` | `ambos` = "Todas", trait
   `App\Models\Concerns\TemUnidade`): escopo global mostra ao usuário logado só as unidades dele + "ambos" (quem tem
   perfis das três unidades vê tudo; sem usuário logado, sem filtro). No formulário use `@include('partials.campo-unidade')` e
@@ -68,6 +91,13 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
 - Telas em Blade com `layouts.portal` e o CSS de `public/css/portal.css`. Sem etapa de build com Node.
   Listas longas (centro de custo, máquina, usuário, mantenedor): use `<select data-busca>` (lista com busca) e, para
   marcar vários, o partial `partials.escolha-multipla` (abre/fecha, com busca) — ambos em `public/js/componentes.js`.
+  **Avisos de campo obrigatório** (pedido do usuário em 27/11/2026, usabilidade): todo `<form>` é validado pelo
+  `componentes.js` (item 6; o formulário vira `novalidate` e o portal valida) — cada campo que falta (`required`, `min`,
+  `max`…) ganha o aviso em vermelho embaixo dele (`.aviso-campo`, `.campo-invalido`), o primeiro recebe o foco, um resumo
+  aparece junto do botão e o `confirm()` do formulário não abre; funciona na lista com busca (o `<select>` escondido,
+  que o navegador não consegue avisar). Erros do servidor vão para o campo pelo `#erros-campos` (JSON do layout).
+  Campo obrigatório novo: marque `required` no HTML (e valide no servidor); rótulo do aviso = `data-rotulo`,
+  `aria-label` ou o `<label>`. Para ficar de fora: `novalidate` no form ou `formnovalidate` no botão.
 - Toda rota interna fica no grupo `auth`. `tests/Feature/AcessoDiretoRotasTest.php` tenta TODAS as rotas sem a permissão (rota
   só com login precisa estar justificada em `SO_LOGIN`). Página nova: registre a chave em `config/oee.php` (`permissoes`), proteja a
   rota com `->middleware('permissao:chave')` e inclua o link no menu lateral (`layouts/portal.blade.php`) dentro de
@@ -84,7 +114,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   em `config/protheus.php`; a sincronização (`App\Services\Protheus\SincronizadorProtheus`) grava o histórico em
   `sincronizacoes`. `centros_custo` é cópia da CTT; `maquinas` é **mista** com a SHB (código, nome e centro de custo
   vêm do Protheus só na primeira vez, chegam inativas; depois só a exclusão no Protheus altera — ver
-  `ImportadorMaquinas`). Nas máquinas do Protheus esses três campos não se editam no portal. `produtos_protheus`
+  `ImportadorMaquinas`). Nas máquinas do Protheus esses três campos não se editam no portal. Campo do portal **Liberado para SS** (`maquinas.liberado_ss`, só nas do
+  Protheus, nasce SIM): com SIM a máquina aparece para abrir SS e nos planos de preventiva mesmo INATIVA (`AcessoOs::maquinasParaChamado`,
+  `Maquina::liberadaParaChamado`; nunca as excluídas no Protheus). `produtos_protheus`
   (SB1) e `ordens_producao` (SC2) são cópias (`ImportadorEspelho`: lê o Protheus em páginas por R_E_C_N_O_ e grava
   em lotes de `protheus.lote` linhas — nunca carregue uma tabela do Protheus inteira na memória); a OP tem o campo
   `status` (aberta | andamento | parada | fechada) calculado em `App\Services\StatusOrdemProducao` (fechada SÓ pelo
@@ -99,7 +131,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   G2_FERRAM = SH4; SG1/SG2/SH4 na filial da OP ou em branco). `ordens_producao.c2_roteiro|c2_revisao` vêm da SC2.
 - **Falta de produtos** (Produção › Falta de produtos, permissão `falta_produtos`): `faltas_produto` é cópia da ZB5
   (tabela customizada, só campos REAIS; `ZB5_DESCPR`/`ZB5_NOME` são virtuais), por `dbo.sp_sincronizar_faltas_produto`
-  (MERGE da `Compras.dbo.ZB5` inteira pelo R_E_C_N_O_; PHP: `ImportadorFaltasProduto`); `solicitado_em`/`atendido_em` =
+  (MERGE da `ZB5010` inteira do servidor vinculado `[ALUMBRAPRD].[CMT8F4_145045_PR_PD]` por OPENQUERY, pelo R_E_C_N_O_; leitura vazia com faltas no portal = erro; PHP: `ImportadorFaltasProduto`); `solicitado_em`/`atendido_em` =
   data + hora do Protheus (Brasília) em UTC. Legendas `FaltaProduto::STATUS` (P pendente, A parcial, C concluída,
   D cancelada). `App\Services\FaltaProdutos\FaltaProdutos` cruza com a produção: em produção (apontamento real em
   aberto "produzindo" com OP do produto) > direcionada (OP atual de máquina) > com OP > sem OP. Filtro
@@ -142,6 +174,17 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Timeline no mesmo formato do de OP, 2 por vez (as mais antigas primeiro), e bloco piscando "INFORMAR MOTIVO"; troca a
   legenda só daquele apontamento por uma do tipo parada (rota `apontamentos.informar-motivo`, JSON) — regra única em
   `App\Services\MotivoParada` (a mesma do app).
+- **Lista do Apontamento real** (pedido do usuário em 04/12/2026): filtros máquina (`<select data-busca>`), dia
+  (`ApontamentoEstadoController::PERIODOS`: hoje, ontem, últimos 7/15/30 dias ou escolher a data; `?data=` sozinha
+  ainda vale), OP (`partials.campo-op` com `vazio`/`compacto`) e legenda; títulos ordenam no SERVIDOR (lista paginada;
+  `partials.th-ordenar`, `ORDENAVEIS`). Tabelas de apontamentos SEM paginação (tela da máquina, aba da OP) ordenam no
+  navegador: `<table data-ordenavel>` (componentes.js 8; `data-valor` nas datas e durações).
+  **Dividir em duas OPs** (mesmo pedido): editar um apontamento de legenda PRODUZINDO e ENCURTAR o horário final (já
+  tinha fim; 1 min ou mais) exige "OP do restante" (`op_restante`) e cria outro apontamento colado (1 s depois, mesma
+  legenda, até o fim antigo, observação "Troca de OP …" = ponto de corte do integrador) — regra única
+  `App\Services\DivisaoApontamentoOp`: ciclos repartidos pelo tempo, peças/Contagem IoT das duas OPs, status das OPs, OP
+  atual da máquina e metas por hora do dia (`ProducaoPorHora::montar` grava a `MetaPorHora`) refeitos. Parada encurtada
+  continua virando 98 no buraco; encerrar um em aberto não divide.
 - Horário do apontamento real (`App\Services\HorarioApontamento`): campos Dia + horário inicial/final (com segundos);
   um apontamento não passa de um dia (máx. 23:59:59). Se a máquina já tem apontamento no dia, o novo começa
   OBRIGATORIAMENTE 1 segundo depois do fim do último (campo travado; rota `apontamentos.proximo-inicio`); o primeiro do
@@ -171,9 +214,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   os pulsos do contador nos apontamentos de PRODUÇÃO e avisa o portal (`producao` e `ops` no `POST /api/iot/apontamentos/
   processar`); peças = ciclos × cavidades ativas do molde da OP na máquina (`EngenhariaOrdemProducao::moldesDaMaquina`;
   sem molde = 1), cavidades congeladas no apontamento (`cavidades`; trocar a OP recalcula, evento `saved`);
-  `ordens_producao.quantidade_real` = soma das peças da OP. Peças por minuto = 60 ÷ ciclo médio × cavidades (Timeline,
-  no lugar do "Meta"; app, campo `producao` do detalhe da máquina com `por_hora` do turno, repartido pelo tempo de
-  cada apontamento). Meta em pç/min: ver **Meta de produção** (`meta_por_minuto`). Toda peça conta, em qualquer legenda (ciclo lento cai num 99);
+  `ordens_producao.quantidade_real` = soma das peças da OP. Peças por minuto = 60 ÷ ciclo médio × cavidades (Timeline: na caixa da situação, "pç/min / meta" — o quadrado ao lado mostra o OEE (IoT) do período em medidor, ou o número da SS/OS com a máquina parada (pedido do usuário em 04/12/2026);
+  app, campo `producao` do detalhe da máquina com `por_hora` do turno, repartido pelo tempo de
+  cada apontamento). Meta em pç/min: ver **Meta de produção** (`meta_por_minuto`). Toda peça conta, em qualquer legenda (ciclo lento cai num 99), nas peças e na qualidade — na PERFORMANCE só as dos trechos Produzindo;
   `pecas:conferir` (agendador, 5 min) refaz as peças desatualizadas (aviso perdido). Card "Contagem IoT" na tela da OP e
   `contagem_iot` nos detalhes da OP do app (`PecasProduzidas::contagemDaOp`: total, ciclos, hoje, por máquina, última
   contagem — as mesmas peças da Produção por hora; acerta `quantidade_real` se estiver diferente). `quantidade_real`
@@ -198,7 +241,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `metas_producao_horas` (`MetaHora`; horas já começadas, só o que mudou; também pelo `metas:registrar`). App:
   `producao.por_hora[]` com `meta`, `meta_ate_agora`, `nivel` e `ops`, e `producao.meta_turno`. Produção por hora: barras pela meta
   até agora (`ProducaoPorHora::nivelMeta`: ≥ 90% verde, ≥ 50% amarela, abaixo vermelha; variáveis `--meta-*`).
-  Performance (IoT) = peças reais ÷ (meta da época × tempo produzindo), só dos apontamentos cuja OP tem meta
+  Performance (IoT) = peças reais ÷ (meta da época × tempo produzindo), SÓ nos trechos de legenda do tipo PRODUZINDO cuja OP tem meta, dos DOIS lados da conta (pedido do usuário em 04/12/2026: performance só enquanto a máquina trabalha; parada pesa só na disponibilidade; peça contada em parada fica fora da performance, mas conta nas peças e na qualidade; o gráfico de meta por hora não muda)
   (`CalculadoraOee::performancePelaMeta`, mostrada real, no OEE limitada a 100%). **Qualidade** (24/11/2026) = (peças do
   IoT − perdas apontadas) ÷ peças do IoT (`CalculadoraOee::qualidadePelasPerdas`; o contador conta TAMBÉM as peças
   perdidas, confirmado pelo usuário): perdas não excluídas da máquina com o dia no período (a perda tem só o dia; máquina
@@ -222,6 +265,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   API do app: `GET|POST /api/app/ops/{id}/perdas`, `DELETE /api/app/perdas/{id}` (`PerdasAplicativoController`).
 - **Link da OP**: onde aparece o número da OP (Timeline, Produção por hora, Dashboard por máquina) use
   `@include('partials.link-op', ['op' => $op])` — abre a tela da OP em NOVA aba (só para quem tem `ordens_producao`).
+- **Previsão de término da OP** (pedido do usuário em 03/12/2026): regra ÚNICA `App\Services\PrevisaoTerminoOp`
+  (scoped, memória por requisição; listas: `precarregar($ops)`): falta = C2_QUANT − max(C2_QUJE, `quantidade_real`);
+  ritmo = meta pç/min (`MetaProducao`) × máquinas ATIVAS com a OP (`ordem_producao_id`); o tempo é encaixado só nos
+  turnos e dias de trabalho da máquina (`TurnoDaMaquina::turnosQueComecamEm` + `DiasUteis::comMemoria()`), a partir de
+  agora, até 366 dias. Sem máquina, sem meta, sem quantidade ou sem turnos = "indeterminado". Telas: partial
+  `partials.previsao-op` (`forma` linha = cartões da Timeline, Produção por hora e Dashboard por máquina; `kpi` = tela
+  da OP; coluna "Término estimado" na lista de OPs); app: campo `previsao_termino` (`paraApi`) da OP da máquina e dos
+  detalhes da OP.
 - **Busca de OP** (todas: lista de OPs, campo de OP do apontamento/máquina/Timeline e app): escopo
   `OrdemProducao::busca($termo)` — num campo só, cada palavra em qualquer parte do número, do SKU ou da descrição (SB1).
 - **Ids no SQL Server chegam como TEXTO** (pdo_sqlsrv): compare chaves estrangeiras e `value('id')` sempre com
@@ -248,7 +299,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   etapa devolve os tempos e a tela mostra.
   Cada tabela de `config/protheus.php` tem `via` = `php` (importador) ou `procedure` (o PHP só chama a procedure do
   banco do portal; coluna "Sincronização" na tela). `ordens_producao` usa `dbo.sp_sincronizar_ordens_producao`, SEM
-  parâmetros: MERGE da tabela inteira `Compras.dbo.SC2` (pelo R_E_C_N_O_; sem ele, pela chave da OP) com a mesma
+  parâmetros: MERGE da tabela inteira `SC2010` do servidor vinculado `[ALUMBRAPRD].[CMT8F4_145045_PR_PD]` (OPENQUERY; leitura vazia com OPs no portal = erro; custo meta ainda de `Compras.dbo.SB9`) (pelo R_E_C_N_O_; sem ele, pela chave da OP) com a mesma
   lógica do `ImportadorOrdensProducao` (status, custo meta da `Compras.dbo.SB9`, OPs fechadas fora das máquinas); pode
   rodar direto no banco. Texto em `database/procedures/*.sql` (começa com `ALTER PROCEDURE`; instalação por
   `App\Support\ProceduresBanco`). Mudou a lógica das OPs? Mude nos DOIS (o SQLite dos testes usa o PHP). Mudou um
@@ -266,11 +317,25 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `empenhos_op` usa `dbo.sp_sincronizar_empenhos_op`, SEM parâmetros: a `SD4010` INTEIRA do mesmo servidor vinculado
   (só com `D4_OP`), sem o corte da SB9, MERGE pelo R_E_C_N_O_, apagando os excluídos e os que sumiram (para com erro
   se a leitura vier vazia e o portal tiver empenhos).
+  `pedidos_venda` = SC5010 (cabeçalho) + SC6010 (itens) + nome do cliente (SA1010) numa tabela só, UMA linha por item
+  (chave = R_E_C_N_O_ da SC6; `c5_recno` = do cabeçalho; `situacao` aberto | parcial | faturado | eliminado), SÓ pela
+  procedure `dbo.sp_sincronizar_pedidos_venda` (junção no Protheus por OPENQUERY, MERGE, apaga os que não vieram; só os pedidos com C5_EMISSAO nos últimos 6 MESES, o resto fica como histórico; portal vazio = carga geral; sem
+  importador em PHP: fora do SQL Server a sincronização é pulada com aviso). Só os itens com `C6_OPER` (tipo de operação,
+  DJ da SX5) num tipo ATIVO de `tipos_operacao_pedido` (`App\Models\Faturamento\TipoOperacaoPedido`, código sem zeros à
+  esquerda: "1" = "01"; tela Faturamento › Etapas dos pedidos, incluir/excluir = desativar; sem tipo ativo a procedure
+  para com erro); a SC9 só dos itens que vieram; itens de tipo excluído saem do portal (só os da janela); itens do portal sem `c6_oper` (gravados antes do filtro) = a execução seguinte relê TUDO uma vez com o filtro (o histórico fica só com os tipos aceitos).
+  `clientes` = cópia da SA1010 do mesmo servidor vinculado, SÓ pela procedure `dbo.sp_sincronizar_clientes` (inteira,
+  MERGE pelo R_E_C_N_O_, apaga os excluídos soltando os pedidos; leitura vazia = erro) — roda ANTES dos pedidos e liga
+  `pedidos_venda.cliente_id` (C5_CLIENTE + C5_LOJACLI, filial do pedido ou compartilhada); a dos pedidos liga os da janela.
   SD2 (e a SD3 pelo PHP) são incrementais (`ImportadorEspelho::primeiroRecno`: novos + últimos `protheus.reler_dias` dias);
   `--completa` (e `protheus.agenda_completa`, semanal) relê tudo.
 - **Regras de proteção da manutenção**: minutos normais + extras lançados à mão têm de somar a duração; cronômetro
-  esquecido conta no máximo `oee.cronometro_max_horas` (12 h); concluir ou cancelar a OS encerra os cronômetros abertos
-  (cada um com a sua descrição); concluir exige o checklist respondido; SS só se edita PENDENTE; material da OS só o
+  esquecido conta no máximo `oee.cronometro_max_horas` (12 h); cancelar a OS encerra os cronômetros abertos
+  (cada um com a sua descrição); concluir exige o checklist respondido e (03/12/2026, portal e app,
+  `FluxoOrdemServico::impedimentosConcluir`/`exigirPodeConcluir`, conferido ANTES de encerrar o cronômetro de quem
+  conclui) NENHUM apontamento aberto de outro mantenedor e, com 2+ mantenedores na OS, todos com apontamento;
+  "Remover" mantenedor só de quem não apontou (`FluxoOrdemServico::removerMantenedor`; principal removido = o próximo
+  assume; "Salvar mantenedores" também não tira quem apontou); SS só se edita PENDENTE; material da OS só o
   almoxarifado ou quem aprova muda; aprovar SS relê com `lockForUpdate` (corrida portal × app); pedido de compra igual
   e ativo (mesma origem, tipo e itens, 10 min) não é gerado de novo. Almoço (`intervalo_min` do mantenedor): trabalhado dentro da jornada
   é hora NORMAL (nunca extra), mas sai das horas disponíveis. Horas extras e disponível seguem o calendário do
@@ -290,12 +355,76 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `.tlpp`, o LEIAME e `Tests\Concerns\TabelaMuroDeCompras`.
   Geração de preventivas (agendador × botão "Gerar agora") roda sob a trava `os-gerar-preventivas` e não duplica OS.
   Custo da OS (card na tela da OS): `App\Services\Manutencao\CustoOrdemServico`.
+  **Compras no Protheus fora da tela da OS** (pedido do usuário em 04/12/2026, "não vamos usar"): `oee.os_compras_protheus`
+  (env `OEE_OS_COMPRAS_PROTHEUS`, padrão false) esconde o box e recusa `os.pedidos-compra.da-ordem` (404); tabelas,
+  pedidos já gerados e a solicitação de material continuam.
+- **Menu sem "Administração"** (pedido do usuário em 04/12/2026): Máquinas, Plantas e linhas e Calendários aparecem em
+  Produção E em Ordens de serviço (para os administradores, `ehAdmin()`; a seção aberta nessas telas é Ordens de
+  serviço); **Dispositivos IoT e Centros de custo** ficam na Segurança e as rotas `admin.iot.*`/`admin.centros-custo.*`
+  são `perfil:admin_tecnologia` (o cadastro da máquina só mostra o link do IoT para quem tem `podeSeguranca()`).
+- **Indicadores da manutenção** (Ordens de serviço › Indicadores, permissão `os_indicadores` — administradores pelo
+  `*`, demais por grupo/direto; pedido do usuário em 04/12/2026, a partir da apresentação da reunião setorial):
+  `IndicadoresController` + regra única `App\Services\Manutencao\IndicadoresManutencao`, tela `manutencao.indicadores`
+  (gráficos SVG `indicadores._meses` e `_rosca`, classes `ind-*`). Abas de unidade com padrão (`UnidadePadraoTela`,
+  tela `os_indicadores`) e De/Até que SEMPRE abre no mês atual (até hoje; não é salvo). Resumo (OS emitidas/concluídas,
+  backlog, horas homem × máquina, máquinas paradas, tempos médios e % na meta); horas apontadas por SETOR (linha,
+  planta ou centro de custo da máquina da OS, `?setor=`): período, anterior (`periodoAnterior`: período em meses
+  inteiros = os mesmos meses antes; senão os mesmos dias), média mensal dos 12 meses antes (só meses com apontamento),
+  rosca das 3 máquinas que mais consumiram e as OS de cada uma; tempo de ATENDIMENTO e de REPARO por área mês a mês no
+  ano do "Até" com a meta da área e a OS de maior tempo — a MESMA conta do Painel (`PainelManutencao::linhasDeTempo`,
+  público); distribuição por área (dias úteis seg–sex sem `Feriados`, colaboradores = mantenedores ativos de hora
+  homem da área, OS emitidas, OS por colaborador/dia/dia por colaborador, horas).
+- **Listas de OS e SS em painel** (pedido do usuário em 04/12/2026): sem rolagem lateral (`.tabela-chamados`,
+  `table-layout:fixed`; em tela estreita cada linha vira cartão com `data-rotulo`), colunas Nº (OS + SS) · Título ·
+  Solicitante (foto + setor, `partials.pessoa-cartao` = botão com cartão `popover` de detalhes; mantenedores em
+  `mini`) · Máquina (só o nome, `manutencao._recurso-nome`) · Área · Emitida/Aberta ("há N d/h",
+  `UnidadePadraoTela::ha`) · Prioridade · Situação (abreviada: `STATUS_CURTO`/`rotuloStatusCurto`, "Ag. avaliação");
+  sem Tipo e Horas. Linha inteira clicável (`<tr data-href>`, componentes.js 9; clicar fora de um cartão aberto só o
+  fecha). Títulos ordenam no servidor (`OrdemServicoController::ORDENAVEIS` + `ordenar()`, a mesma regra nas duas;
+  sem coluna = a fila por prioridade). Abas de unidade "Todas" + as do usuário com "Usar como padrão"
+  (`manutencao._abas-unidade`, `App\Support\UnidadePadraoTela`, telas `os_ordens`/`os_solicitacoes` em
+  `filtros_usuarios`; rotas `os.ordens.padrao`/`os.solicitacoes.padrao`); a SS ganhou busca.
+- **Componentes da OS** (pedido do usuário em 04/12/2026; SÓ no portal, o app não tem): cadastro Ordens de serviço ›
+  Componentes ("submáquina": `os_componentes`, `ComponenteManutencao`, TemUnidade + Auditavel, código único, máquina
+  opcional da mesma unidade, desativado nunca excluído; `ComponenteManutencaoController`, só administradores). Box
+  "Componentes" na tela da OS (`manutencao.ordens._componentes`, `#componentes`; regra única
+  `App\Services\Manutencao\ComponentesOrdemServico`, rotas `os.componentes-os.*` para quem executa a OS aberta):
+  `os_ordem_componentes` (`ComponenteOs`) com prioridade Alta|Média|Baixa, prazo (data local), % de andamento (100% =
+  concluído; menos volta a em andamento), cancelar com motivo/reativar, excluir só sem horas (`excluido_em/por`). Horas
+  do componente = apontamento de horas da OS com `os_apontamentos_horas.ordem_componente_id` (somam no `total_minutos`,
+  normal × extra pela jornada, entram nos relatórios), de mantenedor ATIVO da unidade da OS; o mantenedor entra na OS.
+  OS com componentes só conclui com todos em 100% ou cancelados (`FluxoOrdemServico::impedimentosConcluir`, vale também
+  para o cronômetro e o app). Prazo vencido = sino (`NotificacoesUsuario`, tipo `componente`) para os mantenedores da OS
+  e os administradores da unidade. **Tipo de hora do mantenedor**: `os_mantenedores.tipo_hora` homem | maquina
+  (`Mantenedor::TIPOS_HORA`, os antigos = homem pelo padrão da coluna); o box separa hora homem × hora máquina.
 - **Abertura de SS**: em etapas (unidade → área executante → máquina/CC → o que precisa → descrição); a unidade só
   lista as liberadas ao login (`SolicitacaoController::unidadesPermitidas`) e filtra áreas e máquinas; recurso = MÁQUINA ou FERRAMENTA/MOLDE (SH4, `ferramenta_id` na SS e na OS, só nas unidades de
   `oee.os_unidades_ferramenta` = Manutenção e Ferramentaria, da mesma unidade; nunca os dois; `AcessoOs::ferramentas()`); flags "máquina
   parada" e **"oferece risco à integridade"**; prioridade só **Alta | Baixa** (SS, OS e planos de preventiva;
   `SolicitacaoServico::PRIORIDADES`; "urgente" e "média" antigas só aparecem com "(antiga)", plano antigo gera OS
-  pela `prioridadeAtual`; painéis contam `PRIORIDADES_ALTAS`) (`risco_integridade`, copiado para a OS). **SS automática**: legenda com
+  pela `prioridadeAtual`; painéis contam `PRIORIDADES_ALTAS`) (`risco_integridade`, copiado para a OS).
+  **Ativos não produtivos** (pedido do usuário em 30/11/2026; ar-condicionado, compressor, empilhadeira…): cadastro
+  Ordens de serviço › Ativos (`os_ativos`, `App\Models\Manutencao\AtivoManutencao`, TemUnidade + Auditavel, código único,
+  tipo livre com sugestões, local, CC; desativado, nunca excluído; `AtivoManutencaoController`, rotas
+  `os.cadastros.ativos*` só administradores). Na SS o recurso pode ser "Ativo (não produtivo)" (`ativo_manutencao_id` na SS
+  e na OS, copiado na aprovação) só nas unidades de `oee.os_unidades_ativo` (Manutenção), da mesma unidade e ATIVO;
+  nunca junto com máquina, ferramenta ou item de TI; sem CC informado vale o do ativo; "Abrir SS" no cadastro
+  (`?ativo=`); listas em `AcessoOs::ativosManutencao()`; exibição no `manutencao._maquina` (`$ativoManutencao`).
+  **Abertura da SS = regra ÚNICA** `SolicitacaoController::abrir($request, $origem)` (portal `store` e API do app): campo
+  opcional `solicitante_id` (abrir em nome de outra pessoa — usuário ATIVO que é Solicitante da unidade,
+  `App\Services\Manutencao\SolicitantesUnidade::podeSer`; quem está logado também precisa ser Solicitante dela; o CC
+  padrão passa a ser o do solicitante; histórico "Aberta por X em nome de Y") e `anexos[]` = **fotos e vídeos**
+  (pedido do usuário em 03/12/2026; `App\Services\Manutencao\AnexosSolicitacao`: só imagem/vídeo, até `MAX_ARQUIVOS`,
+  limite de upload do servidor; foto recompactada no servidor com GD — JPEG, lado maior `LADO_MAX`; tabela `ss_anexos`,
+  disco privado `ss-anexos/{ss}`, rota `os.solicitacoes.anexo` só para quem vê a SS; campo só na criação, não na
+  edição). Na APROVAÇÃO (`FluxoOrdemServico::aprovar`) os anexos viram uma **interação da OS** (mesmos arquivos, em
+  nome do solicitante) + linha `anexos` no histórico. App (0.17.0+): `GET /api/app/os/formulario` traz o MESMO
+  formulário do portal (unidades, áreas, máquinas, `recursos` por unidade, ferramentas, ativos, itens de TI, CC,
+  sugestões, `solicitante` padrão, limites dos anexos); `GET /api/app/os/solicitantes?unidade=&q=` (busca, só nas
+  unidades em que o logado é Solicitante) e `GET /api/app/os/usuarios/{id}/foto`; `POST /api/app/os/solicitacoes`
+  multipart. No app, regras da tela em `EstadoAbrirSs` (espelho do JS do `_campos.blade.php`: mudou a regra do portal,
+  mude os dois), combos com busca (`SeletorBusca`), fotos/vídeos compactados no celular (`MidiaSs`: foto 1600 px JPEG,
+  vídeo até 45 s recompactado para 720p pelo Media3 Transformer). **SS automática**: legenda com
   "Abre SS" (`legendas.abre_ss_unidade` + `abre_ss_area_executante_id`) abre a SS ao ser apontada (portal, app ou IoT;
   evento `saved` de `ApontamentoEstado` → `App\Services\Manutencao\SsAutomatica`): título "OS automática — …", CC da
   máquina, solicitante = QUEM APONTOU (usuário logado no portal ou no app: criado_por/atualizado_por do apontamento);
@@ -322,6 +451,16 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   produto, OPs do turno e gráfico em SVG (`dashboard.producao-hora._grafico`); o operador vê (só as máquinas das unidades
   dos perfis dele, como no app); meta de cada hora pela OP de cada momento (`MetaPorHora`: linha tracejada, meta do turno e % por hora). Filtro `FiltroProducaoHora` (dia, plantas, linhas, máquinas; salvos na tela `producao_hora`).
 - **Dashboard por máquina** (`DashboardController`): só máquinas ativas com IoT ATIVO (`Maquina::comIotAtivo()`).
+  **Filtro diferente de "Hoje"** (pedido do usuário em 03/12/2026): os cartões (lista e tela da máquina) mostram TODAS as
+  OPs apontadas no período (`DetalheCalculoMaquina::opsDoPeriodo`, pelos blocos da Timeline; a atual marcada), não só a
+  OP atual; a Produção por hora de um turno já terminado mostra as "OPs do turno" no lugar da "OP atual".
+  **"Como chegamos neste número"** (mesmo pedido): na tela da máquina, os valores (cartão, tempo por legenda, OEE D/P/Q,
+  "Tempos e produção") e cada barra do gráfico da Produção por hora (também na tela Produção por hora) abrem um quadro
+  com a explicação, a conta com os números e os registros um a um — calculado SÓ ao clicar (rota
+  `dashboard.maquina.detalhe`, `permissao:dashboard_maquina,producao_hora`, HTML parcial `dashboard._detalhe`; JS
+  `[data-detalhe-url]`, item 7 de `componentes.js`). Regra única `App\Services\DetalheCalculoMaquina`, com os MESMOS
+  blocos e contas do `PanoramaMaquinas` (`pecasNoBloco`/`fimDoBloco` públicos) e da `MetaPorHora`: mudou a conta do
+  cartão, o detalhe acompanha. A lista do Dashboard (cartões que já são links) e a Timeline não mudaram o clique.
   Panorama pelos APONTAMENTOS REAIS (`App\Services\PanoramaMaquinas`, sobre a `Timeline`): situação agora, OP,
   produto, molde e cavidades, tempos por tipo e disponibilidade (partial `dashboard._cartao-maquina`) + a timeline da máquina no período do filtro (todas as legendas; `timelineMaquina`) + engrenagem para o cadastro da máquina (só `ehAdmin()`) + o cartão da Produção por hora da máquina (partial `dashboard.producao-hora._maquina`, o mesmo da tela Produção por hora; turno de hoje ou do último dia do período). Legenda do tipo
   `desligada` = "Fora de turno": nunca conta como parada (nem na disponibilidade). Legenda com **Exibir em dashboards**
@@ -358,10 +497,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `colunasDosTurnos`), horas disponíveis = soma dos turnos; `horarios_semana` continua gravada como o ENVELOPE do dia
   (início do T1 ao fim do último) para quem só lê a jornada antiga. `TurnoDaMaquina`: período do dia = envelope,
   `intervalos()` = cada turno, `turnoEm()` = turno num instante; a meta da hora só conta DENTRO dos turnos
-  (`MetaPorHora::completar(..., $turnos)`); o integrador lê `turnos_semana` e o intervalo entre turnos vira 96. Mantenedor
-  continua com 1 horário por dia (`partials.jornada-semanal`). Perda tem `turno` (portal: escolhido; app: `turnoEm` no
+  (`MetaPorHora::completar(..., $turnos)`); o integrador lê `turnos_semana` e o intervalo entre turnos vira 96.
+  **Mantenedor também com até 3 turnos** (27/11/2026; a MESMA grade `partials.turnos-semana`, `os_mantenedores.turnos_semana`;
+  sem ela o horário antigo do dia é o turno 1): `HorasManutencao` conta hora NORMAL dentro de qualquer turno e EXTRA
+  fora deles (inclusive entre turnos); disponível do dia = soma dos turnos − intervalo. Perda tem `turno` (portal: escolhido; app: `turnoEm` no
   horário do lançamento).
-- **Inventário de TI** (Tecnologia › Inventário de TI, permissão `inventario_ti`, no perfil `mantenedor_tecnologia`;
+- **Inventário de TI** (Tecnologia › Inventário de TI, permissão `inventario_ti`, só do Administrador de Tecnologia;
   pedido do usuário em 25/11/2026): tudo cadastrado no portal (sem SN1). `ti_itens` (`App\Models\InventarioTi\ItemTi`,
   TemUnidade + Auditavel, unidade padrão `tecnologia`) em 3 categorias FIXAS — `hardware` (equipamento), `licenca`
   (licença de software, `ti_licenca_atribuicoes`: em um computador e/ou para uma pessoa, sem passar de
@@ -370,16 +511,16 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   tira o responsável e libera as licenças instaladas). Só o administrador da unidade do item edita (`ItemTi::podeEditar`).
   Toda gravação pela regra única `App\Services\InventarioTi\MovimentacaoInventario` (histórico em `ti_movimentacoes`:
   responsável, local, centro de custo, situação, aparelho, licença, termo). **Termo de responsabilidade** (`ti_termos`,
-  `App\Services\InventarioTi\TermosResponsabilidade`): trocar o responsável de equipamento/linha cancela o pendente e
-  gera outro (dados do item congelados em `conteudo`); o termo é o CONTRATO PARTICULAR DE COMODATO da empresa (modelo do
-  usuário, texto em `App\Support\ContratoComodato` — NÃO no config, para não depender do `config:cache` do servidor: comodante,
-  cláusulas — as de `telefonia` só para celular/tablet/linha —; objeto por `TermosResponsabilidade::descricaoComodato`).
-  Duas TESTEMUNHAS por termo (`ti_termo_testemunhas`, usuários do portal; o administrador da unidade escolhe na tela do
-  termo, o termo novo herda as do último; testemunha que assinou não troca; o comodatário não é testemunha) assinam no
-  portal com RG (ou presencial), com aviso no topo e em "Meus equipamentos"; `completo()` = comodatário + 2. Na tela do
-  termo o que é do LOGADO assinar vem primeiro e aberto; assinatura presencial de outra pessoa fica recolhida e exige
-  `confirmo_presencial` (erro real de 25/11: testemunha logada assinou no quadro do comodatário). Anular termo (admin da
-  unidade, `TermosResponsabilidade::anular`): cancelado com motivo, nada apagado, e termo novo com as mesmas testemunhas. Descrição do
+  `App\Services\InventarioTi\TermosResponsabilidade`; regras do usuário em 27/11/2026): SÓ o Administrador de TI
+  (`TermosResponsabilidade::podeGerar`, perfil `admin_tecnologia`; rotas com `perfil:admin_tecnologia`) GERA o termo, na
+  tela do item, escolhendo as DUAS testemunhas (usuários ativos, diferentes, nenhuma o comodatário; o formulário sugere as
+  do último termo) e ANULA (cancelado com motivo, nada apagado; termo novo = gerar de novo). Trocar o responsável só
+  cancela o pendente (não gera sozinho). CADA PESSOA ASSINA SÓ POR ELA MESMA, com o próprio login: o comodatário no lugar
+  dele, cada testemunha (`ti_termo_testemunhas`) no dela; NÃO existe assinatura presencial no aparelho de outro (colunas
+  `presencial` ficam só para registros antigos). Dados do item congelados em `conteudo`; o termo é o CONTRATO PARTICULAR
+  DE COMODATO da empresa (texto em `App\Support\ContratoComodato` — NÃO no config, para não depender do `config:cache` do
+  servidor: comodante, cláusulas — as de `telefonia` só para celular/tablet/linha —; objeto por
+  `TermosResponsabilidade::descricaoComodato`); testemunha assina com RG; `completo()` = comodatário + 2. Descrição do
   item só das DESCRIÇÕES PADRÃO (`ti_descricoes`, `DescricaoItemTi`, tela Inventário › Descrições; com tipo = só daquele
   tipo, sem tipo = qualquer um; o item grava `descricao_id` + cópia do texto em `descricao`, renomear não muda itens;
   item antigo sem `descricao_id` pode manter a dele). Atributos
@@ -387,12 +528,147 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   o comodatário informa cargo, nacionalidade, RG, CPF (dígitos conferidos) e endereço (`conteudo.comodatario`, só no
   termo; o próximo termo dele já vem preenchido); o responsável assina no
   portal (celular ou computador, quadro `[data-assinatura]` de `componentes.js`; PNG conferido por `App\Support\AssinaturaPng`,
-  o mesmo do app) ou o administrador colhe na hora (`presencial`). Aviso no topo de todas as telas
+  o mesmo do app). Aviso no topo de todas as telas
   (`inventario-ti._aviso-termos`) e "Meus equipamentos": rotas só com login (SO_LOGIN; quem recebe pode não ter perfil;
   o termo só abre para o responsável ou quem vê o inventário da unidade, o resto 404). **SS/OS para item de TI**:
   `item_ti_id` na SS e na OS, só nas unidades de `oee.os_unidades_item_ti` (Tecnologia), nunca junto com máquina ou
   ferramenta; sem CC informado vale o do item; "Abrir SS para este item" na tela do item (`?item_ti=`); a tela do item
   lista os chamados (`AcessoOs::filtrar`). Listas em `AcessoOs::itensTi()`.
+- **Portaria** (pedido do usuário em 30/11/2026; seção "Portaria" do menu: Visitas, Frotas, Gestores e Notas fiscais
+  + "… - Relatório" de cada; controladores em `App\Http\Controllers\Portaria`, rotas `portaria.*`, telas em
+  `resources/views/portaria`; regra ÚNICA de toda entrada/saída/cadastro em `App\Services\Portaria\OperacaoPortaria`,
+  que também grava quem fez cada operação em `portaria_eventos`; listas "Na empresa agora"/"Aguardando saída"/quadros da
+  frota atualizam a cada minuto por `?parcial=1`; foto pela câmera do navegador = `partials` `portaria._foto`, por isso o
+  `Permissions-Policy` libera `camera=(self)`; cadastro de veículo da frota só administradores; relatórios abrem no mês
+  atual, com busca, paginação e CSV): tabelas com os MESMOS nomes, campos e tipos do sistema antigo da Intranet — `PORT001` visitantes,
+  `PORT002` empresas (chave = NOME), `PORT003` visitas, `PORT004` veículos da frota, `PORT005` saídas da frota, `PORT006`
+  gestores (único ID_FUNC + DT_IN), `PORT007` notas fiscais (`config/portaria.php`; sem unidade e sem as colunas de
+  auditoria do portal). Toda PESSOA nelas é `usuarios.id` (nunca a GER001 da Intranet). Perfil **Portaria**
+  (`portaria`, área própria no cadastro de usuários): `portaria_visitas|frotas|gestores|notas` — o operador SÓ registra
+  entrada e saída, não edita cadastro nem movimento; a saída grava o horário do clique e o que não teve saída continua
+  visível. Relatórios (`portaria_*_relatorio`) só por grupo/direto. Excluir NF (STATUS 9, nunca apagar) só o
+  Administrador de Tecnologia. Fornecedor da NF: segue o que já foi digitado (lista) e, se não existir, cadastra
+  (sem vínculo com SA2). **Importação do histórico** (Segurança › Importar Portaria, `perfil:admin_tecnologia`,
+  `App\Services\Portaria\ImportadorPortaria`, em etapas JSON como a sincronização, trava `portaria-importar`): lê a
+  conexão `intranet` (só leitura; `INTRANET_DB_*`, padrão = servidor/usuário do portal, banco INTRANET), mantém o ID da
+  Intranet (IDENTITY_INSERT), nunca duplica (ID; PORT002 pelo NOME; PORT006 pela entrada), pessoas pelo De-Para
+  (`portaria_de_para_usuarios`, planilha `database/dados/portaria_de_para_usuarios.csv` + códigos incluídos na tela;
+  sem De-Para = vazio, 0 nos NOT NULL; importar de novo completa só as vazias), datas locais → UTC, visita com STATUS 0
+  e entrada antes de hoje = saída igual à entrada e STATUS 1; registro NÃO em andamento com a saída vazia ou
+  1900-01-01 = saída igual à entrada (`fim` de cada tabela no config); em andamento (STATUS 0) fica como está;
+  execuções em `portaria_importacoes`.
+  **Cadastros** (usuário, 30/11/2026): visitante (`PORT001`, SEMPRE ligado a uma empresa pelo `ID_EMPRESA`), empresa
+  (`PORT002`) e veículo da frota (`PORT004`) são cadastrados SÓ nas tabelas da Portaria; de `usuarios` vêm apenas o
+  gestor (`PORT006.ID_FUNC`), o responsável pela visita (`PORT003.ID_RESPONSAVEL`) e quem registrou (porteiro logado:
+  `RESP`, `RESPONSAVEL`, `USER_IN`, `USER_ALT`). **Motorista da nota fiscal** = cadastro da Portaria
+  (`portaria_motoristas` + `portaria_motorista_veiculos`, tabelas NOVAS; `Motorista`/`VeiculoMotorista`; regra única
+  `App\Services\Portaria\CadastroMotoristas`): RG (único, sem pontuação) + nome e UM OU MAIS veículos (descrição +
+  placa antiga ou Mercosul; carreta = duas placas com "/"); veículo tirado = desativado; escolher motorista + veículo
+  na NF preenche os textos da PORT007 (RG_MOTO, NOME_MOTORISTA, VEICULO, PLACA_VEICULO). No fim de cada importação o
+  cadastro é montado das notas (`doHistorico`: um motorista por RG, nome mais recente, placas usadas; só acrescenta).
+  Na importação, gestores sem De-Para (0) sem entrada (`DT_IN` vazio)
+  repetem a chave `GESTOR_ENTRADA_DUP` e são pulados (contados em "duplicados").
+  **Regras das telas novas (aceitas pelo usuário em 30/11/2026):** movimento só com TODOS os cadastros escolhidos do
+  sistema (visita = visitante + empresa + funcionário visitado + motivo existentes; nada digitado solto) e sem duplicar
+  (visitante pelo RG/nome, empresa pelo nome, visitante ou veículo ou gestor já "na empresa"/"fora" não entra de novo);
+  cadastro de visitante exige nome e documento e avisa o que já existe; campos no tamanho do banco (50). Melhorias
+  aceitas: busca única (RG, nome, empresa), "Na empresa agora" com tempo e atualização a cada minuto, foto pela webcam
+  do navegador (reduzida), Frotas em cartões por veículo (**Frota** — regras do usuário em 30/11/2026: mesmo padrão
+  do sistema antigo, só veículos da frota `PORT004`, em dois quadros "Veículos da frota na empresa" e "Veículos da
+  frota em serviço" — no lugar de "internos/externos"; motorista = funcionário da Alumbra (`usuarios`); o veículo e o
+  motorista só têm UMA saída em aberto por vez: para sair de novo, registra a volta antes), **Gestores** (30/11/2026,
+  "evitar erro de digitação, o mais seguro possível"): o porteiro só ESCOLHE como o gestor entra/sai —
+  `OperacaoPortaria::MODOS_GESTOR`: veículo do gestor (cadastro `portaria_gestor_veiculos` / `VeiculoGestor`, placa
+  conferida, os usados antes no histórico aparecem como "usado antes" e entram no cadastro ao escolher), sem veículo
+  (grava "ACESSO S/" + "VEÍCULO", como o sistema antigo), carona com um funcionário ("CARONA C/" + nome) ou
+  táxi/aplicativo; telas e relatório mostram `transporteGestor()`; registro aberto há mais de 24 h (histórico sem
+  saída) não conta como "na empresa" nem aparece no fluxo do dia; saída no 1º minuto depois da entrada é recusada
+  (clique duplo), placa antiga e Mercosul,
+  placa antiga e Mercosul, NF pela chave de 44 dígitos (leitor do DANFE, DV conferido, número e CNPJ tirados da
+  chave, várias NFs por entrada), registro de quem deu entrada e saída numa tabela própria (as PORT não mudam),
+  relatórios no padrão do portal (mês atual, filtros salvos, paginação, permanência, totais, CSV) e consultas no
+  assistente.
+- **Integra** (mural da empresa; pedido do usuário em 04/12/2026, conceito aprovado com as sugestões — documento
+  "Integra no portal"; origem: Intranet 4 em `\\192.168.100.7\c$\INTRANET4`, `IntegraController` e
+  `app/Modulos/Integra`): tabelas com os MESMOS nomes e campos da Intranet — `REP001` postagens (`STATUS` 0 rascunho,
+  1 publicada, 9 excluída só no portal; `ID_GRUPO` = texto da Intranet), `REP001_` grupos da Intranet de cada postagem,
+  `REP002` tags, `REP003` curtidas, `REP004` comentários, `REP005` visualizações (modelos em `App\Models\Integra`);
+  pessoas = `usuarios.id` (De-Para da Intranet = `portaria_de_para_usuarios`, o mesmo CD_FUNC); tipos lidos do código
+  (confirmar com `Claude outputs/integra-mapear-tabelas.sql` antes da 1ª importação). O que é do portal fica em
+  tabelas `integra_*`: `integra_postagens` (1:1, título, agendamento `publicar_em`, `fixado_ate`, editado/excluído),
+  `integra_publicos` (público: grupo do portal ou `grupo_id` nulo = Todos), `integra_de_para_grupos` (PRT016 → grupo;
+  `todos` = o 33 da Intranet), `integra_tags_desativadas`, `integra_comentarios` (comentário excluído = escondido),
+  `integra_eventos` (quem fez cada operação), `integra_imagens` (disco privado, pasta `integra/`),
+  `integra_importacoes`. Nada é apagado (curtida desfeita apaga a linha, como na Intranet). Configuração em
+  `config/integra.php`. Acesso = regra ÚNICA `App\Services\Integra\AcessoIntegra`: `integra` vale para TODO usuário
+  ATIVO, mesmo sem perfil (`oee.permissoes_todos_ativos`, conferido em `Usuario::pode()`): vê as postagens no ar do
+  público dele (Todos ou grupo ATIVO de que é membro), curte e comenta; `integra_publicar` cria e mexe só nas SUAS;
+  `integra_moderar` (RESTRITA) edita/exclui/fixa qualquer uma, exclui comentários e vê todas as publicadas; rascunho só o
+  autor vê. **Importação do histórico** (fase 2, feita; Segurança › Importar Integra, `perfil:admin_tecnologia`, rotas
+  `admin.integra.*`, `Admin\ImportacaoIntegraController`, tela `admin.integra-importacao`): regra única
+  `App\Services\Integra\ImportadorIntegra`, no MESMO molde do `ImportadorPortaria` (etapas JSON, trava
+  `integra-importar`, conexão `intranet` só leitura, `config('integra.tabelas')` na ordem REP002 → REP001 → REP001_ →
+  REP003–REP005 + etapas `publicos` e `imagens`): mantém o ID (IDENTITY_INSERT), nunca duplica (REP001_ por ID_POST +
+  ID_GRUPO), pessoas pelo De-Para da Portaria (vazio = recusa começar; sem De-Para = nulo; importar de novo completa só
+  as vazias), datas locais → UTC, HTML e STATUS como vieram (rascunhos também), `integra_postagens` com `origem`
+  intranet. Público = grupos da REP001_ + do texto `REP001.ID_GRUPO` pelo De-Para dos grupos (`prepararGruposDePara`:
+  grupos usados entram com o nome da PRT016, o 33 = Todos, os outros ligados ao grupo do portal de MESMO nome; a tela
+  troca por grupo/Todos/Nenhum); sem De-Para = só moderadores; importar de novo só ACRESCENTA público. Imagens citadas
+  (`…/intranet4/images/arquivo` ou `images/arquivo`, só o nome, sem "..") copiadas de `integra.pasta_imagens_origem`
+  (o usuário do IIS precisa ler a pasta) para o disco `integra/intranet/`, uma vez por arquivo; a que falta só conta.
+  **Mural** (fase 3, feita; menu "Integra" logo abaixo de Início, rotas `integra.*` com `permissao:integra`,
+  `IntegraController`, telas `integra/*`, JS `public/js/integra.js`, CSS `.integra-*`): regra única
+  `App\Services\Integra\MuralIntegra` sobre o `AcessoIntegra::noMural` (publicadas, fora do agendamento, do público):
+  feed fixadas primeiro e depois `DT_DESTAQUE`, 10 por vez com "Carregar mais" (`?parcial=1&pagina=`), filtros busca
+  (texto, título e tag) / tag / ano (local) com contagens; postagem própria (`integra.show`); curtir liga e desliga
+  (JSON, total do servidor); comentário = TEXTO (nunca HTML), Enter envia, até `COMENTARIO_MAX`; excluir comentário só
+  quem escreveu ou o moderador (escondido, `integra_comentarios` + `integra_eventos`); visualização = 1ª vez que a
+  postagem fica 1 s na tela (IntersectionObserver → `integra.visualizacoes`, só das que a pessoa vê); imagem pela rota
+  `integra.imagem` só para quem vê a postagem. **Quem está SEM perfil** abre o Integra: `ExigePermissao` deixa passar
+  as permissões de `oee.permissoes_todos_ativos` (o `AcessoDiretoRotasTest` pula essas rotas no teste "sem perfil"); a
+  página inicial dele mostra o aviso "Sem perfil cadastrado" + o cartão `integra._inicio` (também na página inicial de
+  quem tem perfil). HTML da postagem SEMPRE por `App\Services\Integra\HtmlPostagem::limpar` (lista de tags/atributos,
+  sem script/estilo/eventos/`javascript:`, links externos em nova aba, imagem da Intranet 4 trocada pela copiada no
+  portal ou retirada; `nomeImagemIntranet` é a regra única do nome, usada também na importação). Sino
+  (`NotificacoesUsuario`, tipo `integra`): postagem nova dos últimos `DIAS_AVISO` dias que a pessoa não viu (não para o
+  autor) e comentários de OUTRAS pessoas nas postagens que ela acompanha (autor, comentou ou curtiu) depois da última
+  leitura (`integra_leituras.comentarios_lidos_em`, gravada ao abrir os comentários); o aviso abre em `#comentarios-N`.
+  **Publicação** (fase 4, feita; regra única `App\Services\Integra\PublicacaoIntegra`, `PublicacaoIntegraController`,
+  rotas `integra.minhas|criar|editar|salvar|publicar|rascunho|excluir|imagens.enviar|previa|publico|tags.criar` com
+  `permissao:integra_publicar,integra_moderar` e `integra.fixar|tags|tags.renomear|tags.alternar` com
+  `permissao:integra_moderar`; `integra.audiencia` = quem curtiu/viu, só autor e moderadores): "Nova postagem" cria o
+  rascunho (reaproveita o rascunho VAZIO do autor; público padrão Todos); editor `integra.editar` + `public/js/integra-editor.js`
+  (contenteditable com barra simples — negrito, itálico, sublinhado, subtítulo, listas, citação, link, imagem, limpar —,
+  imagens por botão/arrastar/colar → `enviarImagem`: só JPG/PNG/GIF/WebP até `integra.imagem_max_kb`, recompactada pela
+  `AnexosSolicitacao::compactarImagem` (GIF fica como veio), disco privado `integra/portal/AAAA/MM/`; rascunho salvo
+  sozinho 2 s depois de mexer — POST JSON em `integra.salvar`, sem `@method`; a publicada só salva no botão e ganha
+  `editado_em/por` = "editada"); texto gravado LIMPO (`HtmlPostagem::limpar(..., paraGravar: true)`, mantém as imagens
+  da Intranet; até `TEXTO_MAX`); público = Todos ou grupos ATIVOS (escolha-multipla, "Vão ver: N pessoas" =
+  `tamanhoDoPublico`, usuários ativos sem repetição); publicar exige texto (ou imagem), assunto e público
+  (`pendencias`); publicar agora ou agendar (`publicar_em`, até 1 ano; `DT_POST`/`DT_DESTAQUE` = o momento); agendada pode
+  voltar para rascunho; excluir = STATUS 9 + `excluido_em/por` + motivo no evento; fixar até um dia (fim do dia local).
+  Rascunho só o autor edita (nem o moderador). Assuntos: quem publica cria (mesmo nome sem diferença de maiúsculas =
+  devolve o existente; desativado = recusa); o moderador renomeia e desativa/reativa (`integra_tags_desativadas`).
+  "Minhas postagens" (`integra.minhas`): situação, busca, contagens; moderador vê "De todos". Cada operação em
+  `integra_eventos`. E-mail a cada postagem NÃO existe (decisão: só o sino; `avisar_email` fica sem uso).
+  **Só grupos do Entra ID** (pedido do usuário em 04/12/2026): no Integra (público do mural, escolha na publicação,
+  De-Para dos grupos) valem SÓ os grupos com `entra_id` e ativos (`DeParaIntegra::gruposEntra()`,
+  `AcessoIntegra::gruposDo`); grupo local do portal não dá acesso a postagem. Quem publica/modera = permissão
+  `integra_publicar`/`integra_moderar` dada aos grupos em Segurança › Grupos (ou direto no usuário). **De-Para pela
+  planilha** (Segurança › Importar Integra; regra única `App\Services\Integra\DeParaIntegra`, rotas
+  `admin.integra.de-para.planilha|importar|aplicar`, `perfil:admin_tecnologia`): baixa CSV (`;`, BOM) de grupos da
+  Intranet (PRT016 + membros PRT017 + postagens + páginas do Integra pela PRT019/PRT003; coluna `grupo_entra` = nome
+  ou id do Entra, `TODOS` ou vazio), de usuários da Intranet (CD_FUNC dos grupos e do Integra, grupos, páginas pela
+  PRT013, usuário do portal atual e os grupos do Entra dele; coluna `usuario_portal` = e-mail; nome/e-mail da GER001 SÓ
+  na planilha, nada gravado) e dos grupos do Entra ID (com as permissões); a planilha preenchida volta pelo mesmo
+  lugar (reconhecida pelo cabeçalho; vazio = não muda; linha com grupo local, nome repetido ou e-mail sem usuário =
+  erro listado, o resto entra); usuários vão para `portaria_de_para_usuarios` (o mesmo da Portaria — faça ANTES de
+  importar: a importação troca as pessoas e depois só completa as vazias). "Aplicar nas postagens"
+  (`aplicarNasPostagens`) e a etapa `publicos` da importação usam `recalcularPublicos(..., substituir: true)`: o público
+  das postagens da Intranet NÃO editadas no portal fica exatamente o do De-Para (evento `publico_de_para`); as editadas
+  no portal ficam como estão (pedido do usuário: "realizar as devidas substituições do De-Para").
+  Fase seguinte: 5 assistente/app. HTML das postagens SEMPRE
+  sanitizado na exibição; sem e-mail automático (só o sino; e-mail opcional por postagem, `avisar_email`).
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no
   `.env`). Só responde sobre o portal e só com os dados do usuário logado: as consultas ficam em
@@ -419,10 +695,25 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Toque num apontamento real da tela da máquina = detalhe (`GET /api/app/apontamentos/{id}`,
   `MaquinasAplicativo::detalheApontamento`); o operador altera SÓ a OP dele (`POST /api/app/apontamentos/{id}/op`;
   regra única `App\Services\OpDoApontamento`, a mesma do "INFORMAR OP" da Timeline).
+  Máquina PARADA: "Trocar motivo" (`POST /api/app/maquinas/{id}/dividir-parada`, regra única `App\Services\DivisaoParada`):
+  encerra a parada em andamento 1 s antes de agora e abre um 98 (observação "Divisão da parada (aplicativo)", ponto de
+  corte para o integrador; leva o chamado da parada) para escolher o motivo; recusado se o apontamento atual é de produção.
   Função Ordens de serviço (mantenedor): `App\Services\Aplicativo\OrdensServicoAplicativo` sobre `AcessoOs` e
-  `FluxoOrdemServico` — "assumir" SS = aprovar com o mantenedor como principal (só o primeiro leva), apontamento de
-  horas com a tela travada no cronômetro, avaliação do solicitante no celular do mantenedor com assinatura
-  (`os_assinaturas`, PNG base64). Alerta de SS: a cada toque o app consulta `/api/app/os/alerta` (para quando outro
+  `FluxoOrdemServico` — **Avaliar SS** (app 0.18.0+, pedido do usuário em 03/12/2026; "Visualizar" na lista e no
+  alerta de SS nova, que não assume mais direto): a MESMA revisão do detalhe da SS no portal — regra única
+  `SolicitacaoController::revisarEAprovar` (+ `dadosRevisao`): campos da abertura editáveis (alterados no histórico),
+  fotos/vídeos da abertura (`GET /api/app/os/solicitacoes/anexos/{id}`, a mesma regra do portal), mantenedores e
+  observação; aprovar gera a OS com quem aprova como principal (`GET .../solicitacoes/{id}/revisao`, `POST .../aprovar`);
+  "Cancelar SS" = rejeitar com motivo. No app: `TelaAvaliarSs` sobre o mesmo `ConteudoAbrirSs`/`EstadoAbrirSs::carregar`.
+  O antigo `POST .../assumir` fica para apps antigos. Apontamento de
+  horas com a tela travada no cronômetro (que também mostra os mantenedores: incluir/remover sem encerrar),
+  avaliação do solicitante no celular do mantenedor com assinatura
+  (`os_assinaturas`, PNG base64). Checklist da preventiva no detalhe da OS e na tela travada do cronômetro
+  (`POST /api/app/os/ordens/{id}/checklist`) e "Adicionar mantenedor" em toda OS aberta (`POST .../mantenedores`: só
+  mantenedor ATIVO da área da OS; entra em "Minhas OS" dele) — regras únicas em `FluxoOrdemServico::responderChecklist`
+  e `adicionarMantenedor` (o checklist do portal usa a mesma). Plano de preventiva (pedido do usuário em 27/11/2026):
+  responsável OBRIGATÓRIO; "Excluir" não apaga (`excluido_em/por`, inativa, some da lista e não gera OS; as OS já
+  geradas ficam). Alerta de SS: a cada toque o app consulta `/api/app/os/alerta` (para quando outro
   assume); "Recusar" grava em `os_recusas_aplicativo` (só aquela SS para de tocar para ele) e no histórico
   (`nao_aceita`, "SS não aceita por …").
   **Atualização pelo portal** (app 0.13.0+): Segurança › Aplicativo (`perfil:admin_tecnologia`,

@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **115** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **117** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1429,6 +1429,37 @@ erDiagram
         bigint tamanho
         datetime criado_em
     }
+    teams_conta {
+        bigint id PK
+        nvarchar(36) conta_oid
+        nvarchar(320) conta_email
+        nvarchar(200) conta_nome
+        nvarchar(max) refresh_token
+        nvarchar(max) access_token
+        datetime token_expira_em
+        nvarchar(1000) escopos
+        datetime conectado_em
+        bigint conectado_por_id FK
+        datetime ultimo_uso_em
+        nvarchar(1000) ultimo_erro
+        datetime criado_em
+        datetime atualizado_em
+    }
+    teams_mensagens {
+        bigint id PK
+        nvarchar(20) destino_tipo
+        bigint usuario_id FK
+        nvarchar(400) destino_ref
+        nvarchar(300) destino_nome
+        nvarchar(max) texto
+        nvarchar(20) status
+        nvarchar(1000) erro
+        nvarchar(200) chat_id
+        nvarchar(100) mensagem_id
+        nvarchar(320) remetente_email
+        bigint enviado_por_id FK
+        datetime criado_em
+    }
     ti_descricoes {
         bigint id PK
         nvarchar(20) unidade
@@ -1769,6 +1800,9 @@ erDiagram
     os_componentes |o--o{ solicitacoes_servico : "componente_id"
     solicitacoes_servico ||--o{ ss_anexos : "solicitacao_id"
     usuarios |o--o{ ss_anexos : "usuario_id"
+    usuarios |o--o{ teams_conta : "conectado_por_id"
+    usuarios |o--o{ teams_mensagens : "usuario_id"
+    usuarios |o--o{ teams_mensagens : "enviado_por_id"
     ti_tipos |o--o{ ti_descricoes : "tipo_id"
     ti_itens ||--o{ ti_item_atributos : "item_id"
     ti_tipos ||--o{ ti_itens : "tipo_id"
@@ -1957,6 +1991,8 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`solicitacoes_material_itens`](#solicitacoes_material_itens) | Sistema | `id` | 18 | 4 |
 | [`solicitacoes_servico`](#solicitacoes_servico) | Sistema | `id` | 29 | 12 |
 | [`ss_anexos`](#ss_anexos) | Sistema | `id` | 8 | 2 |
+| [`teams_conta`](#teams_conta) | Sistema | `id` | 14 | 1 |
+| [`teams_mensagens`](#teams_mensagens) | Sistema | `id` | 13 | 2 |
 | [`ti_descricoes`](#ti_descricoes) | Sistema | `id` | 9 | 3 |
 | [`ti_item_atributos`](#ti_item_atributos) | Sistema | `id` | 7 | 1 |
 | [`ti_itens`](#ti_itens) | Sistema | `id` | 37 | 6 |
@@ -4216,6 +4252,49 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `criado_em` | `datetime` | sim |  |  |
 
 **Índices:** `ss_anexos_solicitacao_id_index` (solicitacao_id)
+
+### teams_conta
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `conta_oid` | `nvarchar(36)` | sim |  |  |
+| `conta_email` | `nvarchar(320)` | sim |  |  |
+| `conta_nome` | `nvarchar(200)` | sim |  |  |
+| `refresh_token` | `nvarchar(max)` | sim |  |  |
+| `access_token` | `nvarchar(max)` | sim |  |  |
+| `token_expira_em` | `datetime` | sim |  |  |
+| `escopos` | `nvarchar(1000)` | sim |  |  |
+| `conectado_em` | `datetime` | sim |  |  |
+| `conectado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `ultimo_uso_em` | `datetime` | sim |  |  |
+| `ultimo_erro` | `nvarchar(1000)` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `atualizado_em` | `datetime` | sim |  |  |
+
+### teams_mensagens
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `destino_tipo` | `nvarchar(20)` | não |  |  |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `destino_ref` | `nvarchar(400)` | sim |  |  |
+| `destino_nome` | `nvarchar(300)` | sim |  |  |
+| `texto` | `nvarchar(max)` | não |  |  |
+| `status` | `nvarchar(20)` | não |  |  |
+| `erro` | `nvarchar(1000)` | sim |  |  |
+| `chat_id` | `nvarchar(200)` | sim |  |  |
+| `mensagem_id` | `nvarchar(100)` | sim |  |  |
+| `remetente_email` | `nvarchar(320)` | sim |  |  |
+| `enviado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `criado_em` | `datetime` | sim |  |  |
+
+**Índices:** `teams_mensagens_criado_em_index` (criado_em)
 
 ### ti_descricoes
 

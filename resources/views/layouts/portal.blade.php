@@ -205,7 +205,7 @@
         {{-- Segurança (04/12/2026): Dispositivos IoT e Centros de custo saíram de Administração e ficam aqui, só para o
              Administrador de Tecnologia. --}}
         @if ($u->podeSeguranca() || $u->podeControleAcessos())
-          <div class="menu-bloco" data-bloco="seguranca" @if (request()->routeIs(['cadastros.*', 'admin.banco*', 'admin.aplicativo*', 'admin.portaria.*', 'admin.iot.*', 'admin.centros-custo.*'])) data-modulo-atual @endif>
+          <div class="menu-bloco" data-bloco="seguranca" @if (request()->routeIs(['cadastros.*', 'admin.banco*', 'admin.aplicativo*', 'admin.teams*', 'admin.portaria.*', 'admin.iot.*', 'admin.centros-custo.*'])) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Segurança'])
             <div class="menu-itens">
               @if ($u->podeSeguranca())
@@ -230,6 +230,7 @@
                 @include('layouts.partials.menu-link', ['rota' => 'admin.centros-custo.index', 'rotulo' => 'Centros de custo', 'icone' => 'centro_custo', 'ativo' => 'admin.centros-custo.*'])
                 @include('layouts.partials.menu-link', ['rota' => 'admin.banco', 'rotulo' => 'Banco de dados', 'icone' => 'banco'])
                 @include('layouts.partials.menu-link', ['rota' => 'admin.aplicativo', 'rotulo' => 'Aplicativo', 'icone' => 'celular'])
+                @include('layouts.partials.menu-link', ['rota' => 'admin.teams', 'rotulo' => 'Parâmetros do Teams', 'icone' => 'mensagem', 'ativo' => 'admin.teams*'])
                 @include('layouts.partials.menu-link', ['rota' => 'admin.portaria.importar', 'rotulo' => 'Importar Portaria', 'icone' => 'atualizar', 'ativo' => 'admin.portaria.*'])
                 @include('layouts.partials.menu-link', ['rota' => 'admin.integra.importar', 'rotulo' => 'Importar Integra', 'icone' => 'atualizar', 'ativo' => 'admin.integra.*'])
               @endif
