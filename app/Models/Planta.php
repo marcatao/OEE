@@ -25,4 +25,10 @@ class Planta extends Model
     {
         return $this->hasMany(Linha::class);
     }
+
+    /** Edificações da planta (09/12/2026): Planta → Edificação → Linha → Máquina. */
+    public function edificacoes(): HasMany
+    {
+        return $this->hasMany(Edificacao::class);
+    }
 }

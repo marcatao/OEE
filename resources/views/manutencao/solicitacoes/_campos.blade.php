@@ -1,5 +1,5 @@
 {{-- Campos da SS (abertura, edição e revisão do aprovador no detalhe), em etapas: para quem → onde → o que → detalhes.
-     Variáveis: $ss, $unidadesSs, $maquinas, $ferramentas, $itensTi, $ativos, $areas, $centros, $ccUsuario, $sugestoes. Precisa estar dentro de um <form>. --}}
+     Variáveis: $ss, $unidadesSs, $maquinas, $ferramentas, $itensTi, $ativos, $componentes, $areas, $centros, $ccUsuario, $sugestoes. Precisa estar dentro de um <form>. --}}
 @use('App\Models\Manutencao\SolicitacaoServico')
 @php($unidadeAtual = (string) old('unidade', $ss->unidade ?: (count($unidadesSs) === 1 ? $unidadesSs[0] : '')))
 @php($ferramentas ??= collect())
@@ -8,6 +8,10 @@
 {{-- A SS revisada que já tinha um ativo (mesmo desativado depois) continua com ele na lista. --}}
 @php($ativoDaSs = $ss->ativo_manutencao_id && ! $ativos->contains('id', (int) $ss->ativo_manutencao_id) ? $ss->ativoManutencao : null)
 @php($ativos = $ativoDaSs ? $ativos->push($ativoDaSs) : $ativos)
+@php($componentes ??= collect())
+{{-- A SS revisada que já tinha um componente (mesmo desativado depois) continua com ele na lista. --}}
+@php($componenteDaSs = $ss->componente_id && ! $componentes->contains('id', (int) $ss->componente_id) ? $ss->componente : null)
+@php($componentes = $componenteDaSs ? $componentes->push($componenteDaSs) : $componentes)
 @php($recursoAtual = old('recurso', old('ferramenta_id', $ss->ferramenta_id) ? 'ferramenta' : (old('item_ti_id', $ss->item_ti_id) ? 'item_ti' : (old('ativo_manutencao_id', $ss->ativo_manutencao_id) ? 'ativo' : 'maquina'))))
     <input type="hidden" name="apontamento_estado_id" value="{{ old('apontamento_estado_id', $ss->apontamento_estado_id) }}">
     <input type="hidden" name="ordem_producao_id" value="{{ old('ordem_producao_id', $ss->ordem_producao_id) }}">
@@ -80,6 +84,17 @@
             @endforeach
           </select>
           <small id="ss-maquina-info" class="suave"></small>
+        </label>
+        {{-- Componente ("submáquina", 09/12/2026): só no recurso Máquina / equipamento, com ou sem a máquina; lista TODOS os
+             componentes ativos da unidade (não filtra pela máquina) e mostra onde cada um está hoje. --}}
+        <label class="largo-2" id="ss-componente-campo">Componente
+          <select name="componente_id" id="ss-componente" data-busca="Buscar componente por código ou descrição…" data-rotulo="Componente">
+            <option value="">Sem componente (máquina geral)</option>
+            @foreach ($componentes as $co)
+              <option value="{{ $co->id }}" data-unidade="{{ $co->unidade }}" @selected((int) old('componente_id', $ss->componente_id) === (int) $co->id)>{{ $co->codigo }} — {{ $co->descricao }} {{ \App\Support\AcessoOs::ondeEstaComponente($co) }}{{ $co->ativo ? '' : ' (inativo)' }}</option>
+            @endforeach
+          </select>
+          <small id="ss-componente-info" class="suave"></small>
         </label>
         <label class="largo-2">Centro de custo
           @php($ccAtual = old('centro_custo', trim((string) $ss->centro_custo) ?: (string) $ccUsuario))
@@ -177,6 +192,8 @@
     var campos = { maquina: document.getElementById('ss-maquina-campo'), ferramenta: document.getElementById('ss-ferramenta-campo'), item_ti: document.getElementById('ss-item-campo'), ativo: document.getElementById('ss-ativo-campo') };
     var selects = { maquina: maquina, ferramenta: ferramenta, item_ti: itemTi, ativo: ativoSel };
     var ferramentaInfo = document.getElementById('ss-ferramenta-info');
+    var componente = document.getElementById('ss-componente'), componenteCampo = document.getElementById('ss-componente-campo'), componenteInfo = document.getElementById('ss-componente-info');
+    var filtrarComponentes = filtro(componente);
     var filtrarAreas = filtro(area), filtrarMaquinas = filtro(maquina), filtrarFerramentas = filtro(ferramenta), filtrarItens = filtro(itemTi), filtrarAtivos = filtro(ativoSel);
 
     // Máquina OU ferramenta/molde OU item de TI OU ativo (cada um só nas unidades que aceitam): o campo que não vale fica escondido e vazio.
@@ -197,6 +214,11 @@
       });
       ferramentaInfo.textContent = escolhido === 'ferramenta' ? (nFerr ? nFerr + ' ferramenta(s)/molde(s) desta unidade.' : 'Nenhuma ferramenta/molde cadastrada nesta unidade.') : '';
       itemInfo.textContent = escolhido === 'item_ti' ? (nItens ? nItens + ' item(ns) do inventário desta unidade. Os que estão com você aparecem primeiro.' : 'Nenhum item do inventário nesta unidade.') : '';
+      // Componente: só com "Máquina / equipamento" (com ou sem a máquina), todos os da unidade.
+      var nComp = filtrarComponentes(un, inicio);
+      componenteCampo.hidden = escolhido !== 'maquina';
+      if (escolhido !== 'maquina' && componente.value) { componente.value = ''; componente.dispatchEvent(new Event('change')); }
+      componenteInfo.textContent = escolhido === 'maquina' && un ? (nComp ? nComp + ' componente(s) desta unidade. Pode escolher com ou sem a máquina.' : 'Nenhum componente cadastrado nesta unidade.') : '';
       ativoInfo.textContent = escolhido === 'ativo' ? (nAtivos ? nAtivos + ' ativo(s) desta unidade (ar-condicionado, compressor…).' : 'Nenhum ativo cadastrado nesta unidade (Ordens de serviço › Ativos).') : '';
     }
     recurso.querySelectorAll('input').forEach(function (r) { r.addEventListener('change', function () { aplicarRecurso(false); }); });

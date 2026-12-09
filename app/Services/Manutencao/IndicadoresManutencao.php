@@ -8,6 +8,7 @@ use App\Models\Manutencao\AreaExecutante;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Usuario;
+use App\Services\Calendario\DiasUteis;
 use App\Services\Calendario\Feriados;
 use App\Support\AcessoOs;
 use App\Support\UnidadePadraoTela;
@@ -20,23 +21,31 @@ use Illuminate\Support\Facades\DB;
  * Ordens de serviço › Indicadores (pedido do usuário em 04/12/2026, a partir da apresentação da reunião setorial da
  * manutenção): só com o que o usuário pode ver (AcessoOs::filtrar) e na unidade escolhida ("todas" = as dele).
  * - resumo do período (OS emitidas/concluídas, backlog, horas homem × máquina, máquinas paradas, tempos médios);
- * - HORAS APONTADAS POR SETOR (linha, planta ou centro de custo da máquina da OS): período, período anterior, média
+ * - HORAS APONTADAS POR SETOR (centro de custo — o padrão —, linha, edificação ou planta da máquina da OS): período, período anterior, média
  *   mensal dos 12 meses antes, as máquinas que mais consumiram horas (rosca) e as OS de cada uma;
  * - TEMPO DE ATENDIMENTO e TEMPO DE REPARO por área executante, mês a mês no ano do "Até", com a meta da área e a
  *   média — a MESMA regra do Painel (PainelManutencao::linhasDeTempo: abertura → 1º apontamento; 1º apontamento →
  *   conclusão; OS concluídas no mês) — e a OS de maior tempo do período;
- * - DISTRIBUIÇÃO por área: dias úteis, colaboradores (mantenedores ativos de hora homem que atendem a área), OS
+ * - DISTRIBUIÇÃO por área: dias úteis (pelos calendários dos colaboradores da área), colaboradores (mantenedores ativos de hora homem que atendem a área), OS
  *   emitidas, OS por colaborador, por dia e por dia por colaborador, e as horas apontadas.
  */
 final class IndicadoresManutencao
 {
     /** Como agrupar as máquinas em setores (a tela escolhe). */
-    public const SETOR_POR = ['linha' => 'Linha', 'planta' => 'Planta', 'centro_custo' => 'Centro de custo'];
+    public const SETOR_POR = ['centro_custo' => 'Centro de custo', 'linha' => 'Linha', 'edificacao' => 'Edificação', 'planta' => 'Planta'];
 
-    public function __construct(private PainelManutencao $painel, private Feriados $feriados) {}
+    /** Padrão da tela (pedido do usuário em 09/12/2026: a maioria das máquinas não tem linha). */
+    public const SETOR_PADRAO = 'centro_custo';
+
+    private DiasUteis $calendarios;
+
+    public function __construct(private PainelManutencao $painel, private Feriados $feriados, DiasUteis $calendarios)
+    {
+        $this->calendarios = $calendarios->comMemoria(); // lê cada calendário uma vez nesta tela
+    }
 
     /** @return array<string, mixed> */
-    public function dados(Usuario $u, string $unidade, CarbonImmutable $deLocal, CarbonImmutable $ateLocal, string $setorPor = 'linha'): array
+    public function dados(Usuario $u, string $unidade, CarbonImmutable $deLocal, CarbonImmutable $ateLocal, string $setorPor = self::SETOR_PADRAO): array
     {
         $deLocal = $deLocal->startOfDay();
         $ateLocal = $ateLocal->startOfDay();
@@ -62,7 +71,7 @@ final class IndicadoresManutencao
 
         $ordensIds = $aps->pluck('ordem_servico_id')->map(fn ($i) => (int) $i)->unique()->values()->all();
         $ordens = OrdemServico::withoutGlobalScopes()->whereIntegerInRaw('id', $ordensIds)
-            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes()->with(['linha' => fn ($l) => $l->withoutGlobalScopes()->with(['planta' => fn ($p) => $p->withoutGlobalScopes()])])])
+            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes()->with(['linha' => fn ($l) => $l->withoutGlobalScopes()->with(['planta' => fn ($p) => $p->withoutGlobalScopes(), 'edificacao' => fn ($e) => $e->withoutGlobalScopes()])])])
             ->get(['id', 'titulo', 'descricao', 'solucao', 'maquina_id', 'centro_custo', 'area_executante_id', 'unidade'])->keyBy('id');
 
         // Tempos (regra do Painel): OS concluídas no ano do "Até".
@@ -139,7 +148,11 @@ final class IndicadoresManutencao
             return 'Sem máquina (ativos, moldes, TI…)';
         }
 
-        return $por === 'planta' ? ($m->linha?->planta?->nome ?? 'Sem planta') : ($m->linha?->nome ?? 'Sem linha');
+        return match ($por) {
+            'planta' => $m->linha?->planta?->nome ?? 'Sem planta',
+            'edificacao' => $m->linha?->edificacao?->nome ?? 'Sem edificação',
+            default => $m->linha?->nome ?? 'Sem linha',
+        };
     }
 
     private function setores(Collection $aps, Collection $atual, Collection $anterior, Collection $ordens, string $por, CarbonImmutable $de): Collection
@@ -175,6 +188,20 @@ final class IndicadoresManutencao
                 'anterior' => (int) $anterior->filter(fn ($a) => $setor($a) === $nome)->sum('min'),
                 'media' => (int) round($antes->filter(fn ($a) => $setor($a) === $nome)->sum('min') / $mesesComDados),
                 'maquinas' => $porMaquina,
+                // Lista simples de TODAS as OS do setor no período, da que tem mais horas para a que tem menos (a tela
+                // filtra por máquina no navegador; pedido do usuário em 09/12/2026).
+                'ordens' => $g->groupBy(fn ($a) => (int) $a->ordem_servico_id)
+                    ->map(function (Collection $go, int $oid) use ($ordens) {
+                        $o = $ordens[$oid] ?? null;
+                        $m = $o?->maquina;
+
+                        return [
+                            'os' => $o,
+                            'minutos' => (int) $go->sum('min'),
+                            'maquina_id' => (int) ($m?->id ?? 0),
+                            'maquina' => $m ? trim(trim((string) $m->codigo).' — '.trim((string) $m->nome), ' —') : 'Sem máquina',
+                        ];
+                    })->sortByDesc('minutos')->values(),
                 'os' => $g->pluck('ordem_servico_id')->unique()->count(),
             ];
         })->sortByDesc('minutos')->values();
@@ -234,7 +261,10 @@ final class IndicadoresManutencao
         });
     }
 
-    /** Dias úteis do período (segunda a sexta, sem os feriados do calendário padrão), até hoje se o período chega nele. */
+    /**
+     * Dias úteis do período SEM calendário: segunda a sexta, sem os feriados padrão (nacionais, SP e São Bernardo), até
+     * hoje se o período chega nele. Vale para a área sem colaborador (ver diasUteisDosColaboradores).
+     */
     public function diasUteis(CarbonImmutable $de, CarbonImmutable $ate): int
     {
         $feriados = [];
@@ -251,25 +281,49 @@ final class IndicadoresManutencao
         return $n;
     }
 
+    /**
+     * Dias úteis da área pelos CALENDÁRIOS (09/12/2026): dias do período em que pelo menos um colaborador da área
+     * trabalha, pelo calendário e pelos dias de trabalho do cadastro dele (DiasUteis::trabalha — feriados, ajustes e a
+     * escala da semana do calendário). Sem colaborador: a regra sem calendário (diasUteis).
+     */
+    public function diasUteisDosColaboradores(Collection $colaboradores, CarbonImmutable $de, CarbonImmutable $ate): int
+    {
+        if ($colaboradores->isEmpty()) {
+            return $this->diasUteis($de, $ate);
+        }
+        $n = 0;
+        for ($d = $de; $d->lte($ate); $d = $d->addDay()) {
+            if ($colaboradores->contains(fn ($m) => $this->calendarios->trabalha($m, $d))) {
+                $n++;
+            }
+        }
+
+        return $n;
+    }
+
     private function distribuicao(callable $os, string $unidade, Usuario $u, CarbonImmutable $de, CarbonImmutable $ate, Collection $aps, Collection $ordens, callable $ehMaquina): Collection
     {
         $hoje = CarbonImmutable::now(HorasManutencao::fuso())->startOfDay();
-        $dias = $this->diasUteis($de, $ate->min($hoje)->max($de));
+        $fimDias = $ate->min($hoje)->max($de);
         $unidades = $unidade === UnidadePadraoTela::TODAS ? AcessoOs::unidadesHabilitadas($u) : [$unidade];
         $areas = AreaExecutante::withoutGlobalScopes()->where('ativo', true)->whereIn('unidade', [...$unidades, 'ambos'])->orderBy('nome')->get();
         $emitidas = $os()->where('ordens_servico.criado_em', '>=', $de->utc())->where('ordens_servico.criado_em', '<', $ate->addDay()->utc())
             ->selectRaw('area_executante_id, count(*) as total')->groupBy('area_executante_id')->pluck('total', 'area_executante_id')
             ->mapWithKeys(fn ($t, $k) => [(int) $k => (int) $t]);
-        // Colaboradores = mantenedores ATIVOS de hora homem que atendem a área.
-        $colab = DB::table('os_mantenedor_areas')->join('os_mantenedores', 'os_mantenedores.id', '=', 'os_mantenedor_areas.mantenedor_id')
+        // Colaboradores = mantenedores ATIVOS de hora homem que atendem a área (com o calendário e a jornada de cada um).
+        $pares = DB::table('os_mantenedor_areas')->join('os_mantenedores', 'os_mantenedores.id', '=', 'os_mantenedor_areas.mantenedor_id')
             ->where('os_mantenedores.ativo', true)->where(fn ($q) => $q->where('os_mantenedores.tipo_hora', 'homem')->orWhereNull('os_mantenedores.tipo_hora'))
-            ->selectRaw('os_mantenedor_areas.area_executante_id as area, count(distinct os_mantenedores.id) as total')
-            ->groupBy('os_mantenedor_areas.area_executante_id')->pluck('total', 'area')->mapWithKeys(fn ($t, $k) => [(int) $k => (int) $t]);
+            ->distinct()->get(['os_mantenedor_areas.area_executante_id as area', 'os_mantenedores.id as mantenedor']);
+        $mantenedores = Mantenedor::withoutGlobalScopes()->whereIntegerInRaw('id', $pares->pluck('mantenedor')->map(fn ($i) => (int) $i)->unique()->values()->all())
+            ->get()->keyBy(fn ($m) => (int) $m->id);
+        $colab = $pares->groupBy(fn ($p) => (int) $p->area)->map(fn ($g) => $g->map(fn ($p) => $mantenedores[(int) $p->mantenedor] ?? null)->filter()->values());
         $porArea = $aps->groupBy(fn ($a) => (int) ($ordens[(int) $a->ordem_servico_id]?->area_executante_id ?? 0));
 
-        return $areas->map(function ($area) use ($dias, $emitidas, $colab, $porArea, $ehMaquina) {
+        return $areas->map(function ($area) use ($de, $fimDias, $emitidas, $colab, $porArea, $ehMaquina) {
             $osN = $emitidas[(int) $area->id] ?? 0;
-            $c = $colab[(int) $area->id] ?? 0;
+            $colaboradores = $colab[(int) $area->id] ?? collect();
+            $c = $colaboradores->count();
+            $dias = $this->diasUteisDosColaboradores($colaboradores, $de, $fimDias);
             $horas = $porArea[(int) $area->id] ?? collect();
 
             return [

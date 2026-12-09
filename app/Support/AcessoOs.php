@@ -7,6 +7,7 @@ use App\Models\Ferramenta;
 use App\Models\InventarioTi\ItemTi;
 use App\Models\Manutencao\AreaExecutante;
 use App\Models\Manutencao\AtivoManutencao;
+use App\Models\Manutencao\ComponenteManutencao;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Maquina;
@@ -352,6 +353,22 @@ final class AcessoOs
         return self::daUnidadeDoUsuario(AtivoManutencao::withoutGlobalScopes())->ativos()
             ->whereIn('unidade', [...config('oee.os_unidades_ativo'), 'ambos'])
             ->orderBy('codigo')->get(['id', 'codigo', 'descricao', 'tipo', 'local', 'centro_custo', 'unidade']);
+    }
+
+    /**
+     * Componentes ATIVOS ("submáquinas", Ordens de serviço › Componentes) para escolher na SS (09/12/2026): todos os
+     * das unidades do usuário (e "Todas"), SEM filtrar pela máquina escolhida; cada um com a máquina em que está hoje.
+     */
+    public static function componentes(): Collection
+    {
+        return self::daUnidadeDoUsuario(ComponenteManutencao::withoutGlobalScopes())->ativos()
+            ->with('maquina:id,codigo,nome')->orderBy('codigo')->get(['id', 'codigo', 'descricao', 'maquina_id', 'unidade', 'ativo']);
+    }
+
+    /** "· hoje em 1010 INJ26-INJETORA 26" ou "· avulso" (onde o componente está agora, pelo cadastro dele). */
+    public static function ondeEstaComponente(ComponenteManutencao $c): string
+    {
+        return $c->maquina ? '· hoje em '.trim(trim((string) $c->maquina->codigo).' '.trim((string) $c->maquina->nome)) : '· avulso';
     }
 
     /** A máquina é da área executante? Mesma unidade, ou uma das duas cadastrada para "Todas" (ambos). */

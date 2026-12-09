@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
  * - unidade: só as em que o usuário é Solicitante; com uma só, já vem escolhida (e o campo some);
  * - área executante: as da unidade (e as de "Todas"); com uma só, já vem escolhida (e o campo some);
  * - o chamado é para: máquina (sempre) ou, nas unidades que aceitam, ativo, ferramenta/molde ou item de TI — um só;
+ * - componente ("submáquina"): só com a máquina (com ou sem ela escolhida), todos os da unidade;
  * - centro de custo: o da máquina (travado); sem máquina, o escolhido; sugestão = o do ativo/item, senão o do solicitante;
  * - solicitante: quem está logado, ou outro Solicitante da unidade (o portal confere);
  * - título, tipo, prioridade, máquina parada, risco à integridade, descrição e fotos/vídeos.
@@ -22,6 +23,10 @@ class EstadoAbrirSs(val form: FormularioSs) {
     var tipoRecurso by mutableStateOf(TipoRecurso.MAQUINA)
         private set
     var recurso by mutableStateOf<RecursoForm?>(null)
+        private set
+
+    /** Componente ("submáquina"): só com o recurso máquina, com ou sem a máquina; todos os da unidade. */
+    var componente by mutableStateOf<RecursoForm?>(null)
         private set
     var solicitante by mutableStateOf(form.solicitante)
         private set
@@ -46,6 +51,7 @@ class EstadoAbrirSs(val form: FormularioSs) {
     val areas: List<AreaForm> get() = form.areasDa(unidade)
     val tiposRecurso: List<TipoRecurso> get() = form.tiposDeRecurso(unidade)
     val itensRecurso: List<RecursoForm> get() = form.itensDe(tipoRecurso, unidade)
+    val componentes: List<RecursoForm> get() = if (tipoRecurso == TipoRecurso.MAQUINA) form.componentesDa(unidade) else emptyList()
 
     /** Com máquina que tem centro de custo, o CC é o dela e não muda (regra do portal). */
     val ccTravado: String? get() = recurso?.takeIf { tipoRecurso == TipoRecurso.MAQUINA }?.centroCusto?.takeIf { it.isNotBlank() }
@@ -59,6 +65,7 @@ class EstadoAbrirSs(val form: FormularioSs) {
         area = areas.singleOrNull() ?: area?.takeIf { a -> areas.any { it.id == a.id } }
         if (tipoRecurso !in tiposRecurso) tipoRecurso = TipoRecurso.MAQUINA
         recurso = recurso?.takeIf { r -> itensRecurso.any { it.id == r.id } }
+        componente = componente?.takeIf { c -> componentes.any { it.id == c.id } }
         sugerirCc()
     }
 
@@ -66,7 +73,12 @@ class EstadoAbrirSs(val form: FormularioSs) {
         if (novo == tipoRecurso) return
         tipoRecurso = novo
         recurso = null
+        if (novo != TipoRecurso.MAQUINA) componente = null
         sugerirCc()
+    }
+
+    fun escolherComponente(novo: RecursoForm?) {
+        componente = novo
     }
 
     fun escolherRecurso(novo: RecursoForm?) {
@@ -107,6 +119,7 @@ class EstadoAbrirSs(val form: FormularioSs) {
             itensRecurso.firstOrNull { it.id == id }
                 ?: RecursoForm(id, textoRecurso?.substringBefore(" · ")?.trim() ?: "#$id", textoRecurso?.substringAfter(" · ", "")?.trim().orEmpty(), unidade ?: "ambos")
         }
+        componente = c.componenteId?.let { id -> componentes.firstOrNull { it.id == id } ?: RecursoForm(id, "#$id", "", unidade ?: "ambos") }
         centroCusto = c.centroCusto
         ccEscolhidoAMao = c.centroCusto != null
         titulo = c.titulo
@@ -135,6 +148,8 @@ class EstadoAbrirSs(val form: FormularioSs) {
         put("area_executante_id", area?.id?.toString().orEmpty())
         solicitante?.let { put("solicitante_id", it.id.toString()) }
         recurso?.let { put(tipoRecurso.campo, it.id.toString()) }
+        // Sempre enviado (vazio = sem componente): na revisão, tirar o componente também vale.
+        put("componente_id", componente?.takeIf { tipoRecurso == TipoRecurso.MAQUINA }?.id?.toString().orEmpty())
         ccEfetivo?.let { put("centro_custo", it) }
         put("titulo", titulo.trim())
         put("tipo", tipo)

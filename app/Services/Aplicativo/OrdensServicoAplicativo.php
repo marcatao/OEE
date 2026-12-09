@@ -212,6 +212,8 @@ class OrdensServicoAplicativo
                 'unidade' => $ss->unidade,
                 'area_executante_id' => (int) $ss->area_executante_id,
                 'recurso' => $recurso,
+                // Componente ("submáquina") escolhido na SS (09/12/2026; app 0.20.0+), só com o recurso máquina.
+                'componente_id' => $ss->componente_id ? (int) $ss->componente_id : null,
                 'centro_custo' => trim((string) $ss->centro_custo) ?: null,
                 'tipo_valor' => $ss->tipo,
                 'prioridade_valor' => $ss->prioridade,
@@ -281,6 +283,12 @@ class OrdensServicoAplicativo
             'itens_ti' => AcessoOs::itensTi()->map(fn ($i) => [
                 'id' => $i->id, 'codigo' => $i->codigo(), 'descricao' => $i->descricao, 'unidade' => $i->unidade,
                 'centro_custo' => trim((string) $i->centro_custo) ?: null, 'comigo' => (int) $i->responsavel_id === (int) $u->id,
+            ])->values()->all(),
+            // Componentes ("submáquinas", 09/12/2026): TODOS os ativos da unidade, sem filtrar pela máquina, com onde cada
+            // um está hoje; só no recurso máquina (com ou sem a máquina).
+            'componentes' => AcessoOs::componentes()->map(fn ($c) => [
+                'id' => (int) $c->id, 'codigo' => $c->codigo, 'descricao' => $c->descricao, 'unidade' => $c->unidade,
+                'onde' => ltrim(AcessoOs::ondeEstaComponente($c), '· '),
             ])->values()->all(),
             'tipos' => $this->opcoes(SolicitacaoServico::TIPOS),
             'prioridades' => $this->opcoes(SolicitacaoServico::PRIORIDADES),
@@ -497,7 +505,7 @@ class OrdensServicoAplicativo
     public function acao(Usuario $u, int $osId, string $acao, ?string $obs): void
     {
         $os = $this->buscarOs($u, $osId);
-        if (! in_array($acao, ['aguardar_material', 'retomar', 'concluir'], true)) {
+        if (! in_array($acao, ['aguardar_material', 'aguardar_solicitante', 'retomar', 'concluir'], true)) {
             throw ValidationException::withMessages(['acao' => 'Esta ação é feita no portal.']);
         }
         AcessoOs::exigirAberta($os);

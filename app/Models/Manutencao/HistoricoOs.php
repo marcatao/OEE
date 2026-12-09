@@ -50,6 +50,7 @@ class HistoricoOs extends Model
         'aberta' => 'SS aberta', 'alterada' => 'Dados alterados', 'aprovada' => 'SS aprovada — OS emitida', 'rejeitada' => 'SS rejeitada',
         'cancelada' => 'SS cancelada', 'gerada_preventiva' => 'OS preventiva gerada', 'solicitante_preenchido' => 'Solicitante preenchido', 'distribuida' => 'Mantenedores definidos',
         'iniciar' => 'Início do atendimento', 'aguardar_material' => 'Aguardando material', 'retomar' => 'Atendimento retomado',
+        'aguardar_solicitante' => 'Aguardando o solicitante', 'retomada_solicitante' => 'Solicitante respondeu — atendimento retomado',
         'concluir' => 'Serviço concluído', 'reabrir' => 'OS reaberta', 'cancelar' => 'OS cancelada',
         'avaliada' => 'Avaliada pelo solicitante', 'avaliada_ruim' => 'Avaliada como Ruim — OS reaberta',
         'aceite' => 'Aceite do solicitante', 'servico_recusado' => 'Serviço recusado pelo solicitante',

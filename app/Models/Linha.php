@@ -15,7 +15,7 @@ class Linha extends Model
 
     protected $table = 'linhas';
 
-    protected $fillable = ['unidade', 'planta_id', 'codigo', 'nome', 'ativo'];
+    protected $fillable = ['unidade', 'planta_id', 'edificacao_id', 'codigo', 'nome', 'ativo'];
 
     protected function casts(): array
     {
@@ -25,6 +25,12 @@ class Linha extends Model
     public function planta(): BelongsTo
     {
         return $this->belongsTo(Planta::class);
+    }
+
+    /** Edificação da linha (09/12/2026; vazia = linha ainda só na planta). */
+    public function edificacao(): BelongsTo
+    {
+        return $this->belongsTo(Edificacao::class);
     }
 
     public function maquinas(): HasMany

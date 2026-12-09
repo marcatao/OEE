@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Manutencao\AnexoInteracaoOs;
 use App\Models\Manutencao\InteracaoOs;
 use App\Models\Manutencao\OrdemServico;
+use App\Services\Manutencao\FluxoOrdemServico;
 use App\Support\AcessoOs;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -87,7 +88,11 @@ class InteracaoController extends Controller
             throw $e;
         }
 
-        return redirect()->to(route('os.ordens.show', $os).'#interacoes')->with('ok', 'Comentário enviado.');
+        // OS "Aguardando solicitante" e quem escreveu é o solicitante: volta sozinha para "Em execução" (09/12/2026).
+        $retomou = app(FluxoOrdemServico::class)->respostaDoSolicitante($os, $request->user());
+
+        return redirect()->to(route('os.ordens.show', $os).'#interacoes')
+            ->with('ok', $retomou ? 'Comentário enviado. A OS voltou para "Em execução" e a manutenção foi avisada.' : 'Comentário enviado.');
     }
 
     /** Entrega o anexo (imagem e PDF abrem no navegador; o resto baixa) só para quem vê a OS. */

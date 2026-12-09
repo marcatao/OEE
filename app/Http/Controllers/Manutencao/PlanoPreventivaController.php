@@ -24,6 +24,9 @@ use Illuminate\View\View;
  */
 class PlanoPreventivaController extends Controller
 {
+    /** Teto técnico de itens PREENCHIDOS no checklist de um plano (lista dinâmica; pedido do usuário em 09/12/2026). */
+    public const MAX_ITENS = 50;
+
     public function index(Request $request): View
     {
         $ano = max(2000, min(2100, $request->integer('ano') ?: (int) now(config('oee.fuso_exibicao'))->year));
@@ -137,6 +140,10 @@ class PlanoPreventivaController extends Controller
         }
         $marcados = array_map('intval', $dados['meses'] ?? []);
         $mascara = implode('', array_map(fn ($m) => in_array($m, $marcados, true) ? '1' : '0', range(1, 12)));
+        $preenchidos = collect($dados['itens'] ?? [])->filter(fn ($l) => trim((string) ($l['descricao'] ?? '')) !== '')->count();
+        if ($preenchidos > self::MAX_ITENS) {
+            back()->withErrors(['itens' => 'O checklist aceita até '.self::MAX_ITENS.' itens.'])->withInput()->throwResponse();
+        }
         if ($dados['periodicidade'] === 'meses' && ! str_contains($mascara, '1')) {
             back()->withErrors(['meses' => 'Marque pelo menos um mês.'])->withInput()->throwResponse();
         }

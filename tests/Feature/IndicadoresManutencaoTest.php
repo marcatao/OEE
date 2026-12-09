@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Calendario;
+use App\Models\Edificacao;
 use App\Models\Linha;
 use App\Models\Manutencao\ApontamentoHoras;
 use App\Models\Manutencao\AreaExecutante;
@@ -49,7 +51,8 @@ class IndicadoresManutencaoTest extends TestCase
     public function test_indicadores_da_manutencao(): void
     {
         $planta = Planta::create(['codigo' => 'P', 'nome' => 'Fábrica']);
-        $injecao = Linha::create(['planta_id' => $planta->id, 'codigo' => 'INJ', 'nome' => 'Injeção']);
+        $galpao = Edificacao::create(['planta_id' => $planta->id, 'codigo' => 'G01', 'nome' => 'Galpão 01']);
+        $injecao = Linha::create(['planta_id' => $planta->id, 'edificacao_id' => $galpao->id, 'codigo' => 'INJ', 'nome' => 'Injeção']);
         $montagem = Linha::create(['planta_id' => $planta->id, 'codigo' => 'MON', 'nome' => 'Montagem']);
         $inj31 = Maquina::create(['linha_id' => $injecao->id, 'codigo' => 'INJ-031', 'nome' => 'Injetora 31', 'ativo' => true]);
         $inj21 = Maquina::create(['linha_id' => $injecao->id, 'codigo' => 'INJ-021', 'nome' => 'Injetora 21', 'ativo' => true]);
@@ -57,6 +60,8 @@ class IndicadoresManutencaoTest extends TestCase
         $eletrica = AreaExecutante::create(['codigo' => 'ELE', 'nome' => 'Elétrica', 'unidade' => 'manutencao', 'meta_atendimento_min' => 60, 'meta_reparo_min' => 180]);
         $sol = Usuario::create(['entra_oid' => 's', 'nome' => 'Solicitante', 'email' => 's@empresa.com']);
         $joao = Mantenedor::create(['nome' => 'João', 'unidade' => 'manutencao'] + $this->jornadaGravada());
+        // O calendário do João tem o feriado de 12/10 (os dias úteis da distribuição vêm dos calendários).
+        Calendario::withoutGlobalScopes()->find($joao->calendario_id)->dias()->create(['data' => '2026-10-12', 'tipo' => 'feriado', 'descricao' => 'Aparecida']);
         $joao->definirAreas([$eletrica->id]);
         $torno = Mantenedor::create(['nome' => 'Torno', 'unidade' => 'manutencao', 'tipo_hora' => 'maquina'] + $this->jornadaGravada());
 
@@ -90,7 +95,7 @@ class IndicadoresManutencaoTest extends TestCase
         $adm = Usuario::create(['entra_oid' => 'a', 'nome' => 'Adm', 'email' => 'a@empresa.com']);
         $adm->definirPerfis(['admin_producao']);
         $dados = app(IndicadoresManutencao::class)->dados($adm->fresh(), 'manutencao',
-            CarbonImmutable::parse('2026-10-01', config('oee.fuso_exibicao')), CarbonImmutable::parse('2026-10-31', config('oee.fuso_exibicao')));
+            CarbonImmutable::parse('2026-10-01', config('oee.fuso_exibicao')), CarbonImmutable::parse('2026-10-31', config('oee.fuso_exibicao')), 'linha');
 
         // Resumo.
         $this->assertSame([3, 210, 60, 3], [$dados['resumo']['emitidas'], $dados['resumo']['horas_homem'], $dados['resumo']['horas_maquina'],
@@ -104,6 +109,11 @@ class IndicadoresManutencaoTest extends TestCase
         $this->assertSame(['INJ-031', 'INJ-021'], $inj['maquinas']->pluck('nome')->all());
         $this->assertSame((int) $resistencia->id, (int) $inj['maquinas'][0]['ordens'][0]['os']->id);
         $this->assertSame(30, $dados['setores']->firstWhere('nome', 'Montagem')['minutos']);
+        // Lista simples de TODAS as OS do setor, da que tem mais horas para a que tem menos (sem agrupar por máquina).
+        $this->assertSame([(int) $resistencia->id, (int) $canhao->id], $inj['ordens']->map(fn ($o) => (int) $o['os']->id)->all());
+        $this->assertSame([180, 60], $inj['ordens']->pluck('minutos')->all());
+        $this->assertSame('INJ-031 — Injetora 31', $inj['ordens'][0]['maquina']);
+        $this->assertSame((int) $inj31->id, $inj['ordens'][0]['maquina_id']);
 
         // Tempos da Elétrica: outubro = 1:30 de atendimento e 2:00 de reparo; setembro = 0:20 e 3:40; maior do período = a OS do fio.
         $ele = $dados['tempos']->firstWhere('nome', 'Elétrica');
@@ -116,9 +126,23 @@ class IndicadoresManutencaoTest extends TestCase
         $this->assertSame([21, 1, 3], [$dist['dias'], $dist['colaboradores'], $dist['os']]);
         $this->assertEqualsWithDelta(3 / 21, $dist['os_dia'], 0.0001);
         $this->assertSame([210, 60], [$dist['horas_homem'], $dist['horas_maquina']]);
+        // Dias úteis pelos CALENDÁRIOS (09/12/2026): calendário com a escala terça a sábado e colaborador sem dias no
+        // cadastro = sábados úteis e segundas não (outubro/2026: 23 dias); sem colaborador = segunda a sexta sem feriados.
+        $cal = Calendario::withoutGlobalScopes()->find($joao->calendario_id);
+        $cal->update(['dias_semana' => '23456']);
+        $semDias = (new Mantenedor(['nome' => 'Escala', 'calendario_id' => $cal->id]))->forceFill(['dias_semana' => null]);
+        $out = [CarbonImmutable::parse('2026-10-01'), CarbonImmutable::parse('2026-10-31')];
+        $ind = app(IndicadoresManutencao::class);
+        $this->assertSame(23, $ind->diasUteisDosColaboradores(collect([$semDias]), ...$out));
+        $this->assertSame(21, $ind->diasUteisDosColaboradores(collect(), ...$out));
+        $this->assertSame(21, $ind->diasUteisDosColaboradores(collect([$joao->fresh()]), ...$out)); // os dias do cadastro dele mandam
 
         // A tela: abre no mês atual, com as abas de unidade, os setores e os gráficos.
+        // Padrão: "Setor por" = centro de custo da máquina (selecionado no select).
         $this->actingAs($adm)->get('/ordens-de-servico/indicadores')->assertOk()
+            ->assertSee('<option value="centro_custo" selected>', false)->assertSee('Sem centro de custo')
+            ->assertSee('data-ind-maquina', false)->assertDontSee('máquina(s):');
+        $this->get('/ordens-de-servico/indicadores?setor=linha')->assertOk()
             ->assertSee('Indicadores da manutenção')->assertSee('01/10/2026 a 31/10/2026')->assertSee('Injeção')->assertSee('INJ-031')
             ->assertSee('Tempo de atendimento por área executante')->assertSee('Meta 1:00')->assertSee('Distribuição das horas por área')
             ->assertSee('class="ind-meses"', false)
@@ -126,6 +150,9 @@ class IndicadoresManutencaoTest extends TestCase
             ->assertSee('<span class="ind-rosca-nome">Injetora 31</span>', false)->assertSee('title="INJ-031 – Injetora 31"', false);
         $this->get('/ordens-de-servico/indicadores?setor=planta')->assertOk()->assertSee('Fábrica');
         $this->get('/ordens-de-servico/indicadores?setor=centro_custo')->assertOk();
+        // Setor por edificação (09/12/2026): a Injeção está no Galpão 01; a Montagem ainda sem edificação.
+        $this->get('/ordens-de-servico/indicadores?setor=edificacao')->assertOk()->assertSee('Galpão 01')->assertSee('Sem edificação')
+            ->assertSee('<option value="edificacao" selected>Edificação da máquina</option>', false);
         $this->get('/ordens-de-servico/indicadores?de=2026-09-01&ate=2026-09-30')->assertOk()->assertSee('01/09/2026 a 30/09/2026');
 
         // Sem a permissão: proibido.

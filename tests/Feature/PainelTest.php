@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Apontamento;
 use App\Models\ApontamentoEstado;
 use App\Models\DispositivoIot;
+use App\Models\Edificacao;
 use App\Models\Grupo;
 use App\Models\Legenda;
 use App\Models\Linha;
@@ -112,7 +113,21 @@ class PainelTest extends TestCase
         $planta = Planta::sole();
         $this->post('/admin/linhas', ['planta_id' => $planta->id, 'codigo' => 'L1', 'nome' => 'Linha 1'])->assertRedirect();
         $linha = Linha::sole();
-        $this->get('/admin/plantas-e-linhas')->assertOk()->assertSee('Planta Matriz')->assertSee('Linha 1');
+        $this->get('/admin/plantas-e-linhas')->assertOk()->assertSee('Planta Matriz')->assertSee('Linha 1')
+            ->assertSee('cada linha numa edificação e cada edificação numa planta');
+
+        // Edificação (09/12/2026): Planta → Edificação → Linha → Máquina; a linha só aceita edificação da mesma planta.
+        $this->post('/admin/edificacoes', ['planta_id' => $planta->id, 'codigo' => 'G01', 'nome' => 'Galpão 01'])->assertRedirect('/admin/plantas-e-linhas');
+        $galpao = Edificacao::sole();
+        $this->put("/admin/linhas/{$linha->id}", ['nome' => 'Linha 1', 'ativo' => '1', 'edificacao_id' => $galpao->id])->assertSessionHasNoErrors();
+        $this->assertSame((int) $galpao->id, (int) $linha->fresh()->edificacao_id);
+        $outra = Planta::create(['codigo' => 'P2', 'nome' => 'Outra planta']);
+        $deOutra = Edificacao::create(['planta_id' => $outra->id, 'codigo' => 'X', 'nome' => 'Prédio X']);
+        $this->put("/admin/linhas/{$linha->id}", ['nome' => 'Linha 1', 'ativo' => '1', 'edificacao_id' => $deOutra->id])->assertSessionHasErrors('edificacao_id');
+        $this->post('/admin/linhas', ['planta_id' => $planta->id, 'edificacao_id' => $galpao->id, 'codigo' => 'L2', 'nome' => 'Linha 2'])->assertSessionHasNoErrors();
+        $this->put("/admin/edificacoes/{$galpao->id}", ['nome' => 'Galpão 1', 'ativo' => '0'])->assertSessionHasNoErrors();
+        $this->assertFalse($galpao->fresh()->ativo);
+        $this->get('/admin/plantas-e-linhas')->assertOk()->assertSee('Galpão 1')->assertSee('Linha 2')->assertSee('Prédio X');
 
         $this->post('/admin/maquinas', ['linha_id' => $linha->id, 'codigo' => 'INJ-01', 'nome' => 'Injetora 01',
             'ciclo_ideal_s' => '12.5', 'ativo' => '0'])->assertRedirect('/admin/maquinas');

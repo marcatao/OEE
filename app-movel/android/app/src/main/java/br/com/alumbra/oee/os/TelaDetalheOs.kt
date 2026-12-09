@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Detalhe da OS: dados, checklist da preventiva, mantenedores (com "Adicionar mantenedor"), apontamentos, iniciar
- * apontamento (cronômetro), aguardar material/retomar/concluir e avaliar.
+ * apontamento (cronômetro), aguardar material / aguardar solicitante / retomar / concluir e avaliar.
  */
 @Composable
 fun TelaDetalheOs(
@@ -114,7 +114,7 @@ fun TelaDetalheOs(
                 if (!d.solucao.isNullOrBlank()) Info("Solução", d.solucao)
             }
 
-            if (d.podeExecutar && d.status in listOf("aberta", "em_execucao", "aguardando_material")) {
+            if (d.podeExecutar && d.status in listOf("aberta", "em_execucao", "aguardando_material", "aguard_solicitante")) {
                 if (d.meuApontamento == null) {
                     BotaoPrincipal(
                         texto = if (temApontamentoRodando) "Você já tem um apontamento rodando" else "Iniciar apontamento",
@@ -167,11 +167,12 @@ fun TelaDetalheOs(
             text = {
                 Column {
                     if (acao == "concluir") Text("Ao concluir, o solicitante avalia o serviço.")
+                    if (acao == "aguardar_solicitante") Text("O solicitante é avisado. Quando ele responder na conversa da OS (no portal), ela volta sozinha para \"Em execução\".")
                     if (acao == "concluir") os?.impedimentosConcluir?.takeIf { it.isNotEmpty() }?.let {
                         Aviso(it.joinToString("\n"), Situacao.ALERTA, Modifier.padding(top = 8.dp), titulo = "Ainda não dá para concluir")
                     }
                     Spacer(Modifier.width(8.dp))
-                    OutlinedTextField(obs, { obs = it }, label = { Text(if (acao == "concluir") "Solução (o que foi feito)" else "Observação") },
+                    OutlinedTextField(obs, { obs = it }, label = { Text(when (acao) { "concluir" -> "Solução (o que foi feito)"; "aguardar_solicitante" -> "O que você espera do solicitante (opcional)"; else -> "Observação" }) },
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 2)
                 }
             },

@@ -195,6 +195,7 @@ input[readonly] { background:var(--fundo); color:var(--suave); }
 .aviso.ok { background:var(--ok-suave); }
 .aviso.erro { background:var(--erro-suave); }
 .aviso.alerta { color:var(--alerta); background:var(--alerta-suave); }
+.aviso.info { color:var(--protheus); background:var(--protheus-suave); }
 .aviso[hidden] { display:none; }
 .aviso p { margin:.25rem 0; }
 dt { color:var(--suave); font-size:.88rem; margin-top:.75rem; }
@@ -581,6 +582,7 @@ fieldset > p.suave:first-of-type { margin-top:.25rem; }
 .os-pendente, .os-aberta, .os-requisitado { color:var(--protheus); background:var(--protheus-suave); border-color:transparent; }
 .os-em_execucao, .os-em_compra, .os-disponivel, .os-recebido { color:var(--primaria); background:var(--primaria-suave); border-color:transparent; }
 .os-aguardando_material, .os-concluida { color:var(--alerta); background:var(--alerta-suave); border-color:transparent; }
+.os-aguard_solicitante { color:var(--protheus); background:var(--protheus-suave); border-color:transparent; }
 .os-aprovada, .os-encerrada, .os-entregue { color:var(--ok); background:var(--ok-suave); border-color:transparent; }
 .os-rejeitada { color:var(--erro); background:var(--erro-suave); border-color:transparent; }
 .os-cancelada { color:var(--suave); border-color:var(--borda-forte); }
@@ -859,6 +861,7 @@ fieldset > p.suave:first-of-type { margin-top:.25rem; }
 .seg-aberta { background:var(--protheus); }
 .seg-em_execucao { background:var(--primaria); }
 .seg-aguardando_material { background:var(--alerta); }
+.seg-aguard_solicitante { background:var(--protheus); }
 .seg-concluida { background:var(--grafico-4); }
 .seg-cancelada { background:var(--borda-forte); }
 .painel-legenda { display:flex; flex-wrap:wrap; gap:.3rem .9rem; align-items:center; font-size:.8rem; margin:.4rem 0 0; }
@@ -1750,13 +1753,31 @@ circle.ind-cor-0 { stroke:var(--primaria); } i.ind-cor-0 { background:var(--prim
 circle.ind-cor-1 { stroke:var(--protheus); } i.ind-cor-1 { background:var(--protheus); }
 circle.ind-cor-2 { stroke:var(--alerta); } i.ind-cor-2 { background:var(--alerta); }
 circle.ind-cor-outras { stroke:var(--suave); } i.ind-cor-outras { background:var(--suave); }
-.ind-tabela { table-layout:fixed; font-size:.85rem; margin-top:.8rem; }
+.ind-tabela { table-layout:fixed; font-size:.85rem; margin-top:0; }
 .ind-tabela th, .ind-tabela td { white-space:normal; overflow-wrap:anywhere; vertical-align:top; padding:.45rem .4rem; }
-.ind-tabela th:nth-child(1) { width:28%; } .ind-tabela th:nth-child(2) { width:4.5rem; }
+.ind-tabela th:nth-child(1) { width:5.5rem; } .ind-tabela th:nth-child(2) { width:4.2rem; } .ind-tabela th:nth-child(3) { width:34%; }
+.ind-tabela thead th { position:sticky; top:0; z-index:1; background:var(--cartao); }
 .ind-tabela td small { display:block; }
-.ind-os { display:grid; grid-template-columns:auto auto 1fr; gap:.4rem; align-items:baseline; padding:.1rem 0; }
-.ind-os .num { font-weight:600; }
+.ind-filtro { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.5rem 1rem; margin-top:.8rem; font-size:.85rem; }
+.ind-filtro label { display:flex; align-items:center; gap:.5rem; min-width:0; flex:1 1 14rem; }
+.ind-filtro select, .ind-filtro .busca-select { flex:1; min-width:0; }
+.ind-filtro-total { color:var(--suave); white-space:nowrap; }
+.ind-filtro-total strong { color:var(--texto); font-variant-numeric:tabular-nums; }
+.ind-lista { max-height:400px; overflow-y:auto; margin-top:.5rem; border:1px solid var(--borda); border-radius:8px; }
+.ind-lista tr[hidden] { display:none; }
 .ind-os-texto { color:var(--suave); }
+/* Checklist da preventiva (lista dinâmica) */
+.checklist-itens { list-style:none; margin:0 0 .5rem; padding:0; display:flex; flex-direction:column; gap:.4rem; }
+.checklist-item { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:.4rem; align-items:center; }
+.checklist-item[hidden] { display:none; }
+.checklist-item input { width:100%; }
+/* Plantas e linhas: cada edificação em um bloco */
+.estrutura-edificacao { margin-top:1.25rem; padding-top:1rem; border-top:1px solid var(--borda); }
+.estrutura-sem-edificacao { margin:0; font-size:1rem; display:flex; flex-wrap:wrap; gap:.5rem; align-items:baseline; }
+[data-rosca-maquina] { cursor:pointer; }
+.ind-rosca li[data-rosca-maquina]:hover .ind-rosca-nome, .ind-rosca li.ind-rosca-escolhida .ind-rosca-nome { text-decoration:underline; }
+.ind-rosca li.ind-rosca-escolhida { font-weight:700; }
+.ind-rosca circle.ind-rosca-escolhida { stroke-width:9; }
 .ind-area-metas { display:flex; gap:.4rem; }
 .ind-chip-meta, .ind-chip-media { font-size:.78rem; font-weight:700; padding:.1rem .55rem; border-radius:999px; border:1px solid var(--borda-forte); }
 .ind-chip-meta { color:var(--alerta); border-color:var(--alerta); }

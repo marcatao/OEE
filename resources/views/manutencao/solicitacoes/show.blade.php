@@ -60,6 +60,9 @@
       <div><dt>Prioridade</dt><dd class="prioridade-{{ $ss->prioridade }}">{{ $ss->rotuloPrioridade() }}</dd></div>
       <div><dt>{{ $ss->ferramenta_id ? 'Ferramenta/molde' : ($ss->item_ti_id ? 'Item de TI' : ($ss->ativo_manutencao_id ? 'Ativo' : 'Máquina')) }}</dt><dd>@include('manutencao._maquina', ['maquina' => $ss->maquina, 'ferramenta' => $ss->ferramenta, 'itemTi' => $ss->itemTi, 'ativoManutencao' => $ss->ativoManutencao])@if ($ss->maquina_parada)<br><span class="os-parada">máquina parada</span>@endif
         @if ($ss->risco_integridade)<br><span class="os-parada">oferece risco à integridade</span>@endif</dd></div>
+      @if ($ss->componente)
+        <div><dt>Componente</dt><dd><code>{{ $ss->componente->codigo }}</code> {{ $ss->componente->descricao }} <small class="suave">{{ \App\Support\AcessoOs::ondeEstaComponente($ss->componente) }}</small></dd></div>
+      @endif
       <div><dt>Área executante</dt><dd>{{ $ss->areaExecutante?->nome }} <span class="etiqueta unidade-{{ $ss->unidade }}">{{ config('oee.unidades')[$ss->unidade] ?? $ss->unidade }}</span></dd></div>
       <div><dt>Centro de custo</dt><dd>{{ $ss->centro_custo ?: '—' }}</dd></div>
     </dl>

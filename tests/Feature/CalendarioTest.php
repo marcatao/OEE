@@ -75,6 +75,27 @@ class CalendarioTest extends TestCase
         $this->postJson("/admin/calendarios/{$c->id}/dia", ['data' => '2027-01-04', 'tipo' => 'ponte'])->assertUnprocessable(); // outro ano
         $this->postJson("/admin/calendarios/{$c->id}/dia", ['data' => '2026-01-05', 'tipo' => 'xyz'])->assertUnprocessable();
 
+        // Escala da semana (09/12/2026): nasce segunda a sexta; "Salvar dados" com terça a sábado = sábados úteis e
+        // segundas não no ano inteiro, mantendo os feriados e o ajuste (compensação em 13/06, um sábado).
+        $this->assertSame('12345', $c->fresh()->diasSemana());
+        $this->get("/admin/calendarios/{$c->id}")->assertSee('name="dias_semana[]" value="6"', false)->assertSee('Padrão (segunda a sexta úteis)');
+        $this->put("/admin/calendarios/{$c->id}", ['nome' => 'Padrão Manutenção', 'unidade' => 'manutencao', 'ativo' => '1',
+            'escala_semana' => '1', 'dias_semana' => ['2', '3', '4', '5', '6']])->assertSessionHasNoErrors();
+        $c->refresh();
+        $this->assertSame(['23456', 'terça a sábado'], [$c->diasSemana(), $c->rotuloDiasSemana()]);
+        $dias = app(DiasUteis::class);
+        $this->assertTrue($dias->dia($c, '2026-06-20')['util']);   // sábado
+        $this->assertFalse($dias->dia($c, '2026-06-22')['util']);  // segunda
+        $this->assertFalse($dias->dia($c, '2026-04-21')['util']);  // Tiradentes (terça) continua feriado
+        $this->assertSame(16, $c->dias()->count());               // nada reescrito: 15 feriados + a compensação
+        $this->get("/admin/calendarios/{$c->id}")->assertSee('Padrão (terça a sábado úteis)');
+        $this->put("/admin/calendarios/{$c->id}", ['nome' => 'Padrão Manutenção', 'unidade' => 'manutencao', 'ativo' => '1', 'escala_semana' => '1'])
+            ->assertSessionHasErrors('dias_semana');
+        // Calendário novo já com outra escala.
+        $this->post('/admin/calendarios', ['nome' => 'Sábados', 'ano' => 2026, 'unidade' => 'manutencao', 'escala_semana' => '1', 'dias_semana' => [2, 3, 4, 5, 6]])
+            ->assertRedirect();
+        $this->assertSame('23456', Calendario::where('nome', 'Sábados')->value('dias_semana'));
+
         // Cada unidade vê só os seus.
         $ti = Calendario::withoutGlobalScopes()->create(['nome' => 'TI', 'ano' => 2026, 'unidade' => 'tecnologia']);
         $this->get('/admin/calendarios')->assertSee('Padrão Manutenção')->assertDontSee('>TI<', false);

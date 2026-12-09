@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **114** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **115** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -238,6 +238,7 @@ erDiagram
         bigint criado_por_id FK
         datetime atualizado_em
         bigint atualizado_por_id FK
+        nvarchar(7) dias_semana
     }
     centros_custo {
         bigint id PK
@@ -334,6 +335,18 @@ erDiagram
         datetime atualizado_em
         bigint atualizado_por_id FK
         nvarchar(20) unidade
+    }
+    edificacoes {
+        bigint id PK
+        nvarchar(20) unidade
+        bigint planta_id FK
+        nvarchar(20) codigo
+        nvarchar(120) nome
+        bit ativo
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
     }
     empenhos_op {
         bigint id PK
@@ -551,6 +564,7 @@ erDiagram
         datetime atualizado_em
         bigint atualizado_por_id FK
         nvarchar(20) unidade
+        bigint edificacao_id FK
     }
     maos_de_obra {
         bigint id PK
@@ -1403,6 +1417,7 @@ erDiagram
         bigint ferramenta_id FK
         bigint item_ti_id FK
         bigint ativo_manutencao_id FK
+        bigint componente_id FK
     }
     ss_anexos {
         bigint id PK
@@ -1646,6 +1661,7 @@ erDiagram
     usuarios |o--o{ consumos_materiais : "aprovado_por_id"
     consumos_materiais ||--o{ consumos_materiais_itens : "consumo_material_id"
     maquinas |o--o{ dispositivos_iot : "maquina_id"
+    plantas ||--o{ edificacoes : "planta_id"
     usuarios ||--o{ filtros_usuarios : "usuario_id"
     grupos ||--o{ grupo_permissoes : "grupo_id"
     grupos ||--o{ grupo_usuario : "grupo_id"
@@ -1663,6 +1679,7 @@ erDiagram
     usuarios |o--o{ integra_tags_desativadas : "desativada_por_id"
     os_areas_executantes |o--o{ legendas : "abre_ss_area_executante_id"
     plantas ||--o{ linhas : "planta_id"
+    edificacoes |o--o{ linhas : "edificacao_id"
     linhas ||--o{ maquinas : "linha_id"
     dispositivos_iot |o--o{ maquinas : "iot1_dispositivo_id"
     dispositivos_iot |o--o{ maquinas : "iot2_dispositivo_id"
@@ -1749,6 +1766,7 @@ erDiagram
     ferramentas |o--o{ solicitacoes_servico : "ferramenta_id"
     ti_itens |o--o{ solicitacoes_servico : "item_ti_id"
     os_ativos |o--o{ solicitacoes_servico : "ativo_manutencao_id"
+    os_componentes |o--o{ solicitacoes_servico : "componente_id"
     solicitacoes_servico ||--o{ ss_anexos : "solicitacao_id"
     usuarios |o--o{ ss_anexos : "usuario_id"
     ti_tipos |o--o{ ti_descricoes : "tipo_id"
@@ -1855,12 +1873,13 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`cache`](#cache) | Infra | `key` | 3 | 0 |
 | [`cache_locks`](#cache_locks) | Infra | `key` | 3 | 0 |
 | [`calendario_dias`](#calendario_dias) | Sistema | `id` | 9 | 3 |
-| [`calendarios`](#calendarios) | Sistema | `id` | 10 | 2 |
+| [`calendarios`](#calendarios) | Sistema | `id` | 11 | 2 |
 | [`centros_custo`](#centros_custo) | Protheus | `id` | 16 | 2 |
 | [`clientes`](#clientes) | Protheus | `id` | 22 | 0 |
 | [`consumos_materiais`](#consumos_materiais) | Sistema | `id` | 19 | 6 |
 | [`consumos_materiais_itens`](#consumos_materiais_itens) | Sistema | `id` | 12 | 1 |
 | [`dispositivos_iot`](#dispositivos_iot) | Sistema | `id` | 17 | 3 |
+| [`edificacoes`](#edificacoes) | Sistema | `id` | 10 | 3 |
 | [`empenhos_op`](#empenhos_op) | Protheus | `id` | 15 | 0 |
 | [`estruturas_produto`](#estruturas_produto) | Protheus | `id` | 15 | 0 |
 | [`failed_jobs`](#failed_jobs) | Infra | `id` | 7 | 0 |
@@ -1882,7 +1901,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`job_batches`](#job_batches) | Infra | `id` | 10 | 0 |
 | [`jobs`](#jobs) | Infra | `id` | 7 | 0 |
 | [`legendas`](#legendas) | Sistema | `id` | 16 | 3 |
-| [`linhas`](#linhas) | Sistema | `id` | 10 | 3 |
+| [`linhas`](#linhas) | Sistema | `id` | 11 | 4 |
 | [`maos_de_obra`](#maos_de_obra) | Sistema | `id` | 8 | 2 |
 | [`maquinas`](#maquinas) | Mista | `id` | 46 | 9 |
 | [`metas_producao`](#metas_producao) | Sistema | `id` | 10 | 0 |
@@ -1936,7 +1955,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`sincronizacoes`](#sincronizacoes) | Sistema | `id` | 16 | 1 |
 | [`solicitacoes_material`](#solicitacoes_material) | Sistema | `id` | 9 | 3 |
 | [`solicitacoes_material_itens`](#solicitacoes_material_itens) | Sistema | `id` | 18 | 4 |
-| [`solicitacoes_servico`](#solicitacoes_servico) | Sistema | `id` | 28 | 11 |
+| [`solicitacoes_servico`](#solicitacoes_servico) | Sistema | `id` | 29 | 12 |
 | [`ss_anexos`](#ss_anexos) | Sistema | `id` | 8 | 2 |
 | [`ti_descricoes`](#ti_descricoes) | Sistema | `id` | 9 | 3 |
 | [`ti_item_atributos`](#ti_item_atributos) | Sistema | `id` | 7 | 1 |
@@ -2338,6 +2357,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 | `atualizado_em` | `datetime` | sim |  |  |
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `dias_semana` | `nvarchar(7)` | não | `'12345'` |  |
 
 **Índices:** `calendarios_unidade_nome_ano_unique` único (unidade, nome, ano) · `calendarios_unidade_ano_index` (unidade, ano)
 
@@ -2477,6 +2497,27 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 **Índices:** `dispositivos_iot_codigo_unique` único (codigo) · `dispositivos_iot_maquina_id_index` (maquina_id) · `dispositivos_iot_unidade_index` (unidade)
 
 **Regras (CHECK, só no SQL Server):** `ck_dispositivos_iot_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria', 'ambos')`
+
+### edificacoes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `unidade` | `nvarchar(20)` | não | `'manutencao'` |  |
+| `planta_id` | `bigint` | não |  | FK → `plantas.id` |
+| `codigo` | `nvarchar(20)` | não |  |  |
+| `nome` | `nvarchar(120)` | não |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `edificacoes_planta_id_codigo_unique` único (planta_id, codigo) · `edificacoes_unidade_index` (unidade)
+
+**Regras (CHECK, só no SQL Server):** `ck_edificacoes_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria', 'ambos')`
 
 ### empenhos_op
 
@@ -2870,8 +2911,9 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_em` | `datetime` | sim |  |  |
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 | `unidade` | `nvarchar(20)` | não | `'manutencao'` |  |
+| `edificacao_id` | `bigint` | sim |  | FK → `edificacoes.id` |
 
-**Índices:** `linhas_planta_id_codigo_unique` único (planta_id, codigo) · `linhas_unidade_index` (unidade)
+**Índices:** `linhas_planta_id_codigo_unique` único (planta_id, codigo) · `linhas_unidade_index` (unidade) · `linhas_edificacao_id_index` (edificacao_id)
 
 **Regras (CHECK, só no SQL Server):** `ck_linhas_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria', 'ambos')`
 
@@ -3153,7 +3195,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `ux_ordens_servico_solicitacao` único (solicitacao_id) filtrado `WHERE solicitacao_id IS NOT NULL` (só SQL Server) · `ux_ordens_servico_plano_prevista` único (plano_preventiva_id, prevista_para) filtrado `WHERE plano_preventiva_id IS NOT NULL` (só SQL Server) · `ordens_servico_unidade_status_id_index` (unidade, status, id) · `ordens_servico_responsavel_id_status_index` (responsavel_id, status) · `ordens_servico_maquina_id_criado_em_index` (maquina_id, criado_em) · `ordens_servico_status_prevista_para_index` (status, prevista_para) · `ordens_servico_solicitante_id_index` (solicitante_id) · `ordens_servico_ferramenta_id_index` (ferramenta_id) · `ordens_servico_item_ti_id_index` (item_ti_id) · `ordens_servico_ativo_manutencao_id_index` (ativo_manutencao_id)
 
-**Regras (CHECK, só no SQL Server):** `ck_ordens_servico_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria')` · `ck_ordens_servico_tipo`: `tipo IN ('corretiva', 'preventiva', 'servico_geral')` · `ck_ordens_servico_prioridade`: `prioridade IN ('baixa', 'media', 'alta', 'urgente')` · `ck_ordens_servico_status`: `status IN ('aberta', 'em_execucao', 'aguardando_material', 'concluida', 'encerrada', 'cancelada')` · `ck_ordens_servico_total_minutos`: `total_minutos >= 0` · `ck_ordens_servico_avaliacao`: `avaliacao IS NULL OR avaliacao IN ('excelente', 'boa', 'ruim')`
+**Regras (CHECK, só no SQL Server):** `ck_ordens_servico_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria')` · `ck_ordens_servico_tipo`: `tipo IN ('corretiva', 'preventiva', 'servico_geral')` · `ck_ordens_servico_prioridade`: `prioridade IN ('baixa', 'media', 'alta', 'urgente')` · `ck_ordens_servico_status`: `status IN ('aberta', 'em_execucao', 'aguardando_material', 'concluida', 'encerrada', 'cancelada', 'aguard_solicitante')` · `ck_ordens_servico_total_minutos`: `total_minutos >= 0` · `ck_ordens_servico_avaliacao`: `avaliacao IS NULL OR avaliacao IN ('excelente', 'boa', 'ruim')`
 
 ### os_apontamentos_horas
 
@@ -4152,8 +4194,9 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `ferramenta_id` | `bigint` | sim |  | FK → `ferramentas.id` |
 | `item_ti_id` | `bigint` | sim |  | FK → `ti_itens.id` |
 | `ativo_manutencao_id` | `bigint` | sim |  | FK → `os_ativos.id` |
+| `componente_id` | `bigint` | sim |  | FK → `os_componentes.id` |
 
-**Índices:** `solicitacoes_servico_unidade_status_id_index` (unidade, status, id) · `solicitacoes_servico_solicitante_id_id_index` (solicitante_id, id) · `solicitacoes_servico_maquina_id_index` (maquina_id) · `solicitacoes_servico_ferramenta_id_index` (ferramenta_id) · `solicitacoes_servico_item_ti_id_index` (item_ti_id) · `solicitacoes_servico_ativo_manutencao_id_index` (ativo_manutencao_id)
+**Índices:** `solicitacoes_servico_unidade_status_id_index` (unidade, status, id) · `solicitacoes_servico_solicitante_id_id_index` (solicitante_id, id) · `solicitacoes_servico_maquina_id_index` (maquina_id) · `solicitacoes_servico_ferramenta_id_index` (ferramenta_id) · `solicitacoes_servico_item_ti_id_index` (item_ti_id) · `solicitacoes_servico_ativo_manutencao_id_index` (ativo_manutencao_id) · `solicitacoes_servico_componente_id_index` (componente_id)
 
 **Regras (CHECK, só no SQL Server):** `ck_solicitacoes_servico_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria')` · `ck_solicitacoes_servico_tipo`: `tipo IN ('corretiva', 'preventiva', 'servico_geral')` · `ck_solicitacoes_servico_prioridade`: `prioridade IN ('baixa', 'media', 'alta', 'urgente')` · `ck_solicitacoes_servico_status`: `status IN ('pendente', 'aprovada', 'rejeitada', 'cancelada')`
 

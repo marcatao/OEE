@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 fun CartaoMantenedores(os: OsApp, ocupado: Boolean, aoAdicionar: (Int) -> Unit, aoRemover: (Int) -> Unit) {
     var escolher by remember { mutableStateOf(false) }
     var remover by remember { mutableStateOf<MantenedorOs?>(null) }
-    val aberta = os.status in listOf("aberta", "em_execucao", "aguardando_material")
+    val aberta = os.status in listOf("aberta", "em_execucao", "aguardando_material", "aguard_solicitante")
     Cartao {
         if (os.mantenedores.isEmpty()) Text("Nenhum mantenedor na OS ainda.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         os.mantenedores.forEach { m ->

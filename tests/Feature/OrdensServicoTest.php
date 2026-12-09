@@ -21,6 +21,7 @@ use App\Services\Manutencao\FluxoOrdemServico;
 use App\Services\Manutencao\GeradorPreventivas;
 use App\Services\Manutencao\HorasManutencao;
 use App\Services\Manutencao\PainelManutencao;
+use App\Services\Notificacoes\NotificacoesUsuario;
 use App\Support\AcessoOs;
 use App\Support\JornadaSemanal;
 use Carbon\CarbonImmutable;
@@ -227,6 +228,55 @@ class OrdensServicoTest extends TestCase
         }
         $this->get("/ordens-de-servico/ordens/{$os->id}/imprimir")->assertOk()->assertSee('Solicitante');
         $this->assertGreaterThanOrEqual(5, $os->historico()->count());
+    }
+
+    public function test_os_aguardando_solicitante_volta_quando_ele_responde(): void
+    {
+        $operador = $this->usuario(['operador', 'solicitante_manutencao'], 'operador@empresa.com');
+        $lider = $this->usuario(['admin_producao'], 'lider@empresa.com');
+        $mecanico = $this->usuario(['mantenedor_producao'], 'mecanico@empresa.com');
+        $mantenedor = Mantenedor::create(['nome' => 'João Mecânico', 'usuario_id' => $mecanico->id, 'area_executante_id' => $this->mecanica->id]);
+        $ss = $this->abrirSs($operador);
+        $this->actingAs($lider)->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", ['mantenedores' => [$mantenedor->id]])->assertRedirect();
+        $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
+        $this->actingAs($mecanico)->post("/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertRedirect();
+        $this->assertSame('em_execucao', $os->fresh()->status);
+
+        // Botão na OS em execução, ao lado de "Aguardando material"; o texto vai para o histórico.
+        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('value="aguardar_solicitante"', false)->assertSee('value="aguardar_material"', false);
+        $this->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'aguardar_solicitante', 'observacao' => 'Teste a impressora e avise'])->assertRedirect();
+        $os->refresh();
+        $this->assertSame('aguard_solicitante', $os->status);
+        $this->assertTrue($os->estaAberta());
+        $this->assertSame('Ag. solicitante', $os->rotuloStatusCurto());
+        $this->assertSame(1, $os->historico()->where('acao', 'aguardar_solicitante')->where('observacao', 'Teste a impressora e avise')->count());
+        // Lista: chip "Ag. solicitante" com contador e a OS em "Em aberto".
+        $this->get('/ordens-de-servico/ordens')->assertOk()->assertSee('Ag. solicitante')->assertSee($os->numeroFormatado());
+        $this->get('/ordens-de-servico/ordens?status=aguard_solicitante')->assertOk()->assertSee($os->numeroFormatado());
+        // Mantenedor pode retomar; ações da OS esperando: retomar, concluir, cancelar.
+        $this->assertArrayHasKey('retomar', FluxoOrdemServico::acoesPossiveis($os));
+
+        // O solicitante é avisado no sino e vê o aviso na OS.
+        $notif = collect(app(NotificacoesUsuario::class)->para($operador))->firstWhere('tipo', 'retorno');
+        $this->assertNotNull($notif);
+        $this->assertStringContainsString('Teste a impressora', $notif['texto']);
+        $this->actingAs($operador)->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('Aguardando o solicitante')->assertSee('Responda na');
+
+        // Mensagem de outra pessoa não muda a situação; a do solicitante devolve para "Em execução".
+        $this->actingAs($mecanico)->post("/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'Aguardo o teste'])->assertRedirect();
+        $this->assertSame('aguard_solicitante', $os->fresh()->status);
+        $this->actingAs($operador)->post("/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'Funcionou!'])->assertRedirect()
+            ->assertSessionHas('ok', fn ($m) => str_contains($m, 'Em execução'));
+        $this->assertSame('em_execucao', $os->fresh()->status);
+        $this->assertSame(1, $os->historico()->where('acao', 'retomada_solicitante')->count());
+        $this->assertNull(collect(app(NotificacoesUsuario::class)->para($operador))->firstWhere('tipo', 'retorno'));
+        // O mantenedor vê no sino que o solicitante respondeu.
+        $this->assertSame('O solicitante respondeu', collect(app(NotificacoesUsuario::class)->para($mecanico))->firstWhere('tipo', 'retorno')['titulo'] ?? null);
+
+        // "Retomar" manual também funciona; e concluir sai direto do "Aguardando solicitante".
+        $this->actingAs($mecanico)->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'aguardar_solicitante'])->assertRedirect();
+        $this->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'retomar'])->assertRedirect();
+        $this->assertSame('em_execucao', $os->fresh()->status);
     }
 
     public function test_mantenedor_abre_e_aprova_e_fica_atribuido_com_outros(): void
@@ -697,6 +747,28 @@ class OrdensServicoTest extends TestCase
         $criadas = $gerador->gerar(CarbonImmutable::parse('2026-11-05', config('oee.fuso_exibicao')));
         $this->assertCount(1, $criadas);
         $this->assertSame(2, $criadas[0]->checklist()->count());
+        // Checklist sem o limite antigo de 5 campos: tela com lista dinâmica e a OS leva TODOS os itens.
+        $this->get('/ordens-de-servico/preventivas/nova')->assertOk()->assertSee('+ Adicionar item')->assertSee('data-checklist-remover', false);
+        $this->get("/ordens-de-servico/preventivas/{$plano->id}/editar")->assertOk()->assertSee('Lubrificar guias')
+            ->assertSee('name="itens[0][id]"', false)->assertDontSee('name="itens[2][descricao]"', false);
+        $muitos = array_map(fn ($n) => ['descricao' => "Item $n"], range(1, 12));
+        $this->post('/ordens-de-servico/preventivas', array_merge($campos, ['codigo' => 'prev-12', 'descricao' => 'Checklist longo', 'responsavel_id' => $responsavel->id,
+            'itens' => [...$muitos, ['descricao' => '   ']]]))->assertSessionHasNoErrors();
+        $plano12 = PlanoPreventiva::where('codigo', 'PREV-12')->firstOrFail();
+        $this->assertSame(12, $plano12->itens()->count());
+        $this->post('/ordens-de-servico/preventivas', array_merge($campos, ['codigo' => 'prev-51', 'descricao' => 'Checklist longo', 'responsavel_id' => $responsavel->id,
+            'itens' => array_map(fn ($n) => ['descricao' => "Item $n"], range(1, 51))]))->assertSessionHasErrors('itens');
+        $plano12->forceFill(['proxima_em' => '2026-11-10'])->save();
+        $os12 = collect($gerador->gerar(CarbonImmutable::parse('2026-11-05', config('oee.fuso_exibicao'))))
+            ->first(fn ($o) => (int) $o->plano_preventiva_id === (int) $plano12->id);
+        $this->assertSame(12, $os12->checklist()->count());
+        $this->assertSame('Item 12', $os12->checklist()->orderByDesc('ordem')->value('descricao'));
+        // Editar: o X de um item gravado manda o id com a descrição vazia = desativa (o histórico fica).
+        $primeiro = $plano12->itens()->orderBy('ordem')->first();
+        $this->put("/ordens-de-servico/preventivas/{$plano12->id}", array_merge($campos, ['codigo' => 'prev-12', 'descricao' => 'Checklist longo', 'responsavel_id' => $responsavel->id,
+            'itens' => [['id' => $primeiro->id, 'descricao' => '']]]))->assertSessionHasNoErrors();
+        $this->assertFalse((bool) $primeiro->fresh()->ativo);
+        $plano12->update(['ativo' => false]);
         // Solicitante = usuário do responsável do plano (é quem avalia a OS ao concluir).
         $this->assertSame($usuarioResponsavel->id, (int) $criadas[0]->fresh()->solicitante_id);
         // OS antiga (gerada antes da regra) sem solicitante: o comando só lista sem --confirmar e preenche com ele.

@@ -1,5 +1,15 @@
 # Versões do aplicativo
 
+## 0.20.0 (build 39)
+
+- **Abrir SS — componente**: na etapa "Onde", com "Máquina / equipamento", o campo **Componente** lista todos os
+  componentes ativos da unidade (com onde cada um está hoje: "hoje em …" ou "avulso"), com ou sem a máquina
+  escolhida; padrão "Sem componente (máquina geral)". Na aprovação, o componente entra no quadro "Componentes" da OS.
+  "Avaliar SS" mostra e mantém o componente da SS (pode trocar ou tirar).
+- **OS — Aguardando solicitante**: a OS em execução ganha a ação **Aguardando solicitante** (campo opcional com o que
+  se espera dele), junto de "Aguardando material"; a OS nessa situação tem **Retomar execução**. O solicitante é avisado
+  no sino do portal e, quando responde na conversa da OS, ela volta sozinha para "Em execução".
+
 ## 0.19.2 (build 38)
 
 - **Apontar perdas — defeito da lista**: no lugar da observação digitada, o operador escolhe o **defeito** numa

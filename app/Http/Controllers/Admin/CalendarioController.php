@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -64,7 +65,7 @@ class CalendarioController extends Controller
         return redirect()->route('admin.calendarios.show', $calendario)->with('ok', 'Calendário atualizado.');
     }
 
-    /** Um dia do calendário (JSON): tipo vazio volta ao padrão (segunda a sexta úteis). */
+    /** Um dia do calendário (JSON): tipo vazio volta ao padrão (a escala da semana do calendário). */
     public function salvarDia(Request $request, Calendario $calendario, DiasUteis $dias): JsonResponse
     {
         $dados = $request->validate([
@@ -97,17 +98,30 @@ class CalendarioController extends Controller
 
     private function validar(Request $request, Calendario $calendario): array
     {
-        return $request->validate([
+        $dados = $request->validate([
             'unidade' => Unidades::regras($request->user(), $calendario->exists ? $calendario->unidade : null),
             'nome' => ['required', 'string', 'max:80', Rule::unique('calendarios')->ignore($calendario->id)
                 ->where(fn ($q) => $q->where('unidade', $request->input('unidade', $calendario->unidade))
                     ->where('ano', (int) $request->input('ano', $calendario->ano)))],
             'ano' => [$calendario->exists ? 'prohibited' : 'required', 'integer', 'between:2020,2100'],
             'descricao' => ['nullable', 'string', 'max:300'],
+            // Escala da semana (09/12/2026): os dias úteis quando o dia não tem exceção; padrão segunda a sexta.
+            'dias_semana' => ['sometimes', 'array', 'min:1'],
+            'dias_semana.*' => ['integer', 'between:1,7'],
         ], [
+            'dias_semana.min' => 'Marque ao menos um dia útil da semana.',
             'nome.required' => 'Informe o nome do calendário.',
             'nome.unique' => 'Já existe um calendário com esse nome nesse ano e unidade.',
             'ano.prohibited' => 'O ano do calendário não muda: crie o do ano seguinte.',
         ]);
+        // O formulário manda "escala_semana" junto: sem nenhum dia marcado, avisa (em vez de manter a escala antiga).
+        if ($request->boolean('escala_semana') && empty($dados['dias_semana'])) {
+            throw ValidationException::withMessages(['dias_semana' => 'Marque ao menos um dia útil da semana.']);
+        }
+        if (array_key_exists('dias_semana', $dados)) {
+            $dados['dias_semana'] = Calendario::diasDoFormulario($dados['dias_semana']);
+        }
+
+        return $dados;
     }
 }

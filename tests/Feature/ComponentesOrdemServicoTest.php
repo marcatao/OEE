@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CentroCusto;
 use App\Models\Linha;
 use App\Models\Manutencao\ApontamentoHoras;
 use App\Models\Manutencao\AreaExecutante;
@@ -9,6 +10,7 @@ use App\Models\Manutencao\ComponenteManutencao;
 use App\Models\Manutencao\ComponenteOs;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
+use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Maquina;
 use App\Models\Planta;
 use App\Models\Usuario;
@@ -216,5 +218,46 @@ class ComponentesOrdemServicoTest extends TestCase
         $this->actingAs($this->adm)->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertDontSee('Compras no Protheus')
             ->assertDontSee('Gerar no Protheus');
         $this->post("/ordens-de-servico/pedidos-de-compra/da-ordem/{$os->id}", [])->assertNotFound();
+    }
+
+    public function test_componente_escolhido_na_ss_entra_na_os(): void
+    {
+        // Pedido do usuário em 09/12/2026: na SS, o campo "Componente" lista TODOS os componentes ativos da unidade (não
+        // filtra pela máquina), mostra onde cada um está hoje e vale com ou sem a máquina.
+        $sol = $this->usuario(['solicitante_manutencao'], 'sol@empresa.com');
+        CentroCusto::create(['ctt_custo' => '1001', 'ctt_desc01' => 'INJECAO']);
+        $sol->forceFill(['local_escritorio' => '1001'])->save();
+        $cdt = ComponenteManutencao::withoutGlobalScopes()->create(['codigo' => 'CDT01', 'descricao' => 'CONTROLADOR DE TEMPERATURA', 'unidade' => 'manutencao',
+            'maquina_id' => $this->injetora->id]);
+        $avulso = ComponenteManutencao::withoutGlobalScopes()->create(['codigo' => 'RED01', 'descricao' => 'REDUTOR', 'unidade' => 'manutencao']);
+        ComponenteManutencao::withoutGlobalScopes()->create(['codigo' => 'OFF01', 'descricao' => 'DESATIVADO', 'unidade' => 'manutencao', 'ativo' => false]);
+
+        $this->actingAs($sol)->get('/ordens-de-servico/solicitacoes/nova')->assertOk()
+            ->assertSee('Sem componente (máquina geral)')->assertSee('CDT01 — CONTROLADOR DE TEMPERATURA · hoje em INJ-01 Injetora 01')
+            ->assertSee('RED01 — REDUTOR · avulso')->assertDontSee('OFF01')->assertDontSee('(inativo)');
+
+        $campos = ['unidade' => 'manutencao', 'titulo' => 'Controlador', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
+            'prioridade' => 'alta', 'descricao' => 'Não aquece', 'centro_custo' => '1001'];
+        // (a) sem máquina + componente; (b) máquina + componente; (c) máquina sem componente.
+        $this->post('/ordens-de-servico/solicitacoes', $campos + ['componente_id' => $cdt->id])->assertSessionHasNoErrors();
+        $a = SolicitacaoServico::latest('id')->first();
+        $this->assertSame([null, (int) $cdt->id], [$a->maquina_id, (int) $a->componente_id]);
+        $this->post('/ordens-de-servico/solicitacoes', $campos + ['maquina_id' => $this->injetora->id, 'componente_id' => $avulso->id])->assertSessionHasNoErrors();
+        $b = SolicitacaoServico::latest('id')->first();
+        $this->assertSame([(int) $this->injetora->id, (int) $avulso->id], [(int) $b->maquina_id, (int) $b->componente_id]);
+        $this->post('/ordens-de-servico/solicitacoes', $campos + ['maquina_id' => $this->injetora->id])->assertSessionHasNoErrors();
+        $this->assertNull(SolicitacaoServico::latest('id')->first()->componente_id);
+        // Componente só no recurso máquina; inativo recusado.
+        $off = ComponenteManutencao::withoutGlobalScopes()->where('codigo', 'OFF01')->first();
+        $this->post('/ordens-de-servico/solicitacoes', $campos + ['componente_id' => $off->id])->assertSessionHasErrors('componente_id');
+
+        // Detalhe da SS e aprovação: entra no quadro "Componentes" da OS; a máquina do componente não muda.
+        $this->get("/ordens-de-servico/solicitacoes/{$a->id}")->assertOk()->assertSee('CONTROLADOR DE TEMPERATURA');
+        $this->actingAs($this->adm)->post("/ordens-de-servico/solicitacoes/{$a->id}/aprovar", ['mantenedores' => [$this->mJoao->id]])->assertRedirect();
+        $os = OrdemServico::where('solicitacao_id', $a->id)->firstOrFail();
+        $co = ComponenteOs::where('ordem_servico_id', $os->id)->firstOrFail();
+        $this->assertSame([(int) $cdt->id, 'alta', 0], [(int) $co->componente_id, $co->prioridade, (int) $co->percentual]);
+        $this->assertSame((int) $this->injetora->id, (int) $cdt->fresh()->maquina_id);
+        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('<dt>Componente</dt>', false)->assertSee('Incluído pela SS: CDT01');
     }
 }

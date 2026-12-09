@@ -51,16 +51,72 @@
       </div>
     </fieldset>
 
-    <fieldset>
-      <legend>Checklist (um item por linha; apague o texto para desativar)</legend>
-      @foreach ($itens as $i => $item)
-        <input type="hidden" name="itens[{{ $i }}][id]" value="{{ $item->id }}">
-        <input name="itens[{{ $i }}][descricao]" maxlength="300" value="{{ $item->ativo ? $item->descricao : '' }}" placeholder="{{ $item->ativo ? '' : 'desativado: '.$item->descricao }}" style="width:100%;margin-bottom:.4rem">
-      @endforeach
-      @for ($i = $itens->count(); $i < $itens->count() + 5; $i++)
-        <input name="itens[{{ $i }}][descricao]" maxlength="300" placeholder="Novo item do checklist" style="width:100%;margin-bottom:.4rem">
-      @endfor
+    {{-- Checklist em lista dinâmica (pedido do usuário em 09/12/2026): "+ Adicionar item" e X em cada item, até
+         PlanoPreventivaController::MAX_ITENS itens preenchidos; itens vazios são ignorados. Item já gravado guarda o
+         itens[i][id] (o X só esvazia e esconde: ao salvar, o item é desativado, sem perder o histórico das OS). --}}
+    @php($maxItens = \App\Http\Controllers\Manutencao\PlanoPreventivaController::MAX_ITENS)
+    <fieldset data-checklist data-max="{{ $maxItens }}">
+      <legend>Checklist (um item por linha; até {{ $maxItens }} itens)</legend>
+      <ol class="checklist-itens" data-checklist-lista>
+        @foreach ($itens as $i => $item)
+          <li class="checklist-item">
+            <input type="hidden" name="itens[{{ $i }}][id]" value="{{ $item->id }}">
+            <input name="itens[{{ $i }}][descricao]" maxlength="300" value="{{ $item->ativo ? $item->descricao : '' }}" placeholder="{{ $item->ativo ? 'Item do checklist' : 'desativado: '.$item->descricao }}" aria-label="Item {{ $loop->iteration }} do checklist">
+            <button type="button" class="botao secundario pequeno" data-checklist-remover aria-label="Remover este item" title="Remover este item">✕</button>
+          </li>
+        @endforeach
+        @if ($itens->isEmpty())
+          <li class="checklist-item">
+            <input name="itens[0][descricao]" maxlength="300" placeholder="Item do checklist" aria-label="Item 1 do checklist">
+            <button type="button" class="botao secundario pequeno" data-checklist-remover aria-label="Remover este item" title="Remover este item">✕</button>
+          </li>
+        @endif
+      </ol>
+      <template data-checklist-modelo>
+        <li class="checklist-item">
+          <input name="itens[__i__][descricao]" maxlength="300" placeholder="Item do checklist" aria-label="Novo item do checklist">
+          <button type="button" class="botao secundario pequeno" data-checklist-remover aria-label="Remover este item" title="Remover este item">✕</button>
+        </li>
+      </template>
+      <div class="acoes"><button type="button" class="botao secundario" data-checklist-adicionar>+ Adicionar item</button>
+        <small class="suave" data-checklist-limite hidden>Limite de {{ $maxItens }} itens.</small></div>
     </fieldset>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('[data-checklist]').forEach(function (caixa) {
+          var lista = caixa.querySelector('[data-checklist-lista]');
+          var modelo = caixa.querySelector('[data-checklist-modelo]');
+          var botao = caixa.querySelector('[data-checklist-adicionar]');
+          var aviso = caixa.querySelector('[data-checklist-limite]');
+          var max = parseInt(caixa.dataset.max, 10) || 50;
+          var proximo = {{ max($itens->count(), 1) }};
+          function visiveis() { return lista.querySelectorAll('.checklist-item:not([hidden])').length; }
+          function atualizar() { var cheio = visiveis() >= max; botao.disabled = cheio; aviso.hidden = !cheio; }
+          botao.addEventListener('click', function () {
+            if (visiveis() >= max) return;
+            var tmp = document.createElement('div');
+            tmp.innerHTML = modelo.innerHTML.replace(/__i__/g, String(proximo++));
+            var li = tmp.firstElementChild;
+            lista.appendChild(li);
+            li.querySelector('input').focus();
+            atualizar();
+          });
+          lista.addEventListener('click', function (e) {
+            var x = e.target.closest('[data-checklist-remover]');
+            if (!x) return;
+            var li = x.closest('.checklist-item');
+            if (li.querySelector('input[type=hidden]')) { // item gravado: esvazia e esconde (o servidor desativa)
+              li.querySelector('input:not([type=hidden])').value = '';
+              li.hidden = true;
+            } else {
+              li.remove();
+            }
+            atualizar();
+          });
+          atualizar();
+        });
+      });
+    </script>
 
     <fieldset class="opcoes-linha">
       <legend>Situação</legend>

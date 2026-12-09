@@ -3,6 +3,7 @@
 namespace App\Services\Notificacoes;
 
 use App\Models\Manutencao\ComponenteOs;
+use App\Models\Manutencao\HistoricoOs;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Usuario;
 use App\Services\Aplicativo\OrdensServicoAplicativo;
@@ -45,6 +46,22 @@ class NotificacoesUsuario
             $itens[] = $this->item('os-avaliar-'.$os->id, 'avaliacao', 'OS concluída esperando a sua avaliação',
                 $os->numeroFormatado().' — '.Str::limit((string) ($os->titulo ?: $os->descricao), 60),
                 route('os.ordens.show', $os->id).'#avaliar', $os->concluida_em ?? null);
+        }
+
+        // OS "Aguardando solicitante" (09/12/2026): o solicitante é avisado do que a manutenção espera dele; responder na
+        // conversa da OS a devolve para "Em execução".
+        foreach ($this->fonte(fn () => $this->aguardandoResposta($u)) as [$os, $h]) {
+            $itens[] = $this->item('os-retorno-'.$os->id.'-'.$h?->id, 'retorno', 'A manutenção espera a sua resposta',
+                $os->numeroFormatado().' — '.Str::limit((string) ($h?->observacao ?: ($os->titulo ?: $os->descricao)), 80),
+                route('os.ordens.show', $os->id).'#interacoes', $h?->criado_em, false);
+        }
+
+        // ... e os mantenedores da OS veem que o solicitante respondeu (a OS voltou sozinha; aviso por 3 dias ou até
+        // acontecer outra coisa na OS).
+        foreach ($this->fonte(fn () => $this->solicitanteRespondeu($u)) as [$os, $h]) {
+            $itens[] = $this->item('os-respondeu-'.$os->id.'-'.$h->id, 'retorno', 'O solicitante respondeu',
+                $os->numeroFormatado().' — '.Str::limit((string) ($os->titulo ?: $os->descricao), 70).': voltou para "Em execução"',
+                route('os.ordens.show', $os->id).'#interacoes', $h->criado_em);
         }
 
         // Componentes de OS com o prazo vencido (04/12/2026): para os mantenedores da OS e os administradores da unidade.
@@ -105,6 +122,44 @@ class NotificacoesUsuario
         return ComponenteOs::atrasados()->whereIn('ordem_servico_id', $ordens)
             ->with(['componente', 'ordemServico' => fn ($q) => $q->withoutGlobalScopes()])
             ->orderBy('prazo')->limit(30)->get();
+    }
+
+    /** OS do usuário (solicitante) em "Aguardando solicitante", com o histórico que pôs nessa situação. @return list<array{0: OrdemServico, 1: ?HistoricoOs}> */
+    private function aguardandoResposta(Usuario $u): array
+    {
+        $ordens = OrdemServico::where('solicitante_id', $u->id)->where('status', 'aguard_solicitante')->orderBy('id')->limit(30)->get();
+        if ($ordens->isEmpty()) {
+            return [];
+        }
+        $historicos = HistoricoOs::whereIntegerInRaw('ordem_servico_id', $ordens->pluck('id')->map(fn ($i) => (int) $i)->all())
+            ->where('status_novo', 'aguard_solicitante')->orderBy('id')->get()->keyBy(fn ($h) => (int) $h->ordem_servico_id);
+
+        return $ordens->map(fn ($os) => [$os, $historicos[(int) $os->id] ?? null])->all();
+    }
+
+    /**
+     * OS abertas em que o usuário é mantenedor (principal ou atribuído) e cuja ÚLTIMA linha do histórico é a volta
+     * automática pela resposta do solicitante, dos últimos 3 dias. @return list<array{0: OrdemServico, 1: HistoricoOs}>
+     */
+    private function solicitanteRespondeu(Usuario $u): array
+    {
+        $mantenedor = AcessoOs::mantenedorDo($u);
+        if (! $mantenedor) {
+            return [];
+        }
+        $ordens = OrdemServico::whereIn('status', OrdemServico::STATUS_ABERTOS)
+            ->where(fn ($q) => $q->where('responsavel_id', $mantenedor->id)->orWhereHas('mantenedores', fn ($m) => $m->where('os_mantenedores.id', $mantenedor->id)))
+            ->whereHas('historico', fn ($h) => $h->where('acao', 'retomada_solicitante')->where('criado_em', '>=', now()->subDays(3)))
+            ->limit(30)->get();
+        $saida = [];
+        foreach ($ordens as $os) {
+            $ultimo = $os->historico()->orderByDesc('id')->first();
+            if ($ultimo && $ultimo->acao === 'retomada_solicitante') {
+                $saida[] = [$os, $ultimo];
+            }
+        }
+
+        return $saida;
     }
 
     private function item(string $id, string $tipo, string $titulo, string $texto, string $url, mixed $quando, bool $urgente = false): array

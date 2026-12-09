@@ -8,6 +8,7 @@
 @section('conteudo')
 @php($meses = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'])
 @php($hoje = now(config('oee.fuso_exibicao'))->format('Y-m-d'))
+@php($naoUtil = fn ($d) => ! str_contains($calendario->diasSemana(), (string) $d->dayOfWeekIso)) {{-- fora da escala da semana do calendário --}}
 <section class="cartao">
   <p class="trilha">Administração › <a href="{{ route('admin.calendarios.index') }}">Calendários</a></p>
   <div class="cartao-titulo">
@@ -18,14 +19,14 @@
       @foreach ($outrosAnos as $o)<a class="botao secundario pequeno" href="{{ route('admin.calendarios.show', $o->id) }}">{{ $o->ano }}</a>@endforeach
     </div>
   </div>
-  <p class="suave">Clique num dia para mudar: feriado, ponte, folga, compensação ou dia útil extra (ou voltar ao padrão: segunda a sexta úteis).
+  <p class="suave">Clique num dia para mudar: feriado, ponte, folga, compensação ou dia útil extra (ou voltar ao padrão: {{ $calendario->rotuloDiasSemana() }} úteis).
     Usado por {{ $qtdMaquinas }} {{ $qtdMaquinas == 1 ? 'máquina' : 'máquinas' }} e {{ $qtdMantenedores }} {{ $qtdMantenedores == 1 ? 'mantenedor' : 'mantenedores' }}.</p>
 
   <div class="cal-resumo">
     <span><strong data-total-uteis>{{ $resumo['total'] }}</strong> dias úteis no ano</span>
     <span class="cal-legenda">
       <i class="cal-amostra cal-normal"></i>Útil
-      <i class="cal-amostra cal-fds"></i>Fim de semana
+      <i class="cal-amostra cal-fds"></i>Não útil na semana
       @foreach (Calendario::TIPOS as $tipo => $t)<i class="cal-amostra cal-{{ $tipo }}"></i>{{ $t['rotulo'] }} @endforeach
     </span>
   </div>
@@ -42,8 +43,8 @@
             @php($data = $d->format('Y-m-d'))
             @php($ex = $excecoes[$data] ?? null)
             <button type="button" data-dia="{{ $data }}" data-tipo="{{ $ex?->tipo }}" data-descricao="{{ $ex?->descricao }}"
-                    data-fds="{{ $d->dayOfWeekIso >= 6 ? 1 : 0 }}"
-                    @class(['cal-dia', 'cal-'.$ex?->tipo => $ex, 'cal-fds' => ! $ex && $d->dayOfWeekIso >= 6, 'cal-normal' => ! $ex && $d->dayOfWeekIso < 6, 'cal-hoje' => $data === $hoje])
+                    data-fds="{{ $naoUtil($d) ? 1 : 0 }}"
+                    @class(['cal-dia', 'cal-'.$ex?->tipo => $ex, 'cal-fds' => ! $ex && $naoUtil($d), 'cal-normal' => ! $ex && ! $naoUtil($d), 'cal-hoje' => $data === $hoje])
                     title="{{ $d->format('d/m/Y') }}{{ $ex ? ' · '.Calendario::TIPOS[$ex->tipo]['rotulo'].($ex->descricao ? ': '.$ex->descricao : '') : '' }}">{{ $d->day }}</button>
           @endfor
         </div>
@@ -54,7 +55,7 @@
       <strong data-editor-titulo></strong>
       <label>Tipo do dia
         <select name="tipo">
-          <option value="">Padrão (segunda a sexta úteis)</option>
+          <option value="">Padrão ({{ $calendario->rotuloDiasSemana() }} úteis)</option>
           @foreach (Calendario::TIPOS as $tipo => $t)<option value="{{ $tipo }}">{{ $t['rotulo'] }}</option>@endforeach
         </select>
       </label>
@@ -75,7 +76,7 @@
       <tr><td>{{ $ex->data->format('d/m/Y') }} <small class="suave">{{ ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'][$ex->data->dayOfWeekIso] }}</small></td>
         <td><span class="etiqueta cal-{{ $ex->tipo }}">{{ Calendario::TIPOS[$ex->tipo]['rotulo'] }}</span></td><td>{{ $ex->descricao }}</td></tr>
     @empty
-      <tr><td colspan="3" class="suave">Nenhum ajuste: segunda a sexta úteis.</td></tr>
+      <tr><td colspan="3" class="suave">Nenhum ajuste: {{ $calendario->rotuloDiasSemana() }} úteis.</td></tr>
     @endforelse
     </tbody>
   </table>
@@ -93,6 +94,7 @@
         @include('partials.campo-unidade', ['registro' => $calendario])
         <label class="duplo">Descrição <input name="descricao" maxlength="300" value="{{ old('descricao', $calendario->descricao) }}"></label>
       </div>
+      @include('admin.calendarios._dias-semana', ['calendario' => $calendario])
       <label class="opcao"><input type="checkbox" name="ativo" value="1" @checked(old('ativo', $calendario->ativo))> <span>Ativo (aparece para escolher em máquinas e mantenedores)</span></label>
       <div class="acoes"><button class="botao secundario" type="submit">Salvar dados</button></div>
     </form>

@@ -288,6 +288,11 @@ fun ConteudoAbrirSs(
                 obrigatorio = e.tipoRecurso != TipoRecurso.MAQUINA, erro = faltas["recurso"], detalhe = r?.detalhe,
                 vazio = if (e.tipoRecurso == TipoRecurso.MAQUINA) "Sem máquina (serviço geral)" else "Escolha",
             )
+            if (e.tipoRecurso == TipoRecurso.MAQUINA && e.componentes.isNotEmpty()) {
+                val c = e.componente
+                CampoEscolha("Componente", c?.let { "${it.codigo} — ${it.nome}" }, { aberto = "componente" },
+                    detalhe = c?.detalhe?.let { "Hoje: $it" }, vazio = "Sem componente (máquina geral)")
+            }
             val travado = e.ccTravado != null
             CampoEscolha(
                 "Centro de custo", e.rotuloCc, { aberto = "cc" }, obrigatorio = true, erro = faltas["centro_custo"], travado = travado,
@@ -395,6 +400,14 @@ fun ConteudoAbrirSs(
             aoEscolher = { i -> e.escolherRecurso(e.itensRecurso.firstOrNull { it.id.toString() == i?.id }); aberto = null },
             aoFechar = { aberto = null },
             opcaoVazia = if (e.tipoRecurso == TipoRecurso.MAQUINA) "Sem máquina (serviço geral)" else null,
+        )
+        "componente" -> SeletorBusca(
+            "Componente",
+            e.componentes.map { ItemBusca(it.id.toString(), "${it.codigo} — ${it.nome}", it.detalhe?.let { d -> "Hoje: $d" }) },
+            e.componente?.id?.toString(),
+            aoEscolher = { i -> e.escolherComponente(e.componentes.firstOrNull { it.id.toString() == i?.id }); aberto = null },
+            aoFechar = { aberto = null },
+            opcaoVazia = "Sem componente (máquina geral)",
         )
         "cc" -> SeletorBusca("Centro de custo", f.centrosCusto.map { ItemBusca(it.valor, it.rotulo) }, e.centroCusto,
             aoEscolher = { e.escolherCentroCusto(it?.id); aberto = null }, aoFechar = { aberto = null })

@@ -4,6 +4,8 @@ namespace App\Services\Manutencao;
 
 use App\Models\Manutencao\ApontamentoHoras;
 use App\Models\Manutencao\ChecklistOs;
+use App\Models\Manutencao\ComponenteManutencao;
+use App\Models\Manutencao\ComponenteOs;
 use App\Models\Manutencao\HistoricoOs;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
@@ -17,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Fluxo da manutenção (ver .claude/agents/especialista-manutencao.md):
  * SS pendente → aprovada (vira OS, copiando os dados) | rejeitada (com motivo, volta ao solicitante) | cancelada;
- * OS aberta → em execução ⇄ aguardando material → concluída (data do último apontamento) → encerrada (aceite do
+ * OS aberta → em execução ⇄ aguardando material | aguardando solicitante → concluída (data do último apontamento) → encerrada (aceite do
  * solicitante) | cancelada. Toda mudança grava os_historico.
  */
 final class FluxoOrdemServico
@@ -25,11 +27,13 @@ final class FluxoOrdemServico
     /** Ações da OS: [status de onde pode sair, status novo, rótulo]. */
     public const ACOES = [
         'iniciar' => [['aberta'], 'em_execucao', 'Iniciar execução'],
-        'aguardar_material' => [['aberta', 'em_execucao'], 'aguardando_material', 'Aguardando material'],
-        'retomar' => [['aguardando_material'], 'em_execucao', 'Retomar execução'],
-        'concluir' => [['aberta', 'em_execucao', 'aguardando_material'], 'concluida', 'Concluir serviço'],
+        'aguardar_material' => [['aberta', 'em_execucao', 'aguard_solicitante'], 'aguardando_material', 'Aguardando material'],
+        // 09/12/2026: esperando o solicitante dizer se ficou bom (ex.: TI); o texto vai para o histórico e o sino avisa o solicitante.
+        'aguardar_solicitante' => [['aberta', 'em_execucao', 'aguardando_material'], 'aguard_solicitante', 'Aguardando solicitante'],
+        'retomar' => [['aguardando_material', 'aguard_solicitante'], 'em_execucao', 'Retomar execução'],
+        'concluir' => [OrdemServico::STATUS_ABERTOS, 'concluida', 'Concluir serviço'],
         'reabrir' => [['concluida', 'cancelada'], 'em_execucao', 'Reabrir'], // encerrada (avaliada pelo solicitante) não reabre
-        'cancelar' => [['aberta', 'em_execucao', 'aguardando_material'], 'cancelada', 'Cancelar OS'],
+        'cancelar' => [OrdemServico::STATUS_ABERTOS, 'cancelada', 'Cancelar OS'],
     ];
 
     public function registrar(?OrdemServico $os, ?SolicitacaoServico $ss, string $acao, ?string $de, ?string $para, ?string $obs, ?Usuario $usuario): void
@@ -237,6 +241,14 @@ final class FluxoOrdemServico
                 $this->registrar($os, null, 'anexos', 'aberta', 'aberta', 'Anexos da solicitação nas interações: '
                     .AnexosSolicitacao::resumo($ss->anexos()->get()).'.', $usuario);
             }
+            // Componente escolhido na SS (09/12/2026): entra no quadro "Componentes" da OS (prioridade da SS, sem prazo,
+            // 0%). A máquina do cadastro do componente não muda.
+            if ($ss->componente_id && ($componente = ComponenteManutencao::withoutGlobalScopes()->find($ss->componente_id))) {
+                $co = ComponenteOs::create(['ordem_servico_id' => $os->id, 'componente_id' => $componente->id,
+                    'prioridade' => isset(ComponenteOs::PRIORIDADES[$ss->prioridade]) ? $ss->prioridade : 'media']);
+                $this->registrar($os, null, 'componente', 'aberta', 'aberta', "Incluído pela SS: {$componente->rotulo()} — prioridade "
+                    .mb_strtolower($co->rotuloPrioridade()).', 0%, sem prazo.', $usuario);
+            }
 
             return $os;
         });
@@ -325,6 +337,23 @@ final class FluxoOrdemServico
             $os->forceFill($dados)->save();
             $this->registrar($os, null, $acao, $anterior, $para, $obs, $usuario);
         });
+    }
+
+    /**
+     * O solicitante respondeu na conversa (interação) da OS que está "Aguardando solicitante" (09/12/2026): a OS volta
+     * sozinha para "Em execução", com o histórico dizendo por quê; os mantenedores da OS veem o aviso no sino
+     * (NotificacoesUsuario). Mensagem de outra pessoa, ou com a OS em outra situação, não muda nada. Devolve se voltou.
+     */
+    public function respostaDoSolicitante(OrdemServico $os, Usuario $autor): bool
+    {
+        if ($os->status !== 'aguard_solicitante' || $os->solicitante_id === null || (int) $os->solicitante_id !== (int) $autor->id) {
+            return false;
+        }
+        $os->forceFill(['status' => 'em_execucao'])->save();
+        $this->registrar($os, null, 'retomada_solicitante', 'aguard_solicitante', 'em_execucao',
+            $autor->nome.' respondeu na conversa da OS: ela voltou sozinha para "Em execução".', $autor);
+
+        return true;
     }
 
     /**

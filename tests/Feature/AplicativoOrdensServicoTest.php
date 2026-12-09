@@ -109,7 +109,7 @@ class AplicativoOrdensServicoTest extends TestCase
         $this->injetora->forceFill(['r_e_c_n_o_' => 501])->save();
         $this->joao->definirPerfis(['mantenedor_producao', 'solicitante_manutencao']);
         $this->api($this->joao->fresh(), 'GET', 'formulario')->assertOk()->assertJsonPath('areas.0.nome', 'Mecânica')
-            ->assertJsonStructure(['centros_custo', 'maquinas' => ['*' => ['centro_custo']]]);
+            ->assertJsonStructure(['centros_custo', 'componentes', 'maquinas' => ['*' => ['centro_custo']]]);
         $this->api($this->joao->fresh(), 'POST', 'solicitacoes', [
             'titulo' => 'Vazamento de óleo', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
             'maquina_id' => $this->injetora->id, 'prioridade' => 'alta', 'maquina_parada' => true, 'descricao' => 'Vazamento no cilindro',

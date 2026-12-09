@@ -46,7 +46,7 @@
       <div><span>Aguardando aprovação</span><strong>{{ $pendentes->count() }}</strong><small>{{ $pendentes->isNotEmpty() ? 'mais antiga: '.$idade($pendentes->first()->criado_em) : 'nenhuma SS na fila' }}</small></div></a>
     <a class="kpi" href="{{ route('os.ordens.index', ['status' => 'em_aberto']) }}">
       <span class="kpi-icone">@include('layouts.partials.icone', ['nome' => 'ferramenta'])</span>
-      <div><span>OS abertas</span><strong>{{ $abertas->count() }}</strong><small>{{ $porStatus['em_execucao'] }} em execução · {{ $porStatus['aguardando_material'] }} aguard. material</small></div></a>
+      <div><span>OS abertas</span><strong>{{ $abertas->count() }}</strong><small>{{ $porStatus['em_execucao'] }} em execução · {{ $porStatus['aguardando_material'] }} aguard. material · {{ $porStatus['aguard_solicitante'] }} aguard. solicitante</small></div></a>
     <div class="kpi">
       <span class="kpi-icone {{ $maquinasParadas ? 'alerta' : '' }}">@include('layouts.partials.icone', ['nome' => 'maquina'])</span>
       <div><span>Máquinas paradas</span><strong>{{ $maquinasParadas }}</strong><small>{{ $urgentes }} OS de prioridade alta abertas</small></div></div>

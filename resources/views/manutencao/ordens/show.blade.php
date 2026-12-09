@@ -7,7 +7,7 @@
 @use('App\Services\Manutencao\HorasManutencao')
 
 @section('conteudo')
-@php($aberta = in_array($os->status, ['aberta', 'em_execucao', 'aguardando_material'], true))
+@php($aberta = $os->estaAberta())
 @php($atribuidos = $os->mantenedoresAtribuidos())
 <section class="cartao os-detalhe">
   <p class="trilha">Ordens de serviço › <a href="{{ route('os.ordens.index') }}">OS</a></p>
@@ -85,6 +85,17 @@
   @if ($os->avaliacao === 'ruim' && $os->status !== 'encerrada' && $os->aceite_observacao)
     <p class="aviso erro">Avaliada como <strong>Ruim</strong> por {{ $os->aceitePor?->nome }} em @dataHora($os->aceite_em): {{ $os->aceite_observacao }}</p>
   @endif
+  @if ($os->status === 'aguard_solicitante')
+    {{-- 09/12/2026: a manutenção espera o retorno do solicitante; responder na conversa devolve a OS para "Em execução". --}}
+    @php($esperando = $historico->where('status_novo', 'aguard_solicitante')->sortByDesc('id')->first())
+    <p class="aviso info" role="status"><strong>Aguardando o solicitante</strong>@if ($esperando?->observacao): {{ $esperando->observacao }}@endif
+      @if ((int) $os->solicitante_id === (int) auth()->id())
+        <br>Responda na <a href="#interacoes">conversa da OS</a>: ela volta para "Em execução" e a manutenção é avisada.
+      @else
+        <br>Quando {{ $os->solicitante?->nome ?? 'o solicitante' }} responder na conversa, a OS volta sozinha para "Em execução" (ou use "Retomar execução").
+      @endif
+    </p>
+  @endif
 
   {{-- 3. O problema e o que foi feito --}}
   <div class="os-corpo">
@@ -144,7 +155,7 @@
         @if ($acoesVisiveis->isNotEmpty())
           <form method="post" action="{{ route('os.ordens.acao', $os) }}" class="os-acoes">
             @csrf
-            <label>Observação <input name="observacao" maxlength="2000" placeholder="opcional (obrigatória para cancelar)"></label>
+            <label>Observação <input name="observacao" maxlength="2000" placeholder="{{ isset($acoesVisiveis['aguardar_solicitante']) ? 'opcional (obrigatória para cancelar; em "Aguardando solicitante", o que você espera dele)' : 'opcional (obrigatória para cancelar)' }}"></label>
             @if (isset($acoesVisiveis['concluir']) && $impedimentosConcluir)
               {{-- Com mais de um mantenedor: nenhum apontamento aberto e todos com apontamento (senão, remova quem não apontou). --}}
               <div class="aviso alerta" role="status"><strong>Para concluir:</strong>
@@ -158,7 +169,7 @@
                 </select></label>
             @endif
             @foreach ($acoesVisiveis as $acao => $rotulo)
-              <button class="botao {{ in_array($acao, ['cancelar', 'reabrir', 'aguardar_material'], true) ? 'secundario' : '' }}" type="submit" name="acao" value="{{ $acao }}"
+              <button class="botao {{ in_array($acao, ['cancelar', 'reabrir', 'aguardar_material', 'aguardar_solicitante'], true) ? 'secundario' : '' }}" type="submit" name="acao" value="{{ $acao }}"
                 @if ($acao === 'cancelar') onclick="return confirm('Cancelar esta OS?')" @endif>{{ $rotulo }}</button>
             @endforeach
           </form>
@@ -180,6 +191,10 @@
         <h3>Equipamento</h3>
         <dl>
           <dt>{{ $os->ferramenta_id ? 'Ferramenta/molde' : ($os->item_ti_id ? 'Item de TI' : ($os->ativo_manutencao_id ? 'Ativo' : 'Máquina')) }}</dt><dd>@include('manutencao._maquina', ['maquina' => $os->maquina, 'ferramenta' => $os->ferramenta, 'itemTi' => $os->itemTi, 'ativoManutencao' => $os->ativoManutencao])</dd>
+          @if ($os->solicitacao?->componente)
+            {{-- Componente escolhido na SS (09/12/2026); o andamento fica no quadro "Componentes". --}}
+            <dt>Componente</dt><dd><a href="#componentes"><code>{{ $os->solicitacao->componente->codigo }}</code></a> {{ $os->solicitacao->componente->descricao }}</dd>
+          @endif
           <dt>Centro de custo</dt><dd>{{ $os->centro_custo ?: '—' }}@if ($ccDescricao) <small class="suave">{{ $ccDescricao }}</small>@endif</dd>
         </dl>
       </div>

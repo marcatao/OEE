@@ -36,7 +36,7 @@ use Illuminate\View\View;
 class OrdemServicoController extends Controller
 {
     /** Status "em aberto" (filtro padrão da fila). */
-    public const EM_ABERTO = ['aberta', 'em_execucao', 'aguardando_material', 'concluida'];
+    public const EM_ABERTO = ['aberta', 'em_execucao', 'aguardando_material', 'aguard_solicitante', 'concluida'];
 
     public function __construct(private FluxoOrdemServico $fluxo) {}
 

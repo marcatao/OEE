@@ -30,7 +30,7 @@ class ApontamentoHorasController extends Controller
         $mantenedor = AcessoOs::mantenedorDo($u);
         $rodando = $mantenedor ? ApontamentoHoras::where('mantenedor_id', $mantenedor->id)->whereNull('fim')->with('ordemServico')->first() : null;
         $ordens = AcessoOs::filtrar(OrdemServico::query(), $u)
-            ->whereIn('status', ['aberta', 'em_execucao', 'aguardando_material'])
+            ->whereIn('status', OrdemServico::STATUS_ABERTOS)
             // As dele (principal ou atribuído) e as ainda sem ninguém.
             ->when($mantenedor, fn ($q) => $q->where(fn ($q) => $q->where('responsavel_id', $mantenedor->id)
                 ->orWhereHas('mantenedores', fn ($m) => $m->where('os_mantenedores.id', $mantenedor->id))

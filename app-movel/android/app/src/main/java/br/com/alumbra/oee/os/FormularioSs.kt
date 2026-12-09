@@ -16,6 +16,8 @@ data class FormularioSs(
     val ferramentas: List<RecursoForm> = emptyList(),
     val ativos: List<RecursoForm> = emptyList(),
     val itensTi: List<RecursoForm> = emptyList(),
+    /** Componentes ("submáquinas", 0.20.0): todos os ativos da unidade; detalhe = onde está hoje. Só com o recurso máquina. */
+    val componentes: List<RecursoForm> = emptyList(),
     /** Tipo de recurso → unidades que o aceitam (ferramenta, ativo, item_ti). A máquina vale em todas. */
     val recursos: Map<String, List<String>> = emptyMap(),
     val tipos: List<Opcao>,
@@ -32,6 +34,8 @@ data class FormularioSs(
     fun tiposDeRecurso(unidade: String?): List<TipoRecurso> =
         if (unidade == null) listOf(TipoRecurso.MAQUINA)
         else TipoRecurso.entries.filter { it == TipoRecurso.MAQUINA || unidade in recursos[it.chave].orEmpty() }
+
+    fun componentesDa(unidade: String?): List<RecursoForm> = componentes.filter { unidade != null && (it.unidade == unidade || it.unidade == "ambos") }
 
     fun areasDa(unidade: String?): List<AreaForm> = areas.filter { unidade != null && (it.unidade == unidade || it.unidade == "ambos") }
 
@@ -93,6 +97,7 @@ fun formularioDe(j: JSONObject): FormularioSs {
         ativos = j.optJSONArray("ativos").lista { a ->
             recurso(a, "descricao", listOfNotNull(a.texto("tipo"), a.texto("local")).joinToString(" · ").ifBlank { null })
         },
+        componentes = j.optJSONArray("componentes").lista { c -> recurso(c, "descricao", c.texto("onde")) },
         itensTi = j.optJSONArray("itens_ti").lista { i -> recurso(i, "descricao", if (i.optBoolean("comigo")) "Está com você" else null) },
         recursos = recursos?.keys()?.asSequence()?.associateWith { k ->
             recursos.optJSONArray(k)?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty()

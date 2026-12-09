@@ -23,7 +23,7 @@
     <h1>Indicadores da manutenção</h1>
   </div>
   @include('manutencao._abas-unidade', ['unidades' => $unidades, 'atual' => $unidade, 'padrao' => $unidadePadrao,
-    'rota' => 'os.indicadores', 'rotaPadrao' => 'os.indicadores.padrao', 'manter' => array_filter(['setor' => $setor !== 'linha' ? $setor : null])])
+    'rota' => 'os.indicadores', 'rotaPadrao' => 'os.indicadores.padrao', 'manter' => array_filter(['setor' => $setor !== IndicadoresManutencao::SETOR_PADRAO ? $setor : null])])
   <form method="get" class="filtros painel-periodo">
     <input type="hidden" name="unidade" value="{{ $unidade }}">
     <label>De <input type="date" name="de" value="{{ $de->format('Y-m-d') }}" required></label>
@@ -67,7 +67,7 @@
       @php
         $variacao = $s['anterior'] > 0 ? ($s['minutos'] - $s['anterior']) / $s['anterior'] : null;
       @endphp
-      <article class="ind-setor">
+      <article class="ind-setor" data-ind-setor>
         <header><h3>{{ $s['nome'] }}</h3><small class="suave">{{ $s['os'] }} OS</small></header>
         <div class="ind-setor-topo">
           <dl class="ind-numeros">
@@ -76,38 +76,75 @@
               @if ($variacao !== null)<small @class(['ind-var', 'ind-var-sobe' => $variacao > 0, 'ind-var-desce' => $variacao < 0])>{{ $variacao > 0 ? '▲' : ($variacao < 0 ? '▼' : '') }} {{ number_format(abs($variacao) * 100, 0, ',', '.') }}%</small>@endif</dd></div>
             <div><dt>Média</dt><dd>{{ $hh($s['media']) }}</dd></div>
           </dl>
-          @include('manutencao.indicadores._rosca', ['partes' => $s['maquinas']->map(fn ($m) => ['codigo' => $m['nome'], 'rotulo' => $m['descricao'] ?: $m['nome'], 'minutos' => $m['minutos']])->all(), 'total' => $s['minutos']])
+          @include('manutencao.indicadores._rosca', ['partes' => $s['maquinas']->map(fn ($m) => ['id' => (int) ($m['maquina']?->id ?? 0), 'codigo' => $m['nome'], 'rotulo' => $m['descricao'] ?: $m['nome'], 'minutos' => $m['minutos']])->all(), 'total' => $s['minutos']])
         </div>
-        <table class="tabela ind-tabela">
-          <thead><tr><th>Máquina</th><th class="num">Horas</th><th>OS (horas) e descrição</th></tr></thead>
-          <tbody>
-          @foreach ($s['maquinas']->take(5) as $m)
-            <tr>
-              <td><strong>{{ $m['nome'] }}</strong>@if ($m['descricao'] && $m['descricao'] !== $m['nome'])<small class="suave">{{ $m['descricao'] }}</small>@endif</td>
-              <td class="num">{{ $hh($m['minutos']) }}</td>
-              <td>
-                @foreach ($m['ordens'] as $o)
-                  <div class="ind-os">@if ($o['os'])<a href="{{ route('os.ordens.show', $o['os']->id) }}">{{ $o['os']->numeroFormatado() }}</a>@endif
-                    <span class="num">{{ $hh($o['minutos']) }}</span>
-                    <span class="ind-os-texto">{{ \Illuminate\Support\Str::limit($o['os']?->titulo ?: $o['os']?->descricao, 70) }}</span></div>
-                @endforeach
-              </td>
-            </tr>
-          @endforeach
-          @if ($s['maquinas']->count() > 5)
-            <tr><td colspan="3" class="suave">+ {{ $s['maquinas']->count() - 5 }} máquina(s): {{ $hh($s['maquinas']->slice(5)->sum('minutos')) }}</td></tr>
-          @endif
-          </tbody>
-        </table>
+        {{-- Lista de TODAS as OS do setor (mais horas primeiro), filtrável por máquina no navegador (09/12/2026). --}}
+        <div class="ind-filtro">
+          <label>Máquina
+            <select data-ind-maquina @if ($s['maquinas']->count() > 8) data-busca data-compacto @endif aria-label="Filtrar as OS de {{ $s['nome'] }} por máquina">
+              <option value="">Todas</option>
+              @foreach ($s['maquinas'] as $m)
+                <option value="{{ (int) ($m['maquina']?->id ?? 0) }}">{{ $m['maquina'] ? trim(trim((string) $m['maquina']->codigo).' — '.trim((string) $m['maquina']->nome), ' —') : 'Sem máquina' }} ({{ $hh($m['minutos']) }})</option>
+              @endforeach
+            </select></label>
+          <span class="ind-filtro-total"><span data-ind-qtd>{{ $s['ordens']->count() }}</span> OS · <strong data-ind-total>{{ $hh($s['minutos']) }}</strong></span>
+        </div>
+        <div class="ind-lista" tabindex="0" role="region" aria-label="Ordens de serviço de {{ $s['nome'] }}">
+          <table class="tabela ind-tabela">
+            <thead><tr><th>OS</th><th class="num">Horas</th><th>Máquina</th><th>Descrição da OS</th></tr></thead>
+            <tbody>
+            @foreach ($s['ordens'] as $o)
+              <tr data-maquina="{{ $o['maquina_id'] }}" data-minutos="{{ $o['minutos'] }}">
+                <td>@if ($o['os'])<a href="{{ route('os.ordens.show', $o['os']->id) }}">{{ $o['os']->numeroFormatado() }}</a>@endif</td>
+                <td class="num">{{ $hh($o['minutos']) }}</td>
+                <td>{{ $o['maquina'] }}</td>
+                <td class="ind-os-texto">{{ \Illuminate\Support\Str::limit($o['os']?->titulo ?: $o['os']?->descricao, 90) }}</td>
+              </tr>
+            @endforeach
+            </tbody>
+          </table>
+        </div>
       </article>
     @endforeach
   </div>
+  <script>
+    // Filtro de máquina de cada card (independente): mostra só as OS da máquina e refaz o total. Clicar numa fatia ou
+    // num item da legenda da rosca escolhe a máquina; clicar de novo volta para "Todas".
+    document.addEventListener('DOMContentLoaded', function () {
+      function hhmm(min) { return Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0'); }
+      document.querySelectorAll('[data-ind-setor]').forEach(function (card) {
+        var select = card.querySelector('[data-ind-maquina]');
+        function aplicar() {
+          var id = select.value, total = 0, qtd = 0;
+          card.querySelectorAll('tbody tr[data-maquina]').forEach(function (tr) {
+            var ok = id === '' || tr.dataset.maquina === id;
+            tr.hidden = !ok;
+            if (ok) { total += parseInt(tr.dataset.minutos, 10) || 0; qtd++; }
+          });
+          card.querySelector('[data-ind-total]').textContent = hhmm(total);
+          card.querySelector('[data-ind-qtd]').textContent = qtd;
+          card.querySelectorAll('[data-rosca-maquina]').forEach(function (el) {
+            el.classList.toggle('ind-rosca-escolhida', id !== '' && el.dataset.roscaMaquina === id);
+          });
+        }
+        select.addEventListener('change', aplicar);
+        card.querySelectorAll('[data-rosca-maquina]').forEach(function (el) {
+          function escolher() {
+            select.value = select.value === el.dataset.roscaMaquina ? '' : el.dataset.roscaMaquina;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          el.addEventListener('click', escolher);
+          el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); escolher(); } });
+        });
+      });
+    });
+  </script>
   @endif
 </section>
 
 {{-- 3 e 4. Tempo de atendimento e de reparo por área executante --}}
 @foreach (['atendimento' => ['Tempo de atendimento', 'Da abertura do chamado (SS; preventiva: emissão da OS) ao 1º apontamento de horas.'],
-           'reparo' => ['Tempo de reparo', 'Do 1º apontamento de horas à conclusão da OS.']] as $tipo => [$titulo, $explica])
+           'reparo' => ['Tempo de reparo', 'Do 1º apontamento de horas à conclusão da OS (relógio corrido: o tempo aguardando material ou o solicitante conta).']] as $tipo => [$titulo, $explica])
 <section class="cartao">
   <h2>{{ $titulo }} por área executante</h2>
   <p class="suave">{{ $explica }} Média das OS concluídas em cada mês de {{ $ano }}; a linha tracejada é a meta da área (Ordens de serviço › Áreas executantes). A mesma conta do Painel.</p>
@@ -147,7 +184,7 @@
 {{-- 5. Distribuição das horas por área --}}
 <section class="cartao">
   <h2>Distribuição das horas por área</h2>
-  <p class="suave">Dias úteis do período até hoje (segunda a sexta, sem feriados), colaboradores = mantenedores ativos de hora homem que atendem a área, OS = emitidas no período.</p>
+  <p class="suave">Dias úteis do período até hoje pelos calendários: dias em que ao menos um colaborador da área trabalha (calendário, feriados e dias de trabalho do cadastro dele; área sem colaborador = segunda a sexta sem feriados). Colaboradores = mantenedores ativos de hora homem que atendem a área, OS = emitidas no período.</p>
   @if ($distribuicao->isEmpty())
     <p class="suave">Nenhuma área com OS ou mantenedores no período.</p>
   @else

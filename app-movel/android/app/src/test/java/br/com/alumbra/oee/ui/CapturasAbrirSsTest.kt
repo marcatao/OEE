@@ -33,6 +33,8 @@ class CapturasAbrirSsTest {
         ativos = listOf(RecursoForm(20, "AC-01", "Ar-condicionado sala de reunião", "manutencao", "3003", "Ar-condicionado · Prédio 2")),
         ferramentas = listOf(RecursoForm(30, "MOL-7", "Molde tampa 7", "manutencao")),
         itensTi = listOf(RecursoForm(40, "NB-12", "Notebook Dell", "tecnologia", "3003", "Está com você")),
+        componentes = listOf(RecursoForm(50, "CDT01", "CONTROLADOR DE TEMPERATURA", "manutencao", null, "hoje em 1010 INJ26-INJETORA 26"),
+            RecursoForm(51, "RED01", "REDUTOR", "manutencao", null, "avulso")),
         recursos = mapOf("ativo" to listOf("manutencao"), "ferramenta" to listOf("manutencao", "ferramentaria"), "item_ti" to listOf("tecnologia")),
         tipos = listOf(Opcao("corretiva", "Corretiva"), Opcao("melhoria", "Melhoria"), Opcao("preventiva", "Preventiva")),
         prioridades = listOf(Opcao("alta", "Alta"), Opcao("baixa", "Baixa")),
@@ -72,6 +74,12 @@ class CapturasAbrirSsTest {
         // Máquina com CC: travado no dela.
         e.escolherRecurso(e.form.maquinas.first())
         assertEquals("1001", e.ccTravado)
+        // Componente: todos da unidade, com ou sem a máquina; sai ao trocar para outro recurso; sempre enviado.
+        assertEquals(listOf(50, 51), e.componentes.map { it.id })
+        e.escolherComponente(e.componentes.first())
+        assertEquals("50", e.campos()["componente_id"])
+        e.escolherRecurso(null)
+        assertEquals("50", e.campos()["componente_id"])
         // Ativo com CC: vira a sugestão (pode trocar).
         e.escolherTipoRecurso(TipoRecurso.ATIVO)
         assertNull(e.recurso)
@@ -85,6 +93,8 @@ class CapturasAbrirSsTest {
         assertTrue(e.faltas().isEmpty())
         val c = e.campos()
         assertEquals("20", c["ativo_manutencao_id"])
+        assertNull(e.componente)
+        assertEquals("", c["componente_id"])
         assertNull(c["maquina_id"])
         assertEquals(listOf("5", "1001", "0", "0", "baixa", "corretiva"),
             listOf(c["solicitante_id"], c["centro_custo"], c["maquina_parada"], c["risco_integridade"], c["prioridade"], c["tipo"]))

@@ -532,6 +532,8 @@ Route::middleware('auth')->group(function () {
         Route::get('plantas-e-linhas', [EstruturaController::class, 'index'])->name('estrutura');
         Route::post('plantas', [EstruturaController::class, 'salvarPlanta'])->name('estrutura.plantas.store');
         Route::put('plantas/{planta}', [EstruturaController::class, 'atualizarPlanta'])->name('estrutura.plantas.update');
+        Route::post('edificacoes', [EstruturaController::class, 'salvarEdificacao'])->name('estrutura.edificacoes.store');
+        Route::put('edificacoes/{edificacao}', [EstruturaController::class, 'atualizarEdificacao'])->name('estrutura.edificacoes.update');
         Route::post('linhas', [EstruturaController::class, 'salvarLinha'])->name('estrutura.linhas.store');
         Route::put('linhas/{linha}', [EstruturaController::class, 'atualizarLinha'])->name('estrutura.linhas.update');
 

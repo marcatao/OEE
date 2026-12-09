@@ -11,7 +11,8 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Dias úteis de um calendário. Padrão: segunda a sexta úteis; uma exceção (calendario_dias) manda no dia.
+ * Dias úteis de um calendário. Padrão: a escala da semana do calendário (dias_semana; nasce segunda a sexta úteis —
+ * 09/12/2026: pode ser outra, ex.: terça a sábado); uma exceção (calendario_dias) manda no dia.
  * Para máquina e mantenedor: trabalha no dia se o calendário marca o dia como útil por exceção (compensação, dia
  * útil extra) ou, sem exceção, se o dia da semana está nos dias de trabalho dele; feriado, ponte e folga = não trabalha.
  */
@@ -40,7 +41,7 @@ class DiasUteis
     {
         return DB::transaction(function () use ($calendario, $mover) {
             $novo = Calendario::withoutGlobalScopes()->where(['unidade' => $calendario->unidade, 'nome' => $calendario->nome, 'ano' => $calendario->ano + 1])->first()
-                ?? $this->criar(['unidade' => $calendario->unidade, 'nome' => $calendario->nome, 'ano' => $calendario->ano + 1,
+                ?? $this->criar(['unidade' => $calendario->unidade, 'nome' => $calendario->nome, 'ano' => $calendario->ano + 1, 'dias_semana' => $calendario->diasSemana(),
                     'descricao' => $calendario->descricao, 'ativo' => true]);
             if ($mover) {
                 Maquina::withoutGlobalScopes()->where('calendario_id', $calendario->id)->update(['calendario_id' => $novo->id]);
@@ -58,12 +59,14 @@ class DiasUteis
     }
 
     /**
-     * Situação do dia no calendário (sem jornada específica: segunda a sexta úteis).
+     * Situação do dia no calendário (sem jornada específica: a escala da semana do calendário — dias_semana, nasce
+     * segunda a sexta). $diasSemana = os dias de trabalho de quem usa o calendário (máquina, mantenedor), quando há.
      *
      * @return array{util: bool, tipo: ?string, descricao: ?string}
      */
-    public function dia(Calendario $calendario, CarbonInterface|string $data, ?array $excecoes = null, string $diasSemana = '12345'): array
+    public function dia(Calendario $calendario, CarbonInterface|string $data, ?array $excecoes = null, ?string $diasSemana = null): array
     {
+        $diasSemana ??= $calendario->diasSemana();
         $data = CarbonImmutable::parse($data);
         $excecoes ??= $this->excecoes($calendario);
         $excecao = $excecoes[$data->format('Y-m-d')] ?? null;
@@ -77,9 +80,10 @@ class DiasUteis
     /** A máquina ou o mantenedor trabalha no dia? (sem calendário: só pelos dias da semana) */
     public function trabalha(Maquina|Mantenedor $quem, CarbonInterface|string $data): bool
     {
-        $dias = (string) ($quem->dias_semana ?: '12345');
+        // Os dias de trabalho de quem usa o calendário mandam (jornada/turnos do cadastro); sem eles, a escala do calendário.
+        $dias = trim((string) $quem->dias_semana) !== '' ? (string) $quem->dias_semana : null;
         if (! $quem->calendario_id) {
-            return str_contains($dias, (string) CarbonImmutable::parse($data)->dayOfWeekIso);
+            return str_contains($dias ?? Calendario::DIAS_PADRAO, (string) CarbonImmutable::parse($data)->dayOfWeekIso);
         }
         // Sem memória (padrão): lê o calendário a cada chamada (vale a exceção que acabou de ser gravada).
         $id = (int) $quem->calendario_id;
@@ -117,7 +121,7 @@ class DiasUteis
         return $this;
     }
 
-    /** Dias úteis por mês e no ano (segunda a sexta + exceções). @return array{meses: array<int, int>, total: int} */
+    /** Dias úteis por mês e no ano (escala da semana do calendário + exceções). @return array{meses: array<int, int>, total: int} */
     public function resumo(Calendario $calendario): array
     {
         $excecoes = $this->excecoes($calendario);

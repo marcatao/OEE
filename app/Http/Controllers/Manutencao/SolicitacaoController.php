@@ -9,6 +9,7 @@ use App\Models\InventarioTi\ItemTi;
 use App\Models\Manutencao\AnexoSolicitacao;
 use App\Models\Manutencao\AreaExecutante;
 use App\Models\Manutencao\AtivoManutencao;
+use App\Models\Manutencao\ComponenteManutencao;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Manutencao\SugestaoDescricao;
@@ -310,7 +311,7 @@ class SolicitacaoController extends Controller
     private function buscar(Request $request, int $id): SolicitacaoServico
     {
         return AcessoOs::filtrar(SolicitacaoServico::query(), $request->user())
-            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao', 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante', 'analisadoPor', 'ordemServico', 'anexos'])
+            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao', 'componente.maquina', 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante', 'analisadoPor', 'ordemServico', 'anexos'])
             ->findOrFail($id);
     }
 
@@ -390,6 +391,8 @@ class SolicitacaoController extends Controller
             'itensTi' => AcessoOs::itensTi(),
             // Ativos não produtivos (ar-condicionado…): só nas unidades de oee.os_unidades_ativo (Manutenção).
             'ativos' => AcessoOs::ativosManutencao(),
+            // Componentes ("submáquinas"): todos os ativos das unidades do usuário, sem filtrar pela máquina (09/12/2026).
+            'componentes' => AcessoOs::componentes(),
             'areas' => $areas,
             'centros' => AcessoOs::centrosCusto(),
             'ccUsuario' => AcessoOs::centroCustoDo($autor),
@@ -407,6 +410,7 @@ class SolicitacaoController extends Controller
             'ferramenta_id' => ['nullable', 'integer', Rule::exists('ferramentas', 'id')],
             'item_ti_id' => ['nullable', 'integer', Rule::exists('ti_itens', 'id')],
             'ativo_manutencao_id' => ['nullable', 'integer', Rule::exists('os_ativos', 'id')],
+            'componente_id' => ['nullable', 'integer', Rule::exists('os_componentes', 'id')],
             'area_executante_id' => ['required', 'integer', Rule::exists('os_areas_executantes', 'id')],
             'centro_custo' => ['nullable', 'string', 'max:20'],
             'prioridade' => ['required', Rule::in(array_keys(SolicitacaoServico::PRIORIDADES))],
@@ -504,6 +508,24 @@ class SolicitacaoController extends Controller
             }
         }
         $dados['ativo_manutencao_id'] = $ativo?->id;
+        // Componente ("submáquina", 09/12/2026): só no recurso "Máquina / equipamento" — com a máquina ou sem ela (serviço
+        // geral) —, ativo e da unidade escolhida (o que a SS já tinha continua aceito). Não muda a máquina do componente.
+        $componente = isset($dados['componente_id']) ? ComponenteManutencao::withoutGlobalScopes()->find($dados['componente_id']) : null;
+        if ($componente) {
+            if ($ferramenta || $itemTi || $ativo) {
+                throw ValidationException::withMessages(['componente_id' => 'Componente só no chamado para máquina / equipamento.']);
+            }
+            if (! in_array($componente->unidade, [$unidade, 'ambos'], true)) {
+                throw ValidationException::withMessages(['componente_id' => 'Este componente não é da unidade escolhida.']);
+            }
+            if (! $componente->ativo && (int) $ss->componente_id !== (int) $componente->id) {
+                throw ValidationException::withMessages(['componente_id' => 'Este componente está inativo.']);
+            }
+        }
+        $dados['componente_id'] = $componente?->id;
+        if (! $request->exists('componente_id') && ! ($ferramenta || $itemTi || $ativo)) {
+            unset($dados['componente_id']); // envio sem o campo (app antigo): a SS fica com o componente que já tinha
+        }
 
         // Centro de custo: o da máquina (travado); sem máquina ou máquina sem CC, o informado ou o do autor; senão é obrigatório.
         $ccMaquina = trim((string) $maquina?->centro_custo);

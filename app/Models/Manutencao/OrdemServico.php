@@ -18,7 +18,8 @@ use Illuminate\Support\Collection;
 
 /**
  * Ordem de Serviço (OS): nasce da SS aprovada (copia os dados dela) ou do plano de preventiva. Status: aberta →
- * em_execucao ⇄ aguardando_material → concluida → encerrada (aceite do solicitante) | cancelada. Toda troca de status
+ * em_execucao ⇄ aguardando_material | aguard_solicitante (esperando o retorno do solicitante; volta sozinha quando ele
+ * responde na conversa) → concluida → encerrada (aceite do solicitante) | cancelada. Toda troca de status
  * grava os_historico. total_minutos = soma dos apontamentos (recalculada ao gravar, ver recalcularTotalMinutos()).
  * Sem o escopo global de unidade: o solicitante sempre vê as próprias (ver visiveisPara()).
  */
@@ -34,13 +35,14 @@ class OrdemServico extends Model
         'aberta' => 'Aberta',
         'em_execucao' => 'Em execução',
         'aguardando_material' => 'Aguardando material',
+        'aguard_solicitante' => 'Aguardando solicitante', // 09/12/2026: esperando o retorno do solicitante (ex.: TI)
         'concluida' => 'Concluída (aguardando avaliação)',
         'encerrada' => 'Encerrada',
         'cancelada' => 'Cancelada',
     ];
 
     /** Status em que a OS ainda está na fila da manutenção (backlog). */
-    public const STATUS_ABERTOS = ['aberta', 'em_execucao', 'aguardando_material'];
+    public const STATUS_ABERTOS = ['aberta', 'em_execucao', 'aguardando_material', 'aguard_solicitante'];
 
     protected $table = 'ordens_servico';
 
@@ -83,7 +85,7 @@ class OrdemServico extends Model
     }
 
     /**
-     * Aberta (aberta, em execução ou aguardando material)? Fechada = concluída, encerrada ou cancelada: concluída e
+     * Aberta (aberta, em execução, aguardando material ou solicitante)? Fechada = concluída, encerrada ou cancelada: concluída e
      * cancelada só reabrindo; encerrada (avaliada pelo solicitante) não reabre mais.
      */
     public function estaAberta(): bool
@@ -112,7 +114,7 @@ class OrdemServico extends Model
     }
 
     /** Situação abreviada para as listas (04/12/2026): "Concluída (aguardando avaliação)" = "Ag. avaliação". */
-    public const STATUS_CURTO = ['aguardando_material' => 'Ag. material', 'concluida' => 'Ag. avaliação'];
+    public const STATUS_CURTO = ['aguardando_material' => 'Ag. material', 'aguard_solicitante' => 'Ag. solicitante', 'concluida' => 'Ag. avaliação'];
 
     public function rotuloStatusCurto(): string
     {

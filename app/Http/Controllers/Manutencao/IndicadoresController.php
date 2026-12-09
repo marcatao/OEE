@@ -36,7 +36,7 @@ class IndicadoresController extends Controller
         if ($de->diffInDays($ate) > 400) { // período longo demais pesa a tela: até ~13 meses
             $de = $ate->subDays(400);
         }
-        $setor = array_key_exists((string) $request->query('setor'), IndicadoresManutencao::SETOR_POR) ? (string) $request->query('setor') : 'linha';
+        $setor = array_key_exists((string) $request->query('setor'), IndicadoresManutencao::SETOR_POR) ? (string) $request->query('setor') : IndicadoresManutencao::SETOR_PADRAO;
 
         return view('manutencao.indicadores', [
             'unidades' => $unidades,

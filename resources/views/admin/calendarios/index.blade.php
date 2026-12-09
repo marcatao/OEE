@@ -7,7 +7,7 @@
   <p class="trilha">Administração</p>
   <h1>Calendários</h1>
   <p class="suave">Calendários anuais de dias úteis. Cada unidade vê só os seus e pode ter vários (por turno, por setor…). Um calendário
-    novo já vem com os feriados nacionais, do Estado de São Paulo e de São Bernardo do Campo; de segunda a sexta são úteis e o resto você
+    novo já vem com os feriados nacionais, do Estado de São Paulo e de São Bernardo do Campo; os dias úteis da semana (padrão: segunda a sexta; pode ser outra escala, ex.: terça a sábado) e o resto você
     ajusta clicando no dia (feriado, ponte, folga, compensação ou dia útil extra). Máquinas e mantenedores escolhem o calendário deles.</p>
 
   <div class="rolagem">
@@ -43,6 +43,7 @@
       @include('partials.campo-unidade', ['registro' => $novo])
       <label class="duplo">Descrição <input name="descricao" maxlength="300" value="{{ old('descricao') }}" placeholder="Opcional"></label>
     </div>
+    @include('admin.calendarios._dias-semana', ['calendario' => $novo])
     <div class="acoes"><button class="botao" type="submit">Criar com os feriados</button></div>
   </form>
 </section>

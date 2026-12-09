@@ -32,11 +32,12 @@ final class PainelManutencao
         'aberta' => ['aberta'],
         'em_execucao' => ['em_execucao'],
         'aguardando_material' => ['aguardando_material'],
+        'aguard_solicitante' => ['aguard_solicitante'],
         'concluida' => ['concluida', 'encerrada'],
         'cancelada' => ['cancelada'],
     ];
 
-    public const ROTULOS_GRUPOS = ['aberta' => 'aberta', 'em_execucao' => 'em execução', 'aguardando_material' => 'aguardando material',
+    public const ROTULOS_GRUPOS = ['aberta' => 'aberta', 'em_execucao' => 'em execução', 'aguardando_material' => 'aguardando material', 'aguard_solicitante' => 'aguardando solicitante',
         'concluida' => 'concluída', 'cancelada' => 'cancelada'];
 
     public function dados(Usuario $u, string $unidade, ?CarbonImmutable $deLocal = null, ?CarbonImmutable $ateLocal = null): array
@@ -146,7 +147,9 @@ final class PainelManutencao
      * Tempos (minutos) das OS concluídas no período, pelo 1º apontamento de horas (o 1º mantenedor começou):
      * atendimento = abertura do chamado (SS; preventiva sem SS: emissão da OS) → 1º apontamento;
      * reparo = 1º apontamento → conclusão. OS sem apontamento ficam fora. Uma linha por OS, com a área executante
-     * (e as metas dela) e o mês (local) da conclusão.
+     * (e as metas dela) e o mês (local) da conclusão. Pausas NÃO são descontadas: o tempo em "Aguardando material" e em
+     * "Aguardando solicitante" (09/12/2026) é tratado igual — conta no relógio corrido do reparo (ou do atendimento, se
+     * a OS esperou antes do 1º apontamento), como sempre foi com o material.
      *
      * Também devolve uma linha por OS + MANTENEDOR que apontou horas nela: atendimento = abertura → 1º apontamento DELE;
      * reparo = 1º apontamento dele → conclusão da OS; minutos = horas apontadas por ele (normais + extras); metas da área.
