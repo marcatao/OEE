@@ -10,6 +10,7 @@ use App\Models\Manutencao\AnexoSolicitacao;
 use App\Models\Manutencao\AreaExecutante;
 use App\Models\Manutencao\AtivoManutencao;
 use App\Models\Manutencao\ComponenteManutencao;
+use App\Models\Manutencao\LocalManutencao;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Manutencao\SugestaoDescricao;
@@ -58,7 +59,7 @@ class SolicitacaoController extends Controller
                 $q->where(fn ($w) => $w->where('titulo', 'like', "%{$busca}%")->orWhere('descricao', 'like', "%{$busca}%")
                     ->when($numero > 0, fn ($n) => $n->orWhere('solicitacoes_servico.id', $numero)));
             });
-        $consulta = $base()->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao',
+        $consulta = $base()->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao', 'local',
             'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante', 'ordemServico']);
         if ($status !== '' && isset(SolicitacaoServico::STATUS[$status])) {
             $consulta->where('status', $status);
@@ -116,6 +117,14 @@ class SolicitacaoController extends Controller
                 $ss->ativo_manutencao_id = $ativo->id;
                 $ss->unidade = $ativo->unidade !== 'ambos' ? $ativo->unidade : null;
                 $ss->centro_custo = $ativo->centro_custo;
+            }
+        } elseif ($request->filled('local')) {
+            // Aberta pelo cadastro do local (Ordens de serviço › Locais): o local, a unidade e o centro de custo dele já vêm.
+            $local = AcessoOs::locais()->firstWhere('id', $request->integer('local'));
+            if ($local) {
+                $ss->local_id = $local->id;
+                $ss->unidade = $local->unidade !== 'ambos' ? $local->unidade : null;
+                $ss->centro_custo = $local->centro_custo;
             }
         } elseif ($request->filled('item_ti')) {
             // Aberta pela tela do item do inventário de TI: o item e a unidade dele já vêm escolhidos.
@@ -311,7 +320,7 @@ class SolicitacaoController extends Controller
     private function buscar(Request $request, int $id): SolicitacaoServico
     {
         return AcessoOs::filtrar(SolicitacaoServico::query(), $request->user())
-            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao', 'componente.maquina', 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante', 'analisadoPor', 'ordemServico', 'anexos'])
+            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao', 'local.edificacao', 'componente.maquina', 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante', 'analisadoPor', 'ordemServico', 'anexos'])
             ->findOrFail($id);
     }
 
@@ -393,6 +402,8 @@ class SolicitacaoController extends Controller
             'ativos' => AcessoOs::ativosManutencao(),
             // Componentes ("submáquinas"): todos os ativos das unidades do usuário, sem filtrar pela máquina (09/12/2026).
             'componentes' => AcessoOs::componentes(),
+            // Locais (salas, banheiros…, 09/12/2026): todas as unidades; sozinho ou junto do recurso.
+            'locais' => AcessoOs::locais(),
             'areas' => $areas,
             'centros' => AcessoOs::centrosCusto(),
             'ccUsuario' => AcessoOs::centroCustoDo($autor),
@@ -411,6 +422,7 @@ class SolicitacaoController extends Controller
             'item_ti_id' => ['nullable', 'integer', Rule::exists('ti_itens', 'id')],
             'ativo_manutencao_id' => ['nullable', 'integer', Rule::exists('os_ativos', 'id')],
             'componente_id' => ['nullable', 'integer', Rule::exists('os_componentes', 'id')],
+            'local_id' => ['nullable', 'integer', Rule::exists('os_locais', 'id')],
             'area_executante_id' => ['required', 'integer', Rule::exists('os_areas_executantes', 'id')],
             'centro_custo' => ['nullable', 'string', 'max:20'],
             'prioridade' => ['required', Rule::in(array_keys(SolicitacaoServico::PRIORIDADES))],
@@ -526,12 +538,30 @@ class SolicitacaoController extends Controller
         if (! $request->exists('componente_id') && ! ($ferramenta || $itemTi || $ativo)) {
             unset($dados['componente_id']); // envio sem o campo (app antigo): a SS fica com o componente que já tinha
         }
+        // Local (sala, banheiro…, 09/12/2026): em qualquer unidade, sozinho ou junto da máquina/ativo/ferramenta/item de TI
+        // (não exclui os outros); ativo e da unidade escolhida (o que a SS já tinha continua aceito mesmo se foi desativado).
+        $local = isset($dados['local_id']) ? LocalManutencao::withoutGlobalScopes()->find($dados['local_id']) : null;
+        if ($local) {
+            if (! in_array($local->unidade, [$unidade, 'ambos'], true)) {
+                throw ValidationException::withMessages(['local_id' => 'Este local não é da unidade escolhida.']);
+            }
+            if (! $local->ativo && (int) $ss->local_id !== (int) $local->id) {
+                throw ValidationException::withMessages(['local_id' => 'Este local está inativo.']);
+            }
+        }
+        $dados['local_id'] = $local?->id;
+        if (! $request->exists('local_id')) {
+            unset($dados['local_id']); // envio sem o campo (app antigo): a SS fica com o local que já tinha
+            $local = $ss->local_id ? LocalManutencao::withoutGlobalScopes()->find($ss->local_id) : null;
+        }
 
-        // Centro de custo: o da máquina (travado); sem máquina ou máquina sem CC, o informado ou o do autor; senão é obrigatório.
+        // Centro de custo: o da máquina (travado); sem máquina ou máquina sem CC, o informado; sem ele, o do item de TI ou
+        // do ativo, o do local ou o do autor; senão é obrigatório.
         $ccMaquina = trim((string) $maquina?->centro_custo);
         // Autor = o solicitante da SS (na abertura em nome de outra pessoa, o escolhido); sem ele, quem está logado.
         $autor = $ss->solicitante ?? $request->user();
-        $cc = $ccMaquina !== '' ? $ccMaquina : (trim((string) ($dados['centro_custo'] ?? '')) ?: (trim((string) ($itemTi?->centro_custo ?? $ativo?->centro_custo)) ?: (string) AcessoOs::centroCustoDo($autor)));
+        $cc = $ccMaquina !== '' ? $ccMaquina : (trim((string) ($dados['centro_custo'] ?? '')) ?: (trim((string) ($itemTi?->centro_custo ?? $ativo?->centro_custo))
+            ?: (trim((string) $local?->centro_custo) ?: (string) AcessoOs::centroCustoDo($autor))));
         if ($cc === '') {
             throw ValidationException::withMessages(['centro_custo' => 'Selecione o centro de custo.']);
         }

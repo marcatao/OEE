@@ -191,6 +191,9 @@
         <h3>Equipamento</h3>
         <dl>
           <dt>{{ $os->ferramenta_id ? 'Ferramenta/molde' : ($os->item_ti_id ? 'Item de TI' : ($os->ativo_manutencao_id ? 'Ativo' : 'Máquina')) }}</dt><dd>@include('manutencao._maquina', ['maquina' => $os->maquina, 'ferramenta' => $os->ferramenta, 'itemTi' => $os->itemTi, 'ativoManutencao' => $os->ativoManutencao])</dd>
+          @if ($os->local)
+            <dt>Local</dt><dd>@include('manutencao._local', ['local' => $os->local])</dd>
+          @endif
           @if ($os->solicitacao?->componente)
             {{-- Componente escolhido na SS (09/12/2026); o andamento fica no quadro "Componentes". --}}
             <dt>Componente</dt><dd><a href="#componentes"><code>{{ $os->solicitacao->componente->codigo }}</code></a> {{ $os->solicitacao->componente->descricao }}</dd>

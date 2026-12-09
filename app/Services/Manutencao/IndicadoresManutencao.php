@@ -72,7 +72,9 @@ final class IndicadoresManutencao
         $ordensIds = $aps->pluck('ordem_servico_id')->map(fn ($i) => (int) $i)->unique()->values()->all();
         $ordens = OrdemServico::withoutGlobalScopes()->whereIntegerInRaw('id', $ordensIds)
             ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes()->with(['linha' => fn ($l) => $l->withoutGlobalScopes()->with(['planta' => fn ($p) => $p->withoutGlobalScopes(), 'edificacao' => fn ($e) => $e->withoutGlobalScopes()])])])
-            ->get(['id', 'titulo', 'descricao', 'solucao', 'maquina_id', 'centro_custo', 'area_executante_id', 'unidade'])->keyBy('id');
+            // Local (sala, banheiro…, 09/12/2026): a OS sem máquina entra no CC/edificação do local.
+            ->with(['local' => fn ($q) => $q->with(['edificacao' => fn ($e) => $e->with(['planta' => fn ($p) => $p->withoutGlobalScopes()])])])
+            ->get(['id', 'titulo', 'descricao', 'solucao', 'maquina_id', 'local_id', 'centro_custo', 'area_executante_id', 'unidade'])->keyBy('id');
 
         // Tempos (regra do Painel): OS concluídas no ano do "Até".
         $ano = $ateLocal->year;
@@ -135,14 +137,21 @@ final class IndicadoresManutencao
         ];
     }
 
-    /** Nome do setor da OS (pela máquina; sem máquina = "Sem máquina"). */
+    /**
+     * Nome do setor da OS (pela máquina; sem máquina, pelo LOCAL da OS — CC do local, edificação/planta dele —; sem os
+     * dois = "Sem máquina").
+     */
     private function setorDa(?OrdemServico $o, string $por, array $ccs): string
     {
         $m = $o?->maquina;
+        $local = $m ? null : $o?->local;
         if ($por === 'centro_custo') {
-            $cc = trim((string) ($m?->centro_custo ?: $o?->centro_custo));
+            $cc = trim((string) ($m?->centro_custo ?: ($local?->centro_custo ?: $o?->centro_custo)));
 
             return $cc === '' ? 'Sem centro de custo' : trim($cc.' '.($ccs[$cc] ?? ''));
+        }
+        if (! $m && $local?->edificacao && in_array($por, ['edificacao', 'planta'], true)) {
+            return $por === 'planta' ? ($local->edificacao->planta?->nome ?? 'Sem planta') : $local->edificacao->nome;
         }
         if (! $m) {
             return 'Sem máquina (ativos, moldes, TI…)';
@@ -199,7 +208,9 @@ final class IndicadoresManutencao
                             'os' => $o,
                             'minutos' => (int) $go->sum('min'),
                             'maquina_id' => (int) ($m?->id ?? 0),
-                            'maquina' => $m ? trim(trim((string) $m->codigo).' — '.trim((string) $m->nome), ' —') : 'Sem máquina',
+                            // Sem máquina: o local da OS (sala, banheiro…), se houver.
+                            'maquina' => $m ? trim(trim((string) $m->codigo).' — '.trim((string) $m->nome), ' —')
+                                : ($o?->local ? 'Local: '.$o->local->rotuloCurto() : 'Sem máquina'),
                         ];
                     })->sortByDesc('minutos')->values(),
                 'os' => $g->pluck('ordem_servico_id')->unique()->count(),

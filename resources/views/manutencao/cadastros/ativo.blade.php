@@ -22,7 +22,15 @@
       <label>Tipo <input name="tipo" required maxlength="60" list="tipos-ativo" value="{{ old('tipo', $a->tipo) }}" placeholder="Ex.: Ar-condicionado">
         <small>Escolha um da lista ou escreva um novo.</small></label>
       <datalist id="tipos-ativo">@foreach ($tipos as $t)<option value="{{ $t }}">@endforeach</datalist>
-      <label>Local <input name="local" maxlength="120" value="{{ old('local', $a->local) }}" placeholder="Ex.: Prédio 2, sala de reunião"></label>
+      <label>Local
+        <select name="local_id" data-busca="Buscar local por código, nome ou tipo…" data-rotulo="Local">
+          <option value="">Sem local específico</option>
+          @foreach ($locais as $lo)
+            <option value="{{ $lo->id }}" @selected((int) old('local_id', $a->local_id) === (int) $lo->id)>{{ $lo->rotulo() }}{{ $lo->ativo ? '' : ' (inativo)' }}</option>
+          @endforeach
+        </select>
+        @if (trim((string) $a->local) !== '')<small>Local antigo: <strong>{{ $a->local }}</strong> (texto livre, mantido até escolher um local cadastrado).</small>@else<small>Cadastro em Ordens de serviço › Locais.</small>@endif
+      </label>
       <label>Centro de custo
         <select name="centro_custo" data-busca="Buscar centro de custo por código ou nome…">
           <option value="">—</option>

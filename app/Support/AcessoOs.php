@@ -8,6 +8,7 @@ use App\Models\InventarioTi\ItemTi;
 use App\Models\Manutencao\AreaExecutante;
 use App\Models\Manutencao\AtivoManutencao;
 use App\Models\Manutencao\ComponenteManutencao;
+use App\Models\Manutencao\LocalManutencao;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Maquina;
@@ -352,7 +353,19 @@ final class AcessoOs
     {
         return self::daUnidadeDoUsuario(AtivoManutencao::withoutGlobalScopes())->ativos()
             ->whereIn('unidade', [...config('oee.os_unidades_ativo'), 'ambos'])
-            ->orderBy('codigo')->get(['id', 'codigo', 'descricao', 'tipo', 'local', 'centro_custo', 'unidade']);
+            ->with('localCadastrado:id,nome')
+            ->orderBy('codigo')->get(['id', 'codigo', 'descricao', 'tipo', 'local', 'local_id', 'centro_custo', 'unidade']);
+    }
+
+    /**
+     * Locais ATIVOS (salas, banheiros… — Ordens de serviço › Locais, 09/12/2026) das unidades do usuário logado e os de
+     * "Todas", para o campo "Local" da SS (todas as unidades), com a edificação.
+     */
+    public static function locais(): Collection
+    {
+        return self::daUnidadeDoUsuario(LocalManutencao::withoutGlobalScopes())->ativos()
+            ->with('edificacao:id,nome')
+            ->orderBy('codigo')->get(['id', 'codigo', 'nome', 'tipo', 'edificacao_id', 'andar', 'centro_custo', 'unidade', 'ativo']);
     }
 
     /**

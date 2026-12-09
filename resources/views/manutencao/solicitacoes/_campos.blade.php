@@ -1,5 +1,5 @@
 {{-- Campos da SS (abertura, edição e revisão do aprovador no detalhe), em etapas: para quem → onde → o que → detalhes.
-     Variáveis: $ss, $unidadesSs, $maquinas, $ferramentas, $itensTi, $ativos, $componentes, $areas, $centros, $ccUsuario, $sugestoes. Precisa estar dentro de um <form>. --}}
+     Variáveis: $ss, $unidadesSs, $maquinas, $ferramentas, $itensTi, $ativos, $componentes, $locais, $areas, $centros, $ccUsuario, $sugestoes. Precisa estar dentro de um <form>. --}}
 @use('App\Models\Manutencao\SolicitacaoServico')
 @php($unidadeAtual = (string) old('unidade', $ss->unidade ?: (count($unidadesSs) === 1 ? $unidadesSs[0] : '')))
 @php($ferramentas ??= collect())
@@ -12,6 +12,10 @@
 {{-- A SS revisada que já tinha um componente (mesmo desativado depois) continua com ele na lista. --}}
 @php($componenteDaSs = $ss->componente_id && ! $componentes->contains('id', (int) $ss->componente_id) ? $ss->componente : null)
 @php($componentes = $componenteDaSs ? $componentes->push($componenteDaSs) : $componentes)
+@php($locais ??= collect())
+{{-- A SS revisada que já tinha um local (mesmo desativado depois) continua com ele na lista. --}}
+@php($localDaSs = $ss->local_id && ! $locais->contains('id', (int) $ss->local_id) ? $ss->local : null)
+@php($locais = $localDaSs ? $locais->push($localDaSs) : $locais)
 @php($recursoAtual = old('recurso', old('ferramenta_id', $ss->ferramenta_id) ? 'ferramenta' : (old('item_ti_id', $ss->item_ti_id) ? 'item_ti' : (old('ativo_manutencao_id', $ss->ativo_manutencao_id) ? 'ativo' : 'maquina'))))
     <input type="hidden" name="apontamento_estado_id" value="{{ old('apontamento_estado_id', $ss->apontamento_estado_id) }}">
     <input type="hidden" name="ordem_producao_id" value="{{ old('ordem_producao_id', $ss->ordem_producao_id) }}">
@@ -40,7 +44,8 @@
 
     <fieldset class="ss-etapa">
       <legend><span class="ss-passo">2</span> Onde</legend>
-      <p class="suave ss-ajuda">Com máquina, o centro de custo vem do cadastro dela. Sem máquina (ou para ferramenta/molde, ativo ou item de TI), informe o centro de custo.</p>
+      <p class="suave ss-ajuda">Com máquina, o centro de custo vem do cadastro dela. Sem máquina (ou para ferramenta/molde, ativo ou item de TI), informe o centro de custo.
+        O <strong>local</strong> (sala, banheiro…) pode ir sozinho ou junto do que foi escolhido.</p>
       {{-- O chamado é para: máquina (sempre) ou, nas unidades que aceitam, ferramenta/molde, ativo não produtivo ou item do inventário de TI. --}}
       <div class="ss-recurso" id="ss-recurso" role="radiogroup" aria-label="O chamado é para" hidden>
         <label data-unidades="*"><input type="radio" name="recurso" value="maquina" @checked(! in_array($recursoAtual, ['ferramenta', 'item_ti', 'ativo'], true))> Máquina / equipamento</label>
@@ -53,7 +58,7 @@
           <select name="ativo_manutencao_id" id="ss-ativo" data-busca="Buscar ativo por código, descrição, tipo ou local…" data-rotulo="Ativo">
             <option value="">Escolha o ativo…</option>
             @foreach ($ativos as $at)
-              <option value="{{ $at->id }}" data-unidade="{{ $at->unidade }}" data-cc="{{ trim((string) $at->centro_custo) }}" @selected((int) old('ativo_manutencao_id', $ss->ativo_manutencao_id) === (int) $at->id)>{{ $at->codigo }} — {{ $at->descricao }}{{ $at->tipo ? ' · '.$at->tipo : '' }}{{ $at->local ? ' · '.$at->local : '' }}</option>
+              <option value="{{ $at->id }}" data-unidade="{{ $at->unidade }}" data-cc="{{ trim((string) $at->centro_custo) }}" @selected((int) old('ativo_manutencao_id', $ss->ativo_manutencao_id) === (int) $at->id)>{{ $at->codigo }} — {{ $at->descricao }}{{ $at->tipo ? ' · '.$at->tipo : '' }}{{ $at->nomeDoLocal() ? ' · '.$at->nomeDoLocal() : '' }}</option>
             @endforeach
           </select>
           <small id="ss-ativo-info" class="suave"></small>
@@ -95,6 +100,17 @@
             @endforeach
           </select>
           <small id="ss-componente-info" class="suave"></small>
+        </label>
+        {{-- Local (sala, banheiro, escritório…, 09/12/2026): em todas as unidades, sozinho ou junto do recurso escolhido
+             acima (ex.: projetor da sala de reunião). Lista os ativos da unidade escolhida e os de "Todas". --}}
+        <label class="largo-2" id="ss-local-campo">Local
+          <select name="local_id" id="ss-local" data-busca="Buscar local por código, nome, tipo ou edificação…" data-rotulo="Local">
+            <option value="" data-cc="">Sem local específico</option>
+            @foreach ($locais as $lo)
+              <option value="{{ $lo->id }}" data-unidade="{{ $lo->unidade }}" data-cc="{{ trim((string) $lo->centro_custo) }}" @selected((int) old('local_id', $ss->local_id) === (int) $lo->id)>{{ $lo->rotulo() }}{{ $lo->ativo ? '' : ' (inativo)' }}</option>
+            @endforeach
+          </select>
+          <small id="ss-local-info" class="suave"></small>
         </label>
         <label class="largo-2">Centro de custo
           @php($ccAtual = old('centro_custo', trim((string) $ss->centro_custo) ?: (string) $ccUsuario))
@@ -233,6 +249,24 @@
       if (ccItem && !cc.disabled && temOpcao(ccItem)) { cc.value = ccItem; cc.dispatchEvent(new Event('change')); info.textContent = 'Centro de custo do cadastro do item.'; }
     });
     var semMaquina = maquina.options[0];
+    // Local (09/12/2026): todos os ativos da unidade escolhida (e os de "Todas"); sem unidade, desabilitado como a máquina.
+    // Ao escolher um local com CC: sugere o dele, se o CC ainda não veio da máquina, do ativo ou do item de TI (pode trocar).
+    var localSel = document.getElementById('ss-local'), localInfo = document.getElementById('ss-local-info'), semLocal = localSel.options[0];
+    var filtrarLocais = filtro(localSel);
+    function ccDoRecurso() {
+      var s = [ativoSel, itemTi].filter(function (x) { return x.value && x.selectedOptions[0] && x.selectedOptions[0].dataset.cc; });
+      return s.length > 0;
+    }
+    function aplicarLocais(inicio) {
+      var un = unidade.value, n = filtrarLocais(un, inicio);
+      localSel.disabled = !un;
+      semLocal.textContent = un ? 'Sem local específico' : 'Escolha primeiro a unidade';
+      localInfo.textContent = un ? (n ? n + ' local(is) desta unidade. Pode ir sozinho ou junto do que foi escolhido acima.' : 'Nenhum local cadastrado nesta unidade (Ordens de serviço › Locais).') : '';
+    }
+    localSel.addEventListener('change', function () {
+      var ccLocal = localSel.selectedOptions[0] ? localSel.selectedOptions[0].dataset.cc : '';
+      if (ccLocal && !cc.disabled && !ccDoRecurso() && temOpcao(ccLocal)) { cc.value = ccLocal; cc.dispatchEvent(new Event('change')); info.textContent = 'Centro de custo do cadastro do local.'; }
+    });
 
     function aplicarUnidade(inicio) {
       var un = unidade.value;
@@ -244,11 +278,12 @@
       maquinaInfo.textContent = un ? (nMaquinas ? nMaquinas + ' máquina(s) desta unidade.' : 'Nenhuma máquina cadastrada nesta unidade.') : '';
       if (!inicio && nAreas === 1) { area.value = area.options[1].value; }
     }
-    unidade.addEventListener('change', function () { aplicarUnidade(false); aplicarRecurso(false); });
+    unidade.addEventListener('change', function () { aplicarUnidade(false); aplicarRecurso(false); aplicarLocais(false); });
     maquina.addEventListener('change', function () { aplicarMaquina(false); });
     cc.addEventListener('change', function () { if (!cc.disabled && cc.value) info.textContent = cc.value === ccUsuario ? 'Centro de custo do seu cadastro.' : ''; });
     aplicarUnidade(true);
     aplicarRecurso(true);
+    aplicarLocais(true);
     aplicarMaquina(true);
 
     // Os avisos ficam destacados quando marcados.

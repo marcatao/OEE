@@ -13,6 +13,7 @@ use App\Services\HorarioApontamento;
 use App\Services\ImportadorGruposEntra;
 use App\Services\ImportadorUsuariosEntra;
 use App\Services\InfoBanco;
+use App\Services\Manutencao\AtivosQueSaoLocais;
 use App\Services\Manutencao\GeradorPreventivas;
 use App\Services\Manutencao\SsAutomatica;
 use App\Services\MaquinasSemIot;
@@ -372,3 +373,32 @@ Artisan::command('estrutura:organizar-edificacoes {--confirmar : Grava de verdad
     $t = $organizacao->aplicar();
     $this->info("Feito: {$t['edificacoes']} edificação(ões) criada(s), {$t['linhas']} linha(s) na MATRIZ, {$t['plantas']} planta(s) desativada(s).");
 })->purpose('Transforma as plantas atuais em edificações da planta MATRIZ (linhas e máquinas mantidas)');
+
+// Ativos que são LUGARES (salas, banheiros…) → proposta de Locais (09/12/2026). SÓ PRÉVIA: não grava nada. A conversão
+// será feita num comando separado, só depois de o usuário conferir esta lista e decidir.
+Artisan::command('locais:propor-dos-ativos {--csv= : Também grava a lista neste arquivo CSV (;)}', function (AtivosQueSaoLocais $previa) {
+    $propostas = $previa->propostas();
+    if ($propostas->isEmpty()) {
+        $this->info('Nenhum ativo parece ser um lugar (sala, banheiro, recepção…).');
+
+        return 0;
+    }
+    $linhas = $propostas->map(fn ($p) => [
+        $p['ativo']->id, $p['ativo']->codigo, mb_strimwidth((string) $p['ativo']->descricao, 0, 45, '…'), $p['ativo']->ativo ? 'ativo' : 'inativo',
+        $p['codigo'].($p['local_existe'] ? ' (JÁ EXISTE)' : ''), mb_strimwidth($p['nome'], 0, 40, '…'), $p['tipo'], $p['centro_custo'] ?? '—',
+        config('oee.unidades')[$p['unidade']] ?? $p['unidade'], $p['observacao'] ?? '',
+    ]);
+    $this->table(['ID ativo', 'Código ativo', 'Descrição do ativo', 'Situação', '→ Código local', 'Nome', 'Tipo', 'CC', 'Unidade', 'Observação'], $linhas->all());
+    if ($arquivo = $this->option('csv')) {
+        $f = fopen($arquivo, 'w');
+        fwrite($f, "\xEF\xBB\xBF");
+        fputcsv($f, ['id_ativo', 'codigo_ativo', 'descricao_ativo', 'situacao_ativo', 'codigo_local', 'nome_local', 'tipo_local', 'centro_custo', 'unidade', 'observacao'], ';');
+        $propostas->each(fn ($p) => fputcsv($f, [$p['ativo']->id, $p['ativo']->codigo, $p['ativo']->descricao, $p['ativo']->ativo ? 'ativo' : 'inativo',
+            $p['codigo'], $p['nome'], $p['tipo'], $p['centro_custo'], $p['unidade'], $p['observacao']], ';'));
+        fclose($f);
+        $this->info("Lista gravada em {$arquivo}.");
+    }
+    $this->warn($propostas->count().' ativo(s) parecem lugares. NADA foi alterado: confira a lista (o que entra, códigos, nomes e tipos) e avise para a conversão.');
+
+    return 0;
+})->purpose('Prévia (só leitura): ativos que parecem lugares e como ficariam no cadastro de Locais');

@@ -61,7 +61,7 @@ class AtivosManutencaoTest extends TestCase
         $this->actingAs($adm)->get('/ordens-de-servico/cadastros/ativos')->assertOk()->assertSee('Nenhum ativo encontrado');
         $this->get('/ordens-de-servico/cadastros/ativos/novo')->assertOk()->assertSee('Novo ativo');
         $base = ['unidade' => 'manutencao', 'codigo' => 'ac-01', 'descricao' => 'Ar-condicionado sala de reunião', 'tipo' => 'Ar-condicionado',
-            'local' => 'Prédio 2', 'centro_custo' => '3003', 'ativo' => '1'];
+            'centro_custo' => '3003', 'ativo' => '1'];
         $this->post('/ordens-de-servico/cadastros/ativos', ['tipo' => '', 'ativo' => '1'] + $base)->assertSessionHasErrors('tipo');
         $this->post('/ordens-de-servico/cadastros/ativos', ['centro_custo' => '9999'] + $base)->assertSessionHasErrors('centro_custo');
         $this->post('/ordens-de-servico/cadastros/ativos', $base)->assertRedirect('/ordens-de-servico/cadastros/ativos');
@@ -69,7 +69,7 @@ class AtivosManutencaoTest extends TestCase
         $this->assertSame(['manutencao', '3003', true], [$ativo->unidade, $ativo->centro_custo, $ativo->ativo]);
         $this->post('/ordens-de-servico/cadastros/ativos', $base)->assertSessionHasErrors('codigo'); // código único
 
-        $this->get('/ordens-de-servico/cadastros/ativos')->assertOk()->assertSee('AC-01')->assertSee('Prédio 2')->assertSee('Ar-condicionado');
+        $this->get('/ordens-de-servico/cadastros/ativos')->assertOk()->assertSee('AC-01')->assertSee('Ar-condicionado');
         $this->get('/ordens-de-servico/cadastros/ativos?tipo=Compressor')->assertOk()->assertDontSee('<td><strong>AC-01</strong></td>', false);
         // Desativar não exclui: sai da lista padrão e aparece em "Inativos".
         $this->put("/ordens-de-servico/cadastros/ativos/{$ativo->id}", ['ativo' => '0'] + $base)->assertRedirect();

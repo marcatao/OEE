@@ -46,7 +46,7 @@ class OrdemServico extends Model
 
     protected $table = 'ordens_servico';
 
-    protected $fillable = ['avaliacao', 'titulo', 'unidade', 'solicitacao_id', 'plano_preventiva_id', 'prevista_para', 'tipo', 'maquina_id', 'ferramenta_id', 'item_ti_id', 'ativo_manutencao_id',
+    protected $fillable = ['avaliacao', 'titulo', 'unidade', 'solicitacao_id', 'plano_preventiva_id', 'prevista_para', 'tipo', 'maquina_id', 'ferramenta_id', 'item_ti_id', 'ativo_manutencao_id', 'local_id',
         'area_executante_id', 'centro_custo', 'centro_custo_solicitante', 'prioridade', 'maquina_parada', 'descricao',
         'solicitante_id', 'aprovado_por_id', 'responsavel_id', 'status', 'iniciada_em', 'concluida_em', 'solucao',
         'aceite_por_id', 'aceite_em', 'aceite_observacao', 'cancelamento_motivo', 'ordem_producao_id',
@@ -152,6 +152,12 @@ class OrdemServico extends Model
     public function ativoManutencao(): BelongsTo
     {
         return $this->belongsTo(AtivoManutencao::class, 'ativo_manutencao_id')->withoutGlobalScopes();
+    }
+
+    /** Local (sala, banheiro, escritório…, Ordens de serviço › Locais) onde é o serviço: sozinho ou junto do recurso. */
+    public function local(): BelongsTo
+    {
+        return $this->belongsTo(LocalManutencao::class, 'local_id')->withoutGlobalScopes();
     }
 
     /** Item do inventário de TI do chamado (no lugar da máquina; só Tecnologia). */

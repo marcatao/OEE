@@ -18,6 +18,8 @@ data class FormularioSs(
     val itensTi: List<RecursoForm> = emptyList(),
     /** Componentes ("submáquinas", 0.20.0): todos os ativos da unidade; detalhe = onde está hoje. Só com o recurso máquina. */
     val componentes: List<RecursoForm> = emptyList(),
+    /** Locais (salas, banheiros…, 0.21.0): todas as unidades, sozinho ou junto do recurso; detalhe = tipo · edificação. */
+    val locais: List<RecursoForm> = emptyList(),
     /** Tipo de recurso → unidades que o aceitam (ferramenta, ativo, item_ti). A máquina vale em todas. */
     val recursos: Map<String, List<String>> = emptyMap(),
     val tipos: List<Opcao>,
@@ -36,6 +38,8 @@ data class FormularioSs(
         else TipoRecurso.entries.filter { it == TipoRecurso.MAQUINA || unidade in recursos[it.chave].orEmpty() }
 
     fun componentesDa(unidade: String?): List<RecursoForm> = componentes.filter { unidade != null && (it.unidade == unidade || it.unidade == "ambos") }
+
+    fun locaisDa(unidade: String?): List<RecursoForm> = locais.filter { unidade != null && (it.unidade == unidade || it.unidade == "ambos") }
 
     fun areasDa(unidade: String?): List<AreaForm> = areas.filter { unidade != null && (it.unidade == unidade || it.unidade == "ambos") }
 
@@ -98,6 +102,9 @@ fun formularioDe(j: JSONObject): FormularioSs {
             recurso(a, "descricao", listOfNotNull(a.texto("tipo"), a.texto("local")).joinToString(" · ").ifBlank { null })
         },
         componentes = j.optJSONArray("componentes").lista { c -> recurso(c, "descricao", c.texto("onde")) },
+        locais = j.optJSONArray("locais").lista { l ->
+            recurso(l, "nome", listOfNotNull(l.texto("tipo"), l.texto("edificacao")).joinToString(" · ").ifBlank { null })
+        },
         itensTi = j.optJSONArray("itens_ti").lista { i -> recurso(i, "descricao", if (i.optBoolean("comigo")) "Está com você" else null) },
         recursos = recursos?.keys()?.asSequence()?.associateWith { k ->
             recursos.optJSONArray(k)?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty()

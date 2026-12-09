@@ -25,6 +25,9 @@ data class CamposSs(
     val recursoTipo: String,
     val recursoId: Int?,
     val componenteId: Int? = null,
+    /** Local da SS (0.21.0); null = sem local específico. */
+    val localId: Int? = null,
+    val localTexto: String? = null,
     val centroCusto: String?,
     val titulo: String,
     val tipo: String,
@@ -51,6 +54,8 @@ fun revisaoDe(j: JSONObject): RevisaoSs {
             recursoTipo = r?.optString("tipo", "maquina") ?: "maquina",
             recursoId = r?.takeIf { !it.isNull("id") }?.optInt("id"),
             componenteId = s.optInt("componente_id").takeIf { !s.isNull("componente_id") && it > 0 },
+            localId = s.optInt("local_id").takeIf { !s.isNull("local_id") && it > 0 },
+            localTexto = s.texto("local"),
             centroCusto = s.texto("centro_custo"),
             titulo = s.optString("titulo"),
             tipo = s.optString("tipo_valor", "corretiva"),

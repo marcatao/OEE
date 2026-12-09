@@ -216,6 +216,7 @@ final class FluxoOrdemServico
                 'ferramenta_id' => $ss->ferramenta_id,
                 'item_ti_id' => $ss->item_ti_id,
                 'ativo_manutencao_id' => $ss->ativo_manutencao_id,
+                'local_id' => $ss->local_id,
                 'area_executante_id' => $ss->area_executante_id,
                 'centro_custo' => $ss->centro_custo,
                 'centro_custo_solicitante' => $ss->centro_custo_solicitante,

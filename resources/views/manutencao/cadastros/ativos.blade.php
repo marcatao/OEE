@@ -43,7 +43,7 @@
         <td><strong>{{ $a->codigo }}</strong></td>
         <td>{{ $a->descricao }}@if (! $a->ativo) <small>(inativo)</small>@endif</td>
         <td>{{ $a->tipo }}</td>
-        <td>{{ $a->local }}</td>
+        <td>@if ($a->localCadastrado){{ $a->localCadastrado->nome }}@elseif (trim((string) $a->local) !== '')<span title="Local antigo (texto livre)">{{ $a->local }}</span> <small class="suave">(antigo)</small>@endif</td>
         <td>{{ $a->centro_custo }}</td>
         <td>{{ $a->marca_modelo }}</td>
         <td class="num">{{ $a->os_abertas ?: '—' }}</td>

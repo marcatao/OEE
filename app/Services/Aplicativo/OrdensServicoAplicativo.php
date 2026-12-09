@@ -214,6 +214,8 @@ class OrdensServicoAplicativo
                 'recurso' => $recurso,
                 // Componente ("submáquina") escolhido na SS (09/12/2026; app 0.20.0+), só com o recurso máquina.
                 'componente_id' => $ss->componente_id ? (int) $ss->componente_id : null,
+                // Local escolhido na SS (09/12/2026; app 0.21.0+). App antigo não envia `local_id`: o portal mantém o da SS.
+                'local_id' => $ss->local_id ? (int) $ss->local_id : null,
                 'centro_custo' => trim((string) $ss->centro_custo) ?: null,
                 'tipo_valor' => $ss->tipo,
                 'prioridade_valor' => $ss->prioridade,
@@ -277,7 +279,7 @@ class OrdensServicoAplicativo
                 'id' => $f->id, 'codigo' => $f->codigo(), 'descricao' => trim((string) $f->h4_descri), 'unidade' => $f->unidade,
             ])->values()->all(),
             'ativos' => AcessoOs::ativosManutencao()->map(fn ($a) => [
-                'id' => $a->id, 'codigo' => $a->codigo, 'descricao' => $a->descricao, 'tipo' => $a->tipo, 'local' => $a->local,
+                'id' => $a->id, 'codigo' => $a->codigo, 'descricao' => $a->descricao, 'tipo' => $a->tipo, 'local' => $a->nomeDoLocal(),
                 'unidade' => $a->unidade, 'centro_custo' => trim((string) $a->centro_custo) ?: null,
             ])->values()->all(),
             'itens_ti' => AcessoOs::itensTi()->map(fn ($i) => [
@@ -289,6 +291,13 @@ class OrdensServicoAplicativo
             'componentes' => AcessoOs::componentes()->map(fn ($c) => [
                 'id' => (int) $c->id, 'codigo' => $c->codigo, 'descricao' => $c->descricao, 'unidade' => $c->unidade,
                 'onde' => ltrim(AcessoOs::ondeEstaComponente($c), '· '),
+            ])->values()->all(),
+            // Locais (salas, banheiros…, 09/12/2026; app 0.21.0+): todas as unidades, sozinho ou junto do recurso; o CC
+            // do local é a sugestão quando o CC não vem da máquina, do ativo ou do item de TI.
+            'locais' => AcessoOs::locais()->map(fn ($l) => [
+                'id' => (int) $l->id, 'codigo' => $l->codigo, 'nome' => $l->nome, 'tipo' => $l->tipo,
+                'edificacao' => $l->edificacao?->nome, 'andar' => $l->andar, 'unidade' => $l->unidade,
+                'centro_custo' => trim((string) $l->centro_custo) ?: null,
             ])->values()->all(),
             'tipos' => $this->opcoes(SolicitacaoServico::TIPOS),
             'prioridades' => $this->opcoes(SolicitacaoServico::PRIORIDADES),
@@ -592,6 +601,7 @@ class OrdensServicoAplicativo
             'prioridade' => $os->prioridade,
             'prioridade_rotulo' => $os->rotuloPrioridade(),
             'maquina' => $os->maquina ? trim(rtrim((string) $os->maquina->codigo).' · '.$os->maquina->nome) : null,
+            'local' => $os->local?->rotuloCurto(),
             'maquina_parada' => (bool) $os->maquina_parada,
             'area' => $os->areaExecutante?->nome,
             'centro_custo' => $cc !== '' ? trim($cc.' · '.$this->descricaoCc($cc), ' ·') : null,
@@ -613,6 +623,7 @@ class OrdensServicoAplicativo
             'prioridade_rotulo' => $ss->rotuloPrioridade(),
             'tipo' => $ss->rotuloTipo(),
             'maquina' => $ss->maquina ? trim(rtrim((string) $ss->maquina->codigo).' · '.$ss->maquina->nome) : null,
+            'local' => $ss->local?->rotuloCurto(),
             'maquina_parada' => (bool) $ss->maquina_parada,
             'area' => $ss->areaExecutante?->nome,
             'centro_custo' => $ss->centro_custo,

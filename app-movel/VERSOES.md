@@ -1,5 +1,15 @@
 # Versões do aplicativo
 
+## 0.21.0 (build 40)
+
+- **Abrir SS — local**: na etapa "Onde", o campo **Local** (sala, banheiro, escritório…, cadastro do portal em Ordens
+  de serviço › Locais) lista os locais ativos da unidade e os de "Todas" (código — nome, com tipo e edificação); padrão
+  "Sem local específico". Vale em todas as unidades, sozinho (ex.: descarga do banheiro) ou junto da máquina, do ativo,
+  da ferramenta ou do item de TI. Com local, o centro de custo sugerido é o dele quando não vem da máquina, do ativo ou
+  do item de TI (pode trocar). Na aprovação, o local vai para a OS.
+- **Avaliar SS**: mostra e mantém o local da SS (pode trocar ou tirar). Aparelhos com a versão anterior não enviam o
+  campo e o portal mantém o local que a SS já tinha.
+
 ## 0.20.0 (build 39)
 
 - **Abrir SS — componente**: na etapa "Onde", com "Máquina / equipamento", o campo **Componente** lista todos os

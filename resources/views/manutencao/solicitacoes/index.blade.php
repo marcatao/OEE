@@ -44,7 +44,7 @@
 
   <table class="tabela tabela-chamados">
     <thead><tr>
-      @foreach (['numero' => 'Nº', 'titulo' => 'Título', 'solicitante' => 'Solicitante', 'maquina' => 'Máquina', 'area' => 'Área executante', 'emitida' => 'Aberta', 'prioridade' => 'Prioridade', 'situacao' => 'Situação'] as $campo => $rotulo)
+      @foreach (['numero' => 'Nº', 'titulo' => 'Título', 'solicitante' => 'Solicitante', 'maquina' => 'Onde', 'area' => 'Área executante', 'emitida' => 'Aberta', 'prioridade' => 'Prioridade', 'situacao' => 'Situação'] as $campo => $rotulo)
         @include('partials.th-ordenar', ['campo' => $campo, 'rotulo' => $rotulo, 'ordenar' => $ordenar, 'direcao' => $direcao, 'classe' => 'col-'.$campo])
       @endforeach
     </tr></thead>
@@ -63,7 +63,7 @@
           </span>
         </td>
         <td class="col-solicitante" data-rotulo="Solicitante">@include('partials.pessoa-cartao', ['usuario' => $ss->solicitante, 'id' => 'ss-sol-'.$ss->id])</td>
-        <td class="col-maquina" data-rotulo="Máquina">@include('manutencao._recurso-nome', ['maquina' => $ss->maquina, 'ferramenta' => $ss->ferramenta, 'itemTi' => $ss->itemTi, 'ativoManutencao' => $ss->ativoManutencao])</td>
+        <td class="col-maquina" data-rotulo="Onde">@include('manutencao._recurso-nome', ['maquina' => $ss->maquina, 'ferramenta' => $ss->ferramenta, 'itemTi' => $ss->itemTi, 'ativoManutencao' => $ss->ativoManutencao, 'local' => $ss->local])</td>
         <td class="col-area" data-rotulo="Área executante"><span class="chamado-area">{{ $ss->areaExecutante?->nome }}</span>
           @if ($unidade === UnidadePadraoTela::TODAS && count($unidades) > 1)<small class="suave">{{ config('oee.unidades')[$ss->unidade] ?? $ss->unidade }}</small>@endif</td>
         <td class="col-emitida" data-rotulo="Aberta"><span title="@dataHora($ss->criado_em)">{{ UnidadePadraoTela::ha($ss->criado_em) }}</span></td>

@@ -61,7 +61,7 @@
 
   <table class="tabela tabela-chamados">
     <thead><tr>
-      @foreach (['numero' => 'Nº', 'titulo' => 'Título', 'solicitante' => 'Solicitante', 'maquina' => 'Máquina', 'area' => 'Área / mantenedores', 'emitida' => 'Emitida', 'prioridade' => 'Prioridade', 'situacao' => 'Situação'] as $campo => $rotulo)
+      @foreach (['numero' => 'Nº', 'titulo' => 'Título', 'solicitante' => 'Solicitante', 'maquina' => 'Onde', 'area' => 'Área / mantenedores', 'emitida' => 'Emitida', 'prioridade' => 'Prioridade', 'situacao' => 'Situação'] as $campo => $rotulo)
         @include('partials.th-ordenar', ['campo' => $campo, 'rotulo' => $rotulo, 'ordenar' => $ordenar, 'direcao' => $direcao, 'classe' => 'col-'.$campo])
       @endforeach
     </tr></thead>
@@ -87,7 +87,7 @@
           @if ($os->solicitante)@include('partials.pessoa-cartao', ['usuario' => $os->solicitante, 'id' => 'os-sol-'.$os->id])
           @else<span class="suave">{{ $os->plano_preventiva_id ? 'PAMP (preventiva)' : '—' }}</span>@endif
         </td>
-        <td class="col-maquina" data-rotulo="Máquina">@include('manutencao._recurso-nome', ['maquina' => $os->maquina, 'ferramenta' => $os->ferramenta, 'itemTi' => $os->itemTi, 'ativoManutencao' => $os->ativoManutencao])</td>
+        <td class="col-maquina" data-rotulo="Onde">@include('manutencao._recurso-nome', ['maquina' => $os->maquina, 'ferramenta' => $os->ferramenta, 'itemTi' => $os->itemTi, 'ativoManutencao' => $os->ativoManutencao, 'local' => $os->local])</td>
         <td class="col-area" data-rotulo="Área / mantenedores"><span class="chamado-area">{{ $os->areaExecutante?->nome }}</span>
           <span class="chamado-pessoas">
             @forelse ($mantenedoresOs as $mt)

@@ -60,7 +60,7 @@ class SolicitacaoServico extends Model
 
     protected $table = 'solicitacoes_servico';
 
-    protected $fillable = ['titulo', 'unidade', 'solicitante_id', 'tipo', 'maquina_id', 'ferramenta_id', 'item_ti_id', 'ativo_manutencao_id', 'componente_id', 'area_executante_id', 'centro_custo',
+    protected $fillable = ['titulo', 'unidade', 'solicitante_id', 'tipo', 'maquina_id', 'ferramenta_id', 'item_ti_id', 'ativo_manutencao_id', 'componente_id', 'local_id', 'area_executante_id', 'centro_custo',
         'centro_custo_solicitante', 'prioridade', 'maquina_parada', 'descricao', 'status', 'analisado_por_id',
         'analisado_em', 'motivo_rejeicao', 'apontamento_estado_id', 'ordem_producao_id', 'risco_integridade', 'automatica', 'origem_iot'];
 
@@ -130,6 +130,12 @@ class SolicitacaoServico extends Model
     public function ativoManutencao(): BelongsTo
     {
         return $this->belongsTo(AtivoManutencao::class, 'ativo_manutencao_id')->withoutGlobalScopes();
+    }
+
+    /** Local (sala, banheiro, escritório…, Ordens de serviço › Locais) onde é o serviço: sozinho ou junto do recurso. */
+    public function local(): BelongsTo
+    {
+        return $this->belongsTo(LocalManutencao::class, 'local_id')->withoutGlobalScopes();
     }
 
     /** Componente ("submáquina") escolhido na abertura (09/12/2026); na aprovação entra no quadro "Componentes" da OS. */

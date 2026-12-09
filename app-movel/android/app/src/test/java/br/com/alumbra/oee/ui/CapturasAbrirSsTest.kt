@@ -35,11 +35,13 @@ class CapturasAbrirSsTest {
         itensTi = listOf(RecursoForm(40, "NB-12", "Notebook Dell", "tecnologia", "3003", "Está com você")),
         componentes = listOf(RecursoForm(50, "CDT01", "CONTROLADOR DE TEMPERATURA", "manutencao", null, "hoje em 1010 INJ26-INJETORA 26"),
             RecursoForm(51, "RED01", "REDUTOR", "manutencao", null, "avulso")),
+        locais = listOf(RecursoForm(60, "BAN-RH", "Banheiro do RH", "manutencao", "2002", "Banheiro · Prédio administrativo"),
+            RecursoForm(61, "SR-01", "Sala de reunião", "ambos", null, "Sala de reunião")),
         recursos = mapOf("ativo" to listOf("manutencao"), "ferramenta" to listOf("manutencao", "ferramentaria"), "item_ti" to listOf("tecnologia")),
         tipos = listOf(Opcao("corretiva", "Corretiva"), Opcao("melhoria", "Melhoria"), Opcao("preventiva", "Preventiva")),
         prioridades = listOf(Opcao("alta", "Alta"), Opcao("baixa", "Baixa")),
         sugestoes = listOf("Vazamento de óleo", "Troca de lâmpada", "Ar-condicionado não gela"),
-        centrosCusto = listOf(Opcao("1001", "1001 — INJECAO"), Opcao("3003", "3003 — ADMINISTRATIVO")),
+        centrosCusto = listOf(Opcao("1001", "1001 — INJECAO"), Opcao("2002", "2002 — RH"), Opcao("3003", "3003 — ADMINISTRATIVO")),
         centroCustoUsuario = "1001",
         solicitante = joao,
     )
@@ -55,6 +57,7 @@ class CapturasAbrirSsTest {
         val e = EstadoAbrirSs(form()).apply {
             area = areas.first()
             escolherRecurso(form.maquinas.first())
+            escolherLocal(locais.first())
             titulo = "Vazamento de óleo"
             descricao = "Vazamento forte no cilindro de fechamento desde o início do turno."
             prioridade = "alta"
@@ -109,5 +112,34 @@ class CapturasAbrirSsTest {
         // Outro solicitante: o CC sugerido passa a ser o dele.
         t.escolherSolicitante(PessoaApp(9, "Ana Souza", "Administrativo", "3003"))
         assertEquals("3003", t.ccEfetivo)
+    }
+
+    @Test
+    fun regras_do_local() {
+        val e = EstadoAbrirSs(form())
+        // Padrão: sem local específico (enviado vazio); só os locais da unidade e os de "Todas".
+        assertNull(e.local)
+        assertEquals("", e.campos()["local_id"])
+        assertEquals(listOf(60, 61), e.locais.map { it.id })
+        // Só o local: o CC do local vira a sugestão.
+        e.escolherLocal(e.locais.first())
+        assertEquals("2002", e.ccEfetivo)
+        assertEquals("60", e.campos()["local_id"])
+        // Máquina + local: o CC fica o da máquina (travado) e o local continua.
+        e.escolherRecurso(e.form.maquinas.first())
+        assertEquals("1001", e.ccEfetivo)
+        assertEquals("60", e.campos()["local_id"])
+        // Ativo com CC + local: vale o do ativo.
+        e.escolherTipoRecurso(TipoRecurso.ATIVO)
+        e.escolherRecurso(e.form.ativos.first())
+        e.escolherLocal(e.locais.last())
+        assertEquals("3003", e.ccEfetivo)
+        // Trocar para uma unidade sem aquele local: ele sai.
+        val t = EstadoAbrirSs(form(listOf("manutencao", "tecnologia")))
+        t.escolherUnidade("manutencao")
+        t.escolherLocal(t.locais.first())
+        t.escolherUnidade("tecnologia")
+        assertNull(t.local)
+        assertEquals(listOf(61), t.locais.map { it.id })
     }
 }

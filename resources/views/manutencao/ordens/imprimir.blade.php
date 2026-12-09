@@ -15,6 +15,7 @@
     <div><dt>Situação</dt><dd>{{ $os->rotuloStatus() }}</dd></div>
     <div><dt>Prioridade</dt><dd>{{ $os->rotuloPrioridade() }}</dd></div>
     <div><dt>{{ $os->ferramenta_id ? 'Ferramenta/molde' : ($os->item_ti_id ? 'Item de TI' : ($os->ativo_manutencao_id ? 'Ativo' : 'Máquina')) }}</dt><dd>@include('manutencao._maquina', ['maquina' => $os->maquina, 'ferramenta' => $os->ferramenta, 'itemTi' => $os->itemTi, 'ativoManutencao' => $os->ativoManutencao]){{ $os->maquina_parada ? ' (parada)' : '' }}{{ $os->risco_integridade ? ' — oferece risco à integridade' : '' }}</dd></div>
+    @if ($os->local)<div><dt>Local</dt><dd>@include('manutencao._local', ['local' => $os->local])</dd></div>@endif
     <div><dt>Área executante</dt><dd>{{ $os->areaExecutante?->nome }}</dd></div>
     <div><dt>Mantenedores</dt><dd>{{ $os->mantenedoresAtribuidos()->map->nomeExibicao()->join(', ') ?: '—' }}</dd></div>
     <div><dt>Centro de custo</dt><dd>{{ $os->centro_custo ?: '—' }}</dd></div>

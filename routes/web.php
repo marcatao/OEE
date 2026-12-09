@@ -41,6 +41,7 @@ use App\Http\Controllers\Manutencao\ComponenteManutencaoController;
 use App\Http\Controllers\Manutencao\ComponenteOsController;
 use App\Http\Controllers\Manutencao\IndicadoresController;
 use App\Http\Controllers\Manutencao\InteracaoController;
+use App\Http\Controllers\Manutencao\LocalManutencaoController;
 use App\Http\Controllers\Manutencao\MaterialController;
 use App\Http\Controllers\Manutencao\OrdemServicoController;
 use App\Http\Controllers\Manutencao\PainelController;
@@ -396,6 +397,12 @@ Route::middleware('auth')->group(function () {
             Route::post('ativos', [AtivoManutencaoController::class, 'salvar'])->name('ativos.store');
             Route::get('ativos/{ativo}/editar', [AtivoManutencaoController::class, 'form'])->whereNumber('ativo')->name('ativos.edit');
             Route::put('ativos/{ativo}', [AtivoManutencaoController::class, 'salvar'])->whereNumber('ativo')->name('ativos.update');
+            // Locais (salas, banheiros, escritórios…): onde é o serviço na SS, sozinho ou junto do recurso (09/12/2026).
+            Route::get('locais', [LocalManutencaoController::class, 'index'])->name('locais');
+            Route::get('locais/novo', [LocalManutencaoController::class, 'form'])->name('locais.create');
+            Route::post('locais', [LocalManutencaoController::class, 'salvar'])->name('locais.store');
+            Route::get('locais/{local}/editar', [LocalManutencaoController::class, 'form'])->whereNumber('local')->name('locais.edit');
+            Route::put('locais/{local}', [LocalManutencaoController::class, 'salvar'])->whereNumber('local')->name('locais.update');
             // Componentes ("submáquinas") que entram nas OS (box Componentes da OS).
             Route::get('componentes', [ComponenteManutencaoController::class, 'index'])->name('componentes');
             Route::get('componentes/novo', [ComponenteManutencaoController::class, 'form'])->name('componentes.create');

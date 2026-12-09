@@ -293,6 +293,12 @@ fun ConteudoAbrirSs(
                 CampoEscolha("Componente", c?.let { "${it.codigo} — ${it.nome}" }, { aberto = "componente" },
                     detalhe = c?.detalhe?.let { "Hoje: $it" }, vazio = "Sem componente (máquina geral)")
             }
+            // Local (sala, banheiro…): sozinho ou junto do recurso escolhido acima.
+            if (e.unidade != null && (e.locais.isNotEmpty() || e.local != null)) {
+                val l = e.local
+                CampoEscolha("Local", l?.let { "${it.codigo} — ${it.nome}" }, { aberto = "local" },
+                    detalhe = l?.detalhe, vazio = "Sem local específico")
+            }
             val travado = e.ccTravado != null
             CampoEscolha(
                 "Centro de custo", e.rotuloCc, { aberto = "cc" }, obrigatorio = true, erro = faltas["centro_custo"], travado = travado,
@@ -408,6 +414,14 @@ fun ConteudoAbrirSs(
             aoEscolher = { i -> e.escolherComponente(e.componentes.firstOrNull { it.id.toString() == i?.id }); aberto = null },
             aoFechar = { aberto = null },
             opcaoVazia = "Sem componente (máquina geral)",
+        )
+        "local" -> SeletorBusca(
+            "Local",
+            e.locais.map { ItemBusca(it.id.toString(), "${it.codigo} — ${it.nome}", it.detalhe) },
+            e.local?.id?.toString(),
+            aoEscolher = { i -> e.escolherLocal(e.locais.firstOrNull { it.id.toString() == i?.id }); aberto = null },
+            aoFechar = { aberto = null },
+            opcaoVazia = "Sem local específico",
         )
         "cc" -> SeletorBusca("Centro de custo", f.centrosCusto.map { ItemBusca(it.valor, it.rotulo) }, e.centroCusto,
             aoEscolher = { e.escolherCentroCusto(it?.id); aberto = null }, aoFechar = { aberto = null })
