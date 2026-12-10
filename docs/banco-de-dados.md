@@ -98,9 +98,9 @@ erDiagram
     REP001 {
         int ID_POST PK
         int AUTOR
-        varchar(max) MENSAGEM
+        nvarchar(max) MENSAGEM
         int TAG
-        varchar(500) ID_GRUPO
+        nvarchar(max) ID_GRUPO
         int STATUS
         datetime DT_POST
         datetime DT_DESTAQUE
@@ -111,7 +111,7 @@ erDiagram
     }
     REP002 {
         int ID_TAG PK
-        varchar(100) NOME_TAG
+        nvarchar(255) NOME_TAG
         int DN_USUARIO
     }
     REP003 {
@@ -124,7 +124,7 @@ erDiagram
         int ID_COMENTARIO PK
         int ID_POST
         int ID_FUNC
-        varchar(max) DN_COMENTARIO
+        nvarchar(max) DN_COMENTARIO
         datetime DT_COMENTARIO
     }
     REP005 {
@@ -1764,7 +1764,7 @@ erDiagram
     os_areas_executantes |o--o{ legendas : "abre_ss_area_executante_id"
     plantas ||--o{ linhas : "planta_id"
     edificacoes |o--o{ linhas : "edificacao_id"
-    linhas ||--o{ maquinas : "linha_id"
+    linhas |o--o{ maquinas : "linha_id"
     dispositivos_iot |o--o{ maquinas : "iot1_dispositivo_id"
     dispositivos_iot |o--o{ maquinas : "iot2_dispositivo_id"
     dispositivos_iot |o--o{ maquinas : "iot3_dispositivo_id"
@@ -2199,9 +2199,9 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 |---|---|---|---|---|
 | `ID_POST` | `int` | não |  | PK (identity) |
 | `AUTOR` | `int` | sim |  |  |
-| `MENSAGEM` | `varchar(max)` | sim |  |  |
+| `MENSAGEM` | `nvarchar(max)` | sim |  |  |
 | `TAG` | `int` | sim |  |  |
-| `ID_GRUPO` | `varchar(500)` | sim |  |  |
+| `ID_GRUPO` | `nvarchar(max)` | sim |  |  |
 | `STATUS` | `int` | sim |  |  |
 | `DT_POST` | `datetime` | sim |  |  |
 | `DT_DESTAQUE` | `datetime` | sim |  |  |
@@ -2226,7 +2226,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
 |---|---|---|---|---|
 | `ID_TAG` | `int` | não |  | PK (identity) |
-| `NOME_TAG` | `varchar(100)` | sim |  |  |
+| `NOME_TAG` | `nvarchar(255)` | sim |  |  |
 | `DN_USUARIO` | `int` | sim |  |  |
 
 ### REP003
@@ -2251,7 +2251,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `ID_COMENTARIO` | `int` | não |  | PK (identity) |
 | `ID_POST` | `int` | sim |  |  |
 | `ID_FUNC` | `int` | sim |  |  |
-| `DN_COMENTARIO` | `varchar(max)` | sim |  |  |
+| `DN_COMENTARIO` | `nvarchar(max)` | sim |  |  |
 | `DT_COMENTARIO` | `datetime` | sim |  |  |
 
 **Índices:** `IX_REP004_POST` (ID_POST, DT_COMENTARIO)
@@ -3042,7 +3042,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
 |---|---|---|---|---|
 | `id` | `bigint` | não |  | PK (identity) |
-| `linha_id` | `bigint` | não |  | FK → `linhas.id` |
+| `linha_id` | `bigint` | sim |  | FK → `linhas.id` |
 | `codigo` | `nvarchar(30)` | não |  |  |
 | `nome` | `nvarchar(120)` | não |  |  |
 | `fabricante` | `nvarchar(120)` | sim |  |  |

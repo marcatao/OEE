@@ -120,6 +120,11 @@ class DocumentarBanco extends Command
                 }
             } elseif (preg_match('/^ALTER TABLE (\w+) ADD CONSTRAINT (\w+) CHECK \((.*)\)$/s', $sql, $m)) {
                 $t[$m[1]]['checks'][$m[2]] = $m[3];
+            } elseif (preg_match('/^ALTER TABLE \[?"?(\w+)"?\]? ALTER COLUMN \[?"?(\w+)"?\]? (\S+)( NOT NULL| NULL)?/i', $sql, $m)
+                && isset($t[$m[1]]['colunas'][$m[2]])) {
+                // Tipo da coluna alargado à mão (ex.: textos da Intranet passados a nvarchar).
+                $t[$m[1]]['colunas'][$m[2]]['tipo'] = $m[3];
+                $t[$m[1]]['colunas'][$m[2]]['nulo'] = strcasecmp(trim($m[4] ?? ''), 'not null') !== 0;
             }
         }
         ksort($t);
