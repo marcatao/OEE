@@ -5,6 +5,10 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import br.com.alumbra.oee.os.AlertaNovaSs
 import br.com.alumbra.oee.os.ApontamentoOs
+import br.com.alumbra.oee.os.ApontarComo
+import br.com.alumbra.oee.os.CabecalhoFila
+import br.com.alumbra.oee.os.FiltroFila
+import br.com.alumbra.oee.os.Opcao
 import br.com.alumbra.oee.os.CartaoOs
 import br.com.alumbra.oee.os.CartaoSs
 import br.com.alumbra.oee.os.ConteudoAvaliacao
@@ -59,6 +63,24 @@ class CapturasOsTest {
     fun avaliacao() = paparazzi.snapshot {
         TemaOee(escuro = false) {
             ConteudoAvaliacao(os.copy(status = "concluida"), null, {}) { _, _, _, _, _ -> }
+        }
+    }
+
+    @Test
+    fun minhas_os_apontar_como() = paparazzi.snapshot {
+        val como = ApontarComo(3, "Bruno Mecânico", eu = false, jornada = "Seg–Sex 07:00–17:00", hojeMinutos = 75,
+            opcoes = listOf(Opcao("1", "Eu (Lucas Machado)"), Opcao("3", "Bruno Mecânico")),
+            situacoes = listOf(Opcao("aberta", "Aberta"), Opcao("em_execucao", "Em execução"), Opcao("aguardando_material", "Aguardando material"),
+                Opcao("aguard_solicitante", "Aguardando solicitante")),
+            responsavel = listOf(Opcao("todas", "Todas"), Opcao("minhas", "Só as minhas"), Opcao("sem", "Sem responsável"), Opcao("compartilhadas", "Compartilhadas")))
+        TemaOee(escuro = true) {
+            androidx.compose.foundation.layout.Column(
+                androidx.compose.ui.Modifier.padding(16.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+            ) {
+                CabecalhoFila(como, FiltroFila(de = "2026-12-01", situacoes = setOf("aberta", "em_execucao"), responsavel = "compartilhadas"), 1, {}, {})
+                CartaoOs(os.copy(emitidaEm = "05/12/2026", nomesMantenedores = listOf("Bruno Mecânico", "Lucas Machado"))) {}
+            }
         }
     }
 }

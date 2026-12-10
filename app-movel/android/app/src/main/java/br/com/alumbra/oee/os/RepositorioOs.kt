@@ -2,6 +2,7 @@ package br.com.alumbra.oee.os
 
 import br.com.alumbra.oee.api.ApiPortal
 import org.json.JSONObject
+import java.net.URLEncoder
 
 /** Chamadas da função Ordens de serviço à API do portal. */
 class RepositorioOs(private val token: () -> String?) {
@@ -11,7 +12,25 @@ class RepositorioOs(private val token: () -> String?) {
     suspend fun solicitacoes(): Pair<List<SsApp>, List<SsApp>> =
         ApiPortal.get("os/solicitacoes", token()).let { listaSsDe(it, "pendentes") to listaSsDe(it, "minhas") }
 
-    suspend fun ordens(): List<OsApp> = listaOsDe(ApiPortal.get("os/ordens", token()))
+    /**
+     * Mantenedor escolhido em "Apontar como" na lista "Minhas OS" (null = o próprio): a lista é dele e o "Iniciar
+     * apontamento" da OS começa para ele (só quem aprova OS da área; o portal confere).
+     */
+    var apontarComoId: Int? = null
+    var apontarComoNome: String? = null
+
+    /** "Minhas OS" do mantenedor escolhido, com os filtros (a mesma fila da página "Apontar horas" do portal). */
+    suspend fun ordens(filtro: FiltroFila = FiltroFila()): Pair<List<OsApp>, ApontarComo?> {
+        val p = mutableListOf<Pair<String, String>>()
+        apontarComoId?.let { p += "mantenedor_id" to it.toString() }
+        filtro.de?.let { p += "de" to it }
+        filtro.ate?.let { p += "ate" to it }
+        filtro.situacoes.forEach { p += "situacoes[]" to it }
+        if (filtro.responsavel != "todas") p += "responsavel" to filtro.responsavel
+        val consulta = p.joinToString("&") { (k, v) -> URLEncoder.encode(k, "UTF-8") + "=" + URLEncoder.encode(v, "UTF-8") }
+        val j = ApiPortal.get("os/ordens" + if (consulta.isEmpty()) "" else "?$consulta", token())
+        return listaOsDe(j) to apontarComoDe(j.optJSONObject("apontar_como"))
+    }
 
     suspend fun avaliacoes(): List<OsApp> = listaOsDe(ApiPortal.get("os/avaliacoes", token()))
 
@@ -82,7 +101,9 @@ class RepositorioOs(private val token: () -> String?) {
 
     private val fotos = java.util.concurrent.ConcurrentHashMap<Int, ByteArray>()
 
-    suspend fun iniciar(osId: Int): OsApp = osDe(ApiPortal.post("os/ordens/$osId/iniciar", token()))
+    /** Inicia o apontamento: do próprio mantenedor ou, com [mantenedorId], de outro ("Apontar como"). */
+    suspend fun iniciar(osId: Int, mantenedorId: Int? = apontarComoId): OsApp =
+        osDe(ApiPortal.post("os/ordens/$osId/iniciar", token(), JSONObject().apply { mantenedorId?.let { put("mantenedor_id", it) } }))
 
     /** Encerra o apontamento; devolve a OS e o aviso do portal (pediu para concluir, mas a OS ainda tem pendências). */
     suspend fun encerrar(p: EncerramentoPendente): Pair<OsApp, String?> {

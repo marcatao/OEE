@@ -2,6 +2,12 @@
 
 ## 0.22.0 (build 41)
 
+- **Minhas OS — Apontar como e filtros** (a mesma regra da página "Apontar horas" do portal): no topo da aba, o
+  mantenedor escolhido (padrão "Eu"; quem aprova OS escolhe outro mantenedor ativo das mesmas áreas), com a jornada e as
+  horas de hoje dele; a lista passa a ser a dele. Filtros: emitida de/até, situação (Aberta, Em execução, Aguardando
+  material, Aguardando solicitante) e responsável (Todas, Só as minhas, Sem responsável, Compartilhadas), com "N OS
+  encontradas". Os cartões mostram a data de emissão e os mantenedores. Com outro mantenedor escolhido, o detalhe da OS
+  mostra "Iniciar apontamento para Fulano" (o "lançado por" fica com quem está no celular).
 - **Abrir SS e Avaliar SS — componente**: a opção padrão do campo Componente passa a ser só **"Sem componente"** (antes
   "Sem componente (máquina geral)"), igual ao portal.
 

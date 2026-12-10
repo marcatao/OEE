@@ -15,6 +15,7 @@ use App\Models\Manutencao\SugestaoDescricao;
 use App\Models\Usuario;
 use App\Services\HorarioApontamento;
 use App\Services\Manutencao\AnexosSolicitacao;
+use App\Services\Manutencao\FilaApontamento;
 use App\Services\Manutencao\FluxoOrdemServico;
 use App\Services\Manutencao\SolicitantesUnidade;
 use App\Services\Manutencao\SsAutomatica;
@@ -346,15 +347,38 @@ class OrdensServicoAplicativo
                 ->orWhere(fn ($q) => $q->whereNull('responsavel_id')->whereDoesntHave('mantenedores'))));
     }
 
-    public function listaOrdens(Usuario $u): array
+    /**
+     * "Minhas OS" do app = a mesma fila da página "Apontar horas" do portal (FilaApontamento): do mantenedor escolhido
+     * em "Apontar como" (padrão: o próprio) e com os mesmos filtros. Sem parâmetros = a lista antiga.
+     */
+    public function listaOrdens(Usuario $u, array $parametros = []): array
     {
-        $m = AcessoOs::mantenedorDo($u);
-        $ordens = $this->minhasOrdens($u, $m)->with($this->relacoes())
+        $m = FilaApontamento::escolhido($u, $parametros['mantenedor_id'] ?? null);
+        $ordens = FilaApontamento::aplicar($this->visiveis(OrdemServico::query(), $u), $m, FilaApontamento::filtros($parametros))
+            ->with([...$this->relacoes(), 'mantenedores'])
             ->orderByDesc('maquina_parada')
             ->orderByRaw("CASE prioridade WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 WHEN 'media' THEN 2 ELSE 3 END")
             ->orderBy('id')->limit(100)->get();
 
-        return $ordens->map(fn ($os) => $this->osResumo($os))->values()->all();
+        return $ordens->map(fn ($os) => $this->osResumo($os) + [
+            'emitida_em' => $os->criado_em?->setTimezone(config('oee.fuso_exibicao'))->format('d/m/Y'),
+            'mantenedores_nomes' => $os->mantenedoresAtribuidos()->map(fn ($mt) => $mt->nomeExibicao())->values()->all(),
+        ])->values()->all();
+    }
+
+    /** Opções do "Apontar como" e o cabeçalho (jornada e horas de hoje) do mantenedor escolhido. */
+    public function apontarComo(Usuario $u, mixed $mantenedorId): array
+    {
+        $m = FilaApontamento::escolhido($u, $mantenedorId);
+        $eu = AcessoOs::mantenedorDo($u);
+
+        return [
+            'escolhido' => $m ? ['id' => (int) $m->id, 'nome' => $m->nomeExibicao(), 'eu' => $eu && (int) $eu->id === (int) $m->id]
+                + FilaApontamento::cabecalho($m) : null,
+            'opcoes' => FilaApontamento::opcoes($u)->map(fn ($mt) => ['id' => (int) $mt->id, 'nome' => FilaApontamento::rotulo($mt, $u)])->values()->all(),
+            'situacoes' => $this->opcoes(FilaApontamento::SITUACOES),
+            'responsavel' => $this->opcoes(FilaApontamento::RESPONSAVEL),
+        ];
     }
 
     /** OS concluídas (dele) esperando a avaliação do solicitante. */
@@ -458,11 +482,22 @@ class OrdensServicoAplicativo
         $this->fluxo->adicionarMantenedor($os, $mantenedor, $u, 'aplicativo');
     }
 
-    public function iniciar(Usuario $u, int $osId): ApontamentoHoras
+    /**
+     * Inicia o apontamento: do próprio mantenedor ou, com `mantenedor_id`, de outro — só para quem aprova OS da área
+     * (a mesma regra do "Apontar como" da OS no portal); "lançado por" = quem está logado.
+     */
+    public function iniciar(Usuario $u, int $osId, ?int $mantenedorId = null): ApontamentoHoras
     {
         $os = $this->buscarOs($u, $osId);
         AcessoOs::exigirAberta($os);
         abort_unless(AcessoOs::podeExecutar($u, $os), 403, 'Esta OS não é de uma área executante que você atende.');
+        $eu = AcessoOs::mantenedorDo($u);
+        if ($mantenedorId && (! $eu || $mantenedorId !== (int) $eu->id)) {
+            abort_unless(AcessoOs::podeAprovar($u, $os), 403, 'Só quem aprova OS desta área aponta horas por outro mantenedor.');
+            $outro = Mantenedor::withoutGlobalScopes()->where('ativo', true)->findOrFail($mantenedorId);
+
+            return $this->fluxo->iniciarApontamento($os, $outro, $u);
+        }
 
         return $this->fluxo->iniciarApontamento($os, $this->exigirMantenedor($u), $u);
     }

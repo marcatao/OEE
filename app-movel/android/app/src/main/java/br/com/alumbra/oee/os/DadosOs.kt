@@ -95,7 +95,46 @@ data class OsApp(
     val mantenedoresDisponiveis: List<MantenedorOs> = emptyList(),
     /** O que ainda impede concluir (apontamento aberto de outro, mantenedor sem apontamento); vazio = pode. */
     val impedimentosConcluir: List<String> = emptyList(),
+    // Só na lista "Minhas OS" (0.22.0+): data de emissão e os nomes dos mantenedores da OS.
+    val emitidaEm: String? = null,
+    val nomesMantenedores: List<String> = emptyList(),
 )
+
+/**
+ * "Apontar como" da lista "Minhas OS" (a mesma regra da página "Apontar horas" do portal): o mantenedor escolhido, com
+ * a jornada e as horas de hoje, as opções (o próprio e, para quem aprova OS, os das mesmas áreas) e as opções dos filtros.
+ */
+data class ApontarComo(
+    val escolhidoId: Int?,
+    val escolhidoNome: String?,
+    val eu: Boolean,
+    val jornada: String?,
+    val hojeMinutos: Int,
+    val opcoes: List<Opcao>,
+    val situacoes: List<Opcao>,
+    val responsavel: List<Opcao>,
+)
+
+/** Filtros da lista "Minhas OS" (vazios = a lista de sempre). Datas em "aaaa-mm-dd". */
+data class FiltroFila(
+    val de: String? = null,
+    val ate: String? = null,
+    val situacoes: Set<String> = emptySet(),
+    val responsavel: String = "todas",
+) {
+    val ativo: Boolean get() = de != null || ate != null || situacoes.isNotEmpty() || responsavel != "todas"
+}
+
+fun apontarComoDe(j: JSONObject?): ApontarComo? = j?.let {
+    val e = it.optJSONObject("escolhido")
+    ApontarComo(
+        escolhidoId = e?.optInt("id"), escolhidoNome = e?.texto("nome"), eu = e?.optBoolean("eu") ?: true,
+        jornada = e?.texto("jornada"), hojeMinutos = e?.optInt("hoje_minutos") ?: 0,
+        opcoes = it.optJSONArray("opcoes").lista { o -> Opcao(o.optInt("id").toString(), o.optString("nome")) },
+        situacoes = it.optJSONArray("situacoes").lista { o -> Opcao(o.optString("valor"), o.optString("rotulo")) },
+        responsavel = it.optJSONArray("responsavel").lista { o -> Opcao(o.optString("valor"), o.optString("rotulo")) },
+    )
+}
 
 data class ResumoOs(
     val servidorAgoraMs: Long?,
@@ -162,6 +201,8 @@ fun osDe(j: JSONObject) = OsApp(
     },
     mantenedoresDisponiveis = j.optJSONArray("mantenedores_disponiveis").lista { MantenedorOs(it.optInt("id"), it.optString("nome")) },
     impedimentosConcluir = j.optJSONArray("impedimentos_concluir")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
+    emitidaEm = j.texto("emitida_em"),
+    nomesMantenedores = j.optJSONArray("mantenedores_nomes")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
 )
 
 fun resumoDe(j: JSONObject) = ResumoOs(

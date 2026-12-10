@@ -68,6 +68,9 @@ fun TelaOrdensServico(
     var pendentes by remember { mutableStateOf<List<SsApp>?>(null) }
     var minhasSs by remember { mutableStateOf<List<SsApp>>(emptyList()) }
     var ordens by remember { mutableStateOf<List<OsApp>?>(null) }
+    var apontarComo by remember { mutableStateOf<ApontarComo?>(null) }
+    var filtro by remember { mutableStateOf(FiltroFila()) }
+    var escolhendoMantenedor by remember { mutableStateOf(false) }
     var avaliar by remember { mutableStateOf<List<OsApp>?>(null) }
     var erro by remember { mutableStateOf<String?>(null) }
     var recarregar by remember { mutableIntStateOf(0) }
@@ -79,10 +82,16 @@ fun TelaOrdensServico(
         null
     }
 
-    LaunchedEffect(aba, recarregar, resumo?.pendentes?.size) {
+    LaunchedEffect(aba, recarregar, resumo?.pendentes?.size, filtro) {
         when (aba) {
             0 -> tentar { repositorio.solicitacoes() }?.let { pendentes = it.first; minhasSs = it.second }
-            1 -> tentar { repositorio.ordens() }?.let { ordens = it }
+            1 -> tentar { repositorio.ordens(filtro) }?.let { (lista, como) ->
+                ordens = lista
+                apontarComo = como
+                // O portal devolve quem ficou escolhido (fora das opções = o próprio usuário).
+                repositorio.apontarComoId = como?.escolhidoId?.takeIf { como.eu.not() }
+                repositorio.apontarComoNome = como?.escolhidoNome?.takeIf { como.eu.not() }
+            }
             2 -> tentar { repositorio.avaliacoes() }?.let { avaliar = it }
         }
     }
@@ -128,7 +137,14 @@ fun TelaOrdensServico(
                         }
                     }
                     1 -> {
-                        if (ordens?.isEmpty() == true) item { Vazio("Nenhuma OS em aberto para você.") }
+                        item {
+                            CabecalhoFila(apontarComo, filtro, ordens?.size,
+                                aoTrocarMantenedor = { escolhendoMantenedor = true },
+                                aoFiltrar = { filtro = it })
+                        }
+                        if (ordens?.isEmpty() == true) {
+                            item { Vazio(if (apontarComo?.eu == false) "Nenhuma OS em aberto para ${apontarComo?.escolhidoNome} com esses filtros." else "Nenhuma OS em aberto para você.") }
+                        }
                         items(ordens.orEmpty(), key = { it.id }) { CartaoOs(it) { aoAbrirOs(it.id) } }
                     }
                     else -> {
@@ -140,6 +156,22 @@ fun TelaOrdensServico(
                         items(avaliar.orEmpty(), key = { it.id }) { CartaoOs(it) { aoAvaliar(it.id) } }
                     }
                 }
+            }
+            if (escolhendoMantenedor) {
+                val como = apontarComo
+                SeletorBusca(
+                    titulo = "Apontar como",
+                    itens = como?.opcoes.orEmpty().map { ItemBusca(it.valor, it.rotulo) },
+                    escolhido = como?.escolhidoId?.toString(),
+                    aoEscolher = { item ->
+                        escolhendoMantenedor = false
+                        val eu = como?.opcoes?.firstOrNull()?.valor
+                        repositorio.apontarComoId = item?.id?.takeIf { it != eu }?.toIntOrNull()
+                        recarregar++
+                    },
+                    aoFechar = { escolhendoMantenedor = false },
+                    dica = "Buscar mantenedor por nome…",
+                )
             }
             if (resumo?.podeSolicitar == true) {
                 ExtendedFloatingActionButton(
@@ -209,6 +241,13 @@ fun CartaoOs(os: OsApp, aoTocar: () -> Unit) {
                 Text(os.titulo, style = MaterialTheme.typography.titleMedium)
                 Text(listOfNotNull(os.maquina, os.area, os.solicitante?.let { "Solicitante: $it" }).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (os.emitidaEm != null || os.nomesMantenedores.isNotEmpty()) {
+                    Text(
+                        listOfNotNull(os.emitidaEm?.let { "Emitida em $it" },
+                            if (os.nomesMantenedores.isEmpty()) "Sem responsável" else os.nomesMantenedores.joinToString(", ")).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 SelosOs(os.prioridade, os.maquinaParada)
             }
             Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.outline,

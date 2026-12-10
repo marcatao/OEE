@@ -134,7 +134,14 @@ class OrdensServicoAplicativoController extends Controller
 
     public function ordens(Request $request): JsonResponse
     {
-        return response()->json(['ordens' => $this->os->listaOrdens($request->user())]);
+        // Parâmetros (app 0.22.0+): mantenedor_id ("Apontar como"), de, ate, situacoes[] e responsavel — a mesma fila e
+        // os mesmos filtros da página "Apontar horas" do portal. Apps antigos não mandam nada: a lista de sempre.
+        $parametros = $request->only(['mantenedor_id', 'de', 'ate', 'situacoes', 'responsavel']);
+
+        return response()->json([
+            'ordens' => $this->os->listaOrdens($request->user(), $parametros),
+            'apontar_como' => $this->os->apontarComo($request->user(), $parametros['mantenedor_id'] ?? null),
+        ]);
     }
 
     public function avaliacoes(Request $request): JsonResponse
@@ -149,7 +156,8 @@ class OrdensServicoAplicativoController extends Controller
 
     public function iniciar(Request $request, int $ordem): JsonResponse
     {
-        $this->os->iniciar($request->user(), $ordem);
+        // mantenedor_id (opcional): iniciar para outro mantenedor ("Apontar como"; só quem aprova OS da área).
+        $this->os->iniciar($request->user(), $ordem, $request->integer('mantenedor_id') ?: null);
 
         return $this->show($request, $ordem);
     }

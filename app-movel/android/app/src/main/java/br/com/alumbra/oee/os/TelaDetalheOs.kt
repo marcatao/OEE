@@ -115,10 +115,18 @@ fun TelaDetalheOs(
             }
 
             if (d.podeExecutar && d.status in listOf("aberta", "em_execucao", "aguardando_material", "aguard_solicitante")) {
-                if (d.meuApontamento == null) {
+                // "Apontar como" escolhido em "Minhas OS": o apontamento começa para essa pessoa (o portal confere).
+                val outro = repositorio.apontarComoNome
+                if (outro != null) {
+                    BotaoPrincipal(
+                        texto = "Iniciar apontamento para $outro",
+                        aoTocar = { executar({ repositorio.iniciar(d.id) }) { aoIniciou() } },
+                        carregando = ocupado,
+                    )
+                } else if (d.meuApontamento == null) {
                     BotaoPrincipal(
                         texto = if (temApontamentoRodando) "Você já tem um apontamento rodando" else "Iniciar apontamento",
-                        aoTocar = { executar({ repositorio.iniciar(d.id) }) { aoIniciou() } },
+                        aoTocar = { executar({ repositorio.iniciar(d.id, null) }) { aoIniciou() } },
                         habilitado = !temApontamentoRodando,
                         carregando = ocupado,
                     )

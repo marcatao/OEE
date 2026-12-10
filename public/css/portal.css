@@ -658,6 +658,19 @@ fieldset > p.suave:first-of-type { margin-top:.25rem; }
 .os-rodando strong.tempo { font-size:1.6rem; font-variant-numeric:tabular-nums; }
 .os-lista-cartoes { display:grid; gap:.75rem; grid-template-columns:repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
 .os-lista-cartoes .cartao { margin:0; display:flex; flex-direction:column; gap:.5rem; }
+/* Apontar horas: "Apontar como", chips de situação e equipe da OS no cartão. */
+.ap-cabecalho { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; align-items:center; justify-content:space-between; }
+.ap-cabecalho > p { margin:0; }
+.ap-como label { display:flex; flex-direction:row; align-items:center; gap:.5rem; color:var(--suave); font-size:.88rem; white-space:nowrap; }
+.ap-como .busca-select { min-width:16rem; }
+.ap-chips { display:flex; flex-wrap:wrap; gap:.35rem; border:0; padding:0; margin:0; }
+.ap-chips legend { font-size:.88rem; color:var(--suave); padding:0; margin-bottom:.3rem; }
+.filtros .ap-chip, .ap-chip { display:inline-flex; flex-direction:row; align-items:center; gap:.35rem; padding:.3rem .75rem; border-radius:999px; border:1px solid var(--borda-forte); cursor:pointer; font-size:.85rem; color:var(--texto); }
+.ap-chip input { margin:0; accent-color:var(--primaria); }
+.ap-chip:has(input:checked) { background:var(--primaria-suave); border-color:var(--primaria); color:var(--primaria); font-weight:600; }
+.ap-cartao-rodape { display:flex; flex-wrap:wrap; gap:.4rem .9rem; align-items:center; justify-content:space-between; }
+.ap-equipe { display:inline-flex; flex-wrap:wrap; align-items:center; gap:.3rem; }
+.ap-equipe .avatar { width:1.6rem; height:1.6rem; font-size:.65rem; }
 .pamp td.mes { text-align:center; min-width:2.4rem; padding:.3rem .2rem; }
 .pamp .marca { display:inline-block; width:1.6rem; height:1.6rem; line-height:1.6rem; border-radius:6px; font-size:.75rem; font-weight:700; text-decoration:none; }
 .pamp .marca.programada { border:1px dashed var(--borda-forte); color:var(--suave); }

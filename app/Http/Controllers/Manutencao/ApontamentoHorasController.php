@@ -7,6 +7,7 @@ use App\Models\ApontamentoEstado;
 use App\Models\Manutencao\ApontamentoHoras;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
+use App\Services\Manutencao\FilaApontamento;
 use App\Services\Manutencao\FluxoOrdemServico;
 use App\Support\AcessoOs;
 use Illuminate\Http\RedirectResponse;
@@ -27,21 +28,22 @@ class ApontamentoHorasController extends Controller
     public function minhas(Request $request): View
     {
         $u = $request->user();
-        $mantenedor = AcessoOs::mantenedorDo($u);
+        // "Apontar como" (padrão: o próprio usuário) e filtros: regra única em FilaApontamento (a mesma do app).
+        $eu = AcessoOs::mantenedorDo($u);
+        $opcoes = FilaApontamento::opcoes($u);
+        $mantenedor = FilaApontamento::escolhido($u, $request->query('mantenedor'));
+        $outro = $mantenedor && (! $eu || (int) $mantenedor->id !== (int) $eu->id);
+        $filtros = FilaApontamento::filtros($request->query());
         $rodando = $mantenedor ? ApontamentoHoras::where('mantenedor_id', $mantenedor->id)->whereNull('fim')->with('ordemServico')->first() : null;
-        $ordens = AcessoOs::filtrar(OrdemServico::query(), $u)
-            ->whereIn('status', OrdemServico::STATUS_ABERTOS)
-            // As dele (principal ou atribuído) e as ainda sem ninguém.
-            ->when($mantenedor, fn ($q) => $q->where(fn ($q) => $q->where('responsavel_id', $mantenedor->id)
-                ->orWhereHas('mantenedores', fn ($m) => $m->where('os_mantenedores.id', $mantenedor->id))
-                ->orWhere(fn ($q) => $q->whereNull('responsavel_id')->whereDoesntHave('mantenedores'))))
-            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes()])
-            ->orderByRaw("CASE prioridade WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 WHEN 'media' THEN 2 ELSE 3 END")->orderBy('id')
+        $ordens = FilaApontamento::ordenar(FilaApontamento::aplicar(AcessoOs::filtrar(OrdemServico::query(), $u), $mantenedor, $filtros))
+            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(),
+                'mantenedores.usuario', 'responsavel.usuario'])
             ->limit(100)->get();
-        $hoje = $mantenedor ? ApontamentoHoras::where('mantenedor_id', $mantenedor->id)->where('inicio', '>=', now(config('oee.fuso_exibicao'))->startOfDay()->utc())
-            ->with('ordemServico')->orderByDesc('inicio')->get() : collect();
+        // Para outro mantenedor, "Iniciar" só nas OS em que o usuário pode lançar por ele (a mesma regra da tela da OS).
+        $podeIniciar = $ordens->mapWithKeys(fn ($os) => [$os->id => ! $outro || AcessoOs::podeAprovar($u, $os)]);
+        $cabecalho = $mantenedor ? FilaApontamento::cabecalho($mantenedor) : null;
 
-        return view('manutencao.apontamentos.minhas', compact('mantenedor', 'rodando', 'ordens', 'hoje'));
+        return view('manutencao.apontamentos.minhas', compact('mantenedor', 'rodando', 'ordens', 'opcoes', 'outro', 'filtros', 'podeIniciar', 'cabecalho', 'eu'));
     }
 
     public function iniciar(Request $request, int $ordem): RedirectResponse

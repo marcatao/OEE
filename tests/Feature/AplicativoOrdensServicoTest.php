@@ -18,6 +18,7 @@ use App\Models\Maquina;
 use App\Models\Planta;
 use App\Models\Usuario;
 use App\Services\Aplicativo\LoginAplicativo;
+use App\Services\Manutencao\FilaApontamento;
 use App\Services\Manutencao\GeradorPreventivas;
 use App\Support\AcessoOs;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -96,6 +97,77 @@ class AplicativoOrdensServicoTest extends TestCase
         return SolicitacaoServico::create(['titulo' => 'Vazamento de óleo', 'unidade' => 'manutencao', 'solicitante_id' => $this->solicitante->id,
             'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id, 'maquina_id' => $this->injetora->id, 'centro_custo' => '1001',
             'prioridade' => 'alta', 'maquina_parada' => true, 'descricao' => 'Vazamento no cilindro', 'status' => 'pendente']);
+    }
+
+    public function test_apontar_como_e_filtros_da_fila_iguais_no_portal_e_no_app(): void
+    {
+        $this->mJoao->areas()->attach($this->mecanica->id);
+        $this->mPedro->areas()->attach($this->mecanica->id);
+        $eletrica = AreaExecutante::create(['codigo' => 'ELE', 'nome' => 'Elétrica', 'unidade' => 'manutencao']);
+        $mOutraArea = Mantenedor::create(['nome' => 'Zeca Elétrica'] + $this->jornadaGravada());
+        $mOutraArea->areas()->attach($eletrica->id);
+        $os = function (string $status, array $mantenedores, string $emitida) {
+            $o = OrdemServico::create(['unidade' => 'manutencao', 'tipo' => 'corretiva', 'maquina_id' => $this->injetora->id,
+                'area_executante_id' => $this->mecanica->id, 'prioridade' => 'baixa', 'descricao' => 'x', 'status' => $status,
+                'responsavel_id' => $mantenedores[0] ?? null]);
+            foreach ($mantenedores as $id) {
+                $o->incluirMantenedor($id);
+            }
+            $o->forceFill(['criado_em' => $emitida])->save();
+
+            return $o;
+        };
+        $soPedro = $os('aberta', [$this->mPedro->id], '2026-12-01 12:00:00');
+        $pedroEJoao = $os('em_execucao', [$this->mPedro->id, $this->mJoao->id], '2026-12-05 12:00:00');
+        $semNinguem = $os('aguardando_material', [], '2026-12-08 12:00:00');
+        $soJoao = $os('aberta', [$this->mJoao->id], '2026-12-08 12:00:00');
+
+        // Portal: João (mantenedor, aprova OS) vê Pedro (mesma área) no "Apontar como"; Zeca (outra área) não.
+        $pagina = $this->actingAs($this->joao)->get('/ordens-de-servico/minhas');
+        $pagina->assertOk()->assertSee('Apontar como:')->assertSee('Eu (Joao)');
+        $this->assertSame(['João', 'Pedro'], $pagina->viewData('opcoes')->pluck('nome')->all());
+        $ids = fn ($r) => $r->viewData('ordens')->pluck('id')->map(fn ($i) => (int) $i)->sort()->values()->all();
+        // Padrão (comportamento antigo): as dele + as sem responsável.
+        $this->assertSame([$pedroEJoao->id, $semNinguem->id, $soJoao->id], $ids($pagina));
+        // Como Pedro: a fila e o cabeçalho passam a ser dele; Iniciar manda o mantenedor escolhido.
+        $comoPedro = $this->get('/ordens-de-servico/minhas?mantenedor='.$this->mPedro->id);
+        $this->assertSame([$soPedro->id, $pedroEJoao->id, $semNinguem->id], $ids($comoPedro));
+        $comoPedro->assertSee('Iniciar para Pedro')->assertSee('name="mantenedor_id" value="'.$this->mPedro->id.'"', false);
+        // Filtros juntos (responsável, situações e emitida de/até).
+        $this->assertSame([$soPedro->id], $ids($this->get('/ordens-de-servico/minhas?mantenedor='.$this->mPedro->id.'&responsavel=minhas')));
+        $this->assertSame([$pedroEJoao->id], $ids($this->get('/ordens-de-servico/minhas?mantenedor='.$this->mPedro->id.'&responsavel=compartilhadas')));
+        $this->assertSame([$semNinguem->id], $ids($this->get('/ordens-de-servico/minhas?responsavel=sem')));
+        $this->assertSame([$pedroEJoao->id], $ids($this->get('/ordens-de-servico/minhas?situacoes[]=em_execucao')));
+        $this->assertSame([$semNinguem->id, $soJoao->id], $ids($this->get('/ordens-de-servico/minhas?de=2026-12-06&ate=2026-12-08')));
+        // Mantenedor de fora das opções na URL: volta para o próprio usuário.
+        $this->assertSame('João', $this->get('/ordens-de-servico/minhas?mantenedor='.$mOutraArea->id)->viewData('mantenedor')->nome);
+
+        // Iniciar por Pedro: o apontamento é dele e o "lançado por" é João.
+        $this->post("/ordens-de-servico/ordens/{$soPedro->id}/apontamentos/iniciar", ['mantenedor_id' => $this->mPedro->id]);
+        $ap = ApontamentoHoras::where('ordem_servico_id', $soPedro->id)->firstOrFail();
+        $this->assertSame([$this->mPedro->id, $this->joao->id], [(int) $ap->mantenedor_id, (int) $ap->criado_por_id]);
+        $ap->delete();
+
+        // App: os mesmos dados e filtros pela API.
+        $r = $this->api($this->joao, 'GET', 'ordens?mantenedor_id='.$this->mPedro->id.'&responsavel=minhas')->assertOk();
+        $this->assertSame([$soPedro->id], collect($r->json('ordens'))->pluck('id')->all());
+        $this->assertSame('Pedro', $r->json('apontar_como.escolhido.nome'));
+        $this->assertSame(['Eu (Joao)', 'Pedro'], collect($r->json('apontar_como.opcoes'))->pluck('nome')->all());
+        $this->assertSame(['Pedro'], $r->json('ordens.0.mantenedores_nomes'));
+        $this->assertNotNull($r->json('ordens.0.emitida_em'));
+        // Sem parâmetros (apps antigos): a lista de sempre do próprio usuário.
+        $this->assertEqualsCanonicalizing([$pedroEJoao->id, $semNinguem->id, $soJoao->id],
+            collect($this->api($this->joao, 'GET', 'ordens')->json('ordens'))->pluck('id')->all());
+        // Iniciar pelo app para Pedro.
+        $this->api($this->joao, 'POST', "ordens/{$soJoao->id}/iniciar", ['mantenedor_id' => $this->mPedro->id])->assertOk();
+        $ap = ApontamentoHoras::where('ordem_servico_id', $soJoao->id)->firstOrFail();
+        $this->assertSame([$this->mPedro->id, $this->joao->id], [(int) $ap->mantenedor_id, (int) $ap->criado_por_id]);
+
+        // Sem permissão de aprovar OS: só ele mesmo, e iniciar por outro é recusado.
+        $this->joao->definirPerfis(['solicitante_manutencao']);
+        AcessoOs::limparCache();
+        $this->assertSame([$this->mJoao->id], FilaApontamento::opcoes($this->joao->fresh())->pluck('id')->map(fn ($i) => (int) $i)->all());
+        $this->assertSame('João', FilaApontamento::escolhido($this->joao->fresh(), $this->mPedro->id)->nome);
     }
 
     public function test_os_no_app_so_para_quem_tem_perfil_de_mantenedor(): void
