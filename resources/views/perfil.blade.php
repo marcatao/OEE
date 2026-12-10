@@ -9,8 +9,45 @@
     <div>
       <h1>{{ $u->nome ?? $u->email }}</h1>
       <p class="suave">{{ collect([$u->cargo, $u->setor])->filter()->join(' · ') ?: 'Cargo e setor não informados' }}</p>
-      <p><span class="etiqueta perfil-{{ $u->perfil }}">{{ $u->rotuloPerfil() }}</span>
-        @if ($u->grupos->isNotEmpty())<span class="suave"> · {{ $u->grupos->pluck('nome')->join(', ') }}</span>@endif</p>
+      @php
+        // Perfis agrupados por área (pedido do usuário em 10/12/2026: tela mais limpa e legível). O nome da área sai do
+        // rótulo do perfil ("Mantenedor de Produção" → área Manutenção, papel "Mantenedor").
+        $areasPerfil = ['operador' => 'Manutenção', '_manutencao' => 'Manutenção', '_producao' => 'Manutenção', '_tecnologia' => 'Tecnologia', '_ferramentaria' => 'Ferramentaria'];
+        $doGrupo = $u->perfisDosGrupos();
+        $proprios = $u->perfisProprios();
+        $porArea = array_fill_keys(['Manutenção', 'Tecnologia', 'Ferramentaria', 'Outros módulos'], []);
+        foreach ($u->perfisAcesso() as $chave) {
+          $rotulo = \App\Models\Usuario::perfisDisponiveis()[$chave]['rotulo'] ?? $chave;
+          $area = collect($areasPerfil)->first(fn ($nome, $sufixo) => $chave === $sufixo || str_ends_with($chave, $sufixo)) ?? 'Outros módulos';
+          $papel = trim(preg_replace('/\s+de\s+(Manutenção|Produção|Tecnologia|Ferramentaria)$/u', '', $rotulo));
+          $porArea[$area][] = ['nome' => $papel, 'grupo' => in_array($chave, $doGrupo, true) && ! in_array($chave, $proprios, true)];
+        }
+        $porArea = array_filter($porArea);
+        $gruposEntra = $u->grupos->filter(fn ($g) => $g->doEntra())->sortBy('nome');
+        $gruposLocais = $u->grupos->reject(fn ($g) => $g->doEntra())->sortBy('nome');
+      @endphp
+      @if ($porArea === [])
+        <p><span class="etiqueta perfil-sem_acesso">Sem perfil de acesso</span></p>
+      @else
+        <dl class="perfil-acessos" aria-label="Perfis de acesso">
+          @foreach ($porArea as $area => $papeis)
+            <div>
+              <dt>{{ $area }}</dt>
+              <dd>@foreach ($papeis as $p)<span class="etiqueta perfil-papel" @if ($p['grupo']) title="Pelo grupo" @endif>{{ $p['nome'] }}@if ($p['grupo'])<small> · pelo grupo</small>@endif</span>@endforeach</dd>
+            </div>
+          @endforeach
+        </dl>
+      @endif
+      @if ($u->grupos->isNotEmpty())
+        <details class="perfil-grupos">
+          <summary>Grupos <span class="suave">({{ $u->grupos->count() }})</span></summary>
+          @foreach ([['Do Entra ID', $gruposEntra], ['Do portal', $gruposLocais]] as [$titulo, $lista])
+            @continue($lista->isEmpty())
+            <p class="perfil-grupos-titulo suave">{{ $titulo }}</p>
+            <div class="perfil-grupos-lista">@foreach ($lista as $g)<span @class(['etiqueta', 'perfil-grupo-inativo' => ! $g->ativo]) @unless ($g->ativo) title="Grupo inativo" @endunless>{{ $g->nome }}</span>@endforeach</div>
+          @endforeach
+        </details>
+      @endif
       @if (rescue(fn () => \App\Services\InventarioTi\TermosResponsabilidade::temEquipamentos($u), false, false))
         <p><a class="botao secundario pequeno" href="{{ route('inventario-ti.meus') }}">@include('layouts.partials.icone', ['nome' => 'celular']) Meus equipamentos</a></p>
       @endif
