@@ -18,11 +18,12 @@
     <p>{{ collect([$u->cargo, $u->setor])->filter()->join(' · ') ?: 'Bem-vindo ao '.config('oee.nome').'.' }}</p>
   </div>
   <div class="acoes">
-    @if ($podePublicar)
+    @if ($podePublicar) {{-- só para quem pode publicar (integra_publicar / integra_moderar) --}}
       <form method="post" action="{{ route('integra.criar') }}">
         @csrf
         <button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'mais']) Nova postagem</button>
       </form>
+      <a class="botao secundario" href="{{ route('integra.minhas') }}">Minhas postagens</a>
     @endif
     <a class="botao secundario" href="{{ route('perfil') }}">Meu perfil</a>
   </div>
@@ -33,11 +34,27 @@
 @endunless
 
 <section class="cartao integra" data-integra data-csrf="{{ csrf_token() }}" data-visualizacoes="{{ route('integra.visualizacoes') }}">
-  <div class="titulo-com-acao">
-    <h2 class="integra-modulo-titulo">Mural</h2>
-    @if ($podePublicar)<a class="integra-link-discreto" href="{{ route('integra.minhas') }}">Minhas postagens</a>@endif
+  @php
+    $tagAtual = $filtros['tag'] ? $facetas['tags']->firstWhere('id', $filtros['tag']) : null;
+    $resumo = collect([
+      $filtros['q'] ? '“'.$filtros['q'].'”' : null,
+      $filtros['ano'] ?: null,
+      $tagAtual['nome'] ?? null,
+    ])->filter()->join(' · ');
+  @endphp
+  {{-- Filtros escondidos (padrão da Timeline): o botão mostra o painel; com filtro aplicado, uma linha resume o que está
+       valendo (clique para abrir) e "Limpar" volta para tudo. --}}
+  <div class="integra-topo-filtro">
+    <button type="button" class="botao secundario pequeno" data-alternar-filtros aria-expanded="false" aria-controls="integra-painel-filtros">
+      @include('layouts.partials.icone', ['nome' => 'filtro']) <span data-rotulo>Mostrar filtros</span>
+    </button>
+    @if ($resumo !== '')
+      <button type="button" class="integra-resumo-filtros" data-alternar-filtros title="Mostrar filtros">Filtrado por: {{ $resumo }}</button>
+      <a class="integra-link-discreto" href="{{ route('integra.index') }}">Limpar</a>
+    @endif
   </div>
 
+  <div id="integra-painel-filtros" hidden>
   <form method="get" action="{{ route('integra.index') }}" class="filtros integra-filtros" role="search" novalidate>
     <label class="integra-filtro-busca">Buscar
       <input type="search" name="q" value="{{ $filtros['q'] }}" placeholder="Texto, título ou assunto" maxlength="100" data-atalho-busca></label>
@@ -56,8 +73,8 @@
         @endforeach
       </select></label>
     <button class="botao secundario" type="submit">Filtrar</button>
-    @if (array_filter($filtros))<a class="integra-link-discreto" href="{{ route('integra.index') }}">Limpar</a>@endif
   </form>
+  </div>
 
   <div class="integra-feed" aria-label="Postagens" data-feed>
     @include('integra._lista')

@@ -182,13 +182,28 @@
     var form = ev.target.form;
     if (form && form.requestSubmit) form.requestSubmit();
   });
-  // "/" leva para a busca do mural (fora de campos de texto).
+  // Filtros escondidos: o botão (ou a linha do resumo) mostra/esconde o painel; ao abrir, o foco vai para a busca.
+  var painel = raiz.querySelector('#integra-painel-filtros');
   var busca = raiz.querySelector('[data-atalho-busca]');
+  function mostrarFiltros(mostrar) {
+    if (!painel) return;
+    painel.hidden = !mostrar;
+    raiz.querySelectorAll('[data-alternar-filtros]').forEach(function (b) {
+      b.setAttribute('aria-expanded', String(mostrar));
+      var r = b.querySelector('[data-rotulo]');
+      if (r) r.textContent = mostrar ? 'Esconder filtros' : 'Mostrar filtros';
+    });
+    if (mostrar && busca) busca.focus();
+  }
+  raiz.addEventListener('click', function (ev) {
+    if (ev.target.closest('[data-alternar-filtros]')) mostrarFiltros(painel && painel.hidden);
+  });
+  // "/" abre os filtros e leva para a busca (fora de campos de texto).
   document.addEventListener('keydown', function (ev) {
     if (!busca || ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (ev.target.closest('input, textarea, select, [contenteditable="true"]')) return;
     ev.preventDefault();
-    busca.focus();
+    mostrarFiltros(true);
   });
 
   // Olho das visualizações (autor e moderadores): abre e fecha quem viu e quem curtiu, embaixo da postagem.
