@@ -155,6 +155,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   D cancelada). `App\Services\FaltaProdutos\FaltaProdutos` cruza com a produção: em produção (apontamento real em
   aberto "produzindo" com OP do produto) > direcionada (OP atual de máquina) > com OP > sem OP. Filtro
   `FiltroFaltaProdutos` (padrão: P + A, sem limite de data; salvos em `filtros_usuarios`, tela `falta_produtos`).
+  Cartão "Pedidos esperando": `ZB5_VLPED` já é o valor TOTAL do pedido, então soma UMA vez por pedido (filial +
+  `zb5_pedido`, o maior valor visto; falta sem pedido entra sozinha) — várias faltas do mesmo pedido não somam de novo
+  (pedido do usuário em 10/12/2026).
 - **Faturamento › Pedidos de venda** (pedido do usuário em 26/11/2026; permissões `faturamento_pedidos` e
   `faturamento_etapas`; seção "Faturamento" no menu): o portal **NUNCA acessa o Protheus direto** — tudo vem da MESMA
   procedure `dbo.sp_sincronizar_pedidos_venda` (item `pedidos_venda`, sem importador PHP): `pedidos_venda` (SC5 + SC6,

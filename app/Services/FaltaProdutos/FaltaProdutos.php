@@ -176,6 +176,12 @@ class FaltaProdutos
                 'quantidade' => $g->sum('zb5_qtdsol'), 'em_aberto' => $g->filter->emAberto()->count()])
             ->sortByDesc(fn ($l) => [$l['faltas'], $l['quantidade']])->take(10)->values()->all();
 
+        // ZB5_VLPED já é o valor TOTAL do pedido: várias faltas (produtos) do mesmo pedido repetem esse valor. Soma UMA
+        // vez por pedido (filial + número; o maior valor visto, caso as linhas divirjam); falta sem pedido entra sozinha.
+        $pedidos = $abertas->groupBy(fn (FaltaProduto $f) => trim((string) $f->zb5_pedido) !== ''
+            ? trim((string) $f->zb5_filial).'|'.trim((string) $f->zb5_pedido) : 'sem-pedido-'.$f->id)
+            ->map(fn (Collection $g) => (float) $g->max('zb5_vlped'));
+
         $porStatus = array_fill_keys(array_keys(FaltaProduto::STATUS), 0);
         foreach ($faltas as $f) {
             $porStatus[$f->status()]++;
@@ -186,7 +192,8 @@ class FaltaProdutos
             'produtos' => $faltas->map->produto()->unique()->count(),
             'em_aberto' => $abertas->count(),
             'saldo' => $abertas->sum(fn (FaltaProduto $f) => $f->saldo()),
-            'valor_pedidos' => $abertas->sum('zb5_vlped'),
+            'valor_pedidos' => $pedidos->sum(),
+            'pedidos' => $pedidos->filter(fn ($v, $chave) => ! str_starts_with((string) $chave, 'sem-pedido-'))->count(),
             'atendimento_medio' => $atendimentos->isNotEmpty() ? $atendimentos->avg() : null,
             'atendimento_maior' => $atendimentos->max(),
             'atendidas' => $atendimentos->count(),

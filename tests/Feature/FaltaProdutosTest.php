@@ -147,6 +147,27 @@ class FaltaProdutosTest extends TestCase
         $this->assertSame([2, 1], [$meses['2026-10']['faltantes'], $meses['2026-10']['atendidas']]);
     }
 
+    public function test_valor_dos_pedidos_esperando_soma_cada_pedido_uma_vez(): void
+    {
+        // Em aberto: pedidos 12341..12344 (1000, 2000, 3000 e 4000), um por falta.
+        $p = $this->montar()['painel'];
+        $this->assertSame([10000.0, 4], [(float) $p['valor_pedidos'], $p['pedidos']]);
+
+        // ZB5_VLPED já é o TOTAL do pedido: as faltas 3 e 4 passam a ser do mesmo pedido da 1 (valor repetido em cada
+        // linha) e uma falta sem pedido entra sozinha. Pedido 12341 (1000) + 12342 (2000) + sem pedido (500).
+        FaltaProduto::whereIn('r_e_c_n_o_', [3, 4])->update(['zb5_pedido' => '12341', 'zb5_vlped' => 1000]);
+        FaltaProduto::where('r_e_c_n_o_', 2)->update(['zb5_pedido' => '12342']);
+        FaltaProduto::where('r_e_c_n_o_', 6)->update(['zb5_status' => 'P', 'zb5_pedido' => '', 'zb5_vlped' => 500]);
+        $p = $this->montar()['painel'];
+        $this->assertSame([3500.0, 2], [(float) $p['valor_pedidos'], $p['pedidos']]);
+
+        // Mesmo número em outra filial é outro pedido.
+        FaltaProduto::where('r_e_c_n_o_', 4)->update(['zb5_filial' => '02']);
+        $this->assertSame(4500.0, (float) $this->montar()['painel']['valor_pedidos']);
+
+        $this->actingAs($this->admin())->get('/producao/falta-de-produtos')->assertOk()->assertSee('3 pedidos com falta em aberto');
+    }
+
     public function test_tela_permissao_e_filtro_salvo(): void
     {
         $operador = Usuario::create(['entra_oid' => 'op', 'nome' => 'Operador', 'email' => 'op@empresa.com', 'perfil' => 'operador']);

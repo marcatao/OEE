@@ -19,7 +19,7 @@
     <div class="tempo-cartao"><span class="tempo-titulo">Em aberto</span><strong>{{ $painel['em_aberto'] }}</strong>
       <small>saldo de {{ $qtd($painel['saldo']) }} peças @if ($painel['aberta_mais_antiga'] !== null) · mais antiga há {{ $tempo($painel['aberta_mais_antiga']) }}@endif</small></div>
     <div class="tempo-cartao"><span class="tempo-titulo">Pedidos esperando</span><strong>{{ \App\Support\Formato::moeda($painel['valor_pedidos']) }}</strong>
-      <small>valor dos pedidos das faltas em aberto</small></div>
+      <small>{{ $painel['pedidos'] === 1 ? '1 pedido' : $painel['pedidos'].' pedidos' }} com falta em aberto (cada pedido somado uma vez)</small></div>
   </div>
 
   <h3>Faltas em aberto pela situação da produção <small class="suave">clique para filtrar</small></h3>
