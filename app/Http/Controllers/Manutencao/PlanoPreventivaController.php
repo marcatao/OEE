@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Manutencao;
 
 use App\Http\Controllers\Controller;
+use App\Models\Manutencao\AreaExecutante;
+use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\PlanoPreventiva;
 use App\Models\Manutencao\PlanoPreventivaItem;
@@ -33,7 +35,7 @@ class PlanoPreventivaController extends Controller
         // Filtro de unidade: só as do login; escolhida uma, os planos dela e os de "Todas".
         [$unidades, $unidade] = AcessoOs::filtroUnidade($request->user(), $request->query('unidade'));
         $planos = PlanoPreventiva::naoExcluidas()->when($unidade !== '', fn ($q) => $q->whereIn('unidade', [$unidade, 'ambos']))->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(),
-            'responsavel' => fn ($q) => $q->withoutGlobalScopes()])->withCount('itens')
+            'responsavel' => fn ($q) => $q->withoutGlobalScopes(), 'responsaveis'])->withCount('itens')
             ->orderByDesc('ativo')->orderBy('codigo')->get();
 
         // OS geradas no ano, por plano e mês (situação para o calendário).
@@ -102,8 +104,12 @@ class PlanoPreventivaController extends Controller
             'itens' => $plano->exists ? $plano->itens()->orderBy('ordem')->orderBy('id')->get() : collect(),
             // As mesmas da abertura de SS: ativas + inativas do Protheus com "Liberado para SS" = Sim.
             'maquinas' => AcessoOs::maquinasParaChamado(),
-            'areas' => AcessoOs::areas(),
-            'mantenedores' => AcessoOs::mantenedores(),
+            'areas' => $areas = AcessoOs::areas(),
+            // Cada mantenedor ativo leva as áreas que atende: a tela mostra só os da área escolhida.
+            'mantenedores' => AcessoOs::mantenedores()->each(fn ($m) => $m->setAttribute('areas_atendidas',
+                $areas->filter(fn ($a) => AcessoOs::mantenedorAtendeArea($m, $a))->pluck('id')->map(fn ($i) => (int) $i)->values()->all())),
+            'responsaveisMarcados' => $plano->exists ? $plano->idsResponsaveis() : [],
+            'centros' => AcessoOs::centrosCusto(),
         ];
     }
 
@@ -115,7 +121,8 @@ class PlanoPreventivaController extends Controller
             'descricao' => ['required', 'string', 'max:200'],
             'maquina_id' => ['nullable', 'integer', Rule::exists('maquinas', 'id')],
             'area_executante_id' => ['required', 'integer', Rule::exists('os_areas_executantes', 'id')],
-            'responsavel_id' => ['required', 'integer', Rule::exists('os_mantenedores', 'id')],
+            'responsaveis' => ['required', 'array', 'min:1'], 'responsaveis.*' => ['integer', Rule::exists('os_mantenedores', 'id')],
+            'centro_custo' => ['nullable', 'string', 'max:20'],
             'prioridade' => ['required', Rule::in(array_keys(SolicitacaoServico::PRIORIDADES))],
             'periodicidade' => ['required', Rule::in(array_keys(PlanoPreventiva::PERIODICIDADES))],
             'meses' => ['array'], 'meses.*' => ['integer', 'between:1,12'],
@@ -129,15 +136,40 @@ class PlanoPreventivaController extends Controller
         ], [
             'codigo.required' => 'Informe o código da preventiva.', 'codigo.unique' => 'Já existe uma preventiva com esse código.',
             'descricao.required' => 'Informe a descrição.', 'area_executante_id.required' => 'Escolha a área executante.',
-            'responsavel_id.required' => 'Escolha o mantenedor responsável pela preventiva.',
+            'responsaveis.required' => 'Escolha pelo menos um mantenedor responsável pela preventiva.',
         ]);
         // Máquina: a mesma regra da SS (a que o plano já tinha continua valendo).
-        if (! empty($dados['maquina_id']) && (int) $dados['maquina_id'] !== (int) $plano->maquina_id) {
-            $maquina = Maquina::withoutGlobalScopes()->find($dados['maquina_id']);
-            if (! $maquina?->liberadaParaChamado()) {
-                back()->withErrors(['maquina_id' => 'Esta máquina está inativa e não está liberada para SS.'])->withInput()->throwResponse();
+        $maquina = ! empty($dados['maquina_id']) ? Maquina::withoutGlobalScopes()->find($dados['maquina_id']) : null;
+        if ($maquina && (int) $maquina->id !== (int) $plano->maquina_id && ! $maquina->liberadaParaChamado()) {
+            back()->withErrors(['maquina_id' => 'Esta máquina está inativa e não está liberada para SS.'])->withInput()->throwResponse();
+        }
+        // Centro de custo: com máquina, o dela (sempre); sem máquina (serviço geral), obrigatório e do cadastro.
+        $dados['centro_custo'] = $maquina ? (trim((string) $maquina->centro_custo) ?: null) : trim((string) ($dados['centro_custo'] ?? ''));
+        if (! $maquina) {
+            if ($dados['centro_custo'] === '') {
+                back()->withErrors(['centro_custo' => 'Sem máquina (serviço geral), informe o centro de custo.'])->withInput()->throwResponse();
+            }
+            if (! AcessoOs::centrosCusto()->contains(fn ($c) => $c->codigo() === $dados['centro_custo'])
+                && $dados['centro_custo'] !== trim((string) $plano->centro_custo)) {
+                back()->withErrors(['centro_custo' => 'Centro de custo não encontrado.'])->withInput()->throwResponse();
             }
         }
+        // Responsáveis: mantenedores ATIVOS que atendem a área escolhida (os que a preventiva já tinha continuam valendo).
+        $area = AreaExecutante::withoutGlobalScopes()->find($dados['area_executante_id']);
+        $jaEram = $plano->exists ? $plano->idsResponsaveis() : [];
+        $ids = array_values(array_unique(array_map('intval', $dados['responsaveis'])));
+        $mantenedores = Mantenedor::withoutGlobalScopes()->with('areas')->whereIn('id', $ids)->get()->keyBy('id');
+        foreach ($ids as $id) {
+            $m = $mantenedores->get($id);
+            if (in_array($id, $jaEram, true)) {
+                continue;
+            }
+            if (! $m || ! $m->ativo || ! AcessoOs::mantenedorAtendeArea($m, $area)) {
+                back()->withErrors(['responsaveis' => ($m?->nomeExibicao() ?? "Mantenedor #{$id}").' não é mantenedor ativo da área executante escolhida.'])
+                    ->withInput()->throwResponse();
+            }
+        }
+        $dados['responsaveis'] = $ids;
         $marcados = array_map('intval', $dados['meses'] ?? []);
         $mascara = implode('', array_map(fn ($m) => in_array($m, $marcados, true) ? '1' : '0', range(1, 12)));
         $preenchidos = collect($dados['itens'] ?? [])->filter(fn ($l) => trim((string) ($l['descricao'] ?? '')) !== '')->count();
@@ -157,7 +189,7 @@ class PlanoPreventivaController extends Controller
             $plano->fill([
                 'unidade' => $dados['unidade'], 'codigo' => mb_strtoupper(trim($dados['codigo'])), 'descricao' => $dados['descricao'],
                 'maquina_id' => $dados['maquina_id'] ?? null, 'area_executante_id' => $dados['area_executante_id'],
-                'responsavel_id' => (int) $dados['responsavel_id'], 'prioridade' => $dados['prioridade'],
+                'responsavel_id' => $dados['responsaveis'][0], 'centro_custo' => $dados['centro_custo'], 'prioridade' => $dados['prioridade'],
                 'periodicidade' => $dados['periodicidade'], 'meses' => $mascara, 'dia_mes' => (int) ($dados['dia_mes'] ?? 1),
                 'antecedencia_dias' => (int) ($dados['antecedencia_dias'] ?? 7), 'duracao_prevista_min' => $dados['duracao_prevista_min'] ?? null,
                 'ativo' => (bool) $dados['ativo'],
@@ -169,6 +201,7 @@ class PlanoPreventivaController extends Controller
                 $plano->proxima_em = GeradorPreventivas::proximaData($plano, CarbonImmutable::now(config('oee.fuso_exibicao'))->subDay()->startOfDay());
             }
             $plano->save();
+            $plano->definirResponsaveis($dados['responsaveis']);
 
             $ordem = 0;
             foreach ($dados['itens'] ?? [] as $linha) {

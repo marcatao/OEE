@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **121** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **122** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1009,6 +1009,14 @@ erDiagram
         datetime criado_em
         bigint criado_por_id FK
     }
+    os_plano_preventiva_responsaveis {
+        bigint id PK
+        bigint plano_preventiva_id FK
+        bigint mantenedor_id FK
+        smallint ordem
+        datetime criado_em
+        bigint criado_por_id FK
+    }
     os_planos_itens {
         bigint id PK
         bigint plano_preventiva_id FK
@@ -1042,6 +1050,7 @@ erDiagram
         bigint atualizado_por_id FK
         datetime excluido_em
         bigint excluido_por_id FK
+        nvarchar(20) centro_custo
     }
     os_recusas_aplicativo {
         bigint id PK
@@ -1818,6 +1827,8 @@ erDiagram
     usuarios |o--o{ os_ordem_componentes : "excluido_por_id"
     ordens_servico ||--o{ os_ordem_mantenedores : "ordem_servico_id"
     os_mantenedores ||--o{ os_ordem_mantenedores : "mantenedor_id"
+    os_planos_preventiva ||--o{ os_plano_preventiva_responsaveis : "plano_preventiva_id"
+    os_mantenedores ||--o{ os_plano_preventiva_responsaveis : "mantenedor_id"
     os_planos_preventiva ||--o{ os_planos_itens : "plano_preventiva_id"
     maquinas |o--o{ os_planos_preventiva : "maquina_id"
     os_areas_executantes ||--o{ os_planos_preventiva : "area_executante_id"
@@ -2024,8 +2035,9 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`os_materiais`](#os_materiais) | Sistema | `id` | 14 | 3 |
 | [`os_ordem_componentes`](#os_ordem_componentes) | Sistema | `id` | 16 | 5 |
 | [`os_ordem_mantenedores`](#os_ordem_mantenedores) | Sistema | `id` | 5 | 3 |
+| [`os_plano_preventiva_responsaveis`](#os_plano_preventiva_responsaveis) | Sistema | `id` | 6 | 3 |
 | [`os_planos_itens`](#os_planos_itens) | Sistema | `id` | 9 | 3 |
-| [`os_planos_preventiva`](#os_planos_preventiva) | Sistema | `id` | 21 | 6 |
+| [`os_planos_preventiva`](#os_planos_preventiva) | Sistema | `id` | 22 | 6 |
 | [`os_recusas_aplicativo`](#os_recusas_aplicativo) | Sistema | `id` | 4 | 2 |
 | [`os_sugestoes_descricao`](#os_sugestoes_descricao) | Sistema | `id` | 8 | 2 |
 | [`paradas`](#paradas) | Sistema | `id` | 10 | 4 |
@@ -3674,6 +3686,21 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `os_ordem_mantenedores_ordem_servico_id_mantenedor_id_unique` único (ordem_servico_id, mantenedor_id) · `os_ordem_mantenedores_mantenedor_id_ordem_servico_id_index` (mantenedor_id, ordem_servico_id)
 
+### os_plano_preventiva_responsaveis
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `plano_preventiva_id` | `bigint` | não |  | FK → `os_planos_preventiva.id` |
+| `mantenedor_id` | `bigint` | não |  | FK → `os_mantenedores.id` |
+| `ordem` | `smallint` | não | `'0'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `uq_plano_prev_resp` único (plano_preventiva_id, mantenedor_id) · `os_plano_preventiva_responsaveis_mantenedor_id_index` (mantenedor_id)
+
 ### os_planos_itens
 
 **Origem:** Sistema OEE · **Chave primária:** `id`
@@ -3719,6 +3746,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 | `excluido_em` | `datetime` | sim |  |  |
 | `excluido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `centro_custo` | `nvarchar(20)` | sim |  |  |
 
 **Índices:** `os_planos_preventiva_codigo_unique` único (codigo) · `os_planos_preventiva_unidade_index` (unidade) · `os_planos_preventiva_ativo_proxima_em_index` (ativo, proxima_em) · `os_planos_preventiva_maquina_id_index` (maquina_id)
 

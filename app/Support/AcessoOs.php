@@ -167,6 +167,22 @@ final class AcessoOs
             : in_array($m->unidade, [$registro->unidade, 'ambos'], true))->values();
     }
 
+    /**
+     * O mantenedor atende esta área executante? Com áreas cadastradas, só as dele; sem áreas, as da unidade dele (ou
+     * "Todas"). A mesma regra de `mantenedoresDaArea`, para um cadastro que só tem a área (ex.: preventiva).
+     */
+    public static function mantenedorAtendeArea(object $m, ?AreaExecutante $area): bool
+    {
+        if (! $area) {
+            return false;
+        }
+        if ($m->areas->isNotEmpty()) {
+            return $m->areas->contains('id', (int) $area->id);
+        }
+
+        return $m->unidade === 'ambos' || in_array($m->unidade, [$area->unidade, 'ambos'], true) || $area->unidade === 'ambos';
+    }
+
     /** Unidades dos perfis de mantenedor do usuário. @return list<string> */
     private static function unidadesMantenedor(Usuario $u): array
     {

@@ -713,7 +713,7 @@ class OrdensServicoTest extends TestCase
         $doPortal = Maquina::forceCreate(['codigo' => 'POR-88', 'nome' => 'Bancada do portal', 'ativo' => false, 'unidade' => 'manutencao']);
         $campos = fn (string $codigo, int $maquina) => ['unidade' => 'manutencao', 'codigo' => $codigo, 'descricao' => 'Lubrificação', 'maquina_id' => $maquina,
             'area_executante_id' => $this->mecanica->id, 'prioridade' => 'baixa', 'periodicidade' => 'meses', 'meses' => [1],
-            'dia_mes' => 10, 'antecedencia_dias' => 7, 'ativo' => '1', 'responsavel_id' => $responsavel->id, 'itens' => [['descricao' => 'Verificar']]];
+            'dia_mes' => 10, 'antecedencia_dias' => 7, 'ativo' => '1', 'responsaveis' => [$responsavel->id], 'itens' => [['descricao' => 'Verificar']]];
 
         $this->actingAs($admin)->get('/ordens-de-servico/preventivas/nova')->assertOk()->assertSee('Prensa Protheus (inativa)')->assertDontSee('Bancada do portal');
         $this->post('/ordens-de-servico/preventivas', $campos('PREV-LIB', $protheus->id))->assertSessionHasNoErrors();
@@ -721,6 +721,71 @@ class OrdensServicoTest extends TestCase
         $protheus->forceFill(['liberado_ss' => false])->save();
         $this->get('/ordens-de-servico/preventivas/nova')->assertOk()->assertDontSee('Prensa Protheus');
         $this->post('/ordens-de-servico/preventivas', $campos('PREV-NAO', $protheus->id))->assertSessionHasErrors('maquina_id');
+    }
+
+    public function test_preventiva_sem_maquina_com_dois_responsaveis_e_centro_de_custo_gera_os_com_todos(): void
+    {
+        $admin = $this->usuario(['admin_producao'], 'adm-prev-varios@empresa.com');
+        $ana = Mantenedor::create(['nome' => 'Ana Eletricista']);
+        $ana->areas()->attach($this->mecanica->id);
+        $bruno = Mantenedor::create(['nome' => 'Bruno Mecânico']);
+        $bruno->areas()->attach($this->mecanica->id);
+        $carla = Mantenedor::create(['nome' => 'Carla Suporte', 'unidade' => 'tecnologia']);
+        $carla->areas()->attach($this->ti->id);
+        $inativo = Mantenedor::create(['nome' => 'Dario Inativo', 'ativo' => false]);
+        $inativo->areas()->attach($this->mecanica->id);
+        $campos = ['unidade' => 'manutencao', 'codigo' => 'prev-geral', 'descricao' => 'Inspeção do telhado', 'maquina_id' => '',
+            'area_executante_id' => $this->mecanica->id, 'prioridade' => 'baixa', 'periodicidade' => 'meses', 'meses' => [1],
+            'dia_mes' => 10, 'antecedencia_dias' => 7, 'ativo' => '1', 'itens' => [['descricao' => 'Verificar calhas']]];
+
+        // A tela leva cada mantenedor com as áreas que atende (o JS mostra só os da área escolhida) e o centro de custo.
+        $this->actingAs($admin)->get('/ordens-de-servico/preventivas/nova')->assertOk()
+            ->assertSee('name="responsaveis[]"', false)->assertSee('data-areas="'.$this->mecanica->id.'"', false)
+            ->assertSee('name="centro_custo"', false)->assertDontSee('Dario Inativo');
+        // Sem máquina: centro de custo obrigatório.
+        $this->post('/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$ana->id, $bruno->id]])->assertSessionHasErrors('centro_custo');
+        // Mantenedor de outra área ou inativo: recusado.
+        $this->post('/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$ana->id, $carla->id], 'centro_custo' => '2002'])->assertSessionHasErrors('responsaveis');
+        $this->post('/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$inativo->id], 'centro_custo' => '2002'])->assertSessionHasErrors('responsaveis');
+        $this->post('/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$ana->id, $bruno->id], 'centro_custo' => '9999'])->assertSessionHasErrors('centro_custo');
+
+        $this->post('/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$ana->id, $bruno->id], 'centro_custo' => '2002'])->assertSessionHasNoErrors();
+        $plano = PlanoPreventiva::where('codigo', 'PREV-GERAL')->firstOrFail();
+        $this->assertSame([$ana->id, $bruno->id], $plano->idsResponsaveis());
+        $this->assertSame($ana->id, (int) $plano->responsavel_id); // o principal
+        $this->assertSame('2002', $plano->centro_custo);
+        $this->get('/ordens-de-servico/preventivas')->assertOk()->assertSee('Ana Eletricista, Bruno Mecânico');
+
+        // A OS gerada leva os dois responsáveis e o centro de custo da preventiva.
+        $plano->forceFill(['proxima_em' => '2026-11-10'])->save();
+        $os = app(GeradorPreventivas::class)->gerar(CarbonImmutable::parse('2026-11-05', config('oee.fuso_exibicao')))[0];
+        $this->assertSame('2002', $os->centro_custo);
+        $this->assertNull($os->maquina_id);
+        $this->assertSame($ana->id, (int) $os->responsavel_id);
+        $this->assertEqualsCanonicalizing([$ana->id, $bruno->id], $os->mantenedores()->pluck('os_mantenedores.id')->map(fn ($i) => (int) $i)->all());
+
+        // Com máquina: o centro de custo é SEMPRE o dela (o enviado é ignorado).
+        $this->put("/ordens-de-servico/preventivas/{$plano->id}", array_merge($campos, ['maquina_id' => $this->injetora->id,
+            'responsaveis' => [$bruno->id], 'centro_custo' => '2002']))->assertSessionHasNoErrors();
+        $plano->refresh();
+        $this->assertSame('1001', $plano->centro_custo);
+        $this->assertSame([$bruno->id], $plano->idsResponsaveis());
+        $this->assertSame($bruno->id, (int) $plano->responsavel_id);
+        // Lista com 3 ou mais: "Nome +N" e todos no title.
+        $plano->definirResponsaveis([$ana->id, $bruno->id, $inativo->id]);
+        $this->get('/ordens-de-servico/preventivas')->assertOk()->assertSee('Ana Eletricista +2')
+            ->assertSee('title="Ana Eletricista, Bruno Mecânico, Dario Inativo"', false);
+    }
+
+    public function test_preventiva_antiga_so_com_responsavel_id_continua_gerando_com_ele(): void
+    {
+        $antigo = Mantenedor::create(['nome' => 'Responsável antigo']);
+        $plano = PlanoPreventiva::create(['unidade' => 'manutencao', 'codigo' => 'PREV-OLD', 'descricao' => 'Antiga', 'maquina_id' => $this->injetora->id,
+            'area_executante_id' => $this->mecanica->id, 'responsavel_id' => $antigo->id, 'periodicidade' => 'meses', 'meses' => '100000000000', 'proxima_em' => '2026-11-10']);
+        $this->assertSame([$antigo->id], $plano->idsResponsaveis());
+        $os = app(GeradorPreventivas::class)->gerar(CarbonImmutable::parse('2026-11-05', config('oee.fuso_exibicao')))[0];
+        $this->assertSame([$antigo->id], $os->mantenedores()->pluck('os_mantenedores.id')->map(fn ($i) => (int) $i)->all());
+        $this->assertSame('1001', $os->centro_custo);
     }
 
     public function test_preventiva_gera_os_com_checklist_uma_vez_por_data(): void
@@ -735,9 +800,9 @@ class OrdensServicoTest extends TestCase
             'itens' => [['descricao' => 'Verificar nível de óleo'], ['descricao' => 'Lubrificar guias'], ['descricao' => '']],
         ];
         // Responsável é obrigatório na abertura da preventiva.
-        $this->actingAs($admin)->post('/ordens-de-servico/preventivas', $campos)->assertSessionHasErrors('responsavel_id');
+        $this->actingAs($admin)->post('/ordens-de-servico/preventivas', $campos)->assertSessionHasErrors('responsaveis');
         // A tela recebe o erro por campo (o componentes.js mostra o aviso embaixo do "Responsável").
-        $this->post('/ordens-de-servico/preventivas', $campos + ['responsavel_id' => $responsavel->id])->assertRedirect('/ordens-de-servico/preventivas');
+        $this->post('/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$responsavel->id]])->assertRedirect('/ordens-de-servico/preventivas');
         $plano = PlanoPreventiva::where('codigo', 'PREV-INJ')->firstOrFail();
         $this->assertSame(2, $plano->itens()->count());
         $this->assertSame($responsavel->id, (int) $plano->responsavel_id);
@@ -752,11 +817,11 @@ class OrdensServicoTest extends TestCase
         $this->get("/ordens-de-servico/preventivas/{$plano->id}/editar")->assertOk()->assertSee('Lubrificar guias')
             ->assertSee('name="itens[0][id]"', false)->assertDontSee('name="itens[2][descricao]"', false);
         $muitos = array_map(fn ($n) => ['descricao' => "Item $n"], range(1, 12));
-        $this->post('/ordens-de-servico/preventivas', array_merge($campos, ['codigo' => 'prev-12', 'descricao' => 'Checklist longo', 'responsavel_id' => $responsavel->id,
+        $this->post('/ordens-de-servico/preventivas', array_merge($campos, ['codigo' => 'prev-12', 'descricao' => 'Checklist longo', 'responsaveis' => [$responsavel->id],
             'itens' => [...$muitos, ['descricao' => '   ']]]))->assertSessionHasNoErrors();
         $plano12 = PlanoPreventiva::where('codigo', 'PREV-12')->firstOrFail();
         $this->assertSame(12, $plano12->itens()->count());
-        $this->post('/ordens-de-servico/preventivas', array_merge($campos, ['codigo' => 'prev-51', 'descricao' => 'Checklist longo', 'responsavel_id' => $responsavel->id,
+        $this->post('/ordens-de-servico/preventivas', array_merge($campos, ['codigo' => 'prev-51', 'descricao' => 'Checklist longo', 'responsaveis' => [$responsavel->id],
             'itens' => array_map(fn ($n) => ['descricao' => "Item $n"], range(1, 51))]))->assertSessionHasErrors('itens');
         $plano12->forceFill(['proxima_em' => '2026-11-10'])->save();
         $os12 = collect($gerador->gerar(CarbonImmutable::parse('2026-11-05', config('oee.fuso_exibicao'))))
@@ -765,7 +830,7 @@ class OrdensServicoTest extends TestCase
         $this->assertSame('Item 12', $os12->checklist()->orderByDesc('ordem')->value('descricao'));
         // Editar: o X de um item gravado manda o id com a descrição vazia = desativa (o histórico fica).
         $primeiro = $plano12->itens()->orderBy('ordem')->first();
-        $this->put("/ordens-de-servico/preventivas/{$plano12->id}", array_merge($campos, ['codigo' => 'prev-12', 'descricao' => 'Checklist longo', 'responsavel_id' => $responsavel->id,
+        $this->put("/ordens-de-servico/preventivas/{$plano12->id}", array_merge($campos, ['codigo' => 'prev-12', 'descricao' => 'Checklist longo', 'responsaveis' => [$responsavel->id],
             'itens' => [['id' => $primeiro->id, 'descricao' => '']]]))->assertSessionHasNoErrors();
         $this->assertFalse((bool) $primeiro->fresh()->ativo);
         $plano12->update(['ativo' => false]);

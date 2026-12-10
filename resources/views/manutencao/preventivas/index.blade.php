@@ -30,7 +30,7 @@
       <tr @class(['suave' => ! $p->ativo])>
         <td><strong>{{ $p->codigo }}</strong> {{ $p->descricao }}<br><small class="suave">{{ $p->itens_count }} itens no checklist{{ $p->ativo ? '' : ' · inativa' }}</small></td>
         <td>@include('manutencao._maquina', ['maquina' => $p->maquina])</td>
-        <td>{{ $p->areaExecutante?->nome }}<br><small class="suave">{{ $p->responsavel?->nome }}</small></td>
+        <td>{{ $p->areaExecutante?->nome }}<br><small class="suave" title="{{ $p->listaResponsaveis()->map(fn ($m) => $m->nomeExibicao())->join(', ') }}">{{ $p->resumoResponsaveis() ?: '—' }}</small></td>
         <td>{{ $p->rotuloPeriodicidade() }}</td>
         <td>{{ $p->proxima_em?->format('d/m/Y') ?? '—' }}</td>
         @for ($mes = 1; $mes <= 12; $mes++)

@@ -741,6 +741,8 @@ fieldset > p.suave:first-of-type { margin-top:.25rem; }
 .os-topo { display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; align-items:flex-start; }
 .os-topo-texto { flex:1 1 30rem; min-width:0; }
 .os-numero { margin:0; color:var(--suave); font-size:.9rem; font-weight:600; letter-spacing:.02em; }
+.escolha-item[data-fora-da-area] { display:none; }
+.prev-responsaveis { display:flex; flex-direction:column; gap:.4rem; max-width:min(100%, 64rem); }
 .os-topo h1 { margin:.15rem 0 .5rem; }
 .os-chips { display:flex; flex-wrap:wrap; gap:.4rem; }
 .os-chips .etiqueta.prioridade-urgente, .os-chips .etiqueta.prioridade-alta { border-color:currentColor; }

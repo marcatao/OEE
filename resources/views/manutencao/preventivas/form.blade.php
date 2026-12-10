@@ -21,16 +21,15 @@
       <label>Código <input name="codigo" required maxlength="20" value="{{ old('codigo', $plano->codigo) }}" style="text-transform:uppercase"></label>
       <label>Descrição <input name="descricao" required maxlength="200" value="{{ old('descricao', $plano->descricao) }}"></label>
       <label>Máquina
-        <select name="maquina_id" data-busca><option value="">Sem máquina</option>
-          @foreach ($maquinas as $m)<option value="{{ $m->id }}" @selected((int) old('maquina_id', $plano->maquina_id) === $m->id)>{{ $m->codigo }} — {{ $m->nome }}{{ $m->ativo ? '' : ' (inativa)' }}</option>@endforeach
+        <select name="maquina_id" id="prev-maquina" data-busca><option value="">Sem máquina (serviço geral)</option>
+          @foreach ($maquinas as $m)<option value="{{ $m->id }}" data-cc="{{ trim((string) $m->centro_custo) }}" @selected((int) old('maquina_id', $plano->maquina_id) === $m->id)>{{ $m->codigo }} — {{ $m->nome }}{{ $m->ativo ? '' : ' (inativa)' }}</option>@endforeach
+          @if ($plano->maquina_id && ! $maquinas->contains('id', $plano->maquina_id) && $plano->maquina)
+            <option value="{{ $plano->maquina_id }}" data-cc="{{ trim((string) $plano->maquina->centro_custo) }}" @selected((int) old('maquina_id', $plano->maquina_id) === (int) $plano->maquina_id)>{{ $plano->maquina->codigo }} — {{ $plano->maquina->nome }} (atual)</option>
+          @endif
         </select></label>
       <label>Área executante
-        <select name="area_executante_id" required><option value="">Escolha…</option>
+        <select name="area_executante_id" id="prev-area" required><option value="">Escolha…</option>
           @foreach ($areas as $a)<option value="{{ $a->id }}" @selected((int) old('area_executante_id', $plano->area_executante_id) === $a->id)>{{ $a->nome }}</option>@endforeach
-        </select></label>
-      <label>Responsável
-        <select name="responsavel_id" data-busca required><option value="">Escolha…</option>
-          @foreach ($mantenedores as $m)<option value="{{ $m->id }}" @selected((int) old('responsavel_id', $plano->responsavel_id) === $m->id)>{{ $m->nome }}</option>@endforeach
         </select></label>
       <label>Prioridade
         <select name="prioridade">@foreach (SolicitacaoServico::PRIORIDADES as $v => $r)<option value="{{ $v }}" @selected(old('prioridade', $plano->prioridade) === $v)>{{ $r }}</option>@endforeach</select></label>
@@ -40,7 +39,83 @@
       <label>Próxima data <input type="date" name="proxima_em" value="{{ old('proxima_em', $plano->proxima_em?->format('Y-m-d')) }}"><small>Obrigatória em semanal/quinzenal; em branco, calculada pelos meses.</small></label>
       <label>Gerar a OS com antecedência (dias) <input type="number" name="antecedencia_dias" min="0" max="90" value="{{ old('antecedencia_dias', $plano->antecedencia_dias) }}"></label>
       <label>Duração prevista (min) <input type="number" name="duracao_prevista_min" min="1" value="{{ old('duracao_prevista_min', $plano->duracao_prevista_min) }}"></label>
+      {{-- Centro de custo: com máquina vem dela (somente leitura); sem máquina, obrigatório (o JS liga/desliga). --}}
+      @php($ccAtual = trim((string) old('centro_custo', $plano->centro_custo)))
+      <label>Centro de custo
+        <select name="centro_custo" id="prev-cc" data-busca="Buscar centro de custo por código ou nome…" data-rotulo="Centro de custo">
+          <option value="">Escolha o centro de custo…</option>
+          @foreach ($centros as $c)<option value="{{ $c->codigo() }}" @selected($ccAtual === $c->codigo())>{{ $c->codigo() }} — {{ $c->descricao() }}</option>@endforeach
+          @if ($ccAtual !== '' && ! $centros->contains(fn ($c) => $c->codigo() === $ccAtual))<option value="{{ $ccAtual }}" selected>{{ $ccAtual }}</option>@endif
+        </select>
+        <small id="prev-cc-info" class="suave"></small>
+      </label>
     </div>
+
+    {{-- Responsáveis (vários): só os mantenedores ativos da área executante escolhida; todos entram na OS gerada. --}}
+    <div class="prev-responsaveis" id="prev-responsaveis">
+      @include('partials.escolha-multipla', [
+        'nome' => 'responsaveis[]',
+        'titulo' => 'Responsáveis',
+        'vazio' => 'Escolha a área executante e os mantenedores',
+        'busca' => 'Buscar mantenedor por nome…',
+        'semItens' => 'Nenhum mantenedor ativo cadastrado.',
+        'aberto' => ! $plano->exists,
+        'itens' => $mantenedores->map(fn ($mt) => [
+          'valor' => $mt->id,
+          'nome' => $mt->nomeExibicao(),
+          'detalhe' => $mt->areas->isNotEmpty() ? 'Áreas: '.$mt->areas->pluck('nome')->join(', ') : 'Sem áreas cadastradas',
+          'marcado' => in_array($mt->id, array_map('intval', (array) old('responsaveis', $responsaveisMarcados)), true),
+          'usuario' => $mt->usuario,
+          'dados' => ['areas' => implode(',', $mt->areas_atendidas)],
+        ])->all(),
+      ])
+      <small class="suave" data-responsaveis-aviso hidden>Escolha a área executante para ver os mantenedores dela.</small>
+    </div>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        // Responsáveis: só os mantenedores da área escolhida. Os já marcados ficam visíveis até a área mudar.
+        var area = document.getElementById('prev-area');
+        var caixa = document.getElementById('prev-responsaveis');
+        var aviso = caixa.querySelector('[data-responsaveis-aviso]');
+        function filtrarResponsaveis(trocou) {
+          var id = area.value;
+          caixa.querySelectorAll('[data-escolha-item]').forEach(function (it) {
+            var caixinha = it.querySelector('input');
+            var atende = id !== '' && (',' + (it.dataset.areas || '') + ',').indexOf(',' + id + ',') !== -1;
+            if (!atende && trocou && caixinha.checked) { caixinha.checked = false; caixinha.dispatchEvent(new Event('change')); }
+            it.toggleAttribute('data-fora-da-area', !atende && !caixinha.checked);
+          });
+          aviso.hidden = id !== '';
+        }
+        area.addEventListener('change', function () { filtrarResponsaveis(true); });
+        filtrarResponsaveis(false);
+
+        // Centro de custo: com máquina, o dela e travado; sem máquina, obrigatório.
+        var maquina = document.getElementById('prev-maquina');
+        var cc = document.getElementById('prev-cc');
+        var info = document.getElementById('prev-cc-info');
+        function aplicarCentroCusto() {
+          var op = maquina.selectedOptions[0];
+          var daMaquina = maquina.value !== '' ? (op && op.dataset.cc || '') : null;
+          if (daMaquina !== null) {
+            if (daMaquina && !Array.prototype.some.call(cc.options, function (o) { return o.value === daMaquina; })) {
+              cc.add(new Option(daMaquina, daMaquina));
+            }
+            cc.value = daMaquina;
+            cc.required = false;
+            cc.disabled = true;
+            info.textContent = daMaquina ? 'vem da máquina' : 'a máquina não tem centro de custo cadastrado';
+          } else {
+            cc.disabled = false;
+            cc.required = true;
+            info.textContent = 'Obrigatório no serviço geral (sem máquina).';
+          }
+          cc.dispatchEvent(new Event('change'));
+        }
+        maquina.addEventListener('change', aplicarCentroCusto);
+        aplicarCentroCusto();
+      });
+    </script>
 
     <fieldset>
       <legend>Meses da PAMP (todos = mensal; 4 = trimestral; 1 = anual)</legend>

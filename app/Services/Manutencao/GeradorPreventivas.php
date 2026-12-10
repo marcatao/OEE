@@ -2,6 +2,7 @@
 
 namespace App\Services\Manutencao;
 
+use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\PlanoPreventiva;
 use App\Models\Manutencao\SolicitacaoServico;
@@ -70,8 +71,11 @@ final class GeradorPreventivas
 
         return DB::transaction(function () use ($plano, $data) {
             $maquina = $plano->maquina()->withoutGlobalScopes()->first();
-            // Solicitante = o usuário do mantenedor responsável do plano: é ele quem avalia a OS ao concluir.
-            $solicitanteId = $plano->responsavel_id ? $plano->responsavel()->value('usuario_id') : null;
+            // Todos os responsáveis da preventiva entram na OS; o primeiro é o principal.
+            $responsaveis = $plano->idsResponsaveis();
+            $principal = $responsaveis[0] ?? ($plano->responsavel_id ? (int) $plano->responsavel_id : null);
+            // Solicitante = o usuário do mantenedor responsável (principal) do plano: é ele quem avalia a OS ao concluir.
+            $solicitanteId = $principal ? Mantenedor::withoutGlobalScopes()->whereKey($principal)->value('usuario_id') : null;
             $os = OrdemServico::create([
                 'solicitante_id' => $solicitanteId ? (int) $solicitanteId : null,
                 'unidade' => $plano->unidade === 'ambos' ? ($maquina && $maquina->unidade !== 'ambos' ? $maquina->unidade : 'manutencao') : $plano->unidade,
@@ -80,16 +84,17 @@ final class GeradorPreventivas
                 'tipo' => 'preventiva',
                 'maquina_id' => $plano->maquina_id,
                 'area_executante_id' => $plano->area_executante_id,
-                'centro_custo' => $maquina?->centro_custo,
+                // Com máquina, o centro de custo dela; sem máquina (serviço geral), o escolhido na preventiva.
+                'centro_custo' => (trim((string) $maquina?->centro_custo) ?: trim((string) $plano->centro_custo)) ?: null,
                 'prioridade' => SolicitacaoServico::prioridadeAtual($plano->prioridade),
                 'maquina_parada' => false,
                 'titulo' => mb_substr("Preventiva {$plano->codigo}: {$plano->descricao}", 0, 120),
                 'descricao' => "Preventiva {$plano->codigo}: {$plano->descricao}",
-                'responsavel_id' => $plano->responsavel_id,
+                'responsavel_id' => $principal,
                 'status' => 'aberta',
             ]);
-            if ($plano->responsavel_id) {
-                $os->incluirMantenedor((int) $plano->responsavel_id);
+            foreach ($responsaveis ?: array_filter([$principal]) as $id) {
+                $os->incluirMantenedor((int) $id);
             }
             $this->fluxo->garantirChecklistDoPlano($os); // o checklist cadastrado no plano
             $this->fluxo->registrar($os, null, 'gerada_preventiva', null, 'aberta', "Gerada pela PAMP para {$data->format('d/m/Y')}", null);
