@@ -31,9 +31,9 @@ class MenuLateralTest extends TestCase
 
             return $m[1];
         };
-        // Página inicial: nenhuma seção marcada (todas fecham).
-        $this->get('/')->assertOk()->assertSee('class="menu-bloco"', false);
-        $this->assertSame([], $abertas('/'));
+        // Página inicial (Integra): nenhuma seção marcada (todas fecham).
+        $this->get('/integra')->assertOk()->assertSee('class="menu-bloco"', false);
+        $this->assertSame([], $abertas('/integra'));
         // Cada tela abre só o seu módulo — inclusive telas internas sem link próprio no menu.
         $this->assertSame(['ordens-servico'], $abertas('/ordens-de-servico/ordens'));
         $this->assertSame(['ordens-servico'], $abertas('/ordens-de-servico/cadastros/ativos/novo'));
@@ -43,7 +43,7 @@ class MenuLateralTest extends TestCase
         $this->assertSame(['seguranca'], $abertas('/cadastros/logins/usuarios'));
 
         // A escolha antiga de seções fechadas não é mais lida nem gravada.
-        $html = $this->get('/')->getContent();
+        $html = $this->get('/integra')->getContent();
         $this->assertStringNotContainsString("localStorage.setItem('oee-menu-secoes'", $html);
         $this->assertStringContainsString("localStorage.removeItem('oee-menu-secoes')", $html);
     }

@@ -108,6 +108,11 @@ return [
     // empresa (Integra) é para todos. Usuario::pode().
     'permissoes_todos_ativos' => ['integra'],
 
+    // "Início" da Produção (o antigo painel da página inicial: OEE de hoje, máquinas, OPs, assistente; pedido do usuário
+    // em 10/12/2026, a página inicial do portal passou a ser o Integra): abre para quem tem qualquer uma destas.
+    'permissoes_inicio_producao' => ['dashboard_maquina', 'timeline', 'producao_hora', 'apontamentos', 'apontamentos_producao',
+        'empenhos_op', 'falta_produtos', 'ordens_producao', 'estruturas', 'roteiros', 'ferramentas', 'mao_obra', 'calculadora', 'assistente'],
+
     // Módulos que só abrem para quem tem o PERFIL do módulo (pedido do usuário em 03/12/2026): a permissão vale apenas
     // junto com o perfil — nem o "*" dos administradores, nem grupo, nem liberação direta abrem sem ele (os relatórios
     // da Portaria continuam liberados por grupo, mas só para quem também tem o perfil Portaria). Usuario::pode().

@@ -174,7 +174,7 @@ class FaltaProdutosTest extends TestCase
         $this->actingAs($operador)->get('/producao/falta-de-produtos')->assertForbidden();
 
         $admin = $this->admin();
-        $this->actingAs($admin)->get('/')->assertSee('Falta de produtos');
+        $this->actingAs($admin)->get('/integra')->assertSee('Falta de produtos');
         $this->get('/producao/falta-de-produtos')->assertOk()
             ->assertSee('Solicitação pendente')->assertSee('Atendida parcialmente')->assertSee('Solicitação concluída')->assertSee('Solicitação cancelada')
             ->assertSee('0000000001')->assertSee('0000000004')->assertDontSee('0000000005')->assertDontSee('0000000006')

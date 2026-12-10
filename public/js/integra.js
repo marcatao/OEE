@@ -149,7 +149,13 @@
     pendentes = {};
     var corpo = new FormData();
     ids.forEach(function (id) { corpo.append('ids[]', id); });
-    pedir(urlVistas, { method: 'POST', body: corpo }).catch(function () { ids.forEach(function (id) { pendentes[id] = true; }); });
+    pedir(urlVistas, { method: 'POST', body: corpo }).then(function (d) {
+      // Primeira vez que a pessoa viu: o número do olho sobe na hora.
+      (d.ids || []).forEach(function (id) {
+        var alvo = raiz.querySelector('[data-post-id="' + id + '"] [data-total-vistas]');
+        if (alvo) alvo.textContent = numero(Number(String(alvo.textContent).replace(/\D/g, '')) + 1);
+      });
+    }).catch(function () { ids.forEach(function (id) { pendentes[id] = true; }); });
   }
   var observador = ('IntersectionObserver' in window && urlVistas) ? new IntersectionObserver(function (entradas) {
     entradas.forEach(function (e) {
@@ -170,32 +176,12 @@
   raiz.querySelectorAll('[data-post-id]').forEach(observar);
   window.addEventListener('pagehide', enviarVistas);
 
-  // Painel de filtros recolhido: abre pelo botão "Filtrar"; Esc, o X ou clique fora fecham.
-  var gaveta = raiz.querySelector('[data-gaveta-filtros]');
-  var abrirFiltros = raiz.querySelector('[data-abrir-filtros]');
-  if (gaveta && abrirFiltros && gaveta.showModal) {
-    abrirFiltros.addEventListener('click', function () {
-      gaveta.showModal();
-      abrirFiltros.setAttribute('aria-expanded', 'true');
-      var campo = gaveta.querySelector('[data-busca-assunto]') || gaveta.querySelector('a[aria-current], a');
-      if (campo) campo.focus();
-    });
-    gaveta.addEventListener('close', function () { abrirFiltros.setAttribute('aria-expanded', 'false'); abrirFiltros.focus(); });
-    gaveta.addEventListener('click', function (ev) { if (ev.target === gaveta) gaveta.close(); }); // clique no fundo
-    var buscaAssunto = gaveta.querySelector('[data-busca-assunto]');
-    if (buscaAssunto) {
-      buscaAssunto.addEventListener('input', function () {
-        var termo = buscaAssunto.value.trim().toLowerCase();
-        var algum = false;
-        gaveta.querySelectorAll('[data-lista-assuntos] li[data-nome]').forEach(function (li) {
-          var mostra = !termo || li.dataset.nome.indexOf(termo) !== -1;
-          li.hidden = !mostra;
-          algum = algum || mostra;
-        });
-        gaveta.querySelector('[data-assunto-vazio]').hidden = algum;
-      });
-    }
-  }
+  // Filtro na horizontal: escolher o ano ou o assunto já filtra (sem precisar do botão).
+  raiz.addEventListener('change', function (ev) {
+    if (!ev.target.matches('[data-filtro-auto]')) return;
+    var form = ev.target.form;
+    if (form && form.requestSubmit) form.requestSubmit();
+  });
   // "/" leva para a busca do mural (fora de campos de texto).
   var busca = raiz.querySelector('[data-atalho-busca]');
   document.addEventListener('keydown', function (ev) {
@@ -205,14 +191,19 @@
     busca.focus();
   });
 
-  // Quem curtiu e quem viu (autor e moderadores): carrega ao abrir.
-  raiz.querySelectorAll('[data-audiencia]').forEach(function (d) {
-    d.addEventListener('toggle', function () {
-      if (!d.open || d.dataset.carregado) return;
-      var lista = d.querySelector('[data-audiencia-lista]');
-      pedir(d.dataset.audiencia, { html: true }).then(function (html) { lista.innerHTML = html; d.dataset.carregado = '1'; })
-        .catch(function (e) { lista.textContent = ''; avisar(lista, e.message); });
-    });
+  // Olho das visualizações (autor e moderadores): abre e fecha quem viu e quem curtiu, embaixo da postagem.
+  raiz.addEventListener('click', function (ev) {
+    var olho = ev.target.closest('[data-ver-audiencia]');
+    if (!olho) return;
+    var bloco = olho.closest('[data-post-id]').querySelector('[data-audiencia-bloco]');
+    if (!bloco) return;
+    var abrir = bloco.hidden;
+    bloco.hidden = !abrir;
+    olho.setAttribute('aria-expanded', String(abrir));
+    if (!abrir || bloco.dataset.carregado) return;
+    bloco.textContent = 'Carregando…';
+    pedir(olho.dataset.verAudiencia, { html: true }).then(function (html) { bloco.innerHTML = html; bloco.dataset.carregado = '1'; })
+      .catch(function (e) { bloco.textContent = ''; avisar(bloco, e.message); });
   });
 
   // Abrir direto nos comentários (#comentarios-123, do aviso do sino).

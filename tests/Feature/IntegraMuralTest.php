@@ -88,7 +88,9 @@ class IntegraMuralTest extends TestCase
         // O resto do portal continua fechado para quem não tem perfil.
         $this->get(route('timeline'))->assertRedirect(route('aguardando'));
         // Página inicial sem perfil: aviso + as últimas do Integra.
-        $this->get(route('inicio'))->assertOk()->assertSee('Sem perfil cadastrado')->assertSee('Festa de fim de ano', false);
+        // A página inicial do portal é o Integra: sem perfil, ela vê o aviso, a caixa de boas-vindas e o mural.
+        $this->get(route('inicio'))->assertRedirect(route('integra.index'));
+        $this->get(route('integra.index'))->assertOk()->assertSee('Sem perfil cadastrado')->assertSee('Boa')->assertSee('Festa de fim de ano', false);
     }
 
     public function test_feed_fixadas_primeiro_filtros_e_carregar_mais(): void

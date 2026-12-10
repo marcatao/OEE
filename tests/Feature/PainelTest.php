@@ -47,7 +47,7 @@ class PainelTest extends TestCase
     public function test_inicio_tem_logo_menu_recolhivel_e_atalhos_do_usuario(): void
     {
         $this->actingAs($this->usuario('operador', 'op@empresa.com', ['calculadora']))
-            ->get('/')->assertOk()
+            ->get('/producao/inicio')->assertOk()
             ->assertSee('img/alumbra-logo.svg')->assertSee('img/alumbra-icone.svg')
             ->assertSee('Recolher menu')->assertSee('Acesso rápido')->assertSee('Calculadora de OEE')
             ->assertDontSee('Dashboard por máquina')->assertDontSee('Plantas e linhas');
@@ -57,7 +57,7 @@ class PainelTest extends TestCase
     {
         // 04/12/2026: sem a seção Administração — Máquinas, Plantas e linhas e Calendários em Produção e em Ordens de
         // serviço; Dispositivos IoT e Centros de custo na Segurança (só o Administrador de Tecnologia).
-        $this->actingAs($this->usuario('admin', 'admin@empresa.com'))->get('/')->assertOk()
+        $this->actingAs($this->usuario('admin', 'admin@empresa.com'))->get('/integra')->assertOk()
             ->assertSeeInOrder(['Dashboards', 'Dashboard por máquina', 'Timeline', 'Produção', 'Apontamento real', 'Apontamentos OP', 'Ordens de produção',
                 'Legendas', 'Máquinas', 'Plantas e linhas', 'Calendários', 'Calculadora de OEE',
                 'Ordens de serviço', 'Componentes', 'Máquinas', 'Plantas e linhas', 'Calendários',
@@ -74,7 +74,7 @@ class PainelTest extends TestCase
         $this->get('/admin/centros-de-custo')->assertForbidden();
         $this->get('/admin/maquinas')->assertOk();
         $this->get('/admin/calendarios')->assertOk();
-        $this->get('/')->assertDontSee('/admin/dispositivos-iot', false)->assertDontSee('/admin/centros-de-custo', false)->assertSee('Plantas e linhas');
+        $this->get('/integra')->assertDontSee('/admin/dispositivos-iot', false)->assertDontSee('/admin/centros-de-custo', false)->assertSee('Plantas e linhas');
 
         $ti = $this->usuario('operador', 'adm.ti@empresa.com');
         $ti->definirPerfis(['admin_tecnologia']);
@@ -193,7 +193,7 @@ class PainelTest extends TestCase
             ->assertSee('class="pm-oee', false) // OEE de cada máquina no cartão
             ->assertSee('Produzindo agora')->assertSee('83,3%')->assertSee('2 h 30 min')->assertSee('Maior parada: 31');
         // Página inicial: o OEE de hoje vem dos apontamentos reais (sem meta nas OPs: mostra a disponibilidade).
-        $this->get('/')->assertOk()->assertSee('OEE de hoje')->assertSee('disponibilidade 83%')->assertDontSee('sem apontamentos reais hoje')
+        $this->get('/producao/inicio')->assertOk()->assertSee('OEE de hoje')->assertSee('disponibilidade 83%')->assertDontSee('sem apontamentos reais hoje')
             ->assertSee('Máquinas paradas agora');
         $this->get("/producao/dashboard/{$maquina->id}")->assertOk()
             ->assertSee('Apontamentos reais')->assertSee('Manutenção corretiva')->assertSee('em aberto')

@@ -56,7 +56,7 @@ class CalendarioTest extends TestCase
     public function test_cria_calendario_com_feriados_e_edita_os_dias(): void
     {
         $this->actingAs($this->usuario(['admin_producao'], 'adm@empresa.com'));
-        $this->get('/')->assertSee('Calendários');
+        $this->get('/integra')->assertSee('Calendários');
         $this->get('/admin/calendarios')->assertOk();
         $this->post('/admin/calendarios', ['nome' => 'Padrão Manutenção', 'ano' => 2026, 'unidade' => 'manutencao'])->assertRedirect();
         $c = Calendario::sole();

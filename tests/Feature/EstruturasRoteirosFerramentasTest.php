@@ -111,7 +111,7 @@ class EstruturasRoteirosFerramentasTest extends TestCase
         }
 
         $this->actingAs($this->usuario(['admin_producao'], 'adm@empresa.com'));
-        $this->get('/')->assertSee('Estruturas de produto')->assertSee('Roteiros de operação')->assertSee('Ferramentas');
+        $this->get('/integra')->assertSee('Estruturas de produto')->assertSee('Roteiros de operação')->assertSee('Ferramentas');
         $this->get('/producao/estruturas')->assertOk()->assertSee('PRE-FORMA')->assertSee('RESINA PP')
             ->assertDontSee('20/12/2020'); // vencida fica fora das vigentes
         $this->get('/producao/estruturas?validade=todas')->assertSee('31/12/2020');

@@ -31,21 +31,31 @@
     {!! $html->limpar($post->MENSAGEM) !!}
   </div>
 
+  @php
+    $olho = '<svg viewBox="0 0 24 24" class="icone" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    $vistas = number_format($post->visualizacoes_count, 0, ',', '.');
+    $podeAudiencia = app(\App\Services\Integra\AcessoIntegra::class)->podeVerAudiencia(auth()->user(), $post);
+  @endphp
   <footer class="integra-post-rodape">
     <button type="button" class="integra-acao" data-curtir="{{ route('integra.curtir', $post->ID_POST) }}"
-            aria-pressed="{{ $post->curtiu ? 'true' : 'false' }}" title="Curtir">
+            aria-pressed="{{ $post->curtiu ? 'true' : 'false' }}">
       <svg viewBox="0 0 24 24" class="icone" aria-hidden="true"><path d="M7 11v9H4v-9zM7 11l4-8c1.7 0 3 1.3 3 3v3h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.8 20H7"/></svg>
-      <span data-total>{{ number_format($post->curtidas_count, 0, ',', '.') }}</span><span class="visualmente-oculto"> curtidas</span>
+      <span>Curtir</span> <span class="integra-num" data-total>{{ number_format($post->curtidas_count, 0, ',', '.') }}</span><span class="visualmente-oculto"> curtidas</span>
     </button>
     <button type="button" class="integra-acao" data-abrir-comentarios="{{ route('integra.comentarios', $post->ID_POST) }}"
-            aria-expanded="{{ $aberta ? 'true' : 'false' }}" aria-controls="comentarios-{{ $post->ID_POST }}" title="Comentários">
+            aria-expanded="{{ $aberta ? 'true' : 'false' }}" aria-controls="comentarios-{{ $post->ID_POST }}">
       @include('layouts.partials.icone', ['nome' => 'solicitacao'])
-      <span data-total-comentarios>{{ number_format($post->comentarios_count, 0, ',', '.') }}</span><span class="visualmente-oculto"> comentários</span>
+      <span>Comentar</span> <span class="integra-num" data-total-comentarios>{{ number_format($post->comentarios_count, 0, ',', '.') }}</span><span class="visualmente-oculto"> comentários</span>
     </button>
-    <span class="integra-vistas suave" title="Pessoas que viram">
-      <svg viewBox="0 0 24 24" class="icone" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-      {{ number_format($post->visualizacoes_count, 0, ',', '.') }}<span class="visualmente-oculto"> visualizações</span>
-    </span>
+    @if ($podeAudiencia)
+      {{-- Autor e moderadores: o olho abre quem viu e quem curtiu. --}}
+      <button type="button" class="integra-acao integra-vistas" data-ver-audiencia="{{ route('integra.audiencia', $post->ID_POST) }}"
+              aria-expanded="false" aria-controls="audiencia-{{ $post->ID_POST }}" title="Ver quem viu e quem curtiu">
+        {!! $olho !!} <span class="integra-num" data-total-vistas>{{ $vistas }}</span><span class="visualmente-oculto"> visualizações — ver quem viu</span>
+      </button>
+    @else
+      <span class="integra-vistas suave" title="Pessoas que viram">{!! $olho !!} <span data-total-vistas>{{ $vistas }}</span><span class="visualmente-oculto"> visualizações</span></span>
+    @endif
     @if ($publico && $podeEditar) {{-- quem vê: só para o autor e os moderadores (leitura sem poluição) --}}
       <span class="integra-publico suave" title="Quem vê esta postagem">@include('layouts.partials.icone', ['nome' => 'usuarios']) {{ $publico }}</span>
     @endif
@@ -56,4 +66,7 @@
       @include('integra._comentarios', ['post' => $post, 'comentarios' => $comentarios])
     @endif
   </div>
+  @if ($podeAudiencia)
+    <div class="integra-comentarios" id="audiencia-{{ $post->ID_POST }}" data-audiencia-bloco hidden></div>
+  @endif
 </article>

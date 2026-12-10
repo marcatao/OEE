@@ -6,87 +6,64 @@
 @php
   $u = auth()->user();
   $podePublicar = app(\App\Services\Integra\AcessoIntegra::class)->podePublicar($u);
-  $tagAtual = $filtros['tag'] ? $facetas['tags']->firstWhere('id', $filtros['tag']) : null;
-  $ativos = (int) (bool) $filtros['tag'] + (int) (bool) $filtros['ano'];
-  $sem = fn (string $tirar) => route('integra.index', array_filter(\Illuminate\Support\Arr::except($filtros, [$tirar])));
+  $agora = now(config('oee.fuso_exibicao'))->locale('pt_BR');
+  $saudacao = $agora->hour < 12 ? 'Bom dia' : ($agora->hour < 18 ? 'Boa tarde' : 'Boa noite');
 @endphp
-{{-- Mural limpo (pedido do usuário em 10/12/2026): uma coluna só de conteúdo; a busca fica no topo e os filtros (ano e
-     assuntos) num painel lateral recolhido, aberto pelo botão "Filtrar". --}}
-<div class="integra integra-mural" data-integra data-csrf="{{ csrf_token() }}" data-visualizacoes="{{ route('integra.visualizacoes') }}">
-  <header class="integra-barra-topo">
-    <h1>Integra</h1>
-    <form method="get" action="{{ route('integra.index') }}" role="search" class="integra-busca" novalidate>
-      <label class="visualmente-oculto" for="integra-busca">Buscar no mural</label>
-      <input id="integra-busca" type="search" name="q" value="{{ $filtros['q'] }}" placeholder="Buscar no mural…" maxlength="100" data-atalho-busca>
-      @if ($filtros['tag'])<input type="hidden" name="tag" value="{{ $filtros['tag'] }}">@endif
-      @if ($filtros['ano'])<input type="hidden" name="ano" value="{{ $filtros['ano'] }}">@endif
-    </form>
-    <button type="button" class="botao secundario integra-abrir-filtros" data-abrir-filtros aria-controls="integra-filtros" aria-expanded="false">
-      @include('layouts.partials.icone', ['nome' => 'filtro']) Filtrar @if ($ativos)<span class="integra-contador" aria-label="{{ $ativos }} filtro(s) ativo(s)">{{ $ativos }}</span>@endif
-    </button>
+{{-- Integra = página inicial do portal (pedido do usuário em 10/12/2026): caixa de boas-vindas + o mural numa caixa do
+     módulo, com o filtro na horizontal (padrão das outras telas) e as postagens numa coluna só. --}}
+<section class="heroi">
+  <div>
+    <p class="heroi-data">{{ \Illuminate\Support\Str::ucfirst($agora->translatedFormat('l, d \d\e F \d\e Y')) }}</p>
+    <h1>{{ $saudacao }}, {{ $u->primeiroNome() }}!</h1>
+    <p>{{ collect([$u->cargo, $u->setor])->filter()->join(' · ') ?: 'Bem-vindo ao '.config('oee.nome').'.' }}</p>
+  </div>
+  <div class="acoes">
     @if ($podePublicar)
-      <a class="integra-link-discreto" href="{{ route('integra.minhas') }}">Minhas postagens</a>
       <form method="post" action="{{ route('integra.criar') }}">
         @csrf
         <button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'mais']) Nova postagem</button>
       </form>
     @endif
-  </header>
+    <a class="botao secundario" href="{{ route('perfil') }}">Meu perfil</a>
+  </div>
+</section>
 
-  @if (array_filter($filtros))
-    <div class="integra-ativos" aria-label="Filtros ativos">
-      @if ($filtros['q'])<a class="integra-chip ativo" href="{{ $sem('q') }}" title="Tirar a busca">“{{ $filtros['q'] }}” <span aria-hidden="true">×</span></a>@endif
-      @if ($filtros['ano'])<a class="integra-chip ativo" href="{{ $sem('ano') }}" title="Tirar o ano">{{ $filtros['ano'] }} <span aria-hidden="true">×</span></a>@endif
-      @if ($filtros['tag'])<a class="integra-chip ativo" href="{{ $sem('tag') }}" title="Tirar o assunto">{{ $tagAtual['nome'] ?? 'Assunto' }} <span aria-hidden="true">×</span></a>@endif
-      <a class="integra-link-discreto" href="{{ route('integra.index') }}">Limpar tudo</a>
-    </div>
-  @endif
+@unless ($u->temAcesso())
+  <section class="cartao">@include('partials.aguardando')</section>
+@endunless
 
-  <section class="integra-feed" aria-label="Postagens" data-feed>
-    @include('integra._lista')
-  </section>
+<section class="cartao integra" data-integra data-csrf="{{ csrf_token() }}" data-visualizacoes="{{ route('integra.visualizacoes') }}">
+  <div class="titulo-com-acao">
+    <h2 class="integra-modulo-titulo">Mural</h2>
+    @if ($podePublicar)<a class="integra-link-discreto" href="{{ route('integra.minhas') }}">Minhas postagens</a>@endif
+  </div>
 
-  {{-- Painel de filtros: recolhido; abre por cima da página (Esc ou clique fora fecham). --}}
-  <dialog id="integra-filtros" class="integra-gaveta" data-gaveta-filtros aria-labelledby="integra-filtros-titulo">
-    <div class="integra-gaveta-topo">
-      <h2 id="integra-filtros-titulo">Filtrar o mural</h2>
-      <form method="dialog"><button class="integra-fechar" type="submit" aria-label="Fechar os filtros">×</button></form>
-    </div>
-
-    @if ($facetas['anos'] !== [])
-      <h3 class="integra-filtro-titulo">Ano</h3>
-      <div class="integra-chips">
-        <a href="{{ route('integra.index', array_filter(['q' => $filtros['q']])) }}" @class(['integra-chip', 'ativo' => ! $filtros['ano']])>Todos</a>
+  <form method="get" action="{{ route('integra.index') }}" class="filtros integra-filtros" role="search" novalidate>
+    <label class="integra-filtro-busca">Buscar
+      <input type="search" name="q" value="{{ $filtros['q'] }}" placeholder="Texto, título ou assunto" maxlength="100" data-atalho-busca></label>
+    <label>Ano
+      <select name="ano" data-filtro-auto>
+        <option value="">Todos</option>
         @foreach ($facetas['anos'] as $ano => $total)
-          <a href="{{ route('integra.index', array_filter(['q' => $filtros['q'], 'ano' => $ano])) }}"
-             @class(['integra-chip', 'ativo' => $filtros['ano'] === $ano]) @if ($filtros['ano'] === $ano) aria-current="true" @endif>
-            {{ $ano }} <span class="suave">{{ $total }}</span></a>
+          <option value="{{ $ano }}" @selected($filtros['ano'] === $ano)>{{ $ano }} ({{ $total }})</option>
         @endforeach
-      </div>
-    @endif
-
-    <h3 class="integra-filtro-titulo">Assunto @if ($filtros['ano'])<span class="suave">em {{ $filtros['ano'] }}</span>@endif</h3>
-    @if ($facetas['tags']->isEmpty())
-      <p class="suave">Nenhum assunto @if ($filtros['ano']) neste ano @endif.</p>
-    @else
-      @if ($facetas['tags']->count() > 8)
-        <label class="visualmente-oculto" for="integra-busca-assunto">Buscar assunto</label>
-        <input id="integra-busca-assunto" type="search" class="integra-busca-assunto" placeholder="Buscar assunto…" data-busca-assunto>
-      @endif
-      <ul class="integra-assuntos" data-lista-assuntos>
-        <li><a href="{{ route('integra.index', array_filter(['q' => $filtros['q'], 'ano' => $filtros['ano']])) }}"
-               @if (! $filtros['tag']) aria-current="true" @endif><span>Todos os assuntos</span></a></li>
+      </select></label>
+    <label class="integra-filtro-assunto">Assunto
+      <select name="tag" data-busca data-filtro-auto>
+        <option value="">Todos</option>
         @foreach ($facetas['tags'] as $tag)
-          <li data-nome="{{ mb_strtolower($tag['nome']) }}">
-            <a href="{{ route('integra.index', array_filter(['q' => $filtros['q'], 'ano' => $filtros['ano'], 'tag' => $tag['id']])) }}"
-               @if ($filtros['tag'] === $tag['id']) aria-current="true" @endif><span>{{ $tag['nome'] }}</span><span class="suave">{{ $tag['total'] }}</span></a></li>
+          <option value="{{ $tag['id'] }}" @selected($filtros['tag'] === $tag['id'])>{{ $tag['nome'] }} ({{ $tag['total'] }})</option>
         @endforeach
-      </ul>
-      <p class="suave" data-assunto-vazio hidden>Nenhum assunto com esse nome.</p>
-    @endif
-  </dialog>
+      </select></label>
+    <button class="botao secundario" type="submit">Filtrar</button>
+    @if (array_filter($filtros))<a class="integra-link-discreto" href="{{ route('integra.index') }}">Limpar</a>@endif
+  </form>
+
+  <div class="integra-feed" aria-label="Postagens" data-feed>
+    @include('integra._lista')
+  </div>
 
   @include('integra._imagem')
-</div>
+</section>
 <script src="{{ asset('js/integra.js') }}?v={{ @filemtime(public_path('js/integra.js')) }}" defer></script>
 @endsection

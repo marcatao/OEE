@@ -92,6 +92,10 @@ Route::middleware('auth')->group(function () {
     // Notificações do sino do topo (qualquer usuário logado: quem só tem termo para assinar também recebe).
     Route::get('notificacoes', [NotificacaoController::class, 'index'])->middleware('throttle:30,1')->name('notificacoes');
 
+    // Produção › Início (o antigo painel da página inicial; a página inicial do portal é o Integra desde 10/12/2026).
+    Route::get('producao/inicio', [PortalController::class, 'producao'])
+        ->middleware('permissao:'.implode(',', config('oee.permissoes_inicio_producao')))->name('producao.inicio');
+
     // Integra › Mural (permissão `integra`: todo usuário ATIVO, mesmo sem perfil — oee.permissoes_todos_ativos).
     Route::middleware('permissao:integra')->prefix('integra')->name('integra.')->group(function () {
         Route::get('/', [IntegraController::class, 'index'])->name('index');

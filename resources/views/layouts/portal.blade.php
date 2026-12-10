@@ -25,10 +25,9 @@
         <span><strong>{{ config('oee.sigla') }}</strong><small>Alumbra</small></span>
       </a>
       <nav>
-        @include('layouts.partials.menu-link', ['rota' => 'inicio', 'rotulo' => 'Início', 'icone' => 'inicio'])
-        @if ($u->pode('integra'))
-          @include('layouts.partials.menu-link', ['rota' => 'integra.index', 'rotulo' => 'Integra', 'icone' => 'solicitacao', 'ativo' => 'integra.*'])
-        @endif
+        {{-- Integra é a página inicial do portal (pedido do usuário em 10/12/2026): fica no lugar do antigo "Início",
+             com o ícone da casa. O antigo Início virou o 1º item de Produção. --}}
+        @include('layouts.partials.menu-link', ['rota' => 'integra.index', 'rotulo' => 'Integra', 'icone' => 'inicio', 'ativo' => 'integra.*'])
 
         {{-- Seções recolhíveis: o título abre e fecha a lista (o navegador lembra). A seção da página atual fica aberta. --}}
         @if ($u->pode('dashboard_maquina') || $u->pode('timeline') || $u->pode('producao_hora'))
@@ -48,10 +47,14 @@
           </div>
         @endif
 
-        @if ($u->pode('apontamentos') || $u->pode('apontamentos_producao') || $u->pode('empenhos_op') || $u->pode('falta_produtos') || $u->pode('ordens_producao') || $u->pode('estruturas') || $u->pode('roteiros') || $u->pode('ferramentas') || $u->pode('mao_obra') || $u->pode('calculadora') || $u->ehAdmin())
-          <div class="menu-bloco" data-bloco="producao" @if (request()->routeIs(['apontamentos.*', 'apontamentos-producao.*', 'empenhos-op.*', 'falta-produtos.*', 'ordens-producao.*', 'estruturas.*', 'roteiros.*', 'ferramentas.*', 'mao-de-obra.*', 'admin.legendas.*', 'calculadora*'])) data-modulo-atual @endif>
+        @php($inicioProducao = collect(config('oee.permissoes_inicio_producao', []))->contains(fn ($p) => $u->pode($p)))
+        @if ($inicioProducao || $u->ehAdmin())
+          <div class="menu-bloco" data-bloco="producao" @if (request()->routeIs(['producao.inicio', 'apontamentos.*', 'apontamentos-producao.*', 'empenhos-op.*', 'falta-produtos.*', 'ordens-producao.*', 'estruturas.*', 'roteiros.*', 'ferramentas.*', 'mao-de-obra.*', 'admin.legendas.*', 'calculadora*'])) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Produção'])
             <div class="menu-itens">
+              @if ($inicioProducao)
+                @include('layouts.partials.menu-link', ['rota' => 'producao.inicio', 'rotulo' => 'Início', 'icone' => 'painel'])
+              @endif
               @if ($u->pode('apontamentos'))
                 @include('layouts.partials.menu-link', ['rota' => 'apontamentos.index', 'rotulo' => 'Apontamento real', 'icone' => 'apontamento', 'ativo' => 'apontamentos.*'])
               @endif

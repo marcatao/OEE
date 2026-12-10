@@ -76,7 +76,7 @@ class AdminTest extends TestCase
     {
         $this->actingAs($this->usuario('sem_acesso', 'novo@empresa.com'));
 
-        $this->get('/')->assertOk()->assertSee('Sem perfil cadastrado')->assertDontSee('Calculadora');
+        $this->get('/integra')->assertOk()->assertSee('Sem perfil cadastrado')->assertDontSee('Calculadora');
         $this->get('/calculadora')->assertRedirect('/aguardando-liberacao');
         $this->get('/cadastros/logins/usuarios')->assertRedirect('/aguardando-liberacao');
         $this->get('/aguardando-liberacao')->assertOk()->assertSee('Sem perfil cadastrado');
@@ -146,7 +146,8 @@ class AdminTest extends TestCase
         $producao = $this->usuario('operador', 'prod@empresa.com');
         $producao->definirPerfis(['admin_producao']);
 
-        $this->actingAs($producao)->get('/')->assertSee('Administração')->assertDontSee('Segurança');
+        // Menu: os cadastros (Máquinas) sim; a seção Segurança não.
+        $this->actingAs($producao)->get('/integra')->assertSee('Máquinas')->assertDontSee('Segurança');
         $this->get('/admin/maquinas')->assertOk();                 // cadastros: sim
         foreach (['/cadastros/logins/usuarios', '/cadastros/logins/grupos', '/cadastros/logins/acessos', '/admin/banco'] as $url) {
             $this->get($url)->assertForbidden();                    // segurança: não

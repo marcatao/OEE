@@ -212,7 +212,7 @@ class PedidosVendaTest extends TestCase
         $this->actingAs($this->usuario(['timeline']));
         $this->get('/faturamento/pedidos-de-venda')->assertForbidden();
         $this->get('/faturamento/etapas')->assertForbidden();
-        $this->get('/')->assertDontSee('Pedidos de venda');
+        $this->get('/integra')->assertDontSee('Pedidos de venda');
     }
 
     public function test_recalculo_e_sincronizacao_so_pela_procedure_no_servidor(): void

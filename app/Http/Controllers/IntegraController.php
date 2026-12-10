@@ -39,8 +39,8 @@ class IntegraController extends Controller
     public function show(Request $request, int $postagem): View
     {
         $post = $this->mural->postagem($request->user(), $postagem);
-        if ($post->noAr()) {
-            $this->mural->registrarVisualizacoes($request->user(), [(int) $post->ID_POST]);
+        if ($post->noAr() && $this->mural->registrarVisualizacoes($request->user(), [(int) $post->ID_POST]) !== []) {
+            $post->visualizacoes_count++; // a 1ª visualização de quem abriu já entra no número do olho
         }
 
         return view('integra.show', ['post' => $post, 'comentarios' => $this->mural->comentarios($request->user(), $post)]);
@@ -82,7 +82,9 @@ class IntegraController extends Controller
     {
         $dados = $request->validate(['ids' => ['required', 'array', 'max:100'], 'ids.*' => ['integer']]);
 
-        return response()->json(['registradas' => $this->mural->registrarVisualizacoes($request->user(), $dados['ids'])]);
+        $ids = $this->mural->registrarVisualizacoes($request->user(), $dados['ids']);
+
+        return response()->json(['registradas' => count($ids), 'ids' => $ids]);
     }
 
     /** Imagem de uma postagem: só para quem vê a postagem (ou quem enviou, enquanto é rascunho). */

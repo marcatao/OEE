@@ -700,11 +700,22 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   as postagens publicadas que ela vê HOJE na Intranet (mesma regra: autor, `ID_GRUPO = '33'` ou membro pela PRT017 de
   um grupo da REP001_) × as do portal (`noMural`, só as vindas da Intranet), com o motivo de cada diferença. Roteiro de
   backup COPY_ONLY + conferência pós-importação + volta atrás em `Claude outputs/integra-backup-e-conferencia.sql`.
-  **Mural limpo** (pedido do usuário em 10/12/2026, "sem poluição visual"): uma coluna (`.integra-mural`, 46rem),
-  barra do topo com busca (tecla "/"), botão "Filtrar" com o nº de filtros ativos e, para quem publica, "Minhas
-  postagens"/"Nova postagem"; filtros ativos em chips removíveis; ano e assuntos num painel lateral recolhido
-  (`<dialog>` `[data-gaveta-filtros]`, abre pela esquerda; assuntos com as contagens do ANO escolhido —
-  `MuralIntegra::facetas($u, $ano)` — e busca própria com mais de 8); "quem vê" no cartão só para autor e moderadores.
+  **Integra = página inicial do portal** (pedido do usuário em 10/12/2026): o 1º item do menu é "Integra" com o ícone
+  da casa; `/` (rota `inicio`) leva quem está logado para `integra.index` (visitante vê a entrada). A tela tem a caixa de
+  boas-vindas (`.heroi`: data, saudação, cargo/setor, "Nova postagem" para quem publica, "Meu perfil"; sem perfil = o
+  aviso `partials.aguardando` logo abaixo) e a caixa do módulo "Mural" com o filtro NA HORIZONTAL no padrão `.filtros`
+  das outras telas (Buscar · Ano · Assunto `data-busca`; ano/assunto filtram ao escolher, `[data-filtro-auto]`; tecla
+  "/" vai para a busca) e as postagens numa coluna (46rem). Assuntos com as contagens do ANO escolhido
+  (`MuralIntegra::facetas($u, $ano)`); "quem vê" no cartão só para autor e moderadores. Rodapé do cartão: "Curtir" e
+  "Comentar" com texto + número; o olho mostra as visualizações e SOBE na hora na 1ª vez (`integra.visualizacoes`
+  devolve `ids`; `show` já conta quem abriu); para autor e moderadores o olho abre "Curtiram / Viram"
+  (`[data-ver-audiencia]` → `integra.audiencia`). **O antigo Início** (OEE de hoje, máquinas, IoT, OPs abertas, atalhos,
+  assistente) virou **Produção › Início** (1º item da seção, ícone `painel`; rota `producao.inicio`,
+  `PortalController::producao`, tela `producao.inicio`, SEM a caixa de boas-vindas; abre com qualquer permissão de
+  `oee.permissoes_inicio_producao`). Testes que conferem só o menu abrem `/integra`; os do painel, `/producao/inicio`.
+  Textos das REP em `nvarchar` no SQL Server (migração `integra_textos_unicode`: MENSAGEM, ID_GRUPO, DN_COMENTARIO,
+  NOME_TAG 255; só alarga o tipo); na importação, inteiro inválido = vazio (`inteiros` do config), data inválida =
+  vazia e contada, postagens em lotes de 20 (blocos de 5).
   Fase seguinte: 5 assistente/app. HTML das postagens SEMPRE
   sanitizado na exibição; sem e-mail automático (só o sino; e-mail opcional por postagem, `avisar_email`).
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão

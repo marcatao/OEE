@@ -161,13 +161,13 @@ class MuralIntegra
      * Registra a 1ª visualização de cada postagem que apareceu na tela (só as que o usuário vê no mural).
      *
      * @param  list<int>  $ids
-     * @return int quantas foram registradas agora
+     * @return list<int> as postagens registradas agora (1ª vez que a pessoa viu)
      */
-    public function registrarVisualizacoes(Usuario $u, array $ids): int
+    public function registrarVisualizacoes(Usuario $u, array $ids): array
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($i) => $i > 0)));
         if ($ids === []) {
-            return 0;
+            return [];
         }
         $validos = $this->acesso->noMural($u)->whereIntegerInRaw('ID_POST', array_slice($ids, 0, 100))->pluck('ID_POST')->map(fn ($i) => (int) $i)->all();
         $ja = Visualizacao::query()->where('ID_FUNC', $u->id)->whereIntegerInRaw('ID_POST', $validos ?: [0])->pluck('ID_POST')->map(fn ($i) => (int) $i)->flip();
@@ -176,7 +176,7 @@ class MuralIntegra
             Visualizacao::create(['ID_POST' => $id, 'ID_FUNC' => $u->id, 'DT_VISUALIZACAO' => now()]);
         }
 
-        return count($novos);
+        return $novos;
     }
 
     public function marcarLeitura(Usuario $u, int $idPost): void

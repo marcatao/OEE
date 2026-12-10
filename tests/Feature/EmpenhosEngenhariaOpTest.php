@@ -160,7 +160,7 @@ class EmpenhosEngenhariaOpTest extends TestCase
             'inicio' => now()->subHours(2), 'fim' => now()->subHour()]);
         $this->get("/producao/ordens-de-producao/{$op->id}")->assertSee('Injetora 02')->assertSee('1 h 00 min')->assertSee('6/8 cav.');
 
-        $this->get('/')->assertSee('Empenhos OP');
+        $this->get('/integra')->assertSee('Empenhos OP');
         $this->get('/producao/empenhos-op')->assertOk()->assertSee('50985901001')->assertSee('RESINA PP')
             ->assertDontSee('50999901001'); // OP que não está no portal fica fora com "só OPs não fechadas"
         $this->get('/producao/empenhos-op?abertas=0')->assertSee('50999901001');

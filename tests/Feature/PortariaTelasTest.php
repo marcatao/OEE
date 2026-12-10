@@ -228,13 +228,13 @@ class PortariaTelasTest extends TestCase
 
         // O perfil Portaria não vê relatório.
         $this->actingAs($this->porteiro)->get(route('portaria.relatorios.visitas'))->assertForbidden();
-        $this->get(route('inicio'))->assertSee('Visitas')->assertSee('Notas fiscais')->assertDontSee('Visitas - Relatório');
+        $this->get(route('integra.index'))->assertSee('Visitas')->assertSee('Notas fiscais')->assertDontSee('Visitas - Relatório');
 
         $rh = $this->usuario('RH', ['portaria']);
         $rh->definirPermissoesDiretas(['portaria_visitas_relatorio']);
         $this->actingAs($rh->fresh())->get(route('portaria.relatorios.visitas'))->assertOk()
             ->assertSee('MARIA')->assertSee('Jair Nunes da Cruz')->assertSee('1 h 00 min');
-        $this->get(route('inicio'))->assertSee('Visitas - Relatório');
+        $this->get(route('integra.index'))->assertSee('Visitas - Relatório');
         $csv = $this->get(route('portaria.relatorios.visitas', ['csv' => 1]))->assertOk()->streamedContent();
         $this->assertStringContainsString('Entrada;Saída;Permanência;Visitante', $csv);
         $this->assertStringContainsString('MARIA', $csv);
@@ -243,7 +243,7 @@ class PortariaTelasTest extends TestCase
         // Sem nenhuma permissão da Portaria: nem menu nem telas.
         $operador = $this->usuario('Operador', ['operador']);
         $this->actingAs($operador)->get(route('portaria.visitas'))->assertForbidden();
-        $this->get(route('inicio'))->assertDontSee('data-bloco="portaria"', false);
+        $this->get(route('integra.index'))->assertDontSee('data-bloco="portaria"', false);
     }
 
     public function test_duracao_e_data_vazia_da_intranet(): void

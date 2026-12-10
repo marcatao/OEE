@@ -834,10 +834,10 @@ class OrdensServicoTest extends TestCase
 
         // Operador sem o perfil Solicitante não vê o menu de SS; com ele, vê e abre, mas não relatórios nem cadastros.
         $this->actingAs($this->usuario(['operador'], 'op@empresa.com'));
-        $this->get('/')->assertDontSee('Solicitações (SS)');
+        $this->get('/integra')->assertDontSee('Solicitações (SS)');
         $this->get('/ordens-de-servico/solicitacoes/nova')->assertForbidden();
         $this->actingAs($this->usuario(['operador', 'solicitante_manutencao'], 'op2@empresa.com'));
-        $this->get('/')->assertSee('Solicitações (SS)');
+        $this->get('/integra')->assertSee('Solicitações (SS)');
         $this->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Título resumido');
         $this->get('/ordens-de-servico/relatorios/horas')->assertForbidden();
         $this->get('/ordens-de-servico/cadastros/areas')->assertForbidden();

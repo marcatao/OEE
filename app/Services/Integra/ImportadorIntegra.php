@@ -472,7 +472,12 @@ class ImportadorIntegra
             $p['sem_de_para']++;
         }
         foreach ($cfg['datas'] as $campo) {
-            $linha[$campo] = $this->dataUtc($linha[$campo]);
+            $linha[$campo] = $this->dataUtc($linha[$campo], $p);
+        }
+        // Campos inteiros vindos como texto na Intranet ('' ou lixo): vazio no portal, nunca 0 inventado.
+        foreach ($cfg['inteiros'] ?? [] as $campo) {
+            $valor = is_string($linha[$campo]) ? trim($linha[$campo]) : $linha[$campo];
+            $linha[$campo] = $valor === null || $valor === '' || ! is_numeric($valor) ? null : (int) $valor;
         }
         foreach ($linha as $campo => $valor) {
             if (is_resource($valor)) {
@@ -504,7 +509,8 @@ class ImportadorIntegra
         if ($linhas === []) {
             return 0;
         }
-        $porBloco = $tabela === 'REP001' ? 20 : max(1, intdiv(2000, count($linhas[0])));
+        // Postagens: blocos pequenos (o HTML pode trazer imagens coladas dentro do texto, de vários MB).
+        $porBloco = $tabela === 'REP001' ? 5 : max(1, intdiv(2000, count($linhas[0])));
         $sqlsrv = $identidade && DB::getDriverName() === 'sqlsrv';
         $gravadas = 0;
         if ($sqlsrv) {
@@ -585,7 +591,10 @@ class ImportadorIntegra
         $partes[] = $n((int) ($progresso['publicos']['novos'] ?? 0)).' públicos de postagem ligados aos grupos do portal';
         $partes[] = $n((int) ($progresso['imagens']['novos'] ?? 0)).' imagens copiadas';
         if ($faltando = (int) ($progresso['imagens']['faltando'] ?? 0)) {
-            $partes[] = $n($faltando).' imagens citadas não estavam na pasta da Intranet';
+            $partes[] = $n($faltando).' imagens citadas não estavam nas pastas da Intranet (ou não eram imagem)';
+        }
+        if ($datas = $soma('datas_invalidas')) {
+            $partes[] = $n($datas).' datas inválidas no histórico ficaram vazias';
         }
         if ($soma('sem_de_para')) {
             $partes[] = 'ATENÇÃO: '.$n($soma('sem_de_para')).' registros com pessoa sem De-Para ficaram sem a pessoa — inclua os códigos no De-Para e importe de novo';
@@ -597,12 +606,21 @@ class ImportadorIntegra
         return 'Importação concluída: '.implode('; ', $partes).'.';
     }
 
-    private function dataUtc(mixed $valor): ?string
+    private function dataUtc(mixed $valor, ?array &$p = null): ?string
     {
         if ($valor === null || trim((string) $valor) === '') {
             return null;
         }
-        $data = Carbon::parse((string) $valor, config('integra.fuso_origem', 'America/Sao_Paulo'));
+        try {
+            $data = Carbon::parse((string) $valor, config('integra.fuso_origem', 'America/Sao_Paulo'));
+        } catch (Throwable) {
+            // Data que não é data no histórico: fica vazia (contada), a importação não para.
+            if ($p !== null) {
+                $p['datas_invalidas'] = ($p['datas_invalidas'] ?? 0) + 1;
+            }
+
+            return null;
+        }
         if ($data->year > 1900) {
             $data = $data->utc();
         }

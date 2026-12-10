@@ -244,10 +244,10 @@ class OrdensProducaoTest extends TestCase
         $this->sincronizar('ordens_producao');
 
         // Sem a permissão da tela de OPs: nada de OPs na página inicial.
-        $this->actingAs($this->usuario(['apontamentos'], 'sem@empresa.com', ['mantenedor_producao']))->get('/')->assertOk()
+        $this->actingAs($this->usuario(['apontamentos'], 'sem@empresa.com', ['mantenedor_producao']))->get('/producao/inicio')->assertOk()
             ->assertDontSee('OPs em andamento')->assertDontSee('50985901001');
 
-        $this->actingAs($this->usuario(['ordens_producao']))->get('/')->assertOk()
+        $this->actingAs($this->usuario(['ordens_producao']))->get('/producao/inicio')->assertOk()
             ->assertSee('OPs em andamento')->assertSee('3 abertas')->assertSee('1 parada')
             ->assertSee('Ordens de produção abertas')
             ->assertSee('50985901001')->assertSee('50986001001')->assertSee('50986201001') // aberta, andamento e parada

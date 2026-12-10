@@ -19,7 +19,8 @@ return [
 
     // Tabelas na ORDEM da importação (App\Services\Integra\ImportadorIntegra). "chave" = ID da Intranet mantido no
     // portal (REP001_ não tem: casa por ID_POST + ID_GRUPO); "pessoas" = CD_FUNC → usuarios.id pelo De-Para (sem De-Para
-    // = vazio); "datas" = horário local → UTC; "lote" = registros lidos por vez (postagens com HTML grande, menos).
+    // = vazio); "datas" = horário local → UTC (data inválida = vazia, contada); "inteiros" = texto que não é número vira
+    // vazio (nunca 0 inventado); "lote" = registros lidos por vez (postagens com HTML grande, menos).
     'tabelas' => [
         'REP002' => [
             'descricao' => 'Tags',
@@ -35,7 +36,8 @@ return [
             'colunas' => ['ID_POST', 'AUTOR', 'MENSAGEM', 'TAG', 'ID_GRUPO', 'STATUS', 'DT_POST', 'DT_DESTAQUE'],
             'pessoas' => ['AUTOR'],
             'datas' => ['DT_POST', 'DT_DESTAQUE'],
-            'lote' => 50,
+            'inteiros' => ['TAG', 'STATUS'],
+            'lote' => 20, // HTML pode trazer imagens coladas no texto (vários MB): poucas por vez
         ],
         'REP001_' => [
             'descricao' => 'Grupos das postagens',
@@ -51,6 +53,7 @@ return [
             'colunas' => ['ID_CURTIDA', 'ID_POST', 'ID_FUNC', 'DT_CURTIU'],
             'pessoas' => ['ID_FUNC'],
             'datas' => ['DT_CURTIU'],
+            'inteiros' => ['ID_POST'],
             'lote' => 2000,
         ],
         'REP004' => [
@@ -59,6 +62,7 @@ return [
             'colunas' => ['ID_COMENTARIO', 'ID_POST', 'ID_FUNC', 'DN_COMENTARIO', 'DT_COMENTARIO'],
             'pessoas' => ['ID_FUNC'],
             'datas' => ['DT_COMENTARIO'],
+            'inteiros' => ['ID_POST'],
             'lote' => 1000,
         ],
         'REP005' => [
@@ -67,6 +71,7 @@ return [
             'colunas' => ['ID_VISUALIZACAO', 'ID_POST', 'ID_FUNC', 'DT_VISUALIZACAO'],
             'pessoas' => ['ID_FUNC'],
             'datas' => ['DT_VISUALIZACAO'],
+            'inteiros' => ['ID_POST'],
             'lote' => 2000,
         ],
     ],

@@ -8,7 +8,6 @@ use App\Models\OrdemProducao;
 use App\Models\ProdutoProtheus;
 use App\Models\Usuario;
 use App\Services\CalculadoraOee;
-use App\Services\Integra\MuralIntegra;
 use App\Services\PanoramaMaquinas;
 use App\Services\Periodo;
 use Illuminate\Http\RedirectResponse;
@@ -20,15 +19,23 @@ class PortalController extends Controller
 {
     private const OPS_NA_INICIAL = 30;
 
-    public function inicio(Request $request, PanoramaMaquinas $panorama, MuralIntegra $mural): View
+    /**
+     * Página inicial: visitante vê a tela de entrada; quem está logado vai para o Integra (a página inicial do portal desde
+     * 10/12/2026, pedido do usuário). O antigo painel virou Produção › Início (`producao`).
+     */
+    public function inicio(Request $request): View|RedirectResponse
     {
-        $usuario = $request->user();
-        // Últimas do Integra (mural da empresa): também para quem ainda está sem perfil.
-        $integra = $usuario?->pode('integra') ? rescue(fn () => $mural->feed($usuario, [], 1, 3)->getCollection(), collect(), true) : null;
-        if (! $usuario?->temAcesso()) {
-            return view('inicio', ['integra' => $integra]);
+        if ($request->user()) {
+            return redirect()->route('integra.index');
         }
 
+        return view('inicio');
+    }
+
+    /** Produção › Início: OEE de hoje, máquinas, IoT, OPs abertas e o assistente (sem a caixa de boas-vindas). */
+    public function producao(Request $request, PanoramaMaquinas $panorama): View
+    {
+        $usuario = $request->user();
         $hoje = Periodo::de('hoje');
 
         // OPs abertas (não fechadas e não excluídas no Protheus): só para quem vê a tela de ordens de produção.
@@ -58,8 +65,7 @@ class PortalController extends Controller
             $paradasAgora = $dados['contagem']['parada'] ?? 0;
         }
 
-        return view('inicio', [
-            'integra' => $integra,
+        return view('producao.inicio', [
             'opsAbertas' => $opsAbertas,
             'contagemOps' => $contagemOps,
             'produtosOps' => $produtosOps,

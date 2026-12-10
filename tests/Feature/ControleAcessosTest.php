@@ -33,7 +33,7 @@ class ControleAcessosTest extends TestCase
         $this->get('/cadastros/logins/acessos')->assertOk();
         $this->get('/cadastros/logins/paginas')->assertOk();
         $this->get('/cadastros/logins/sessoes')->assertOk()->assertSee('SESSION_DRIVER=database', false);
-        $this->get('/')->assertSee('Painel de logins')->assertSee('Sessões ativas')->assertSee('Acesso às páginas');
+        $this->get('/integra')->assertSee('Painel de logins')->assertSee('Sessões ativas')->assertSee('Acesso às páginas');
     }
 
     public function test_admin_de_producao_nao_ve_controle_de_acessos_pelo_asterisco(): void
@@ -42,7 +42,7 @@ class ControleAcessosTest extends TestCase
         foreach (['painel', 'acessos', 'paginas', 'sessoes'] as $tela) {
             $this->get("/cadastros/logins/{$tela}")->assertForbidden();
         }
-        $this->get('/')->assertDontSee('Painel de logins');
+        $this->get('/integra')->assertDontSee('Painel de logins');
     }
 
     public function test_liberacao_por_grupo_e_direto_no_usuario(): void

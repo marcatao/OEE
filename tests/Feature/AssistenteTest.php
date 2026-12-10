@@ -78,17 +78,17 @@ class AssistenteTest extends TestCase
     public function test_box_aparece_so_para_quem_tem_a_permissao(): void
     {
         $this->actingAs($this->usuario(['admin_producao'], 'adm@empresa.com'));
-        $this->get('/')->assertOk()->assertSee('Pergunte para Alumbra')->assertSee('data-assistente', false)
+        $this->get('/producao/inicio')->assertOk()->assertSee('Pergunte para Alumbra')->assertSee('data-assistente', false)
             ->assertSee('js/assistente.js', false)->assertSee('Qual foi o OEE de cada máquina ontem?');
 
         // Operador (sem a permissão "assistente"): sem box e sem acesso às rotas.
         $this->actingAs($this->usuario(['operador'], 'op@empresa.com'));
-        $this->get('/')->assertOk()->assertDontSee('Pergunte para Alumbra');
+        $this->get('/producao/inicio')->assertOk()->assertDontSee('Pergunte para Alumbra');
         $this->postJson('/assistente/perguntas', ['pergunta' => 'Oi'])->assertForbidden();
 
         // Liberado por grupo: aparece, com sugestões só das telas que ele tem.
         $this->actingAs($this->usuario(['operador'], 'op2@empresa.com', ['assistente']));
-        $this->get('/')->assertOk()->assertSee('Pergunte para Alumbra')->assertDontSee('Qual foi o OEE de cada máquina ontem?')
+        $this->get('/producao/inicio')->assertOk()->assertSee('Pergunte para Alumbra')->assertDontSee('Qual foi o OEE de cada máquina ontem?')
             ->assertSee('Quais OPs abertas estão com o custo acima da meta?');
     }
 
