@@ -9,6 +9,7 @@ use App\Models\Manutencao\ApontamentoHoras;
 use App\Models\Manutencao\AreaExecutante;
 use App\Models\Manutencao\ChecklistOs;
 use App\Models\Manutencao\Ferramenta;
+use App\Models\Manutencao\JustificativaSetor;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\MaterialOs;
 use App\Models\Manutencao\OrdemServico;
@@ -1015,6 +1016,36 @@ class OrdensServicoTest extends TestCase
         // Só Tecnologia: não vê a seção da Manutenção.
         $this->actingAs($this->usuario(['admin_tecnologia'], 'rafa@empresa.com'))->get('/ordens-de-servico/relatorios/setores?mes='.now()->format('Y-m'))
             ->assertOk()->assertSee('id="unidade-tecnologia"', false)->assertDontSee('id="unidade-manutencao"', false);
+
+        // Impressão: justificativa em linha própria abaixo do setor ("—" sem texto) e cabeçalho só do papel.
+        JustificativaSetor::create(['unidade' => 'manutencao', 'centro_custo' => '110101',
+            'competencia' => now()->format('Y-m-01'), 'texto' => 'Parada longa da prensa']);
+        $this->actingAs($adm)->get('/ordens-de-servico/relatorios/setores?mes='.now()->format('Y-m'))
+            ->assertSee('Exportar planilha')->assertSee('class="impressao-cabecalho so-impressao"', false)
+            ->assertSee('<strong>Justificativa:</strong> Parada longa da prensa', false)->assertSee('<strong>Justificativa:</strong> —', false);
+
+        // Planilha: aba de resumo, uma por unidade e "Apontado x disponível"; números iguais aos da tela.
+        $resposta = $this->get('/ordens-de-servico/relatorios/setores/planilha?mes='.now()->format('Y-m'));
+        $resposta->assertOk()->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $arquivo = $resposta->baseResponse->getFile()->getPathname();
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($arquivo) === true);
+        $livro = $zip->getFromName('xl/workbook.xml');
+        foreach (['Resumo por unidade', 'Manutenção', 'Tecnologia', 'Apontado x disponível'] as $aba) {
+            $this->assertStringContainsString('name="'.$aba.'"', $livro);
+        }
+        $manutencao = $zip->getFromName('xl/worksheets/sheet2.xml');
+        $this->assertStringContainsString('110101', $manutencao);
+        $this->assertStringContainsString('Parada longa da prensa', $manutencao);
+        $this->assertStringContainsString('<v>'.rtrim(rtrim(sprintf('%.10F', 90 / 1440), '0'), '.').'</v>', $manutencao); // 1:30 = 90 min
+        $this->assertStringContainsString('Código do setor', $manutencao);
+        $this->assertStringContainsString('Total apontado', $zip->getFromName('xl/worksheets/sheet4.xml'));
+        $zip->close();
+        // Quem só vê Tecnologia não recebe a aba da Manutenção.
+        $soTi = $this->actingAs($this->usuario(['admin_tecnologia'], 'rafa2@empresa.com'))->get('/ordens-de-servico/relatorios/setores/planilha?mes='.now()->format('Y-m'));
+        $zip->open($soTi->baseResponse->getFile()->getPathname());
+        $this->assertStringNotContainsString('name="Manutenção"', $zip->getFromName('xl/workbook.xml'));
+        $zip->close();
     }
 
     public function test_apenas_solicitante_ve_os_seus_e_os_do_seu_centro_de_custo_na_sua_unidade(): void

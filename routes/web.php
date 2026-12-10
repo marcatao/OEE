@@ -377,6 +377,7 @@ Route::middleware('auth')->group(function () {
         Route::middleware('permissao:os_relatorios')->group(function () {
             Route::get('relatorios/horas', [RelatorioManutencaoController::class, 'horas'])->name('relatorios.horas');
             Route::get('relatorios/setores', [RelatorioManutencaoController::class, 'setores'])->name('relatorios.setores');
+            Route::get('relatorios/setores/planilha', [RelatorioManutencaoController::class, 'setoresPlanilha'])->name('relatorios.setores.planilha');
             Route::post('relatorios/setores/justificativa', [RelatorioManutencaoController::class, 'justificar'])->name('relatorios.justificar');
         });
         // Cadastros só da manutenção (os comuns — máquinas, usuários, centros de custo — ficam em Administração).

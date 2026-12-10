@@ -702,6 +702,49 @@ fieldset > p.suave:first-of-type { margin-top:.25rem; }
   body, .cartao { background:var(--branco); box-shadow:none; }
   .area-principal, main { margin:0; padding:0; }
 }
+/* Relatório "Horas por setor" — versão de impressão (pedido do usuário em 10/12/2026). .so-impressao só sai no papel. */
+.so-impressao { display:none; }
+@media print {
+  @page {
+    size:A4 portrait; margin:14mm 12mm 16mm;
+    @bottom-right { content:"Página " counter(page) " de " counter(pages); font-size:9pt; color:#333; }
+  }
+  html, body { background:#fff !important; }
+  /* Cores só no relatório: texto preto e bordas cinza, nos dois temas. */
+  .relatorio-setores {
+    --texto:#000; --suave:#222; --fundo:#fff; --cartao:#fff; --borda:#9a9a9a; --borda-forte:#555; --primaria:#000;
+    --erro:#000; --ok:#000; --alerta:#000; --primaria-suave:#fff; --erro-suave:#fff; --ok-suave:#fff;
+    color:#000; font-size:10pt; font-family:Arial, Helvetica, sans-serif;
+  }
+  .relatorio-setores .so-impressao { display:revert; }
+  .relatorio-setores .impressao-cabecalho { display:flex; flex-wrap:wrap; gap:.25rem 1.5rem; justify-content:space-between; align-items:baseline;
+    border-bottom:2px solid #000; padding-bottom:4px; margin-bottom:8px; font-size:9pt; }
+  .relatorio-setores .impressao-cabecalho strong { font-size:11pt; }
+  .relatorio-setores .cartao { border:0; padding:0; margin:0 0 10px; box-shadow:none; background:#fff; }
+  .relatorio-setores h1 { font-size:15pt; margin:0 0 4px; }
+  .relatorio-setores h2 { font-size:12pt; margin:12px 0 4px !important; break-after:avoid; page-break-after:avoid; }
+  .relatorio-setores h3 { font-size:11pt; margin:10px 0 4px !important; break-after:avoid; page-break-after:avoid; }
+  .relatorio-setores p { margin:0 0 6px; }
+  .relatorio-setores .suave, .relatorio-setores small { color:#222; }
+  .relatorio-setores a { color:#000; text-decoration:none; }
+  .relatorio-setores .etiqueta { color:#000; background:none; border:1px solid #000; }
+  .relatorio-setores .incomum { color:#000; font-weight:700; text-decoration:underline; }
+  .relatorio-setores .aceitavel { color:#000; }
+  /* Sem rolagem nem campos: tabelas na largura da folha, o texto quebra. */
+  .relatorio-setores .rolagem { overflow:visible !important; max-height:none !important; }
+  .relatorio-setores form, .relatorio-setores input, .relatorio-setores button, .relatorio-setores .col-justificativa,
+  .relatorio-setores .nao-imprimir { display:none !important; }
+  .relatorio-setores .tabela { width:100%; table-layout:auto; font-size:9.5pt; margin-top:2px; }
+  .relatorio-setores .tabela th, .relatorio-setores .tabela td { white-space:normal; padding:4px 6px; color:#000; border-bottom:1px solid #9a9a9a; }
+  .relatorio-setores .tabela th { font-size:8.5pt; background:#eee; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .relatorio-setores .tabela thead { display:table-header-group; }
+  .relatorio-setores .tabela tfoot { display:table-row-group; }
+  .relatorio-setores .tabela tfoot th { background:#fff; border-top:1.5px solid #000; }
+  /* Cada setor (linha + justificativa) inteiro na mesma página; a justificativa ocupa a largura toda. */
+  .relatorio-setores .setor-bloco { break-inside:avoid; page-break-inside:avoid; }
+  .relatorio-setores .setor-bloco tr:first-child td { border-bottom:0; }
+  .relatorio-setores .linha-justificativa td { padding:0 6px 6px; font-size:9pt; border-bottom:1px solid #555; }
+}
 /* Abertura de SS */
 .ss-autor { display:inline-flex; align-items:center; gap:.6rem; }
 .ss-form fieldset { padding:1rem 1.25rem 1.25rem; }

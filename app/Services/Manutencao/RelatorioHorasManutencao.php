@@ -103,6 +103,30 @@ final class RelatorioHorasManutencao
     }
 
     /**
+     * Linhas de setores() agrupadas por unidade (na ordem do cadastro de unidades) com o resumo de cada uma — a MESMA
+     * conta na tela "Horas por setor", na impressão e na planilha.
+     *
+     * @return array{porUnidade: Collection, resumo: Collection, total: array{minutos: int, media: float, diferenca: ?float, incomuns: int}}
+     */
+    public static function agruparSetores(array $linhas): array
+    {
+        $ordem = array_keys(config('oee.unidades'));
+        $porUnidade = collect($linhas)->groupBy('unidade')->sortBy(fn ($l, $u) => array_search($u, $ordem, true));
+        $resumo = $porUnidade->map(function ($ls) {
+            $min = (int) $ls->sum('minutos');
+            $media = (float) $ls->sum('media');
+
+            return ['minutos' => $min, 'media' => $media, 'diferenca' => $media > 0 ? ($min - $media) / $media : null,
+                'incomuns' => $ls->where('incomum', true)->count()];
+        });
+        $totMin = (int) $resumo->sum('minutos');
+        $totMedia = (float) $resumo->sum('media');
+
+        return ['porUnidade' => $porUnidade, 'resumo' => $resumo, 'total' => ['minutos' => $totMin, 'media' => $totMedia,
+            'diferenca' => $totMedia > 0 ? ($totMin - $totMedia) / $totMedia : null, 'incomuns' => (int) $resumo->sum('incomuns')]];
+    }
+
+    /**
      * Apontado × disponível por mantenedor no período (até hoje, se o período ainda não acabou).
      * Com $filtros (os do relatório de horas): o apontado segue os mesmos filtros da lista; unidade, área executante e
      * mantenedor também limitam os mantenedores; com tipo, máquina ou centro de custo, só aparece quem apontou neles.
