@@ -94,7 +94,7 @@
              componentes ativos da unidade (não filtra pela máquina) e mostra onde cada um está hoje. --}}
         <label class="largo-2" id="ss-componente-campo">Componente
           <select name="componente_id" id="ss-componente" data-busca="Buscar componente por código ou descrição…" data-rotulo="Componente">
-            <option value="">Sem componente (máquina geral)</option>
+            <option value="">Sem componente</option>
             @foreach ($componentes as $co)
               <option value="{{ $co->id }}" data-unidade="{{ $co->unidade }}" @selected((int) old('componente_id', $ss->componente_id) === (int) $co->id)>{{ $co->codigo }} — {{ $co->descricao }} {{ \App\Support\AcessoOs::ondeEstaComponente($co) }}{{ $co->ativo ? '' : ' (inativo)' }}</option>
             @endforeach

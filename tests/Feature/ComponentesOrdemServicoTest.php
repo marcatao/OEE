@@ -233,7 +233,7 @@ class ComponentesOrdemServicoTest extends TestCase
         ComponenteManutencao::withoutGlobalScopes()->create(['codigo' => 'OFF01', 'descricao' => 'DESATIVADO', 'unidade' => 'manutencao', 'ativo' => false]);
 
         $this->actingAs($sol)->get('/ordens-de-servico/solicitacoes/nova')->assertOk()
-            ->assertSee('Sem componente (máquina geral)')->assertSee('CDT01 — CONTROLADOR DE TEMPERATURA · hoje em INJ-01 Injetora 01')
+            ->assertSee('<option value="">Sem componente</option>', false)->assertDontSee('máquina geral')->assertSee('CDT01 — CONTROLADOR DE TEMPERATURA · hoje em INJ-01 Injetora 01')
             ->assertSee('RED01 — REDUTOR · avulso')->assertDontSee('OFF01')->assertDontSee('(inativo)');
 
         $campos = ['unidade' => 'manutencao', 'titulo' => 'Controlador', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,

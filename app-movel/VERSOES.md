@@ -1,5 +1,10 @@
 # Versões do aplicativo
 
+## 0.22.0 (build 41)
+
+- **Abrir SS e Avaliar SS — componente**: a opção padrão do campo Componente passa a ser só **"Sem componente"** (antes
+  "Sem componente (máquina geral)"), igual ao portal.
+
 ## 0.21.0 (build 40)
 
 - **Abrir SS — local**: na etapa "Onde", o campo **Local** (sala, banheiro, escritório…, cadastro do portal em Ordens

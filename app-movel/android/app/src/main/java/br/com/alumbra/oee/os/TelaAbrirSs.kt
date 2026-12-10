@@ -291,7 +291,7 @@ fun ConteudoAbrirSs(
             if (e.tipoRecurso == TipoRecurso.MAQUINA && e.componentes.isNotEmpty()) {
                 val c = e.componente
                 CampoEscolha("Componente", c?.let { "${it.codigo} — ${it.nome}" }, { aberto = "componente" },
-                    detalhe = c?.detalhe?.let { "Hoje: $it" }, vazio = "Sem componente (máquina geral)")
+                    detalhe = c?.detalhe?.let { "Hoje: $it" }, vazio = "Sem componente")
             }
             // Local (sala, banheiro…): sozinho ou junto do recurso escolhido acima.
             if (e.unidade != null && (e.locais.isNotEmpty() || e.local != null)) {
@@ -413,7 +413,7 @@ fun ConteudoAbrirSs(
             e.componente?.id?.toString(),
             aoEscolher = { i -> e.escolherComponente(e.componentes.firstOrNull { it.id.toString() == i?.id }); aberto = null },
             aoFechar = { aberto = null },
-            opcaoVazia = "Sem componente (máquina geral)",
+            opcaoVazia = "Sem componente",
         )
         "local" -> SeletorBusca(
             "Local",
