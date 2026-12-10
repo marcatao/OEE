@@ -225,7 +225,7 @@
         </tbody>
       </table>
     </div>
-    {{ $historico->links() }}
+    {{ $historico->links('partials.paginacao') }}
   @endif
 </section>
 

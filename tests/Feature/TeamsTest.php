@@ -149,4 +149,15 @@ fim', MensageiroTeams::html("**Atenção**: <script>\nfim"));
         $this->assertStringContainsString('Nenhuma conta remetente conectada', MensagemTeams::first()->erro);
         Http::assertNothingSent();
     }
+
+    /** Histórico com mais de uma página: a paginação é a do portal (a padrão do Laravel desenhava a seta gigante). */
+    public function test_historico_paginado_com_a_paginacao_do_portal(): void
+    {
+        for ($i = 1; $i <= 35; $i++) {
+            MensagemTeams::create(['destino_tipo' => 'usuario', 'destino_nome' => "Pessoa {$i}", 'texto' => "Mensagem {$i}", 'status' => 'enviada']);
+        }
+        $this->actingAs($this->admin)->get(route('admin.teams', ['page' => 1]))->assertOk()
+            ->assertSee('class="paginacao"', false)->assertDontSee('relative inline-flex', false);
+        $this->get(route('admin.teams', ['page' => 2]))->assertOk()->assertSee('Mensagem 1');
+    }
 }
