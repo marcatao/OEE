@@ -2,29 +2,62 @@
 
 @section('titulo', 'Preventivas (PAMP)')
 
+@use('App\Services\Manutencao\SituacaoPreventiva')
+
 @section('conteudo')
 @php($meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'])
-@php($hoje = now(config('oee.fuso_exibicao'))->startOfDay())
+@php($mesesNome = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'])
+@php($hoje = SituacaoPreventiva::hoje())
+{{-- Parâmetros da tabela PAMP que os outros filtros mantêm. --}}
+@php($estado = array_filter(['ano' => $ano, 'unidade' => $unidade, 'mes' => $mes ?: null]))
 <section class="cartao">
   <p class="trilha">Ordens de serviço</p>
   <div class="titulo-com-acao">
     <h1>Preventivas — PAMP {{ $ano }}</h1>
     <div class="os-cabecalho">
-      <a class="botao secundario" href="{{ route('os.preventivas.index', ['ano' => $ano - 1] + array_filter(['unidade' => $unidade])) }}">@include('layouts.partials.icone', ['nome' => 'anterior']) {{ $ano - 1 }}</a>
-      <a class="botao secundario" href="{{ route('os.preventivas.index', ['ano' => $ano + 1] + array_filter(['unidade' => $unidade])) }}">{{ $ano + 1 }} @include('layouts.partials.icone', ['nome' => 'seta'])</a>
+      <a class="botao secundario" href="{{ route('os.preventivas.index', ['ano' => $ano - 1] + $estado) }}">@include('layouts.partials.icone', ['nome' => 'anterior']) {{ $ano - 1 }}</a>
+      <a class="botao secundario" href="{{ route('os.preventivas.index', ['ano' => $ano + 1] + $estado) }}">{{ $ano + 1 }} @include('layouts.partials.icone', ['nome' => 'seta'])</a>
       <form method="post" action="{{ route('os.preventivas.gerar') }}" style="margin:0">@csrf<button class="botao secundario" type="submit">Gerar OS agora</button></form>
       <a class="botao" href="{{ route('os.preventivas.create') }}">@include('layouts.partials.icone', ['nome' => 'mais']) Nova preventiva</a>
     </div>
   </div>
+
+  {{-- Contadores das OS de preventiva (clicar filtra a lista "OS de preventiva" lá embaixo). --}}
+  <div class="prev-contadores" role="group" aria-label="OS de preventiva">
+    <a class="prev-contador sit-aberta" href="{{ route('os.preventivas.index', $estado + ['sit' => 'aberta']) }}#os-preventiva">
+      <strong>{{ $contadores['aberta'] }}</strong> em aberto</a>
+    <a class="prev-contador sit-atrasada" href="{{ route('os.preventivas.index', $estado + ['sit' => 'atrasada']) }}#os-preventiva">
+      <strong>{{ $contadores['atrasada'] }}</strong> {{ $contadores['atrasada'] === 1 ? 'atrasada' : 'atrasadas' }}</a>
+    <a class="prev-contador sit-programada" href="{{ route('os.preventivas.index', $estado + ['sit' => 'programada', 'de' => $contadores['mes_de'], 'ate' => $contadores['mes_ate']]) }}#os-preventiva">
+      <strong>{{ $contadores['programada_mes'] }}</strong> {{ $contadores['programada_mes'] === 1 ? 'programada' : 'programadas' }} em {{ mb_strtolower($mesesNome[$hoje->month - 1]) }}</a>
+  </div>
+
   <p class="suave">O sistema gera sozinho a OS de cada preventiva todo dia de madrugada, alguns dias antes da data (antecedência do plano).
     No calendário: <span class="marca programada" style="display:inline-block;padding:0 .3rem">P</span> programada,
     <span class="etiqueta os-concluida">em aberto</span>, <span class="etiqueta os-rejeitada">atrasada</span>, <span class="etiqueta os-encerrada">feita</span>.</p>
-  @include('partials.filtro-unidade', ['manter' => ['ano' => $ano]])
 
-  <div class="rolagem">
+  <form method="get" class="filtros">
+    <input type="hidden" name="ano" value="{{ $ano }}">
+    @if (count($unidades) > 1)
+      <label>Unidade
+        <select name="unidade" onchange="this.form.submit()">
+          <option value="">Todas as minhas</option>
+          @foreach ($unidades as $un)<option value="{{ $un }}" @selected($unidade === $un)>{{ config('oee.unidades')[$un] ?? $un }}</option>@endforeach
+        </select></label>
+    @endif
+    <label>Mês
+      <select name="mes" onchange="this.form.submit()">
+        <option value="">Todos</option>
+        @foreach ($mesesNome as $i => $nome)<option value="{{ $i + 1 }}" @selected($mes === $i + 1)>{{ $nome }}</option>@endforeach
+      </select></label>
+    <noscript><button class="botao pequeno" type="submit">Filtrar</button></noscript>
+    @if ($mes)<small class="suave">Preventivas com programação ou OS em {{ mb_strtolower($mesesNome[$mes - 1]) }} de {{ $ano }}.</small>@endif
+  </form>
+
+  <div class="rolagem" tabindex="0" role="region" aria-label="Calendário das preventivas">
   <table class="tabela pamp">
     <thead><tr><th>Preventiva</th><th>Máquina</th><th>Área / responsável</th><th>Periodicidade</th><th>Próxima</th>
-      @foreach ($meses as $m)<th class="mes">{{ $m }}</th>@endforeach<th></th></tr></thead>
+      @foreach ($meses as $i => $m)<th @class(['mes', 'mes-destaque' => $mes === $i + 1])>{{ $m }}</th>@endforeach<th></th></tr></thead>
     <tbody>
     @forelse ($planos as $p)
       <tr @class(['suave' => ! $p->ativo])>
@@ -33,13 +66,13 @@
         <td>{{ $p->areaExecutante?->nome }}<br><small class="suave" title="{{ $p->listaResponsaveis()->map(fn ($m) => $m->nomeExibicao())->join(', ') }}">{{ $p->resumoResponsaveis() ?: '—' }}</small></td>
         <td>{{ $p->rotuloPeriodicidade() }}</td>
         <td>{{ $p->proxima_em?->format('d/m/Y') ?? '—' }}</td>
-        @for ($mes = 1; $mes <= 12; $mes++)
-          <td class="mes">
-            @foreach ($calendario[$p->id][$mes] ?? [] as $os)
-              @php($classe = in_array($os->status, ['concluida', 'encerrada'], true) ? 'feita' : ($os->status === 'cancelada' ? 'programada' : ($os->prevista_para->lt($hoje) ? 'atrasada' : 'aberta')))
-              <a class="marca {{ $classe }}" href="{{ route('os.ordens.show', $os) }}" title="{{ $os->numeroFormatado() }} — {{ $os->prevista_para->format('d/m') }} — {{ $os->rotuloStatus() }}">{{ $os->prevista_para->format('d') }}</a>
+        @for ($m = 1; $m <= 12; $m++)
+          <td @class(['mes', 'mes-destaque' => $mes === $m])>
+            @foreach ($calendario[$p->id][$m] ?? [] as $os)
+              @php($sit = SituacaoPreventiva::de($os, $hoje))
+              <a class="marca {{ $sit === 'cancelada' ? 'programada' : $sit }}" href="{{ route('os.ordens.show', $os) }}" title="{{ $os->numeroFormatado() }} — {{ $os->prevista_para->format('d/m') }} — {{ $os->rotuloStatus() }}">{{ $os->prevista_para->format('d') }}</a>
             @endforeach
-            @if (empty($calendario[$p->id][$mes]) && $p->ativo && $p->periodicidade === 'meses' && $p->temNoMes($mes))<span class="marca programada">P</span>@endif
+            @if (empty($calendario[$p->id][$m]) && $p->ativo && $p->periodicidade === 'meses' && $p->temNoMes($m))<span class="marca programada">P</span>@endif
           </td>
         @endfor
         <td class="acoes-linha">
@@ -52,10 +85,72 @@
         </td>
       </tr>
     @empty
-      <tr><td colspan="18" class="suave">Nenhuma preventiva cadastrada.</td></tr>
+      <tr><td colspan="18" class="suave">{{ $mes ? 'Nenhuma preventiva com programação ou OS em '.mb_strtolower($mesesNome[$mes - 1]).' de '.$ano.'.' : 'Nenhuma preventiva cadastrada.' }}</td></tr>
     @endforelse
     </tbody>
   </table>
   </div>
+</section>
+
+{{-- OS geradas pelas preventivas (regra das situações: App\Services\Manutencao\SituacaoPreventiva). --}}
+<section class="cartao" id="os-preventiva">
+  <div class="titulo-com-acao">
+    <h2>OS de preventiva</h2>
+    <span class="suave">{{ $ordensPreventiva->total() }} {{ $ordensPreventiva->total() === 1 ? 'OS encontrada' : 'OS encontradas' }}</span>
+  </div>
+  <form method="get" class="filtros" action="{{ route('os.preventivas.index') }}#os-preventiva">
+    @foreach ($estado as $campo => $valor)<input type="hidden" name="{{ $campo }}" value="{{ $valor }}">@endforeach
+    <label>Situação
+      <select name="sit">
+        <option value="">Todas</option>
+        @foreach (SituacaoPreventiva::SITUACOES as $v => $r)<option value="{{ $v }}" @selected($filtroOs['sit'] === $v)>{{ $r }}</option>@endforeach
+      </select></label>
+    <label>Prevista de <input type="date" name="de" value="{{ $filtroOs['de'] }}"></label>
+    <label>até <input type="date" name="ate" value="{{ $filtroOs['ate'] }}"></label>
+    @if (count($unidades) > 1)
+      <label>Unidade
+        <select name="os_unidade">
+          <option value="">Todas as minhas</option>
+          @foreach ($unidades as $un)<option value="{{ $un }}" @selected($filtroOs['os_unidade'] === $un)>{{ config('oee.unidades')[$un] ?? $un }}</option>@endforeach
+        </select></label>
+    @endif
+    <label>Área executante
+      <select name="area" data-busca>
+        <option value="">Todas</option>
+        @foreach ($areasFiltro as $a)<option value="{{ $a->id }}" @selected((int) $filtroOs['area'] === (int) $a->id)>{{ $a->nome }}</option>@endforeach
+      </select></label>
+    <label>Responsável
+      <select name="resp" data-busca>
+        <option value="">Todos</option>
+        @foreach ($mantenedoresFiltro as $m)<option value="{{ $m->id }}" @selected((int) $filtroOs['resp'] === (int) $m->id)>{{ $m->nomeExibicao() }}</option>@endforeach
+      </select></label>
+    <div class="acoes">
+      <button class="botao pequeno" type="submit">Filtrar</button>
+      <a class="botao pequeno secundario" href="{{ route('os.preventivas.index', $estado) }}#os-preventiva">Limpar</a>
+    </div>
+  </form>
+
+  <div class="rolagem prev-lista-os" tabindex="0" role="region" aria-label="OS de preventiva">
+  <table class="tabela">
+    <thead><tr><th>OS</th><th>Preventiva</th><th>Máquina / centro de custo</th><th>Área / responsáveis</th><th>Prevista</th><th>Situação</th></tr></thead>
+    <tbody>
+    @forelse ($ordensPreventiva as $os)
+      @php($sit = SituacaoPreventiva::de($os, $hoje))
+      @php($nomes = $os->mantenedoresAtribuidos()->map(fn ($m) => $m->nomeExibicao()))
+      <tr>
+        <td><a href="{{ route('os.ordens.show', $os) }}"><strong>{{ $os->numeroFormatado() }}</strong></a></td>
+        <td>@if ($os->plano)<strong>{{ $os->plano->codigo }}</strong> {{ $os->plano->descricao }}@else{{ $os->titulo }}@endif</td>
+        <td>@if ($os->maquina)@include('manutencao._maquina', ['maquina' => $os->maquina])@else<span class="suave">CC</span> {{ $os->centro_custo ?: '—' }}@endif</td>
+        <td>{{ $os->areaExecutante?->nome }}<br><small class="suave" title="{{ $nomes->join(', ') }}">{{ $nomes->count() <= 2 ? ($nomes->join(', ') ?: 'sem responsável') : $nomes->first().' +'.($nomes->count() - 1) }}</small></td>
+        <td>{{ $os->prevista_para?->format('d/m/Y') ?? '—' }}</td>
+        <td><span class="sit-prev sit-{{ $sit }}">{{ SituacaoPreventiva::SITUACOES[$sit] ?? 'Cancelada' }}</span></td>
+      </tr>
+    @empty
+      <tr><td colspan="6" class="suave">Nenhuma OS de preventiva com esses filtros.</td></tr>
+    @endforelse
+    </tbody>
+  </table>
+  </div>
+  {{ $ordensPreventiva->links() }}
 </section>
 @endsection

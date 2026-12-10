@@ -777,6 +777,50 @@ class OrdensServicoTest extends TestCase
             ->assertSee('title="Ana Eletricista, Bruno Mecânico, Dario Inativo"', false);
     }
 
+    public function test_lista_de_preventivas_filtra_mes_conta_e_lista_as_os_por_situacao(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 15:00', config('oee.fuso_exibicao')));
+        $admin = $this->usuario(['admin_producao'], 'adm-prev-lista@empresa.com');
+        $ana = Mantenedor::create(['nome' => 'Ana Lista']);
+        $bruno = Mantenedor::create(['nome' => 'Bruno Lista']);
+        $plano = fn (string $codigo, string $meses) => PlanoPreventiva::create(['unidade' => 'manutencao', 'codigo' => $codigo, 'descricao' => "Plano {$codigo}",
+            'maquina_id' => $this->injetora->id, 'area_executante_id' => $this->mecanica->id, 'responsavel_id' => $ana->id, 'periodicidade' => 'meses', 'meses' => $meses]);
+        $soMarco = $plano('PREV-MAR', '001000000000');
+        $soJunho = $plano('PREV-JUN', '000001000000');
+        $os = fn (PlanoPreventiva $p, string $data, string $status, ?Mantenedor $m = null) => tap(OrdemServico::create(['unidade' => 'manutencao', 'plano_preventiva_id' => $p->id,
+            'prevista_para' => $data, 'tipo' => 'preventiva', 'maquina_id' => $this->injetora->id, 'area_executante_id' => $this->mecanica->id,
+            'prioridade' => 'baixa', 'descricao' => 'x', 'status' => $status, 'responsavel_id' => ($m ?? $ana)->id]), fn ($o) => $o->incluirMantenedor(($m ?? $ana)->id));
+        $feita = $os($soMarco, '2026-11-02', 'encerrada');
+        $atrasada = $os($soMarco, '2026-12-01', 'aberta');
+        $emAberto = $os($soMarco, '2026-12-10', 'aberta');
+        $emExecucao = $os($soMarco, '2026-12-20', 'em_execucao', $bruno);
+        $programada = $os($soJunho, '2026-12-28', 'aberta');
+        $os($soJunho, '2026-12-29', 'cancelada');
+
+        $resposta = $this->actingAs($admin)->get('/ordens-de-servico/preventivas?ano=2026');
+        $resposta->assertOk()->assertSee('Mês')->assertSee('OS de preventiva');
+        // Contadores: 2 em aberto (hoje + em execução), 1 atrasada, 1 programada no mês atual (a cancelada fica de fora).
+        $this->assertSame(['aberta' => 2, 'atrasada' => 1, 'programada_mes' => 1], array_intersect_key($resposta->viewData('contadores'), array_flip(['aberta', 'atrasada', 'programada_mes'])));
+        // Ordem: atrasadas, em aberto, programadas e feitas; cada grupo pela data.
+        $this->assertSame([$atrasada->id, $emAberto->id, $emExecucao->id, $programada->id, $feita->id],
+            collect($resposta->viewData('ordensPreventiva')->items())->pluck('id')->map(fn ($i) => (int) $i)->all());
+
+        // Filtros da lista: situação, período e responsável juntos.
+        $ids = fn (string $q) => collect($this->get('/ordens-de-servico/preventivas?'.$q)->assertOk()->viewData('ordensPreventiva')->items())->pluck('id')->map(fn ($i) => (int) $i)->all();
+        $this->assertSame([$atrasada->id], $ids('sit=atrasada'));
+        $this->assertSame([$programada->id], $ids('sit=programada&de=2026-12-01&ate=2026-12-31'));
+        $this->assertSame([$emExecucao->id], $ids('resp='.$bruno->id));
+        $this->assertSame([$emAberto->id], $ids('sit=aberta&ate=2026-12-15'));
+
+        // Filtro de mês da tabela PAMP: preventivas com programação OU OS naquele mês; a coluna fica destacada.
+        $planosDe = fn (int $mes) => $this->get("/ordens-de-servico/preventivas?ano=2026&mes={$mes}")->viewData('planos')->pluck('codigo')->all();
+        $this->assertSame(['PREV-MAR'], $planosDe(3));
+        $this->assertSame(['PREV-JUN'], $planosDe(6));
+        $this->assertSame(['PREV-JUN', 'PREV-MAR'], $planosDe(12)); // as duas têm OS em dezembro
+        $this->assertSame([], $planosDe(8));
+        $this->get('/ordens-de-servico/preventivas?ano=2026&mes=3')->assertSee('mes-destaque', false);
+    }
+
     public function test_preventiva_antiga_so_com_responsavel_id_continua_gerando_com_ele(): void
     {
         $antigo = Mantenedor::create(['nome' => 'Responsável antigo']);
@@ -865,7 +909,9 @@ class OrdensServicoTest extends TestCase
         $this->assertTrue($plano->excluida());
         $this->assertFalse($plano->ativo);
         $this->assertSame($admin->id, (int) $plano->excluido_por_id);
-        $this->get('/ordens-de-servico/preventivas')->assertOk()->assertSee('Preventiva PREV-INJ excluída')->assertDontSee('Lubrificação da injetora');
+        $this->get('/ordens-de-servico/preventivas')->assertOk()->assertSee('Preventiva PREV-INJ excluída');
+        // Some da tabela PAMP; as OS já geradas por ela continuam na lista "OS de preventiva".
+        $this->assertNotContains('PREV-INJ', $this->get('/ordens-de-servico/preventivas')->viewData('planos')->pluck('codigo')->all());
         $this->get("/ordens-de-servico/preventivas/{$plano->id}/editar")->assertNotFound();
         $this->delete("/ordens-de-servico/preventivas/{$plano->id}")->assertNotFound();
         $plano->forceFill(['ativo' => true])->save(); // mesmo reativada por engano, a excluída não gera

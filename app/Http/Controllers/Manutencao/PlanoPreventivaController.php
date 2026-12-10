@@ -11,6 +11,7 @@ use App\Models\Manutencao\PlanoPreventivaItem;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Maquina;
 use App\Services\Manutencao\GeradorPreventivas;
+use App\Services\Manutencao\SituacaoPreventiva;
 use App\Support\AcessoOs;
 use App\Support\Unidades;
 use Carbon\CarbonImmutable;
@@ -47,7 +48,54 @@ class PlanoPreventivaController extends Controller
             $calendario[$os->plano_preventiva_id][(int) $os->prevista_para->format('n')][] = $os;
         }
 
-        return view('manutencao.preventivas.index', compact('planos', 'ano', 'calendario', 'unidades', 'unidade'));
+        // Filtro de mês: só as preventivas com programação ou OS naquele mês do ano exibido.
+        $mes = $request->integer('mes');
+        $mes = $mes >= 1 && $mes <= 12 ? $mes : 0;
+        if ($mes) {
+            $planos = $planos->filter(fn ($p) => ! empty($calendario[$p->id][$mes]) || ($p->ativo && $p->temNoMes($mes)))->values();
+        }
+
+        return view('manutencao.preventivas.index', compact('planos', 'ano', 'mes', 'calendario', 'unidades', 'unidade')
+            + $this->ordensDePreventiva($request));
+    }
+
+    /**
+     * Seção "OS de preventiva": contadores do topo + lista com filtros (situação, período, unidade, área e responsável),
+     * com o que o usuário pode ver (AcessoOs::filtrar). Situações pela regra única SituacaoPreventiva.
+     */
+    private function ordensDePreventiva(Request $request): array
+    {
+        $u = $request->user();
+        $f = [
+            'sit' => array_key_exists((string) $request->query('sit'), SituacaoPreventiva::SITUACOES) ? (string) $request->query('sit') : '',
+            'de' => $this->data($request->query('de')), 'ate' => $this->data($request->query('ate')),
+            'os_unidade' => AcessoOs::filtroUnidade($u, $request->query('os_unidade'))[1],
+            'area' => $request->integer('area') ?: null, 'resp' => $request->integer('resp') ?: null,
+        ];
+        $base = AcessoOs::filtrar(OrdemServico::query(), $u)->where('ordens_servico.tipo', 'preventiva')->whereNotNull('ordens_servico.plano_preventiva_id');
+        $contadores = SituacaoPreventiva::contadores(clone $base);
+
+        $consulta = SituacaoPreventiva::filtrar(clone $base, $f['sit'])
+            ->when($f['de'], fn ($q, $d) => $q->where('ordens_servico.prevista_para', '>=', $d))
+            ->when($f['ate'], fn ($q, $d) => $q->where('ordens_servico.prevista_para', '<', CarbonImmutable::parse($d)->addDay()->format('Y-m-d')))
+            ->when($f['os_unidade'] !== '', fn ($q) => $q->where('ordens_servico.unidade', $f['os_unidade']))
+            ->when($f['area'], fn ($q, $a) => $q->where('ordens_servico.area_executante_id', $a))
+            ->when($f['resp'], fn ($q, $r) => $q->where(fn ($w) => $w->where('ordens_servico.responsavel_id', $r)
+                ->orWhereHas('mantenedores', fn ($m) => $m->where('os_mantenedores.id', $r))));
+        $ordensPreventiva = SituacaoPreventiva::ordenar($consulta)
+            ->with(['plano' => fn ($q) => $q->withoutGlobalScopes(), 'maquina' => fn ($q) => $q->withoutGlobalScopes(),
+                'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'mantenedores', 'responsavel'])
+            ->paginate(20, ['ordens_servico.*'], 'pagina_os')->withQueryString()->fragment('os-preventiva');
+
+        return [
+            'contadores' => $contadores, 'filtroOs' => $f, 'ordensPreventiva' => $ordensPreventiva,
+            'areasFiltro' => AcessoOs::areas(), 'mantenedoresFiltro' => AcessoOs::mantenedores(),
+        ];
+    }
+
+    private function data(mixed $valor): ?string
+    {
+        return is_string($valor) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $valor) && strtotime($valor) ? $valor : null;
     }
 
     public function create(Request $request): View

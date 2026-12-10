@@ -664,6 +664,22 @@ fieldset > p.suave:first-of-type { margin-top:.25rem; }
 .pamp .marca.aberta { background:var(--alerta-suave); color:var(--alerta); }
 .pamp .marca.atrasada { background:var(--erro-suave); color:var(--erro); }
 .pamp .marca.feita { background:var(--ok-suave); color:var(--ok); }
+/* Preventivas: coluna do mês filtrado, contadores e situação das OS (mesmas cores da legenda do calendário). */
+.pamp th.mes-destaque, .pamp td.mes-destaque { background:var(--primaria-suave); }
+.pamp th.mes-destaque { color:var(--primaria); }
+.prev-contadores { display:flex; flex-wrap:wrap; gap:.6rem; margin:.25rem 0 .9rem; justify-content:flex-end; }
+.prev-contador { display:inline-flex; align-items:baseline; gap:.4rem; padding:.45rem .9rem; border-radius:999px; text-decoration:none; font-size:.9rem; font-weight:600; border:1px solid transparent; }
+.prev-contador strong { font-size:1.15rem; font-variant-numeric:tabular-nums; }
+.prev-contador:hover, .prev-contador:focus-visible { border-color:currentColor; }
+.sit-prev { display:inline-block; padding:.1rem .55rem; border-radius:999px; font-size:.8rem; font-weight:600; white-space:nowrap; border:1px solid transparent; }
+.sit-aberta { background:var(--alerta-suave); color:var(--alerta); }
+.sit-atrasada { background:var(--erro-suave); color:var(--erro); }
+.sit-programada { border:1px dashed var(--borda-forte); color:var(--texto); }
+.sit-feita { background:var(--ok-suave); color:var(--ok); }
+.sit-cancelada { color:var(--suave); border-color:var(--borda); }
+.prev-lista-os { max-height:36rem; overflow-y:auto; }
+.prev-lista-os td { white-space:normal; }
+.prev-lista-os td:nth-child(5), .prev-lista-os td:nth-child(6), .prev-lista-os td:first-child { white-space:nowrap; }
 .incomum { color:var(--erro); font-weight:600; }
 .aceitavel { color:var(--ok); }
 .assinaturas { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:2rem; margin-top:3rem; }
