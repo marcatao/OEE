@@ -169,7 +169,7 @@ class GatilhosTeams
             '**Quantidade solicitada:** '.Formato::quantidade($f->zb5_qtdsol),
             '**Solicitado por:** '.$this->nome($f->zb5_solici),
             '**Data da solicitação:** '.($f->solicitado_em ? $this->quando($f->solicitado_em) : 'não informada'),
-        ]);
+        ], $this->linkFaltaProdutos());
     }
 
     public function textoFaltaAtendida(FaltaProduto $f, ?string $descricao): string
@@ -184,13 +184,21 @@ class GatilhosTeams
                 .($total ? '' : ' (faltam '.Formato::quantidade(max(0, $f->zb5_qtdsol - $f->zb5_qtdate)).')'),
             '**Atendido por:** '.$this->nome($f->zb5_atendi),
             '**Data do atendimento:** '.($f->atendido_em ? $this->quando($f->atendido_em) : 'não informada'),
-        ]);
+        ], $this->linkFaltaProdutos());
     }
 
     /** @param  list<string>  $linhas */
-    private function mensagem(string $titulo, array $linhas): string
+    private function mensagem(string $titulo, array $linhas, ?string $link = null): string
     {
-        return '**'.$titulo.'**'."\n\n".implode("\n", $linhas)."\n\n".'Mensagem automática do '.config('oee.nome').'.';
+        return '**'.$titulo.'**'."\n\n".implode("\n", $linhas)."\n\n"
+            .($link ? '**Mais informações:** '.$link."\n\n" : '')
+            .'Mensagem automática do '.config('oee.nome').'.';
+    }
+
+    /** Endereço da tela Produção › Falta de produtos (no servidor, APP_URL = https://www.alumbra.com.br/oee). */
+    private function linkFaltaProdutos(): ?string
+    {
+        return rescue(fn () => route('falta-produtos.index'), null, false);
     }
 
     private function nome(?string $nome): string

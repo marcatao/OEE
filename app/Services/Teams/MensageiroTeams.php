@@ -110,8 +110,14 @@ class MensageiroTeams
     /** Texto simples → HTML do Teams (escapado; **negrito**; quebras de linha viram <br>). */
     public static function html(string $texto): string
     {
-        // Escapa tudo e só depois aceita **negrito** (gatilhos e mensagens da tela); quebras de linha = <br>.
+        // Escapa tudo e só depois aceita **negrito** e endereços http(s) (viram link clicável); quebras = <br>.
         $html = preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', e(trim($texto)));
+        $html = preg_replace_callback('~https?://[^\s<>"]+~u', function (array $m) {
+            $url = rtrim($m[0], '.,;:!?)');            // pontuação no fim da frase não faz parte do endereço
+            $resto = substr($m[0], strlen($url));
+
+            return '<a href="'.$url.'">'.$url.'</a>'.$resto;
+        }, (string) $html);
 
         return nl2br((string) $html, false);
     }

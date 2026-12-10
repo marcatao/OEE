@@ -75,8 +75,10 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   cada) — "A falta do produto … foi atendida parcialmente|totalmente (atendida de solicitada) por ZB5_ATENDI em …".
   Texto das mensagens (09/12/2026, "mais formal e bem formatado"): título em `**negrito**`, frase de abertura
   ("Informamos que…"), uma informação por linha com o rótulo em negrito (Produto, Quantidade, Solicitado/Atendido por,
-  Data) e o rodapé "Mensagem automática do <oee.nome>." (`GatilhosTeams::mensagem`); `MensageiroTeams::html` escapa TUDO e
-  só depois converte `**…**` em `<strong>` (vale também para a mensagem digitada na tela); `semMarcas` para listas.
+  Data), a linha "**Mais informações:** <link da tela>" (gatilhos de falta = `route('falta-produtos.index')`, absoluto
+  pelo APP_URL) e o rodapé "Mensagem automática do <oee.nome>." (`GatilhosTeams::mensagem`); `MensageiroTeams::html` escapa
+  TUDO e só depois converte `**…**` em `<strong>` e endereços http(s) em link clicável (pontuação final fora; vale também
+  para a mensagem digitada na tela); `semMarcas` para listas.
   Tela dos gatilhos = tabela compacta, um gatilho por linha (Gatilho · Usuários · Grupos do Teams · chave Ligado ·
   "Salvar alterações"), com busca e filtro de situação no navegador; em tela estreita cada linha vira cartão.
   Gatilho novo: entrada no `CATALOGO` (descrição CURTA, cabe na linha) + `detectar…` no `detectar()`.

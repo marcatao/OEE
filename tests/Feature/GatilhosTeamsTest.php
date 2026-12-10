@@ -81,14 +81,16 @@ class GatilhosTeamsTest extends TestCase
         $this->assertCount(1, $avisos);
         $this->assertSame("**Aviso de falta de produto**\n\nInformamos que o produto abaixo está em falta.\n\n"
             ."**Produto:** PA100 – TAMPA 28MM\n**Quantidade solicitada:** 1.200\n**Solicitado por:** Carlos Vendas\n"
-            ."**Data da solicitação:** 09/12/2026 às 10:05\n\nMensagem automática do OEE Alumbra.", $avisos[0]->texto);
+            ."**Data da solicitação:** 09/12/2026 às 10:05\n\n"
+            .'**Mais informações:** '.route('falta-produtos.index')."\n\nMensagem automática do OEE Alumbra.", $avisos[0]->texto);
         $this->assertSame('enviado', $avisos[0]->situacao);
         $this->assertSame((int) $nova->id, (int) $avisos[0]->registro_id);
         $m = MensagemTeams::first();
         $this->assertSame([(int) $g->id, 'enviada', 'usuario'], [(int) $m->gatilho_id, $m->status, $m->destino_tipo]);
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/messages')
             && str_contains($r['body']['content'], '<strong>Aviso de falta de produto</strong><br>')
-            && str_contains($r['body']['content'], '<strong>Produto:</strong> PA100 – TAMPA 28MM<br>'));
+            && str_contains($r['body']['content'], '<strong>Produto:</strong> PA100 – TAMPA 28MM<br>')
+            && str_contains($r['body']['content'], '<strong>Mais informações:</strong> <a href="'.route('falta-produtos.index').'">'));
 
         $this->artisan('teams:gatilhos')->assertSuccessful();               // de novo: nada novo
         $this->assertSame(1, MensagemTeams::count());

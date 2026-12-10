@@ -94,6 +94,10 @@ class TeamsTest extends TestCase
             && $r['body']['content'] === "Olá &lt;b&gt;Bia&lt;/b&gt;<br>\nsegunda linha");
         $this->assertSame('<strong>Atenção</strong>: &lt;script&gt;<br>
 fim', MensageiroTeams::html("**Atenção**: <script>\nfim"));
+        // endereço vira link; pontuação do fim da frase fica fora; aspas não escapam do atributo
+        $this->assertSame('Veja <a href="https://www.alumbra.com.br/oee/producao/falta-de-produtos">https://www.alumbra.com.br/oee/producao/falta-de-produtos</a>.',
+            MensageiroTeams::html('Veja https://www.alumbra.com.br/oee/producao/falta-de-produtos.'));
+        $this->assertStringNotContainsString('onclick="', MensageiroTeams::html('https://x.com/a"onclick="alert(1)'));
         $m = MensagemTeams::first();
         $this->assertSame(['usuario', 'enviada', '19:chat-bia', '1700000000', 'oee@empresa.com'], [$m->destino_tipo, $m->status, $m->chat_id, $m->mensagem_id, $m->remetente_email]);
 
