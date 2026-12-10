@@ -73,10 +73,10 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `falta_produto_atendida`: faltas A ou C com `sincronizado_em` (a procedure só muda quando a linha mudou) desde o ligar
   (no máx. `DIAS_JANELA`), chave = id + situação + quantidade atendida (parcial várias vezes e depois total = um aviso
   cada) — "A falta do produto … foi atendida parcialmente|totalmente (atendida de solicitada) por ZB5_ATENDI em …".
-  Texto das mensagens (09/12/2026, "mais formal e bem formatado"): título em `**negrito**`, frase de abertura
-  ("Informamos que…"), uma informação por linha com o rótulo em negrito (Produto, Quantidade, Solicitado/Atendido por,
-  Data), a linha "**Mais informações:** <link da tela>" (gatilhos de falta = `route('falta-produtos.index')`, absoluto
-  pelo APP_URL) e o rodapé "Mensagem automática do <oee.nome>." (`GatilhosTeams::mensagem`); `MensageiroTeams::html` escapa
+  Texto das mensagens (09/12/2026, "mais formal e bem formatado"; 10/12/2026 sem frase de abertura e sem rodapé, pedido
+  do usuário): título em `**negrito**`, uma informação por linha com o rótulo em negrito (Produto, Quantidade,
+  Solicitado/Atendido por, Data) e, por último, "**Mais informações:** <link da tela>" (gatilhos de falta =
+  `route('falta-produtos.index')`, absoluto pelo APP_URL) (`GatilhosTeams::mensagem`); `MensageiroTeams::html` escapa
   TUDO e só depois converte `**…**` em `<strong>` e endereços http(s) em link clicável (pontuação final fora; vale também
   para a mensagem digitada na tela); `semMarcas` para listas.
   Tela dos gatilhos = tabela compacta, um gatilho por linha (Gatilho · Usuários · Grupos do Teams · chave Ligado ·

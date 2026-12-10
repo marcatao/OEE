@@ -79,10 +79,10 @@ class GatilhosTeamsTest extends TestCase
 
         $avisos = AvisoGatilhoTeams::where('gatilho_id', $g->id)->get();
         $this->assertCount(1, $avisos);
-        $this->assertSame("**Aviso de falta de produto**\n\nInformamos que o produto abaixo está em falta.\n\n"
+        $this->assertSame("**Aviso de falta de produto**\n\n"
             ."**Produto:** PA100 – TAMPA 28MM\n**Quantidade solicitada:** 1.200\n**Solicitado por:** Carlos Vendas\n"
             ."**Data da solicitação:** 09/12/2026 às 10:05\n\n"
-            .'**Mais informações:** '.route('falta-produtos.index')."\n\nMensagem automática do OEE Alumbra.", $avisos[0]->texto);
+            .'**Mais informações:** '.route('falta-produtos.index'), $avisos[0]->texto);
         $this->assertSame('enviado', $avisos[0]->situacao);
         $this->assertSame((int) $nova->id, (int) $avisos[0]->registro_id);
         $m = MensagemTeams::first();

@@ -163,8 +163,6 @@ class GatilhosTeams
     public function textoFaltaNova(FaltaProduto $f, ?string $descricao): string
     {
         return $this->mensagem('Aviso de falta de produto', [
-            'Informamos que o produto abaixo está em falta.',
-            '',
             '**Produto:** '.$this->produto($f, $descricao),
             '**Quantidade solicitada:** '.Formato::quantidade($f->zb5_qtdsol),
             '**Solicitado por:** '.$this->nome($f->zb5_solici),
@@ -177,8 +175,6 @@ class GatilhosTeams
         $total = $f->status() === 'C';
 
         return $this->mensagem($total ? 'Falta de produto atendida totalmente' : 'Falta de produto atendida parcialmente', [
-            'Informamos que a falta do produto abaixo foi atendida '.($total ? 'totalmente' : 'parcialmente').'.',
-            '',
             '**Produto:** '.$this->produto($f, $descricao),
             '**Quantidade atendida:** '.Formato::quantidade($f->zb5_qtdate).' de '.Formato::quantidade($f->zb5_qtdsol)
                 .($total ? '' : ' (faltam '.Formato::quantidade(max(0, $f->zb5_qtdsol - $f->zb5_qtdate)).')'),
@@ -190,9 +186,8 @@ class GatilhosTeams
     /** @param  list<string>  $linhas */
     private function mensagem(string $titulo, array $linhas, ?string $link = null): string
     {
-        return '**'.$titulo.'**'."\n\n".implode("\n", $linhas)."\n\n"
-            .($link ? '**Mais informações:** '.$link."\n\n" : '')
-            .'Mensagem automática do '.config('oee.nome').'.';
+        return '**'.$titulo.'**'."\n\n".implode("\n", $linhas)
+            .($link ? "\n\n".'**Mais informações:** '.$link : '');
     }
 
     /** Endereço da tela Produção › Falta de produtos (no servidor, APP_URL = https://www.alumbra.com.br/oee). */
