@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Integra\DeParaGrupoIntegra;
 use App\Models\Integra\ImportacaoIntegra;
 use App\Models\Portaria\DeParaUsuarioPortaria;
+use App\Models\Usuario;
 use App\Services\InfoBanco;
 use App\Services\Integra\DeParaIntegra;
 use App\Services\Integra\ImportadorIntegra;
@@ -50,7 +51,7 @@ class ImportacaoIntegraController extends Controller
             'grupos' => DeParaIntegra::gruposEntra()->orderBy('nome')->get(['id', 'nome', 'ativo']),
             'emAndamento' => $importador->emAndamento(),
             'historico' => ImportacaoIntegra::with('usuario')->latest('iniciado_em')->latest('id')->limit(10)->get(),
-            'pastaImagens' => (string) config('integra.pasta_imagens_origem'),
+            'pastaImagens' => implode(' e ', (array) config('integra.pastas_imagens_origem', [])),
         ]);
     }
 
@@ -160,6 +161,29 @@ class ImportacaoIntegraController extends Controller
         return back()->with('ok', "De-Para aplicado: {$r['postagens']} postagens da Intranet conferidas, {$r['alteradas']} com o público trocado"
             .($r['editadas_puladas'] ? ", {$r['editadas_puladas']} editadas no portal ficaram como estavam" : '')
             .($r['sem_publico'] ? ", {$r['sem_publico']} ficaram sem público (só os moderadores veem até o grupo ter De-Para)" : '').'.');
+    }
+
+    /** Confere o que um usuário vê na Intranet × no portal (antes de liberar a produção). */
+    public function conferirVisibilidade(Request $request, DeParaIntegra $dePara): View
+    {
+        $dados = $request->validate(['usuario' => ['nullable', 'integer']]);
+        $usuario = isset($dados['usuario']) ? Usuario::find($dados['usuario']) : null;
+        $resultado = null;
+        $erro = null;
+        if ($usuario) {
+            try {
+                $resultado = $dePara->compararVisibilidade($usuario);
+            } catch (Throwable $e) {
+                $erro = 'Não foi possível ler a Intranet: '.mb_strimwidth($e->getMessage(), 0, 300, '…');
+            }
+        }
+
+        return view('admin.integra-visibilidade', [
+            'usuarios' => Usuario::query()->where('ativo', true)->orderBy('nome')->get(['id', 'nome', 'email']),
+            'usuario' => $usuario,
+            'resultado' => $resultado,
+            'erro' => $erro,
+        ]);
     }
 
     private function segundosPorEtapa(): int

@@ -689,6 +689,22 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`aplicarNasPostagens`) e a etapa `publicos` da importação usam `recalcularPublicos(..., substituir: true)`: o público
   das postagens da Intranet NÃO editadas no portal fica exatamente o do De-Para (evento `publico_de_para`); as editadas
   no portal ficam como estão (pedido do usuário: "realizar as devidas substituições do De-Para").
+  **Antes da produção** (10/12/2026): tabelas da Intranet conferidas também na pasta antiga `INTRANET\INTEGRA\VIEWS`
+  (Integra de 2015–2019): `REP006` = quem podia publicar (coluna `podia_publicar_rep006` na planilha de usuários; não é
+  copiada), `REP007`/`REP008` = grupos e membros do Integra antigo (a Intranet 4 já usa PRT016/PRT017; não são copiadas),
+  `REP001_` na Intranet é VIEW sobre o texto `REP001.ID_GRUPO`. Imagens em DUAS pastas (`integra.pastas_imagens_origem`:
+  `INTRANET4\public\images` e `INTRANET\INTEGRA\VIEWS\images`; `HtmlPostagem::nomeImagemIntranet` aceita
+  `…/intranet4/images/`, `…/INTEGRA/VIEWS/images/` e `images/`); só copia arquivo que é imagem de verdade
+  (`getimagesize`). Link recusado pela limpeza vira só o conteúdo (sem `<a>` vazio; a imagem abre em tela cheia).
+  **Conferir quem vê o quê** (`admin.integra.visibilidade`, `DeParaIntegra::compararVisibilidade`): para uma pessoa,
+  as postagens publicadas que ela vê HOJE na Intranet (mesma regra: autor, `ID_GRUPO = '33'` ou membro pela PRT017 de
+  um grupo da REP001_) × as do portal (`noMural`, só as vindas da Intranet), com o motivo de cada diferença. Roteiro de
+  backup COPY_ONLY + conferência pós-importação + volta atrás em `Claude outputs/integra-backup-e-conferencia.sql`.
+  **Mural limpo** (pedido do usuário em 10/12/2026, "sem poluição visual"): uma coluna (`.integra-mural`, 46rem),
+  barra do topo com busca (tecla "/"), botão "Filtrar" com o nº de filtros ativos e, para quem publica, "Minhas
+  postagens"/"Nova postagem"; filtros ativos em chips removíveis; ano e assuntos num painel lateral recolhido
+  (`<dialog>` `[data-gaveta-filtros]`, abre pela esquerda; assuntos com as contagens do ANO escolhido —
+  `MuralIntegra::facetas($u, $ano)` — e busca própria com mais de 8); "quem vê" no cartão só para autor e moderadores.
   Fase seguinte: 5 assistente/app. HTML das postagens SEMPRE
   sanitizado na exibição; sem e-mail automático (só o sino; e-mail opcional por postagem, `avisar_email`).
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão

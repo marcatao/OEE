@@ -48,6 +48,7 @@ class IntegraDeParaTest extends TestCase
         $s->create('PRT019', fn (Blueprint $t) => [$t->integer('ID_GRUPO'), $t->integer('ID_PAGINA')]);
         $s->create('PRT013', fn (Blueprint $t) => [$t->integer('CD_FUNC'), $t->integer('CD_PAGINA')]);
         $s->create('GER001', fn (Blueprint $t) => [$t->integer('CD_FUNC'), $t->text('DN_NM'), $t->text('EMAIL')]);
+        $s->create('REP006', fn (Blueprint $t) => $t->integer('ID_FUNC'));
         foreach (config('integra.tabelas') as $tabela => $cfg) {
             $s->create($tabela, function (Blueprint $t) use ($cfg) {
                 foreach ($cfg['colunas'] as $c) {
@@ -63,6 +64,7 @@ class IntegraDeParaTest extends TestCase
         $i->table('PRT013')->insert([['CD_FUNC' => 2812, 'CD_PAGINA' => 7]]);
         $i->table('GER001')->insert([['CD_FUNC' => 1500, 'DN_NM' => 'ANA SOUZA', 'EMAIL' => 'ana@antigo'], ['CD_FUNC' => 2812, 'DN_NM' => 'ADMIN TI', 'EMAIL' => 'adm@antigo']]);
         $i->table('REP001_')->insert([['ID_POST' => 100, 'ID_GRUPO' => 12], ['ID_POST' => 101, 'ID_GRUPO' => 40]]);
+        $i->table('REP006')->insert([['ID_FUNC' => 2812], ['ID_FUNC' => 3001]]);
 
         $this->admin = Usuario::create(['entra_oid' => 'oid-adm', 'nome' => 'Admin TI', 'email' => 'adm@alumbra.com.br']);
         $this->admin->definirPerfis(['admin_tecnologia']);
@@ -120,9 +122,12 @@ class IntegraDeParaTest extends TestCase
         $porCd = collect($linhas)->keyBy(0);
         $this->assertSame('ANA SOUZA', $porCd[1500][1]);
         $this->assertSame('RECURSOS HUMANOS', $porCd[1500][3]);
-        $this->assertSame('', $porCd[1500][8], 'Sem De-Para: usuario_portal em branco para preencher.');
+        $this->assertSame('', $porCd[1500][9], 'Sem De-Para: usuario_portal em branco para preencher.');
         $this->assertSame('criar_post_integra', $porCd[2812][4]);
-        $this->assertSame('adm@alumbra.com.br', $porCd[2812][8]);
+        $this->assertSame('adm@alumbra.com.br', $porCd[2812][9]);
+        $this->assertSame('SIM', $porCd[2812][5], 'Estava na REP006 (podia publicar no Integra antigo).');
+        $this->assertSame('', $porCd[1500][5]);
+        $this->assertSame(['3001', ''], [(string) $porCd[3001][0], (string) $porCd[3001][3]], 'Só na REP006 também entra na planilha.');
 
         [, $linhas] = app(DeParaIntegra::class)->planilhaGruposEntra();
         $this->assertSame(['GG-RH'], array_column($linhas, 0), 'Só os grupos do Entra ID.');
@@ -166,6 +171,35 @@ class IntegraDeParaTest extends TestCase
         $this->assertEqualsCanonicalizing([$this->rh->id, $nova->id], PublicoPostagem::where('id_post', $a->ID_POST)->pluck('grupo_id')->map(fn ($g) => (int) $g)->all());
         $this->assertSame([$this->rh->id], PublicoPostagem::where('id_post', $b->ID_POST)->pluck('grupo_id')->map(fn ($g) => (int) $g)->all(), 'Editada no portal fica.');
         $this->assertSame(1, EventoIntegra::where('acao', 'publico_de_para')->count());
+    }
+
+    public function test_confere_o_que_a_pessoa_ve_na_intranet_e_no_portal(): void
+    {
+        // Intranet: post 1 para todos (33), post 2 para o RH (12, Ana é membro), post 3 para a diretoria (40, ela não é).
+        $i = DB::connection('intranet');
+        foreach ([[1, '33'], [2, '12'], [3, '40']] as [$id, $g]) {
+            $i->table('REP001')->insert(['ID_POST' => $id, 'AUTOR' => 2812, 'MENSAGEM' => 'x', 'ID_GRUPO' => $g, 'STATUS' => 1]);
+            $i->table('REP001_')->insert(['ID_POST' => $id, 'ID_GRUPO' => (int) $g]);
+            $this->postagemIntranet($id, $g);
+        }
+        DeParaUsuarioPortaria::create(['cd_func' => 1500, 'usuario_id' => $this->ana->id, 'origem' => 'manual']);
+        DeParaGrupoIntegra::create(['id_grupo_intranet' => 33, 'todos' => true]);
+        DeParaGrupoIntegra::create(['id_grupo_intranet' => 12, 'nome_intranet' => 'RECURSOS HUMANOS', 'grupo_id' => $this->rh->id]);
+        $this->rh->usuarios()->attach($this->ana->id);
+        app(DeParaIntegra::class)->aplicarNasPostagens($this->admin);
+
+        $r = app(DeParaIntegra::class)->compararVisibilidade($this->ana->fresh());
+        $this->assertSame([2, 2, 2], [$r['intranet'], $r['portal'], $r['iguais']]);
+        $this->assertSame([], $r['so_intranet']);
+
+        // Ana sai do grupo do Entra ID: o post do RH aparece como diferença, com o motivo.
+        $this->rh->usuarios()->detach($this->ana->id);
+        $r = app(DeParaIntegra::class)->compararVisibilidade($this->ana->fresh());
+        $this->assertSame(2, $r['so_intranet'][0]['id']);
+        $this->assertStringContainsString('não é membro no Entra ID', $r['so_intranet'][0]['motivo']);
+
+        $this->actingAs($this->admin)->get(route('admin.integra.visibilidade', ['usuario' => $this->ana->id]))
+            ->assertOk()->assertSee('Via na Intranet e NÃO verá no portal')->assertSee('não é membro no Entra ID');
     }
 
     public function test_telas_do_de_para_so_do_administrador_de_tecnologia(): void

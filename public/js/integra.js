@@ -170,6 +170,41 @@
   raiz.querySelectorAll('[data-post-id]').forEach(observar);
   window.addEventListener('pagehide', enviarVistas);
 
+  // Painel de filtros recolhido: abre pelo botão "Filtrar"; Esc, o X ou clique fora fecham.
+  var gaveta = raiz.querySelector('[data-gaveta-filtros]');
+  var abrirFiltros = raiz.querySelector('[data-abrir-filtros]');
+  if (gaveta && abrirFiltros && gaveta.showModal) {
+    abrirFiltros.addEventListener('click', function () {
+      gaveta.showModal();
+      abrirFiltros.setAttribute('aria-expanded', 'true');
+      var campo = gaveta.querySelector('[data-busca-assunto]') || gaveta.querySelector('a[aria-current], a');
+      if (campo) campo.focus();
+    });
+    gaveta.addEventListener('close', function () { abrirFiltros.setAttribute('aria-expanded', 'false'); abrirFiltros.focus(); });
+    gaveta.addEventListener('click', function (ev) { if (ev.target === gaveta) gaveta.close(); }); // clique no fundo
+    var buscaAssunto = gaveta.querySelector('[data-busca-assunto]');
+    if (buscaAssunto) {
+      buscaAssunto.addEventListener('input', function () {
+        var termo = buscaAssunto.value.trim().toLowerCase();
+        var algum = false;
+        gaveta.querySelectorAll('[data-lista-assuntos] li[data-nome]').forEach(function (li) {
+          var mostra = !termo || li.dataset.nome.indexOf(termo) !== -1;
+          li.hidden = !mostra;
+          algum = algum || mostra;
+        });
+        gaveta.querySelector('[data-assunto-vazio]').hidden = algum;
+      });
+    }
+  }
+  // "/" leva para a busca do mural (fora de campos de texto).
+  var busca = raiz.querySelector('[data-atalho-busca]');
+  document.addEventListener('keydown', function (ev) {
+    if (!busca || ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    ev.preventDefault();
+    busca.focus();
+  });
+
   // Quem curtiu e quem viu (autor e moderadores): carrega ao abrir.
   raiz.querySelectorAll('[data-audiencia]').forEach(function (d) {
     d.addEventListener('toggle', function () {

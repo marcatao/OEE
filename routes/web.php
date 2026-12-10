@@ -508,6 +508,8 @@ Route::middleware('auth')->group(function () {
         Route::get('integra/de-para/planilha', [ImportacaoIntegraController::class, 'planilha'])->name('integra.de-para.planilha');
         Route::post('integra/de-para/planilha', [ImportacaoIntegraController::class, 'importarPlanilha'])->name('integra.de-para.importar');
         Route::post('integra/de-para/aplicar', [ImportacaoIntegraController::class, 'aplicar'])->name('integra.de-para.aplicar');
+        // Conferência antes da produção: o que um usuário vê na Intranet × no portal, com o motivo de cada diferença.
+        Route::get('integra/visibilidade', [ImportacaoIntegraController::class, 'conferirVisibilidade'])->name('integra.visibilidade');
         // Parâmetros do Teams (09/12/2026): conta remetente, envio de mensagem e histórico. O retorno precisa estar nos
         // URIs de redirecionamento do registro do app no Entra ID.
         Route::get('teams', [TeamsController::class, 'index'])->name('teams');

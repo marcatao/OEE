@@ -77,12 +77,13 @@ return [
     // Grupo da Intranet que valia para TODOS (o código da Intranet 4 trata o 33 assim).
     'grupo_todos_intranet' => (int) env('INTEGRA_GRUPO_TODOS_INTRANET', 33),
 
-    // Pasta das imagens das postagens na Intranet 4 (public/images; o HTML cita .../intranet4/images/arquivo). Só as
-    // imagens citadas pelas postagens são copiadas.
-    'pasta_imagens_origem' => env('INTEGRA_PASTA_IMAGENS_ORIGEM', '\\\\192.168.100.7\\c$\\INTRANET4\\public\\images'),
-
-    // Endereços das imagens dentro do HTML antigo (trocados pelo endereço do portal na exibição).
-    'enderecos_imagens_origem' => ['https://www.alumbra.com.br/intranet4/images/', 'http://www.alumbra.com.br/intranet4/images/'],
+    // Pastas das imagens das postagens, na ordem em que são procuradas (só as imagens citadas pelas postagens são
+    // copiadas): a Intranet 4 (public/images; o HTML cita .../intranet4/images/arquivo) e o Integra antigo de 2015–2019
+    // (INTRANET\INTEGRA\VIEWS\images; o HTML cita images/arquivo ou .../INTRANET/INTEGRA/VIEWS/images/arquivo).
+    'pastas_imagens_origem' => array_values(array_filter([
+        env('INTEGRA_PASTA_IMAGENS_ORIGEM', '\\\\192.168.100.7\\c$\\INTRANET4\\public\\images'),
+        env('INTEGRA_PASTA_IMAGENS_ANTIGAS', '\\\\192.168.100.7\\c$\\INTRANET\\INTEGRA\\VIEWS\\images'),
+    ])),
 
     // Imagens no disco privado do portal (servidas só para quem vê a postagem).
     'disco' => env('INTEGRA_DISCO', 'local'),

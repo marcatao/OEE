@@ -12,6 +12,7 @@ use App\Models\Integra\PublicoPostagem;
 use App\Models\Portaria\DeParaUsuarioPortaria;
 use App\Models\Usuario;
 use App\Services\Integra\AcessoIntegra;
+use App\Services\Integra\HtmlPostagem;
 use App\Services\Integra\ImportadorIntegra;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,6 +39,8 @@ class IntegraImportacaoTest extends TestCase
 
     private string $pastaImagens;
 
+    private string $pastaAntiga;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -59,8 +62,14 @@ class IntegraImportacaoTest extends TestCase
 
         $this->pastaImagens = sys_get_temp_dir().DIRECTORY_SEPARATOR.'integra-teste-'.uniqid();
         mkdir($this->pastaImagens);
-        file_put_contents($this->pastaImagens.DIRECTORY_SEPARATOR.'abc123.jpeg', 'imagem-jpeg');
-        config(['integra.pasta_imagens_origem' => $this->pastaImagens]);
+        // Imagem de verdade (PNG 1×1) na pasta da Intranet 4 e outra na pasta do Integra antigo (2015–2019).
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+        file_put_contents($this->pastaImagens.DIRECTORY_SEPARATOR.'abc123.jpeg', $png);
+        $this->pastaAntiga = $this->pastaImagens.'-antiga';
+        mkdir($this->pastaAntiga);
+        file_put_contents($this->pastaAntiga.DIRECTORY_SEPARATOR.'1074_-402114058.png', $png);
+        file_put_contents($this->pastaAntiga.DIRECTORY_SEPARATOR.'falsa.png', 'não é imagem');
+        config(['integra.pastas_imagens_origem' => [$this->pastaImagens, $this->pastaAntiga]]);
 
         $this->admin = Usuario::create(['entra_oid' => 'oid-adm', 'nome' => 'Admin TI', 'email' => 'adm@alumbra.com.br']);
         $this->admin->definirPerfis(['admin_tecnologia']);
@@ -74,10 +83,12 @@ class IntegraImportacaoTest extends TestCase
     protected function tearDown(): void
     {
         Carbon::setTestNow();
-        foreach (glob($this->pastaImagens.DIRECTORY_SEPARATOR.'*') ?: [] as $arquivo) {
-            @unlink($arquivo);
+        foreach ([$this->pastaImagens, $this->pastaAntiga] as $pasta) {
+            foreach (glob($pasta.DIRECTORY_SEPARATOR.'*') ?: [] as $arquivo) {
+                @unlink($arquivo);
+            }
+            @rmdir($pasta);
         }
-        @rmdir($this->pastaImagens);
         parent::tearDown();
     }
 
@@ -97,7 +108,9 @@ class IntegraImportacaoTest extends TestCase
                 'MENSAGEM' => '<p>Festa</p><a href="https://www.alumbra.com.br/intranet4/images/abc123.jpeg"><img src="https://www.alumbra.com.br/intranet4/images/abc123.jpeg"></a><img src="images/sumiu.png">',
                 'DT_POST' => '2024-12-10 09:00:00.000', 'DT_DESTAQUE' => '2024-12-10 09:00:00.000'],
             // Só para o grupo 12 (ligado à Produção pelo nome) e o 40 (sem grupo no portal).
-            ['ID_POST' => 101, 'AUTOR' => 9999, 'TAG' => 3, 'ID_GRUPO' => '12, 40', 'STATUS' => 1, 'MENSAGEM' => '<p>Produção</p>',
+            // Com imagens do Integra antigo (2015–2019): uma relativa que existe e outra que não é imagem de verdade.
+            ['ID_POST' => 101, 'AUTOR' => 9999, 'TAG' => 3, 'ID_GRUPO' => '12, 40', 'STATUS' => 1,
+                'MENSAGEM' => '<p>Produção</p><img src="images/1074_-402114058.png"><img src="https://www.alumbra.com.br/INTRANET/INTEGRA/VIEWS/images/falsa.png">',
                 'DT_POST' => '2025-01-05 14:30:00.000', 'DT_DESTAQUE' => '2025-01-05 14:30:00.000'],
             // Rascunho de quem tem De-Para.
             ['ID_POST' => 102, 'AUTOR' => 1500, 'TAG' => null, 'ID_GRUPO' => null, 'STATUS' => 0, 'MENSAGEM' => '<p>Rascunho</p>',
@@ -155,12 +168,15 @@ class IntegraImportacaoTest extends TestCase
         $this->assertNull(DB::table('REP004')->where('ID_COMENTARIO', 9)->value('ID_FUNC'));
         $this->assertSame(1, DB::table('REP005')->count());
 
-        // Imagem citada copiada para o disco do portal; a que não existe na pasta só é contada.
-        $imagem = ImagemIntegra::sole();
-        $this->assertSame('abc123.jpeg', $imagem->nome_original);
-        $this->assertSame(100, $imagem->id_post);
-        Storage::disk('local')->assertExists($imagem->arquivo);
-        $this->assertSame(1, (int) $r->progresso['imagens']['faltando']);
+        // Imagens citadas copiadas das DUAS pastas (Intranet 4 e Integra antigo); a que não existe ou não é imagem só conta.
+        $imagens = ImagemIntegra::orderBy('nome_original')->get()->keyBy('nome_original');
+        $this->assertSame(['1074_-402114058.png', 'abc123.jpeg'], $imagens->keys()->all());
+        $this->assertSame(100, $imagens['abc123.jpeg']->id_post);
+        $this->assertSame(101, $imagens['1074_-402114058.png']->id_post);
+        Storage::disk('local')->assertExists($imagens['abc123.jpeg']->arquivo);
+        $this->assertSame(2, (int) $r->progresso['imagens']['faltando'], 'sumiu.png (não existe) e falsa.png (não é imagem).');
+        $this->assertStringContainsString(route('integra.imagem', $imagens['1074_-402114058.png']->id),
+            app(HtmlPostagem::class)->limpar(Postagem::find(101)->MENSAGEM), 'Imagem antiga aparece pelo portal.');
 
         $this->assertStringContainsString('ATENÇÃO', $r->mensagem);
 
@@ -184,7 +200,7 @@ class IntegraImportacaoTest extends TestCase
         $this->assertSame(3, Postagem::count());
         $this->assertSame(3, DB::table('REP001_')->count());
         $this->assertSame(2, DB::table('REP004')->count());
-        $this->assertSame(1, ImagemIntegra::count());
+        $this->assertSame(2, ImagemIntegra::count());
         $this->assertSame($this->ana->id, Postagem::find(101)->AUTOR, 'O autor que faltava foi completado.');
         $this->assertEqualsCanonicalizing([$this->producao->id, $diretoria->id],
             PublicoPostagem::where('id_post', 101)->pluck('grupo_id')->map(fn ($g) => (int) $g)->all());

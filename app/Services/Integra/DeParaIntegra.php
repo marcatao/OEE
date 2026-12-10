@@ -92,6 +92,11 @@ class DeParaIntegra
                 $codigos[(int) $c] ??= [];
             }
         }
+        // REP006 = quem podia publicar no Integra antigo ("poderes"): ajuda a escolher quem recebe integra_publicar.
+        $publicavam = $this->publicadoresAntigos();
+        foreach (array_keys($publicavam) as $cd) {
+            $codigos[$cd] ??= [];
+        }
         unset($codigos[0]);
         ksort($codigos);
         $nomesGrupos = $this->origem()->table(config('integra.tabela_grupos_origem', 'PRT016'))->pluck('DN_GRUPO', 'ID_GRUPO')
@@ -106,11 +111,22 @@ class DeParaIntegra
             $entra = $usuario ? $usuario->grupos->filter(fn ($g) => $g->doEntra() && $g->ativo)->pluck('nome')->sort()->join(', ') : '';
             $linhas[] = [$cd, $intranet[$cd]['nome'] ?? '', $intranet[$cd]['email'] ?? '',
                 collect(array_unique($grupos))->map(fn ($g) => $nomesGrupos[$g] ?? $g)->sort()->join(', '),
-                implode(', ', $paginas[$cd] ?? []), $usuario?->nome ?? '', $usuario?->email ?? '', $entra, $usuario?->email ?? ''];
+                implode(', ', $paginas[$cd] ?? []), isset($publicavam[$cd]) ? 'SIM' : '',
+                $usuario?->nome ?? '', $usuario?->email ?? '', $entra, $usuario?->email ?? ''];
         }
 
-        return [['cd_func', 'nome_intranet', 'email_intranet', 'grupos_intranet', 'paginas_integra', 'usuario_portal_nome',
-            'usuario_portal_email', 'grupos_entra_do_usuario', 'usuario_portal'], $linhas];
+        return [['cd_func', 'nome_intranet', 'email_intranet', 'grupos_intranet', 'paginas_integra', 'podia_publicar_rep006',
+            'usuario_portal_nome', 'usuario_portal_email', 'grupos_entra_do_usuario', 'usuario_portal'], $linhas];
+    }
+
+    /** @return array<int, true> CD_FUNC de quem podia publicar no Integra antigo (REP006; sem a tabela = vazio) */
+    private function publicadoresAntigos(): array
+    {
+        try {
+            return $this->origem()->table('REP006')->pluck('ID_FUNC')->mapWithKeys(fn ($c) => [(int) $c => true])->all();
+        } catch (Throwable) {
+            return [];
+        }
     }
 
     /** Planilha "grupos do Entra ID" (os nomes que valem na coluna grupo_entra). @return array{0: list<string>, 1: list<list<mixed>>} */
@@ -234,6 +250,96 @@ class DeParaIntegra
         }
 
         return $r;
+    }
+
+    /**
+     * Confere, para UM usuário, as postagens publicadas que ele vê HOJE na Intranet 4 (a mesma regra de lá: autor, ou
+     * ID_GRUPO = '33', ou membro, pela PRT017, de um grupo da postagem na REP001_) contra as que ele verá no portal
+     * (AcessoIntegra::noMural, só as vindas da Intranet). Cada diferença vem com o motivo, para acertar o De-Para antes
+     * de liberar a produção.
+     *
+     * @return array{codigos: list<int>, intranet: int, portal: int, iguais: int, nao_importadas: int,
+     *     so_intranet: list<array{id: int, motivo: string}>, so_portal: list<array{id: int, motivo: string}>}
+     */
+    public function compararVisibilidade(Usuario $u, int $limite = 200): array
+    {
+        $codigos = DeParaUsuarioPortaria::query()->where('usuario_id', $u->id)->pluck('cd_func')->map(fn ($c) => (int) $c)->all();
+        $todos = (string) (int) config('integra.grupo_todos_intranet', 33);
+        $o = $this->origem();
+        $intranet = $o->table('REP001')->where('STATUS', 1)
+            ->where(function ($w) use ($o, $codigos, $todos) {
+                $w->whereRaw('LTRIM(RTRIM('.$o->getQueryGrammar()->wrap('ID_GRUPO').')) = ?', [$todos]);
+                if ($codigos !== []) {
+                    $w->orWhereIn('AUTOR', $codigos)
+                        ->orWhereIn('ID_POST', $o->table('REP001_')->select('ID_POST')
+                            ->whereIn('ID_GRUPO', $o->table('PRT017')->select('ID_GRUPO')->whereIn('CD_FUNC', $codigos)));
+                }
+            })->pluck('ID_POST')->map(fn ($i) => (int) $i)->flip();
+
+        $daIntranet = PostagemPortal::query()->where('origem', 'intranet')->select('id_post');
+        $portal = app(AcessoIntegra::class)->noMural($u)->whereIn('ID_POST', $daIntranet)->pluck('ID_POST')->map(fn ($i) => (int) $i)->flip();
+        $importadas = Postagem::query()->whereIn('ID_POST', $daIntranet)->get(['ID_POST', 'STATUS'])->keyBy(fn ($p) => (int) $p->ID_POST);
+
+        $soIntranet = array_values(array_diff(array_keys($intranet->all()), array_keys($portal->all())));
+        $naoImportadas = array_values(array_filter($soIntranet, fn ($id) => ! $importadas->has($id)));
+        $soIntranet = array_values(array_filter($soIntranet, fn ($id) => $importadas->has($id)));
+        $soPortal = array_values(array_diff(array_keys($portal->all()), array_keys($intranet->all())));
+
+        return [
+            'codigos' => $codigos,
+            'intranet' => $intranet->count(),
+            'portal' => $portal->count(),
+            'iguais' => count(array_intersect_key($intranet->all(), $portal->all())),
+            'nao_importadas' => count($naoImportadas),
+            'so_intranet' => $this->motivos(array_slice($soIntranet, 0, $limite), $u, $importadas, vePortal: false),
+            'so_portal' => $this->motivos(array_slice($soPortal, 0, $limite), $u, $importadas, vePortal: true),
+        ];
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return list<array{id: int, motivo: string}>
+     */
+    private function motivos(array $ids, Usuario $u, Collection $importadas, bool $vePortal): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $gruposPost = [];
+        foreach (DB::table('REP001_')->whereIntegerInRaw('ID_POST', $ids)->get(['ID_POST', 'ID_GRUPO']) as $r) {
+            $gruposPost[(int) $r->ID_POST][] = (int) $r->ID_GRUPO;
+        }
+        $dePara = DeParaGrupoIntegra::with('grupo')->get()->keyBy(fn ($d) => (int) $d->id_grupo_intranet);
+        $meus = app(AcessoIntegra::class)->gruposDo($u);
+        $publicos = PublicoPostagem::query()->with('grupo')->whereIntegerInRaw('id_post', $ids)->get()->groupBy(fn ($p) => (int) $p->id_post);
+        $lista = [];
+        foreach ($ids as $id) {
+            if ((int) ($importadas[$id]->STATUS ?? 1) === Postagem::EXCLUIDA) {
+                $lista[] = ['id' => $id, 'motivo' => 'Excluída no portal.'];
+
+                continue;
+            }
+            if ($vePortal) {
+                $nomes = ($publicos[$id] ?? collect())->map(fn ($p) => $p->grupo_id === null ? 'Todos' : ($p->grupo?->nome ?? '?'))->join(', ');
+                $lista[] = ['id' => $id, 'motivo' => 'No portal o público é '.($nomes ?: 'nenhum').'; na Intranet ele não era membro dos grupos da postagem.'];
+
+                continue;
+            }
+            $partes = [];
+            foreach (array_unique($gruposPost[$id] ?? []) as $g) {
+                $d = $dePara->get($g);
+                $nome = $d?->nome_intranet ?: "grupo {$g}";
+                if (! $d || (! $d->todos && ! $d->grupo_id)) {
+                    $partes[] = "{$nome}: sem De-Para";
+                } elseif ($d->grupo_id && ! in_array((int) $d->grupo_id, $meus, true)) {
+                    $partes[] = "{$nome} → {$d->grupo?->nome}: o usuário não é membro no Entra ID".($d->grupo && ! $d->grupo->ativo ? ' (grupo inativo)' : '');
+                }
+            }
+            $editada = PostagemPortal::query()->whereKey($id)->whereNotNull('editado_em')->exists();
+            $lista[] = ['id' => $id, 'motivo' => ($partes ? implode('; ', $partes) : 'público alterado no portal').($editada ? ' (editada no portal: o De-Para não muda o público dela)' : '')];
+        }
+
+        return $lista;
     }
 
     /** @return array{tipo: string, alterados: int, iguais: int, vazios: int, erros: list<string>} */

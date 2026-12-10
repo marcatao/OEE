@@ -84,9 +84,10 @@ class MuralIntegra
      *
      * @return array{tags: Collection<int, array{id: int, nome: string, total: int}>, anos: array<int, int>}
      */
-    public function facetas(Usuario $u): array
+    public function facetas(Usuario $u, ?int $ano = null): array
     {
-        $porTag = $this->acesso->noMural($u)->whereNotNull('TAG')->selectRaw('TAG, count(*) as total')->groupBy('TAG')
+        // Assuntos com as contagens do ANO escolhido (como na Intranet, ano → assuntos); sem ano, de todos os anos.
+        $porTag = $this->filtrar($this->acesso->noMural($u), ['ano' => $ano])->whereNotNull('TAG')->selectRaw('TAG, count(*) as total')->groupBy('TAG')
             ->pluck('total', 'TAG')->mapWithKeys(fn ($t, $id) => [(int) $id => (int) $t]);
         $tags = Tag::query()->whereIntegerInRaw('ID_TAG', $porTag->keys()->all())->orderBy('NOME_TAG')->get(['ID_TAG', 'NOME_TAG'])
             ->map(fn ($t) => ['id' => (int) $t->ID_TAG, 'nome' => trim((string) $t->NOME_TAG), 'total' => $porTag[(int) $t->ID_TAG] ?? 0]);

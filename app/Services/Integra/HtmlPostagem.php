@@ -37,7 +37,8 @@ class HtmlPostagem
      */
     public static function nomeImagemIntranet(string $url): ?string
     {
-        if (! preg_match('~(?:^|/intranet4/|^\.?/?)images/([^/?#"\']+\.(?:jpe?g|png|gif|webp|bmp))(?:[?#].*)?$~i', trim($url), $a)) {
+        // .../intranet4/images/x (Intranet 4), .../INTRANET/INTEGRA/VIEWS/images/x ou images/x (Integra antigo, 2015–2019).
+        if (! preg_match('~(?:^|/intranet4/|/integra/views/|^\.?/?)images/([^/?#"\']+\.(?:jpe?g|png|gif|webp|bmp))(?:[?#].*)?$~i', trim($url), $a)) {
             return null;
         }
         $nome = basename(rawurldecode($a[1]));
@@ -119,7 +120,15 @@ class HtmlPostagem
                 }
             }
             if ($tag === 'a' && ! $this->ajustarLink($filho)) {
-                $filho->removeAttribute('href');
+                // Link recusado (javascript:, link para a imagem da Intranet…): fica só o conteúdo, sem o <a> vazio
+                // (a imagem que estava dentro volta a abrir em tela cheia).
+                $this->limparFilhos($filho, $imagens);
+                while ($filho->firstChild) {
+                    $no->insertBefore($filho->firstChild, $filho);
+                }
+                $no->removeChild($filho);
+
+                continue;
             }
             if ($tag === 'img' && ! $this->ajustarImagem($filho, $imagens)) {
                 $no->removeChild($filho);

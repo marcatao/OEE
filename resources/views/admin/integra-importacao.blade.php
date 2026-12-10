@@ -20,7 +20,7 @@
       grupo ser ligado e a importação rodar de novo (o público só é acrescentado, nunca tirado).</li>
     <li><strong>Como está no histórico:</strong> textos, tags e situação (rascunho ou publicada) vêm como foram gravados;
       horários convertidos para o padrão do portal.</li>
-    <li><strong>Imagens:</strong> copiadas da pasta <code>{{ $pastaImagens }}</code> para o portal (o usuário do IIS precisa
+    <li><strong>Imagens:</strong> copiadas das pastas <code>{{ $pastaImagens }}</code> para o portal (o usuário do IIS precisa
       ler essa pasta). A que não estiver lá só é contada.</li>
     <li><strong>Faça a última importação no dia da virada</strong>, depois de parar de publicar na Intranet: postagem nova
       da Intranet com um número já usado no portal não entra.</li>
@@ -159,6 +159,8 @@
     <button class="botao secundario" type="submit">Aplicar nas postagens já importadas</button>
     <small class="suave">O público de cada postagem da Intranet (não editada no portal) passa a ser exatamente o do De-Para; cada troca fica no histórico.</small>
   </form>
+  <p><a class="botao secundario" href="{{ route('admin.integra.visibilidade') }}">Conferir quem vê o quê (Intranet × portal)</a>
+    <small class="suave">Escolha uma pessoa e compare as postagens que ela vê hoje na Intranet com as que verá no portal.</small></p>
 </section>
 
 <section class="cartao">

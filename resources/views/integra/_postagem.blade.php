@@ -5,6 +5,7 @@
   $publico = $post->publicos->isEmpty() ? null
     : ($post->publicos->contains(fn ($p) => $p->grupo_id === null) ? 'Todos' : $post->publicos->map(fn ($p) => $p->grupo?->nome)->filter()->join(', '));
   $aberta = $aberta ?? false;
+  $podeEditar = app(\App\Services\Integra\AcessoIntegra::class)->podeEditar(auth()->user(), $post);
 @endphp
 <article @class(['integra-post', 'fixada' => $post->fixada()]) data-post-id="{{ $post->ID_POST }}" aria-labelledby="post-{{ $post->ID_POST }}-titulo">
   <header class="integra-post-topo">
@@ -18,7 +19,7 @@
       @if ($post->portal?->editado_em)<span class="suave">· editada</span>@endif
       @if ($post->fixada())<span class="etiqueta integra-fixada">Fixada</span>@endif
       @if ($post->tag)<a class="etiqueta" href="{{ route('integra.index', ['tag' => $post->TAG]) }}">#{{ trim($post->tag->NOME_TAG) }}</a>@endif
-      @if (app(\App\Services\Integra\AcessoIntegra::class)->podeEditar(auth()->user(), $post))
+      @if ($podeEditar)
         <a class="integra-editar" href="{{ route('integra.editar', $post->ID_POST) }}">Editar</a>
       @endif
     </div>
@@ -45,7 +46,7 @@
       <svg viewBox="0 0 24 24" class="icone" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
       {{ number_format($post->visualizacoes_count, 0, ',', '.') }}<span class="visualmente-oculto"> visualizações</span>
     </span>
-    @if ($publico)
+    @if ($publico && $podeEditar) {{-- quem vê: só para o autor e os moderadores (leitura sem poluição) --}}
       <span class="integra-publico suave" title="Quem vê esta postagem">@include('layouts.partials.icone', ['nome' => 'usuarios']) {{ $publico }}</span>
     @endif
   </footer>

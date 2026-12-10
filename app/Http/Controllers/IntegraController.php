@@ -33,7 +33,7 @@ class IntegraController extends Controller
             return view('integra._lista', $dados);
         }
 
-        return view('integra.index', $dados + ['facetas' => $this->mural->facetas($request->user())]);
+        return view('integra.index', $dados + ['facetas' => $this->mural->facetas($request->user(), $filtros['ano'])]);
     }
 
     public function show(Request $request, int $postagem): View

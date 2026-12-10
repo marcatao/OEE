@@ -378,7 +378,7 @@ class ImportadorIntegra
             return true;
         }
         $disco = Storage::disk(config('integra.disco', 'local'));
-        $pastaOrigem = rtrim((string) config('integra.pasta_imagens_origem'), '\\/');
+        $pastas = array_map(fn ($pasta) => rtrim((string) $pasta, '\\/'), (array) config('integra.pastas_imagens_origem', []));
         foreach ($posts as $post) {
             foreach ($this->imagensDoHtml((string) $post->MENSAGEM) as $nome) {
                 $p['lidos']++;
@@ -387,8 +387,9 @@ class ImportadorIntegra
 
                     continue;
                 }
-                $arquivo = $pastaOrigem.DIRECTORY_SEPARATOR.$nome;
-                if (! is_file($arquivo)) {
+                // Procura nas pastas da Intranet 4 e do Integra antigo; só copia o que é de fato uma imagem.
+                $arquivo = collect($pastas)->map(fn ($pasta) => $pasta.DIRECTORY_SEPARATOR.$nome)->first(fn ($c) => is_file($c));
+                if ($arquivo === null || @getimagesize($arquivo) === false) {
                     $p['faltando']++;
 
                     continue;
