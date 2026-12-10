@@ -64,6 +64,21 @@ android.applicationVariants.all {
     }
 }
 
+// Automação (pedido do usuário): todo APK de release também vai para app-movel/apk/oee-alumbra.apk (nome fixo,
+// sobrescreve). O portal publica sozinho o APK dessa pasta (comando aplicativo:publicar-repositorio, a cada minuto)
+// como versão obrigatória. Só textos capturados aqui (sem objetos do projeto dentro da tarefa).
+val apkDaVersao = "oee-alumbra-${versao.getProperty("nome")}-${versao.getProperty("codigo")}.apk"
+val copiarApkParaPublicacao = tasks.register<Copy>("copiarApkParaPublicacao") {
+    group = "distribuição"
+    description = "Copia o APK de release para app-movel/apk/oee-alumbra.apk (publicado pelo portal)."
+    from(layout.buildDirectory.dir("outputs/apk/release")) {
+        include(apkDaVersao)
+        rename { "oee-alumbra.apk" }
+    }
+    into(rootProject.layout.projectDirectory.dir("../apk"))
+}
+tasks.matching { it.name == "assembleRelease" }.configureEach { finalizedBy(copiarApkParaPublicacao) }
+
 dependencies {
     val compose = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(compose)

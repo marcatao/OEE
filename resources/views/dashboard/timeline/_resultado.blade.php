@@ -98,6 +98,9 @@
                       data-op="{{ $sit['op']->numero }}">Trocar OP</button>@endif</strong>
                   <small>{{ $sit['produto'] ? $sit['produto']->codigo().' · '.$sit['produto']->descricao() : rtrim($sit['op']->c2_produto) }}</small>
                   @include('partials.previsao-op', ['op' => $sit['op']])
+                  {{-- Operador responsável pelo turno (OperadorResponsavel): quem assumiu ou foi indicado. --}}
+                  <small class="tl-operador" title="{{ $sit['operador'] ? 'Operador responsável até '.$sit['operador']->terminaEm()->setTimezone(config('oee.fuso_exibicao'))->format('d/m H:i').' · '.$sit['operador']->rotuloOrigem() : 'Sem operador responsável: quem apontar primeiro no turno assume' }}">
+                    @include('layouts.partials.icone', ['nome' => 'perfil']) {{ $sit['operador']?->usuario?->nome ?? 'Sem operador responsável' }}</small>
                   @foreach ($sit['moldes'] as $molde)
                     <small class="tl-molde" title="Molde {{ $molde['codigo'] }}{{ $molde['ferramenta'] ? ' · '.$molde['ferramenta']->h4_descri.' · '.$molde['ferramenta']->h4_qtdcavativas.' cavidades ativas de '.$molde['ferramenta']->h4_qtdcav : '' }}">
                       Molde <b>{{ $molde['codigo'] }}</b>@if ($molde['ferramenta']) · <b>{{ $molde['ferramenta']->h4_qtdcavativas }}</b>/{{ $molde['ferramenta']->h4_qtdcav }} cav.@endif

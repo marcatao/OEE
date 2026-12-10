@@ -350,6 +350,138 @@ fun DialogoOp(
     }
 }
 
+/**
+ * Indicar o operador responsável da máquina: lista com busca (GET .../operadores?q=), atalho "Eu assumo" quando o
+ * usuário logado pode ser o operador e ainda não é, e "Deixar sem responsável" (com confirmação) quando há um.
+ */
+@Composable
+fun DialogoOperador(
+    atual: OperadorResponsavel?,
+    ocupado: Boolean,
+    erro: String?,
+    buscar: suspend (String) -> List<OperadorApp>,
+    aoIndicar: (usuarioId: Int?) -> Unit,
+    aoFechar: () -> Unit,
+) {
+    var busca by remember { mutableStateOf("") }
+    var operadores by remember { mutableStateOf<List<OperadorApp>?>(null) }
+    var erroBusca by remember { mutableStateOf<String?>(null) }
+    var escolhido by remember { mutableStateOf<OperadorApp?>(null) }
+    // O próprio usuário (vem na lista com "eu": true quando é operador): guardado para o atalho "Eu assumo".
+    var euMesmo by remember { mutableStateOf<OperadorApp?>(null) }
+    var confirmarSem by remember { mutableStateOf(false) }
+
+    LaunchedEffect(busca) {
+        if (busca.isNotEmpty()) delay(400) // espera parar de digitar
+        try {
+            val lista = buscar(busca.trim())
+            operadores = lista
+            lista.firstOrNull { it.eu }?.let { euMesmo = it }
+            erroBusca = null
+        } catch (e: ErroApi) {
+            erroBusca = e.message
+        }
+    }
+
+    JanelaMaquina(obrigatorio = ocupado, aoFechar = aoFechar) {
+        Column {
+            CabecalhoDialogo(
+                titulo = "Operador responsável",
+                detalhe = atual?.let { "Atual: ${it.nome}" + if (it.eu) " (você)" else "" } ?: "Sem operador responsável",
+                situacao = Situacao.OK,
+            )
+            if (confirmarSem && atual != null) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "${atual.nome} deixa de ser o operador responsável desta máquina. Até alguém ser indicado, " +
+                            "quem apontar primeiro assume.",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    if (erro != null) Aviso(erro, Situacao.ERRO)
+                    BotaoPrincipal(texto = "Sim, deixar sem responsável", aoTocar = { aoIndicar(null) }, carregando = ocupado)
+                    TextButton(onClick = { confirmarSem = false }, enabled = !ocupado, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text("Voltar")
+                    }
+                }
+            } else {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val eu = euMesmo
+                    if (eu != null && atual?.usuarioId != eu.id) {
+                        BotaoPrincipal(texto = "Eu assumo", aoTocar = { aoIndicar(eu.id) }, carregando = ocupado && escolhido == null)
+                    }
+                    OutlinedTextField(
+                        value = busca,
+                        onValueChange = { busca = it; escolhido = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Buscar operador pelo nome") },
+                        leadingIcon = { Icon(Icons.Filled.Search, null) },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                    )
+                    if (erroBusca != null) Aviso(erroBusca!!, Situacao.ERRO)
+                }
+                LazyColumn(
+                    Modifier.heightIn(max = 300.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(operadores.orEmpty(), key = { it.id }) { o ->
+                        val marcado = escolhido?.id == o.id
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.medium)
+                                .background(if (marcado) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                                .border(2.dp, if (marcado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+                                .clickable { escolhido = o }
+                                .padding(horizontal = 12.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(o.nome + if (o.eu) " (você)" else "", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            if (atual?.usuarioId == o.id) {
+                                Text("atual", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                }
+                if (operadores == null && erroBusca == null) {
+                    CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(12.dp))
+                } else if (operadores?.isEmpty() == true) {
+                    Text(
+                        "Nenhum operador encontrado.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (erro != null) Aviso(erro, Situacao.ERRO)
+                    val escolha = escolhido
+                    BotaoPrincipal(
+                        texto = when {
+                            escolha == null -> "Escolha um operador"
+                            escolha.id == atual?.usuarioId -> "${escolha.nome} já é o responsável"
+                            else -> "Indicar ${escolha.nome}"
+                        },
+                        aoTocar = { escolha?.let { aoIndicar(it.id) } },
+                        habilitado = escolha != null && escolha.id != atual?.usuarioId,
+                        carregando = ocupado && escolha != null,
+                    )
+                    if (atual != null) {
+                        OutlinedButton(
+                            onClick = { confirmarSem = true },
+                            enabled = !ocupado,
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = MaterialTheme.shapes.medium,
+                        ) { Text("Deixar sem responsável") }
+                    }
+                    TextButton(onClick = aoFechar, enabled = !ocupado, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Cancelar") }
+                }
+            }
+        }
+    }
+}
+
 /** Cavidades ativas do molde (de 0 até as cavidades do Protheus). */
 @Composable
 fun DialogoCavidades(

@@ -191,6 +191,16 @@ private fun CartaoMaquina(m: MaquinaResumo, aoTocar: () -> Unit) {
                     // Parada com SS/OS aberta pela legenda: número e situação, para acompanhar o desfecho.
                     m.chamado?.let { Selo("${it.numero} · ${it.rotulo}", it.situacao) }
                 }
+                // Operador responsável do turno (discreto, uma linha).
+                if (m.comOperadorResponsavel) {
+                    Text(
+                        m.operadorResponsavel?.let { "Operador: ${it.nome}" } ?: "Sem operador responsável",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

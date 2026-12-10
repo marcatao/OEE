@@ -2044,3 +2044,19 @@ circle.ind-cor-outras { stroke:var(--suave); } i.ind-cor-outras { background:var
   .teams-gt-linha { grid-template-columns:1fr; gap:.5rem; }
   .teams-gt-linha [data-rotulo]::before { content:attr(data-rotulo); display:block; font-size:.75rem; color:var(--suave); margin-bottom:.2rem; }
 }
+
+/* Operador responsável (Timeline e aba "Operadores" da OP; App\Services\OperadorResponsavel) */
+.tl-op .tl-operador { color:var(--texto); }
+.tl-op .tl-operador svg, .op-responsavel svg { width:.85rem; height:.85rem; vertical-align:-.12rem; }
+.op-responsaveis { display:grid; grid-template-columns:repeat(auto-fill, minmax(20rem, 1fr)); gap:.75rem; margin:.5rem 0 1.25rem; }
+.op-responsavel { border:1px solid var(--borda); border-radius:.6rem; padding:.75rem .9rem; background:var(--cartao); }
+.op-responsavel h4 { margin:0 0 .35rem; font-size:.95rem; }
+.op-responsavel .op-resp-nome { font-size:1.05rem; font-weight:700; }
+.op-responsavel form { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-end; margin-top:.6rem; }
+.op-responsavel form .campo { flex:1 1 12rem; margin:0; display:flex; flex-direction:column; gap:.25rem; font-size:.85rem; }
+.op-linha-tempo { display:flex; height:1.6rem; border-radius:.4rem; overflow:hidden; border:1px solid var(--borda); margin:.35rem 0 .9rem; }
+.op-linha-tempo span { min-width:2px; height:100%; }
+.op-cor-0 { background:var(--tl-vazio); }
+.op-cor-1 { background:var(--grafico-1); } .op-cor-2 { background:var(--grafico-2); } .op-cor-3 { background:var(--grafico-3); }
+.op-cor-4 { background:var(--grafico-4); } .op-cor-5 { background:var(--grafico-5); } .op-cor-6 { background:var(--grafico-6); }
+.op-marca { display:inline-block; width:.75rem; height:.75rem; border-radius:.2rem; vertical-align:-.05rem; margin-right:.3rem; border:1px solid var(--borda); }

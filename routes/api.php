@@ -31,6 +31,9 @@ Route::prefix('app')->name('api.app.')->group(function () {
             Route::get('ops', [MaquinasAplicativoController::class, 'ops'])->name('ops');
             Route::post('maquinas/{maquina}/op', [MaquinasAplicativoController::class, 'op'])->whereNumber('maquina')->name('maquinas.op');
             Route::post('maquinas/{maquina}/dividir-parada', [MaquinasAplicativoController::class, 'dividirParada'])->whereNumber('maquina')->name('maquinas.dividir-parada');
+            // Operador responsável da máquina (App\Services\OperadorResponsavel, a mesma regra da aba "Operadores" da OP).
+            Route::get('maquinas/{maquina}/operadores', [MaquinasAplicativoController::class, 'operadores'])->whereNumber('maquina')->name('maquinas.operadores');
+            Route::post('maquinas/{maquina}/operador', [MaquinasAplicativoController::class, 'operador'])->whereNumber('maquina')->name('maquinas.operador');
             Route::post('apontamentos/{apontamento}/motivo', [MaquinasAplicativoController::class, 'motivo'])->whereNumber('apontamento')->name('apontamentos.motivo');
             Route::get('apontamentos/{apontamento}', [MaquinasAplicativoController::class, 'apontamento'])->whereNumber('apontamento')->name('apontamentos.show');
             Route::post('apontamentos/{apontamento}/op', [MaquinasAplicativoController::class, 'opDoApontamento'])->whereNumber('apontamento')->name('apontamentos.op');

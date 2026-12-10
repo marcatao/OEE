@@ -40,6 +40,7 @@ class Timeline
         $roteiros = [];
         $ciclos = $this->ciclosAtuais($maquinas);
         $chamados = ChamadoDaParada::dasMaquinas($maquinas);
+        $operadores = app(OperadorResponsavel::class)->atuaisDasMaquinas($maquinas);
         $situacoes = [];
         foreach ($maquinas as $m) {
             $legenda = $m->situacaoLegenda;
@@ -66,6 +67,8 @@ class Timeline
                 // Ciclo médio (segundos por peça) do apontamento real mais recente da máquina; null = não informado.
                 // Máquina parada com SS/OS aberta pela legenda: número e situação (vai no lugar da meta).
                 'chamado' => $chamados[(int) $m->id] ?? null,
+                // Operador responsável pelo turno (App\Services\OperadorResponsavel); null = sem responsável.
+                'operador' => $operadores[(int) $m->id] ?? null,
                 'cicloMedio' => $ciclos[(int) $m->id] ?? null,
                 // Peças por minuto agora: 60 ÷ ciclo médio × cavidades ativas do molde da OP (só produzindo).
                 'pecasPorMinuto' => $porMinuto = $estado === 'produzindo' ? PecasProduzidas::porMinuto($ciclos[(int) $m->id] ?? null,

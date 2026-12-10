@@ -193,6 +193,7 @@ fun ConteudoApontamento(
                 Text("Registro", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 Campo("Origem", detalhe.origem)
+                Campo("Operador responsável", detalhe.operadorResponsavel)
                 Campo("Apontado por", detalhe.criadoPor ?: if (detalhe.origem.startsWith("IoT")) "IoT (automático)" else null)
                 Campo("Em", detalhe.criadoEm)
                 if (detalhe.atualizadoPor != null) {

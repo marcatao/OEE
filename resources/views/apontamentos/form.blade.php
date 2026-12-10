@@ -86,6 +86,8 @@
       <input type="hidden" name="voltar" value="{{ $voltar }}">
       <button class="botao secundario pequeno" type="submit">@include('layouts.partials.icone', ['nome' => 'lixeira']) Excluir apontamento</button>
       <small class="suave">Registrado por {{ $apontamento->criadoPor?->nome ?? '-' }} em @dataHora($apontamento->criado_em)</small>
+      <small class="suave auditoria-linha">Operador responsável: {{ $apontamento->operadorResponsavel?->nome ?? 'sem operador responsável' }}
+        (definido no turno; editar o apontamento não troca)</small>
       @if ($apontamento->atualizado_por_id)
         <small class="suave auditoria-linha">Alterado por {{ $apontamento->atualizadoPor?->nome ?? '-' }} em @dataHora($apontamento->atualizado_em)</small>
       @endif

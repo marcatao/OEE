@@ -196,6 +196,20 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Timeline no mesmo formato do de OP, 2 por vez (as mais antigas primeiro), e bloco piscando "INFORMAR MOTIVO"; troca a
   legenda só daquele apontamento por uma do tipo parada (rota `apontamentos.informar-motivo`, JSON) — regra única em
   `App\Services\MotivoParada` (a mesma do app).
+- **Operador responsável** (pedido do usuário em 10/12/2026; regra ÚNICA `App\Services\OperadorResponsavel`, portal e
+  app): cada máquina com a sua OP começa SEM responsável; quem tem o perfil `operador` e grava o primeiro apontamento real
+  (ou altera um) do turno atual ASSUME (evento `saved` do `ApontamentoEstado`, origem `automatico`); depois disso editar
+  ou apontar (qualquer pessoa) NÃO troca. Indicar à mão (origem `manual`) ou "Deixar sem responsável": aba "Operadores"
+  da tela da OP (rota `ordens-producao.operador`, `permissao:apontamentos`) e app (`GET /api/app/maquinas/{id}/operadores`,
+  `POST /api/app/maquinas/{id}/operador` com `usuario_id` ou null; detalhe da máquina: `operador_responsavel` e
+  `pode_indicar_operador`); só pode ser indicado usuário ATIVO, com o perfil operador e que enxerga a máquina. Vale até
+  o FIM DO TURNO da máquina (fora de turno: até o próximo turno do dia ou a meia-noite) e acaba quando a OP da máquina
+  muda (a OP nova começa sem; o encerramento por troca de OP só acontece ao GRAVAR — `atual()` e telas só leem).
+  Períodos em `operadores_responsaveis` (`PeriodoOperador`); cada apontamento grava `operador_responsavel_id` (o do
+  início dele; o em aberto acompanha a indicação manual; sem período = vazio; os do IoT recebem no
+  `/api/iot/apontamentos/processar`), além de quem criou/alterou (auditoria). Telas: Timeline (nome abaixo da OP),
+  coluna "Operador" no Apontamento real e na aba da OP, aba "Operadores" da OP com resumo por operador e linha do tempo
+  por máquina (`linhaDoTempo`: trechos da OP cortados pelos períodos, peças repartidas pelo tempo).
 - **Lista do Apontamento real** (pedido do usuário em 04/12/2026): filtros máquina (`<select data-busca>`), dia
   (`ApontamentoEstadoController::PERIODOS`: hoje, ontem, últimos 7/15/30 dias ou escolher a data; `?data=` sozinha
   ainda vale), OP (`partials.campo-op` com `vazio`/`compacto`) e legenda; títulos ordenam no SERVIDOR (lista paginada;
@@ -689,6 +703,35 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`aplicarNasPostagens`) e a etapa `publicos` da importação usam `recalcularPublicos(..., substituir: true)`: o público
   das postagens da Intranet NÃO editadas no portal fica exatamente o do De-Para (evento `publico_de_para`); as editadas
   no portal ficam como estão (pedido do usuário: "realizar as devidas substituições do De-Para").
+  **Antes da produção** (10/12/2026): tabelas da Intranet conferidas também na pasta antiga `INTRANET\INTEGRA\VIEWS`
+  (Integra de 2015–2019): `REP006` = quem podia publicar (coluna `podia_publicar_rep006` na planilha de usuários; não é
+  copiada), `REP007`/`REP008` = grupos e membros do Integra antigo (a Intranet 4 já usa PRT016/PRT017; não são copiadas),
+  `REP001_` na Intranet é VIEW sobre o texto `REP001.ID_GRUPO`. Imagens em DUAS pastas (`integra.pastas_imagens_origem`:
+  `INTRANET4\public\images` e `INTRANET\INTEGRA\VIEWS\images`; `HtmlPostagem::nomeImagemIntranet` aceita
+  `…/intranet4/images/`, `…/INTEGRA/VIEWS/images/` e `images/`); só copia arquivo que é imagem de verdade
+  (`getimagesize`). Link recusado pela limpeza vira só o conteúdo (sem `<a>` vazio; a imagem abre em tela cheia).
+  **Conferir quem vê o quê** (`admin.integra.visibilidade`, `DeParaIntegra::compararVisibilidade`): para uma pessoa,
+  as postagens publicadas que ela vê HOJE na Intranet (mesma regra: autor, `ID_GRUPO = '33'` ou membro pela PRT017 de
+  um grupo da REP001_) × as do portal (`noMural`, só as vindas da Intranet), com o motivo de cada diferença. Roteiro de
+  backup COPY_ONLY + conferência pós-importação + volta atrás em `Claude outputs/integra-backup-e-conferencia.sql`.
+  **Integra = página inicial do portal** (pedido do usuário em 10/12/2026): o 1º item do menu é "Integra" com o ícone
+  da casa; `/` (rota `inicio`) leva quem está logado para `integra.index` (visitante vê a entrada). A tela tem a caixa de
+  boas-vindas (`.heroi`: data, saudação, cargo/setor, "Nova postagem" e "Minhas postagens" SÓ para quem publica,
+  "Meu perfil"; sem perfil = o aviso `partials.aguardando` logo abaixo) e a caixa do módulo (sem título) com o filtro
+  ESCONDIDO por padrão, como na Timeline (botão "Mostrar filtros" `[data-alternar-filtros]`; com filtro aplicado, a
+  linha "Filtrado por: …" abre o painel e "Limpar" volta; tecla "/" abre e vai para a busca); aberto, o filtro é NA
+  HORIZONTAL no padrão `.filtros` (Buscar · Ano · Assunto `data-busca`; ano/assunto filtram ao escolher,
+  `[data-filtro-auto]`) e as postagens ficam numa coluna (46rem). Assuntos com as contagens do ANO escolhido
+  (`MuralIntegra::facetas($u, $ano)`); "quem vê" no cartão só para autor e moderadores. Rodapé do cartão: "Curtir" e
+  "Comentar" com texto + número; o olho mostra as visualizações e SOBE na hora na 1ª vez (`integra.visualizacoes`
+  devolve `ids`; `show` já conta quem abriu); para autor e moderadores o olho abre "Curtiram / Viram"
+  (`[data-ver-audiencia]` → `integra.audiencia`). **O antigo Início** (OEE de hoje, máquinas, IoT, OPs abertas, atalhos,
+  assistente) virou **Produção › Início** (1º item da seção, ícone `painel`; rota `producao.inicio`,
+  `PortalController::producao`, tela `producao.inicio`, SEM a caixa de boas-vindas; abre com qualquer permissão de
+  `oee.permissoes_inicio_producao`). Testes que conferem só o menu abrem `/integra`; os do painel, `/producao/inicio`.
+  Textos das REP em `nvarchar` no SQL Server (migração `integra_textos_unicode`: MENSAGEM, ID_GRUPO, DN_COMENTARIO,
+  NOME_TAG 255; só alarga o tipo); na importação, inteiro inválido = vazio (`inteiros` do config), data inválida =
+  vazia e contada, postagens em lotes de 20 (blocos de 5).
   Fase seguinte: 5 assistente/app. HTML das postagens SEMPRE
   sanitizado na exibição; sem e-mail automático (só o sino; e-mail opcional por postagem, `avisar_email`).
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
@@ -742,6 +785,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `Admin\AplicativoController`) publica o APK em `versoes_aplicativo` (versão lida do arquivo por `App\Support\LeitorApk`;
   arquivo no disco `local`, pasta `aplicativo`; obrigatória/ativa; versão DESATIVADA pode ser EXCLUÍDA — apaga o .apk do servidor e a linha fica como histórico com `excluido_em/por`, sem baixar nem reativar, pedido do usuário em 27/11/2026); o app consulta `GET /api/app/versao` e baixa
   `GET /api/app/versao/apk` (`App\Services\Aplicativo\VersoesAplicativo`), confere o SHA-256 e abre o instalador.
+  **Publicação AUTOMÁTICA** (pedido do usuário em 10/12/2026): o `assembleRelease` copia o APK assinado para
+  `app-movel/apk/oee-alumbra.apk` (tarefa `copiarApkParaPublicacao` do Gradle; o APK vai no commit); no servidor, o
+  comando `aplicativo:publicar-repositorio` (agendador, a cada minuto; `oee.app.apk_repositorio`) publica sozinho o build
+  MAIOR que todos os publicados como ATIVA e OBRIGATÓRIA, com o texto da seção "## nome (build N)" do
+  `app-movel/VERSOES.md` (`VersoesAplicativo::publicarDoRepositorio`; `criado_por` vazio = "Automático (repositório)").
+  Gerou APK novo? Commit do `app-movel/apk/oee-alumbra.apk` junto.
 
 ## Git
 

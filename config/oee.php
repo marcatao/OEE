@@ -31,6 +31,9 @@ return [
         'dias_pendencia_sem_motivo' => 7,
         'segundos_atualizacao' => 10, // de quanto em quanto tempo a tela da máquina se atualiza
         'pacote' => 'br.com.alumbra.oee', // só APK deste pacote pode ser publicado em Segurança › Aplicativo
+        // APK publicado SOZINHO (aplicativo:publicar-repositorio, a cada minuto) como atualização obrigatória quando o
+        // build dele é maior que os publicados; o Gradle copia o APK assinado para cá no assembleRelease.
+        'apk_repositorio' => env('OEE_APP_APK_REPOSITORIO', 'app-movel/apk/oee-alumbra.apk'),
         'tamanho_max_apk_mb' => 20, // upload_max_filesize do php.ini do servidor (php8.3/php.ini) é 20M
     ],
 

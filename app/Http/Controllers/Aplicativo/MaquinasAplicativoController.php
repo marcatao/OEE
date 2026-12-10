@@ -6,10 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\ApontamentoEstado;
 use App\Models\Ferramenta;
 use App\Models\OrdemProducao;
+use App\Models\Usuario;
 use App\Services\Aplicativo\DetalhesOpAplicativo;
 use App\Services\Aplicativo\MaquinasAplicativo;
+use App\Services\OperadorResponsavel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /**
  * API da função "Máquinas" do aplicativo. Consultar: permissão apontamentos ou timeline. Alterar (motivo da parada,
@@ -94,5 +97,29 @@ class MaquinasAplicativoController extends Controller
     public function dividirParada(int $maquina): JsonResponse
     {
         return response()->json($this->maquinas->dividirParada($this->maquinas->conferirMaquina($maquina)));
+    }
+
+    /** Operadores que podem ser indicados como responsáveis da máquina (busca pelo nome). */
+    public function operadores(Request $request, int $maquina, OperadorResponsavel $responsaveis): JsonResponse
+    {
+        $registro = $this->maquinas->conferirMaquina($maquina);
+        $eu = $request->user();
+
+        return response()->json(['operadores' => $responsaveis->operadoresPara($registro, (string) $request->query('q', ''), 50, $eu)
+            ->map(fn ($u) => ['id' => (int) $u->id, 'nome' => $u->nome, 'eu' => (int) $u->id === (int) $eu->id])->values()]);
+    }
+
+    /** Indica o operador responsável da máquina ({"usuario_id": N}) ou deixa sem ({"usuario_id": null}). */
+    public function operador(Request $request, int $maquina, OperadorResponsavel $responsaveis): JsonResponse
+    {
+        $registro = $this->maquinas->conferirMaquina($maquina);
+        $dados = $request->validate(['usuario_id' => ['present', 'nullable', 'integer']]);
+        $operador = $dados['usuario_id'] === null ? null : Usuario::find((int) $dados['usuario_id']);
+        if ($dados['usuario_id'] !== null && ! $operador) {
+            throw ValidationException::withMessages(['usuario_id' => 'Usuário não encontrado.']);
+        }
+        $responsaveis->indicar($registro, $operador, $request->user());
+
+        return response()->json($this->maquinas->detalhe($registro->refresh()));
     }
 }

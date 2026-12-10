@@ -52,6 +52,7 @@ use App\Http\Controllers\Manutencao\SolicitacaoController;
 use App\Http\Controllers\Manutencao\SolicitacaoMaterialController;
 use App\Http\Controllers\MaoDeObraController;
 use App\Http\Controllers\NotificacaoController;
+use App\Http\Controllers\OperadorResponsavelController;
 use App\Http\Controllers\OrdemProducaoController;
 use App\Http\Controllers\PerdaOpController;
 use App\Http\Controllers\PerfilController;
@@ -258,6 +259,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [OrdemProducaoController::class, 'index'])->name('index');
         Route::get('{ordem}', [OrdemProducaoController::class, 'show'])->whereNumber('ordem')->name('show'); // kardex da OP
     });
+    // Operador responsável da máquina com a OP (aba "Operadores" da OP; o aplicativo usa a mesma regra pela API)
+    Route::post('producao/ordens-de-producao/{ordem}/operador', [OperadorResponsavelController::class, 'store'])->whereNumber('ordem')
+        ->middleware('permissao:apontamentos')->name('ordens-producao.operador');
     // Apontamento de perdas da OP (aba da tela da OP; o aplicativo usa a mesma regra pela API)
     Route::middleware('permissao:perdas_op')->group(function () {
         Route::post('producao/ordens-de-producao/{ordem}/perdas', [PerdaOpController::class, 'store'])->whereNumber('ordem')->name('perdas-op.store');

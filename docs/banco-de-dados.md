@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **122** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **123** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -189,6 +189,7 @@ erDiagram
         smallint cavidades
         int pecas
         int ciclo_medio_ms
+        bigint operador_responsavel_id FK
     }
     assistente_conversas {
         bigint id PK
@@ -703,6 +704,20 @@ erDiagram
         int r_e_c_n_o_ UK
         datetime sincronizado_em
         float(53) custo_medio
+    }
+    operadores_responsaveis {
+        bigint id PK
+        bigint maquina_id FK
+        bigint ordem_producao_id
+        bigint usuario_id FK
+        nvarchar(12) origem
+        datetime inicio
+        datetime fim
+        datetime encerrado_em
+        bigint definido_por_id FK
+        bigint encerrado_por_id FK
+        bigint apontamento_id
+        datetime criado_em
     }
     ordens_producao {
         bigint id PK
@@ -1744,6 +1759,7 @@ erDiagram
     ordens_producao |o--o{ apontamentos_estado : "ordem_producao_id"
     dispositivos_iot |o--o{ apontamentos_estado : "iot_dispositivo_id"
     solicitacoes_servico |o--o{ apontamentos_estado : "solicitacao_vinculada_id"
+    usuarios |o--o{ apontamentos_estado : "operador_responsavel_id"
     usuarios ||--o{ assistente_conversas : "usuario_id"
     assistente_conversas ||--o{ assistente_perguntas : "conversa_id"
     usuarios ||--o{ assistente_perguntas : "usuario_id"
@@ -1782,6 +1798,10 @@ erDiagram
     calendarios |o--o{ maquinas : "calendario_id"
     maquinas ||--o{ metas_producao_horas : "maquina_id"
     ordens_producao ||--o{ metas_producao_horas : "ordem_producao_id"
+    maquinas ||--o{ operadores_responsaveis : "maquina_id"
+    usuarios ||--o{ operadores_responsaveis : "usuario_id"
+    usuarios |o--o{ operadores_responsaveis : "definido_por_id"
+    usuarios |o--o{ operadores_responsaveis : "encerrado_por_id"
     solicitacoes_servico |o--o{ ordens_servico : "solicitacao_id"
     os_planos_preventiva |o--o{ ordens_servico : "plano_preventiva_id"
     maquinas |o--o{ ordens_servico : "maquina_id"
@@ -1973,7 +1993,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`acessos_paginas`](#acessos_paginas) | Sistema | `id` | 6 | 1 |
 | [`agendas_sincronizacao`](#agendas_sincronizacao) | Sistema | `id` | 10 | 2 |
 | [`apontamentos`](#apontamentos) | Sistema | `id` | 13 | 5 |
-| [`apontamentos_estado`](#apontamentos_estado) | Sistema | `id` | 20 | 7 |
+| [`apontamentos_estado`](#apontamentos_estado) | Sistema | `id` | 21 | 8 |
 | [`assistente_conversas`](#assistente_conversas) | Sistema | `id` | 6 | 1 |
 | [`assistente_perguntas`](#assistente_perguntas) | Sistema | `id` | 16 | 2 |
 | [`cache`](#cache) | Infra | `key` | 3 | 0 |
@@ -2015,6 +2035,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`motivos_parada`](#motivos_parada) | Sistema | `id` | 10 | 2 |
 | [`movimentos_producao`](#movimentos_producao) | Protheus | `id` | 20 | 0 |
 | [`notas_fiscais_op`](#notas_fiscais_op) | Protheus | `id` | 20 | 0 |
+| [`operadores_responsaveis`](#operadores_responsaveis) | Sistema | `id` | 12 | 4 |
 | [`ordens_producao`](#ordens_producao) | Protheus | `id` | 30 | 0 |
 | [`ordens_servico`](#ordens_servico) | Sistema | `id` | 40 | 16 |
 | [`os_apontamentos_horas`](#os_apontamentos_horas) | Sistema | `id` | 13 | 5 |
@@ -2365,6 +2386,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `cavidades` | `smallint` | sim |  |  |
 | `pecas` | `int` | sim |  |  |
 | `ciclo_medio_ms` | `int` | sim |  |  |
+| `operador_responsavel_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 **Índices:** `apontamentos_estado_maquina_id_inicio_index` (maquina_id, inicio) · `apontamentos_estado_ordem_producao_id_index` (ordem_producao_id) · `ix_apontamentos_estado_inicio` (inicio) · `ix_apontamentos_estado_legenda_inicio` (legenda_id, inicio)
 
@@ -3218,6 +3240,27 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `custo_medio` | `float(53)` | sim |  |  |
 
 **Índices:** `notas_fiscais_op_r_e_c_n_o__unique` único (r_e_c_n_o_) · `notas_fiscais_op_op_numero_d2_filial_index` (op_numero, d2_filial) · `notas_fiscais_op_d2_emissao_index` (d2_emissao)
+
+### operadores_responsaveis
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `maquina_id` | `bigint` | não |  | FK → `maquinas.id` |
+| `ordem_producao_id` | `bigint` | sim |  |  |
+| `usuario_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `origem` | `nvarchar(12)` | não |  |  |
+| `inicio` | `datetime` | não |  |  |
+| `fim` | `datetime` | não |  |  |
+| `encerrado_em` | `datetime` | sim |  |  |
+| `definido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `encerrado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `apontamento_id` | `bigint` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+
+**Índices:** `ix_operadores_resp_maquina` (maquina_id, inicio) · `ix_operadores_resp_op` (ordem_producao_id, inicio) · `operadores_responsaveis_usuario_id_index` (usuario_id)
 
 ### ordens_producao
 

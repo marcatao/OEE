@@ -20,7 +20,12 @@ Precisa de JDK 17+ e do Android SDK (plataforma 35). Crie `android/local.propert
 cd app-movel/android
 ./gradlew assembleRelease
 # APK: app/build/outputs/apk/release/oee-alumbra-<versão>-<build>.apk
+#      e também app-movel/apk/oee-alumbra.apk (nome fixo; o portal publica sozinho como versão obrigatória)
 ```
+
+O `assembleRelease` termina copiando o APK para `app-movel/apk/oee-alumbra.apk` (tarefa `copiarApkParaPublicacao`).
+O portal publica esse arquivo sozinho (comando `aplicativo:publicar-repositorio`, a cada minuto) como atualização
+obrigatória; por isso suba `codigo`/`nome` em `versao.properties` antes de gerar. Ver `apk/LEIAME.md`.
 
 ## Atualização pelo portal (a partir da 0.13.0)
 

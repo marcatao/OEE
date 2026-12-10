@@ -6,6 +6,7 @@ use App\Models\ApontamentoEstado;
 use App\Services\HorarioApontamento;
 use App\Services\Manutencao\ExclusaoApontamento;
 use App\Services\Manutencao\SsAutomatica;
+use App\Services\OperadorResponsavel;
 use App\Services\PecasProduzidas;
 use App\Services\SituacaoMaquina;
 use App\Services\StatusOrdemProducao;
@@ -69,6 +70,11 @@ class IntegradorIotController extends Controller
         // 1) SS automática dos apontamentos criados ou com a legenda trocada.
         $resultado = [];
         foreach ($ids ? ApontamentoEstado::whereIntegerInRaw('id', $ids)->orderBy('inicio')->get() : [] as $ap) {
+            try {
+                app(OperadorResponsavel::class)->carimbar($ap); // operador responsável da máquina naquele momento
+            } catch (Throwable $e) {
+                Log::error('Integrador IoT: falha ao gravar o operador responsável', ['apontamento' => $ap->id, 'erro' => $e->getMessage()]);
+            }
             try {
                 $aberta = $ss->aoApontar($ap);
                 $resultado[] = ['id' => (int) $ap->id, 'ss' => $aberta?->numeroFormatado(),

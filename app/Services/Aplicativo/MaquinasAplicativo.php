@@ -17,6 +17,7 @@ use App\Services\MetaPorHora;
 use App\Services\MetaProducao;
 use App\Services\MotivoParada;
 use App\Services\OpDoApontamento;
+use App\Services\OperadorResponsavel;
 use App\Services\PanoramaMaquinas;
 use App\Services\PecasProduzidas;
 use App\Services\PrevisaoTerminoOp;
@@ -32,6 +33,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 
@@ -65,6 +67,7 @@ class MaquinasAplicativo
             ->selectRaw('maquina_id, count(*) as total')->groupBy('maquina_id')->pluck('total', 'maquina_id');
         $produtos = $this->custo->produtos($maquinas->pluck('ordemProducao')->filter()->pluck('c2_produto'));
         $chamados = ChamadoDaParada::dasMaquinas($maquinas);
+        $operadores = app(OperadorResponsavel::class)->atuaisDasMaquinas($maquinas);
 
         return $maquinas->map(fn (Maquina $m) => [
             'id' => $m->id,
@@ -77,6 +80,9 @@ class MaquinasAplicativo
             'sem_motivo' => (int) ($pendentes[$m->id] ?? 0),
             // Parada com SS/OS aberta pela legenda: número e situação, para o operador acompanhar.
             'chamado' => $chamados[(int) $m->id] ?? null,
+            // Operador responsável pelo turno (null = sem; quem apontar primeiro assume).
+            'operador_responsavel' => isset($operadores[(int) $m->id])
+                ? ['usuario_id' => (int) $operadores[(int) $m->id]->usuario_id, 'nome' => (string) $operadores[(int) $m->id]->usuario?->nome] : null,
         ])->values()->all();
     }
 
@@ -92,10 +98,10 @@ class MaquinasAplicativo
         $de = $deLocal->utc();
         $ate = $ateLocal->utc();
 
-        $apontamentos = ApontamentoEstado::with(['legenda', 'ordemProducao'])->where('maquina_id', $maquina->id)
+        $apontamentos = ApontamentoEstado::with(['legenda', 'ordemProducao', 'operadorResponsavel'])->where('maquina_id', $maquina->id)
             ->tocando($de, $ate)
             ->orderByDesc('inicio')->orderByDesc('id')->limit(300)->get();
-        $pendentes = $this->pendentesSemMotivo()->with(['legenda', 'ordemProducao'])->where('maquina_id', $maquina->id)
+        $pendentes = $this->pendentesSemMotivo()->with(['legenda', 'ordemProducao', 'operadorResponsavel'])->where('maquina_id', $maquina->id)
             ->orderBy('inicio')->get();
 
         $op = $maquina->ordemProducao;
@@ -119,6 +125,9 @@ class MaquinasAplicativo
                 'legenda' => $this->legenda($maquina->situacaoLegenda),
                 'chamado' => ChamadoDaParada::da($maquina),
             ],
+            // Operador responsável pelo turno (App\Services\OperadorResponsavel); null = sem responsável.
+            'operador_responsavel' => app(OperadorResponsavel::class)->paraTela($maquina, Auth::user()),
+            'pode_indicar_operador' => true, // a função Máquinas já exige o perfil operador e a permissão de apontamento
             'apontamentos' => $apontamentos->map(fn ($a) => $this->apontamento($a, $fuso))->values()->all(),
             'sem_motivo' => $pendentes->map(fn ($a) => $this->apontamento($a, $fuso))->values()->all(),
             'op' => $dadosOp = ($op ? $this->op($op, $maquina, $produtos) : null),
@@ -219,7 +228,7 @@ class MaquinasAplicativo
      */
     public function detalheApontamento(int $id): array
     {
-        $a = ApontamentoEstado::with(['legenda', 'ordemProducao', 'criadoPor', 'atualizadoPor'])->findOrFail($id);
+        $a = ApontamentoEstado::with(['legenda', 'ordemProducao', 'criadoPor', 'atualizadoPor', 'operadorResponsavel'])->findOrFail($id);
         $maquina = $this->conferirMaquina((int) $a->maquina_id); // outra unidade ou sem IoT ativo: 404
         $fuso = HorarioApontamento::fuso();
         $op = $a->ordemProducao;
@@ -240,6 +249,7 @@ class MaquinasAplicativo
             'criado_em' => $this->hora($a->criado_em, $fuso, 'd/m/Y H:i'),
             'atualizado_por' => $a->atualizadoPor?->nome,
             'atualizado_em' => $this->hora($a->atualizado_em, $fuso, 'd/m/Y H:i'),
+            'operador_responsavel' => $a->operadorResponsavel?->nome,
         ];
     }
 
@@ -361,6 +371,7 @@ class MaquinasAplicativo
             'minutos' => round($a->duracaoMin(), 1),
             'op' => $a->ordemProducao?->numero,
             'pecas' => $a->pecas,
+            'operador' => $a->operadorResponsavel?->nome,
         ];
     }
 

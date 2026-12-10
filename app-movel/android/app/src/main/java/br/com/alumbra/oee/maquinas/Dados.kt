@@ -44,6 +44,40 @@ data class ChamadoApp(val tipo: String, val numero: String, val status: String, 
         }
 }
 
+/**
+ * Operador responsável pela máquina no turno (portal 0.23.0+). A OP começa sem operador; quem aponta primeiro assume
+ * ([origem] "automatico") ou alguém indica ("manual"); no fim do turno a máquina volta a ficar sem responsável.
+ * [eu] = é o usuário logado; [desde]/[ate] já vêm formatados ("06:02", "14:00" ou "11/12 06:00").
+ */
+data class OperadorResponsavel(
+    val usuarioId: Int,
+    val nome: String,
+    val eu: Boolean = false,
+    val origem: String? = null,
+    val origemRotulo: String? = null,
+    val desde: String? = null,
+    val ate: String? = null,
+)
+
+fun operadorResponsavelDe(j: JSONObject?): OperadorResponsavel? = j?.let {
+    OperadorResponsavel(
+        usuarioId = it.optInt("usuario_id"),
+        nome = it.optString("nome"),
+        eu = it.optBoolean("eu"),
+        origem = it.texto("origem"),
+        origemRotulo = it.texto("origem_rotulo")?.takeIf { s -> s.isNotBlank() },
+        desde = it.texto("desde")?.takeIf { s -> s.isNotBlank() },
+        ate = it.texto("ate")?.takeIf { s -> s.isNotBlank() },
+    )
+}
+
+/** Usuário que pode ser indicado como operador responsável (GET /api/app/maquinas/{id}/operadores). */
+data class OperadorApp(val id: Int, val nome: String, val eu: Boolean = false)
+
+fun operadoresDe(j: JSONObject): List<OperadorApp> = j.optJSONArray("operadores").lista {
+    OperadorApp(it.optInt("id"), it.optString("nome"), it.optBoolean("eu"))
+}
+
 data class MaquinaResumo(
     val id: Int,
     val codigo: String,
@@ -54,6 +88,10 @@ data class MaquinaResumo(
     val op: OpResumo?,
     val semMotivo: Int,
     val chamado: ChamadoApp? = null,
+    /** Operador responsável do turno (só nome e id na lista); null = sem responsável ou portal antigo. */
+    val operadorResponsavel: OperadorResponsavel? = null,
+    /** O portal manda o campo (portal antigo não manda: o cartão não mostra a linha do operador). */
+    val comOperadorResponsavel: Boolean = false,
 )
 
 data class ApontamentoApp(
@@ -69,6 +107,8 @@ data class ApontamentoApp(
     val op: String?,
     /** Peças do apontamento (ciclos do IoT × cavidades); null sem contagem. */
     val pecas: Int? = null,
+    /** Operador responsável gravado no apontamento (nome); null = sem responsável ou portal antigo. */
+    val operador: String? = null,
 )
 
 /** Uma hora do turno no gráfico de produção. */
@@ -139,6 +179,8 @@ data class ApontamentoDetalhe(
     val criadoEm: String?,
     val atualizadoPor: String?,
     val atualizadoEm: String?,
+    /** Operador responsável gravado no apontamento; null = sem responsável (ou portal antigo). */
+    val operadorResponsavel: String? = null,
 )
 
 fun apontamentoDetalheDe(j: JSONObject): ApontamentoDetalhe {
@@ -160,6 +202,7 @@ fun apontamentoDetalheDe(j: JSONObject): ApontamentoDetalhe {
         criadoEm = t("criado_em"),
         atualizadoPor = t("atualizado_por"),
         atualizadoEm = t("atualizado_em"),
+        operadorResponsavel = t("operador_responsavel"),
     )
 }
 
@@ -190,6 +233,12 @@ data class DetalheMaquina(
     val periodoRotulo: String = "Hoje",
     val producao: ProducaoApp? = null,
     val oee: OeeApp? = null,
+    /** Operador responsável do turno; null = sem responsável. */
+    val operadorResponsavel: OperadorResponsavel? = null,
+    /** O usuário logado pode indicar/trocar o operador responsável. */
+    val podeIndicarOperador: Boolean = false,
+    /** O portal manda o operador responsável (portal antigo não manda: o cartão não aparece). */
+    val comOperadorResponsavel: Boolean = false,
 )
 
 private fun JSONObject.texto(nome: String): String? = if (isNull(nome)) null else optString(nome)
@@ -219,6 +268,8 @@ fun maquinasDe(j: JSONObject): List<MaquinaResumo> = j.optJSONArray("maquinas").
         it.optInt("id"), it.optString("codigo"), it.optString("nome"), it.optString("local"), it.texto("situacao"),
         legendaDe(it.optJSONObject("legenda")), opResumoDe(it.optJSONObject("op")), it.optInt("sem_motivo"),
         chamadoDe(it.optJSONObject("chamado")),
+        operadorResponsavelDe(it.optJSONObject("operador_responsavel")),
+        it.has("operador_responsavel"),
     )
 }
 
@@ -228,6 +279,7 @@ internal fun apontamentoDe(j: JSONObject) = ApontamentoApp(
     j.optInt("id"), legendaDe(j.optJSONObject("legenda")), j.optBoolean("sem_motivo"), j.texto("dia"), j.texto("inicio"),
     j.texto("fim"), j.texto("inicio_utc"), j.texto("fim_utc"), j.optDouble("minutos", 0.0), j.texto("op"),
     if (j.has("pecas") && !j.isNull("pecas")) j.optInt("pecas") else null,
+    j.optString("operador").takeIf { j.has("operador") && !j.isNull("operador") && it.isNotBlank() },
 )
 
 fun producaoDe(j: JSONObject?): ProducaoApp? = j?.let {
@@ -285,5 +337,10 @@ fun detalheDe(j: JSONObject): DetalheMaquina {
         periodoRotulo = j.optJSONObject("periodo")?.optString("rotulo", "Hoje") ?: "Hoje",
         producao = producaoDe(j.optJSONObject("producao")),
         oee = oeeDe(j.optJSONObject("oee")),
+        // O contrato põe os campos no detalhe; aceita tanto dentro de "maquina" quanto na raiz da resposta.
+        operadorResponsavel = operadorResponsavelDe(m.optJSONObject("operador_responsavel") ?: j.optJSONObject("operador_responsavel")),
+        podeIndicarOperador = m.optBoolean("pode_indicar_operador") || j.optBoolean("pode_indicar_operador"),
+        comOperadorResponsavel = m.has("operador_responsavel") || j.has("operador_responsavel") ||
+            m.has("pode_indicar_operador") || j.has("pode_indicar_operador"),
     )
 }

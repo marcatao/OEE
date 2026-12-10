@@ -80,6 +80,7 @@
         @include('partials.th-ordenar', compact('campo', 'rotulo', 'ordenar', 'direcao'))
       @endforeach
       @include('partials.th-ordenar', ['campo' => 'duracao', 'rotulo' => 'Duração', 'classe' => 'num', 'ordenar' => $ordenar, 'direcao' => $direcao])
+      <th>Operador</th>
       @foreach (['op' => 'Ordem de produção', 'referencia' => 'Referência', 'registrado' => 'Registrado por', 'alterado' => 'Alterado'] as $campo => $rotulo)
         @include('partials.th-ordenar', compact('campo', 'rotulo', 'ordenar', 'direcao'))
       @endforeach
@@ -93,6 +94,7 @@
         <td>@dataHora($a->inicio)</td>
         <td>{!! $a->fim ? e(\App\Providers\AppServiceProvider::dataHora($a->fim)) : '<span class="etiqueta situacao-online">em andamento</span>' !!}</td>
         <td class="num">{{ Formato::minutos($a->duracaoMin()) }}</td>
+        <td>{{ $a->operadorResponsavel?->nome ?? '-' }}</td>
         <td>@if ($a->ordemProducao)<code>{{ $a->ordemProducao->numero }}</code> <span class="etiqueta op-{{ $a->ordemProducao->status }}">{{ $a->ordemProducao->rotuloStatus() }}</span>@else - @endif</td>
         <td>{{ $a->referencia ?? '-' }}</td>
         <td>{{ $a->criadoPor?->nome ?? '-' }}@if ($a->automaticoIot()) <span class="etiqueta selo-iot" title="{{ $a->textoOrigem() }}">IoT</span>@endif</td>
@@ -103,7 +105,7 @@
           @endif</td>
       </tr>
     @empty
-      <tr><td colspan="10" class="suave">Nenhum apontamento encontrado.</td></tr>
+      <tr><td colspan="11" class="suave">Nenhum apontamento encontrado.</td></tr>
     @endforelse
     </tbody>
   </table>

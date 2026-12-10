@@ -109,6 +109,67 @@ class CapturasMaquinasTest {
         }
     }
 
+    private val responsavel = br.com.alumbra.oee.maquinas.OperadorResponsavel(
+        12, "Fulano de Tal", eu = true, origem = "automatico", origemRotulo = "Assumiu ao apontar", desde = "06:02", ate = "14:00",
+    )
+
+    @Test
+    fun maquina_operador_responsavel() = paparazzi.snapshot {
+        TemaOee(escuro = false) {
+            ConteudoMaquina(
+                "Injetora 01",
+                detalhe(comOp = true, pendente = false).copy(
+                    operadorResponsavel = responsavel, podeIndicarOperador = true, comOperadorResponsavel = true,
+                    apontamentos = apontamentos.map { it.copy(operador = "Fulano de Tal") },
+                ),
+                null, agora, true, {}, {}, {}, {}, agora = agora,
+            )
+        }
+    }
+
+    @Test
+    fun lista_de_maquinas_operador() = paparazzi.snapshot {
+        TemaOee(escuro = false) {
+            ConteudoMaquinas(
+                maquinas = listOf(
+                    MaquinaResumo(1, "INJ-01", "Injetora 01", "Linha 1 · Planta SBC", "parada", semMotivo, op, 1,
+                        operadorResponsavel = responsavel, comOperadorResponsavel = true),
+                    MaquinaResumo(2, "INJ-02", "Injetora 02", "Linha 1 · Planta SBC", "produzindo", produzindo, op.copy(numero = "06267901001"), 0,
+                        comOperadorResponsavel = true),
+                ),
+                erro = null, busca = "", aoBuscar = {}, carregando = false, aoVoltar = {}, aoAtualizar = {}, aoAbrir = {},
+            )
+        }
+    }
+
+    @Test
+    fun trocar_operador() = paparazzi.snapshot {
+        TemaOee(escuro = false) {
+            androidx.compose.foundation.layout.Box {
+                ConteudoMaquina(
+                    "Injetora 01",
+                    detalhe(comOp = true, pendente = false).copy(
+                        operadorResponsavel = responsavel.copy(eu = false, nome = "Beltrano Souza", origem = "manual", origemRotulo = "Indicado por Ciclano"),
+                        podeIndicarOperador = true, comOperadorResponsavel = true,
+                    ),
+                    null, agora, true, {}, {}, {}, {}, agora = agora,
+                )
+                br.com.alumbra.oee.maquinas.DialogoOperador(
+                    atual = responsavel.copy(usuarioId = 13, eu = false, nome = "Beltrano Souza"),
+                    ocupado = false, erro = null,
+                    buscar = {
+                        listOf(
+                            br.com.alumbra.oee.maquinas.OperadorApp(12, "Fulano de Tal", eu = true),
+                            br.com.alumbra.oee.maquinas.OperadorApp(13, "Beltrano Souza"),
+                            br.com.alumbra.oee.maquinas.OperadorApp(14, "Maria Aparecida"),
+                        )
+                    },
+                    aoIndicar = {}, aoFechar = {},
+                )
+            }
+        }
+    }
+
     @Test
     fun maquina_parada_sem_motivo() = paparazzi.snapshot {
         TemaOee(escuro = false) {

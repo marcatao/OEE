@@ -5,6 +5,7 @@ use App\Models\Compras\PedidoCompra;
 use App\Models\Maquina;
 use App\Models\OrdemProducao;
 use App\Models\Usuario;
+use App\Services\Aplicativo\VersoesAplicativo;
 use App\Services\Assistente\ClienteClaude;
 use App\Services\Assistente\DiagnosticoErro;
 use App\Services\Compras\PedidoCompraMuro;
@@ -31,6 +32,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Validation\ValidationException;
 
 Artisan::command('banco:testar', function (InfoBanco $banco) {
     foreach ($banco->descricao() as $rotulo => $valor) {
@@ -412,3 +414,21 @@ Artisan::command('teams:gatilhos', function (GatilhosTeams $gatilhos) {
     $this->info("Gatilhos do Teams: {$r['detectados']} novos avisos, {$r['enviados']} enviados, {$r['erros']} com erro.");
 })->purpose('Detecta os acontecimentos dos gatilhos do Teams e envia as mensagens');
 Schedule::command('teams:gatilhos')->everyMinute()->withoutOverlapping(15)->runInBackground();
+
+// Publicação AUTOMÁTICA do aplicativo (pedido do usuário em 10/12/2026): o APK gerado (Gradle assembleRelease copia para
+// app-movel/apk/oee-alumbra.apk) chega ao servidor com o código; se o build for maior que todos os publicados em
+// Segurança › Aplicativo, entra como versão ATIVA e OBRIGATÓRIA, com o texto da versão do app-movel/VERSOES.md.
+// Mesmo arquivo da última conferência = nada (só compara tamanho e data).
+Artisan::command('aplicativo:publicar-repositorio {--forcar : relê o arquivo mesmo sem mudança}', function (VersoesAplicativo $versoes) {
+    try {
+        $v = $versoes->publicarDoRepositorio((bool) $this->option('forcar'));
+    } catch (ValidationException $e) {
+        $this->error(collect($e->errors())->flatten()->implode(' '));
+
+        return 1;
+    }
+    $this->info($v ? "Versão {$v->nome} (build {$v->codigo}) publicada como atualização obrigatória." : 'Nenhuma versão nova do aplicativo no repositório.');
+
+    return 0;
+})->purpose('Publica o APK do repositório (app-movel/apk) como atualização obrigatória do aplicativo');
+Schedule::command('aplicativo:publicar-repositorio')->everyMinute()->withoutOverlapping(10)->runInBackground();

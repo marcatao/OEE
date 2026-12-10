@@ -10,6 +10,7 @@ use App\Models\Sincronizacao;
 use App\Services\ConsumoMateriais;
 use App\Services\CustoOrdemProducao;
 use App\Services\EngenhariaOrdemProducao;
+use App\Services\OperadorResponsavel;
 use App\Services\PecasProduzidas;
 use App\Services\PerdasOrdemProducao;
 use App\Services\TiposMovimento;
@@ -68,7 +69,7 @@ class OrdemProducaoController extends Controller
         // Kardex e custo; depois empenhos (SD4), estrutura (SG1), roteiro (SG2) e ferramentas/moldes (SH4) da OP.
         // Apontamentos reais (Timeline) com esta OP, do mais recente para o mais antigo.
         // Lista: os 500 mais recentes (OP longa com IoT tem milhares); totais de tempo sobre TODOS, numa leitura leve.
-        $apontamentosReais = $ordem->apontamentos()->with(['maquina', 'legenda'])->orderByDesc('inicio')->orderByDesc('id')->limit(500)->get();
+        $apontamentosReais = $ordem->apontamentos()->with(['maquina', 'legenda', 'operadorResponsavel'])->orderByDesc('inicio')->orderByDesc('id')->limit(500)->get();
         $produzindo = Legenda::withoutGlobalScopes()->where('tipo', 'produzindo')->pluck('id')->map(fn ($id) => (int) $id)->flip();
         $tempos = ['total' => 0.0, 'produzindo' => 0.0, 'quantidade' => 0];
         foreach ($ordem->apontamentos()->toBase()->get(['inicio', 'fim', 'legenda_id']) as $a) {
@@ -83,12 +84,20 @@ class OrdemProducaoController extends Controller
         $maquinasPerda = Maquina::where('ativo', true)->orderByRaw('CASE WHEN ordem_producao_id = ? THEN 0 ELSE 1 END', [(int) $ordem->id])
             ->orderBy('nome')->get(['id', 'codigo', 'nome', 'ordem_producao_id']);
 
+        // Operadores responsáveis (OperadorResponsavel): linha do tempo da OP e o responsável agora em cada máquina com ela.
+        $responsaveis = app(OperadorResponsavel::class);
+        $usuario = request()->user();
+        $maquinasDaOp = Maquina::where('ordem_producao_id', $ordem->id)->orderBy('nome')->get()
+            ->map(fn (Maquina $m) => ['maquina' => $m, 'atual' => $responsaveis->paraTela($m, $usuario),
+                'operadores' => $usuario->pode('apontamentos') ? $responsaveis->operadoresPara($m, '', 200, $usuario) : collect()]);
+
         return view('ordens-producao.show', ['op' => $ordem, 'tipos' => $tipos, 'apontamentos' => $tempos['quantidade'],
             'perdas' => $perdas, 'resumoPerdas' => $perdasOp->resumo($ordem, $perdas), 'maquinasPerda' => $maquinasPerda,
             // turno sugerido: o de agora na máquina que está com esta OP (senão o 1)
             'turnoSugerido' => ($m = $maquinasPerda->first(fn ($m) => (int) $m->ordem_producao_id === (int) $ordem->id))
                 ? (app(TurnoDaMaquina::class)->turnoEm(Maquina::withoutGlobalScopes()->find($m->id), CarbonImmutable::now()) ?? 1) : 1,
             'apontamentosReais' => $apontamentosReais, 'temposApontamentos' => $tempos, 'contagemIot' => $contagemIot,
+            'linhaOperadores' => $responsaveis->linhaDoTempo($ordem), 'maquinasDaOp' => $maquinasDaOp,
             // Consumo manual: o consumo de materiais apontado no aplicativo (todas as máquinas), resumo e aprovação.
             'consumos' => $consumos = $consumoMateriais->daOp($ordem), 'produtosConsumo' => $produtosConsumo = $consumoMateriais->produtosDaOp($ordem),
             'resumoConsumo' => array_values(array_filter($consumoMateriais->resumo($consumos, $produtosConsumo), fn ($l) => $l['apontamentos'] > 0))]

@@ -98,6 +98,14 @@ class RepositorioMaquinas(private val pastaGuardada: java.io.File? = null, priva
         return detalheDe(json) to json.optInt("apontamento_motivo_id")
     }
 
+    /** Usuários que podem ser o operador responsável da máquina (até 50; [busca] filtra pelo nome; o logado vem primeiro). */
+    suspend fun operadores(maquinaId: Int, busca: String): List<OperadorApp> =
+        operadoresDe(ApiPortal.get("maquinas/$maquinaId/operadores?q=" + URLEncoder.encode(busca, "UTF-8"), token()))
+
+    /** Indica o operador responsável ([usuarioId] null = deixar a máquina sem responsável). Devolve o detalhe da máquina. */
+    suspend fun indicarOperador(maquinaId: Int, usuarioId: Int?): DetalheMaquina =
+        detalheDe(ApiPortal.post("maquinas/$maquinaId/operador", token(), JSONObject().put("usuario_id", usuarioId ?: JSONObject.NULL)))
+
     suspend fun buscarOps(busca: String): List<OpResumo> =
         opsDe(ApiPortal.get("ops?busca=" + URLEncoder.encode(busca, "UTF-8"), token()))
 }

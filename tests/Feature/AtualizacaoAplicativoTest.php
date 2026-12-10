@@ -155,4 +155,36 @@ class AtualizacaoAplicativoTest extends TestCase
         $this->actingAs($u->fresh())->delete(route('admin.aplicativo.destroy', $v->id))->assertForbidden();
         $this->assertNull($v->fresh()->excluido_em);
     }
+
+    public function test_publica_sozinho_o_apk_do_repositorio_como_obrigatorio(): void
+    {
+        config(['oee.app.apk_repositorio' => 'tests/fixtures/aplicativo/oee-alumbra-teste.apk']);
+
+        $this->artisan('aplicativo:publicar-repositorio')->assertSuccessful();
+        $v = VersaoAplicativo::withoutGlobalScopes()->sole();
+        $this->assertSame([22, '0.12.5', true, true, null], [$v->codigo, $v->nome, $v->obrigatoria, $v->ativo, $v->criado_por_id]);
+        $this->assertNotSame('', (string) $v->observacao); // texto da seção "## 0.12.5 (build 22)" do VERSOES.md
+        $this->assertStringNotContainsString('**', (string) $v->observacao);
+        Storage::disk('local')->assertExists('aplicativo/oee-alumbra-0.12.5-22.apk');
+
+        // O mesmo arquivo (ou um build já publicado) não publica de novo.
+        $this->artisan('aplicativo:publicar-repositorio --forcar')->assertSuccessful();
+        $this->assertSame(1, VersaoAplicativo::withoutGlobalScopes()->count());
+
+        $this->actingAs($this->adminTecnologia())->get(route('admin.aplicativo'))->assertSee('Automático (repositório)');
+    }
+
+    public function test_apk_do_repositorio_mais_velho_que_o_publicado_nao_entra(): void
+    {
+        config(['oee.app.apk_repositorio' => 'tests/fixtures/aplicativo/oee-alumbra-teste.apk']);
+        VersaoAplicativo::create(['codigo' => 30, 'nome' => '0.15.0', 'arquivo' => 'aplicativo/x.apk', 'tamanho' => 1,
+            'sha256' => str_repeat('a', 64), 'obrigatoria' => false, 'ativo' => true, 'unidade' => 'ambos']);
+
+        $this->artisan('aplicativo:publicar-repositorio')->assertSuccessful();
+        $this->assertSame(1, VersaoAplicativo::withoutGlobalScopes()->count());
+
+        // Sem o arquivo: nada acontece.
+        config(['oee.app.apk_repositorio' => 'app-movel/apk/nao-existe.apk']);
+        $this->artisan('aplicativo:publicar-repositorio')->assertSuccessful();
+    }
 }

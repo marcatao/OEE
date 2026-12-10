@@ -17,8 +17,8 @@
 @php
   $u = auth()->user();
   $podeEditarCavidades = $u->ehAdmin();
-  $abaInicial = $errors->has('h4_qtdcavativas') ? 'ferramenta' : ($errors->hasAny(['quantidade', 'peso', 'dia', 'turno', 'maquina_id', 'perda', 'defeito']) ? 'perdas'
-      : ($errors->hasAny(['consumo', 'itens']) || $errors->has('itens.*') ? 'consumo' : 'op'));
+  $abaInicial = $errors->has('usuario_id') ? 'operadores' : ($errors->has('h4_qtdcavativas') ? 'ferramenta' : ($errors->hasAny(['quantidade', 'peso', 'dia', 'turno', 'maquina_id', 'perda', 'defeito']) ? 'perdas'
+      : ($errors->hasAny(['consumo', 'itens']) || $errors->has('itens.*') ? 'consumo' : 'op')));
   $podePerdas = $u->pode('perdas_op');
   $pu = $resumoPerdas['peso_unitario'];
 @endphp
@@ -44,6 +44,7 @@
     <div class="abas-lista" role="tablist" aria-label="Informações da OP">
       <button type="button" role="tab" data-aba="op">OP</button>
       <button type="button" role="tab" data-aba="apontamentos">Apontamentos reais <span class="abas-contador">{{ $temposApontamentos['quantidade'] }}</span></button>
+      <button type="button" role="tab" data-aba="operadores">Operadores <span class="abas-contador">{{ collect($linhaOperadores['resumo'])->whereNotNull('usuario_id')->count() }}</span></button>
       <button type="button" role="tab" data-aba="kardex">Kardex <span class="abas-contador">{{ count($linhas) }}</span></button>
       <button type="button" role="tab" data-aba="empenhos">Empenhos <span class="abas-contador">{{ $empenhos->count() }}</span></button>
       <button type="button" role="tab" data-aba="estrutura">Estrutura <span class="abas-contador">{{ $estrutura->count() }}</span></button>
@@ -163,7 +164,7 @@
       <div class="rolagem" tabindex="0" role="region" aria-label="Apontamentos reais da OP">
       {{-- Clique no título ordena (componentes.js 8); datas e durações ordenam pelo data-valor. --}}
       <table class="tabela" data-ordenavel>
-        <thead><tr><th>Dia</th><th>Máquina</th><th>Legenda</th><th>Início</th><th>Fim</th><th class="num">Duração</th><th>Referência / observação</th>
+        <thead><tr><th>Dia</th><th>Máquina</th><th>Legenda</th><th>Início</th><th>Fim</th><th class="num">Duração</th><th>Operador</th><th>Referência / observação</th>
           @if ($u->pode('apontamentos'))<th></th>@endif</tr></thead>
         <tbody>
         @forelse ($apontamentosReais as $a)
@@ -179,6 +180,7 @@
             <td data-valor="{{ $ini->format('H:i:s') }}">{{ $ini->format('H:i:s') }}</td>
             <td data-valor="{{ $fim ? $fim->format('H:i:s') : '99:99:99' }}">@if ($fim){{ $fim->format('H:i:s') }}@else<span class="etiqueta situacao-online">em aberto</span>@endif</td>
             <td class="num" data-valor="{{ round($a->duracaoMin() * 60) }}">{{ Formato::minutos($a->duracaoMin()) }}</td>
+            <td class="quebra">{{ $a->operadorResponsavel?->nome ?? '—' }}</td>
             <td class="quebra">{{ $a->referencia ?: '' }}@if ($a->observacao)<br><small class="suave">{{ $a->observacao }}</small>@endif
               @if (! $a->referencia && ! $a->observacao)<span class="suave">-</span>@endif</td>
             @if ($u->pode('apontamentos'))
@@ -186,11 +188,124 @@
             @endif
           </tr>
         @empty
-          <tr><td colspan="8" class="suave">Nenhum apontamento real com esta OP.</td></tr>
+          <tr><td colspan="9" class="suave">Nenhum apontamento real com esta OP.</td></tr>
         @endforelse
         </tbody>
       </table>
       </div>
+    </div>
+
+    {{-- Operadores responsáveis (App\Services\OperadorResponsavel): quem estava responsável pela produção desta OP. --}}
+    <div class="abas-painel" role="tabpanel" data-painel="operadores" hidden>
+      <h3>Operadores responsáveis</h3>
+      <p class="suave">A OP começa sem operador responsável em cada turno: quem tem o perfil Operador e faz o primeiro apontamento real
+        (ou altera um apontamento) do turno assume. Também dá para indicar o operador aqui ou no aplicativo. Depois de definido, editar
+        apontamentos não troca o responsável; no fim do turno da máquina (ou ao trocar a OP) ela volta a ficar sem responsável.</p>
+
+      @if ($maquinasDaOp->isNotEmpty())
+        <div class="op-responsaveis">
+          @foreach ($maquinasDaOp as $linha)
+            @php $m = $linha['maquina']; @endphp
+            <div class="op-responsavel">
+              <h4>{{ $m->nome }} <small class="suave">{{ rtrim((string) $m->codigo) }}</small></h4>
+              @if ($linha['atual'])
+                <div class="op-resp-nome">@include('layouts.partials.icone', ['nome' => 'perfil']) {{ $linha['atual']['nome'] }}</div>
+                <small class="suave">desde {{ $linha['atual']['desde'] }} · até {{ $linha['atual']['ate'] }} (fim do turno) · {{ $linha['atual']['origem_rotulo'] }}</small>
+              @else
+                <div class="op-resp-nome suave">Sem operador responsável</div>
+                <small class="suave">Quem apontar primeiro no turno assume.</small>
+              @endif
+              @if ($u->pode('apontamentos'))
+                <form method="post" action="{{ route('ordens-producao.operador', $op) }}">
+                  @csrf
+                  <input type="hidden" name="maquina_id" value="{{ $m->id }}">
+                  <label class="campo">Indicar operador
+                    <select name="usuario_id" data-busca required data-rotulo="Operador">
+                      <option value="">Escolha o operador…</option>
+                      @foreach ($linha['operadores'] as $operador)
+                        <option value="{{ $operador->id }}" @selected($linha['atual'] && (int) $linha['atual']['usuario_id'] === (int) $operador->id)>{{ $operador->nome }}</option>
+                      @endforeach
+                    </select>
+                  </label>
+                  <button type="submit" class="botao">Indicar</button>
+                </form>
+                @error('usuario_id')<p class="aviso erro">{{ $message }}</p>@enderror
+                @if ($linha['atual'])
+                  <form method="post" action="{{ route('ordens-producao.operador', $op) }}" onsubmit="return confirm('Deixar {{ $m->nome }} sem operador responsável?')">
+                    @csrf
+                    <input type="hidden" name="maquina_id" value="{{ $m->id }}">
+                    <button type="submit" class="botao secundario pequeno">Deixar sem responsável</button>
+                  </form>
+                @endif
+              @endif
+            </div>
+          @endforeach
+        </div>
+      @endif
+
+      @php
+        $cores = [];
+        foreach ($linhaOperadores['resumo'] as $r) {
+            if ($r['usuario_id'] !== null) {
+                $cores[$r['usuario_id']] = count($cores) % 6 + 1;
+            }
+        }
+        $porMaquina = collect($linhaOperadores['trechos'])->groupBy('maquina_id');
+      @endphp
+      @if ($linhaOperadores['trechos'] === [])
+        <p class="suave">Nenhum apontamento real com esta OP ainda.</p>
+      @else
+        <h4>Resumo por operador</h4>
+        <div class="rolagem" tabindex="0" role="region" aria-label="Resumo por operador">
+        <table class="tabela" data-ordenavel>
+          <thead><tr><th>Operador</th><th class="num">Tempo responsável</th><th class="num">Peças (IoT)</th><th class="num">Trechos</th></tr></thead>
+          <tbody>
+          @foreach ($linhaOperadores['resumo'] as $r)
+            <tr>
+              <td><i class="op-marca op-cor-{{ $r['usuario_id'] === null ? 0 : $cores[$r['usuario_id']] }}"></i>{{ $r['usuario']?->nome ?? 'Sem responsável' }}</td>
+              <td class="num" data-valor="{{ $r['segundos'] }}">{{ Formato::minutos($r['segundos'] / 60) }}</td>
+              <td class="num" data-valor="{{ round($r['pecas']) }}">{{ Formato::inteiro(round($r['pecas'])) }}</td>
+              <td class="num">{{ $r['trechos'] }}</td>
+            </tr>
+          @endforeach
+          </tbody>
+        </table>
+        </div>
+
+        <h4>Linha do tempo</h4>
+        <p class="suave">Cada faixa é o tempo apontado com esta OP numa máquina, na ordem em que aconteceu (sem os intervalos em que a OP não estava apontada).</p>
+        @foreach ($porMaquina as $trechosMaquina)
+          @php $total = max(1, $trechosMaquina->sum('segundos')); @endphp
+          <div><strong>{{ $trechosMaquina->first()['maquina']?->nome ?? 'Máquina de outra unidade' }}</strong></div>
+          <div class="op-linha-tempo" role="img" aria-label="Operadores responsáveis na máquina {{ $trechosMaquina->first()['maquina']?->nome }}">
+            @foreach ($trechosMaquina as $t)
+              <span class="op-cor-{{ $t['usuario_id'] === null ? 0 : $cores[$t['usuario_id']] }}" style="flex:{{ max(1, $t['segundos']) }}"
+                title="{{ $t['usuario']?->nome ?? 'Sem responsável' }} · {{ $t['inicio']->setTimezone(config('oee.fuso_exibicao'))->format('d/m H:i') }} às {{ $t['fim']->setTimezone(config('oee.fuso_exibicao'))->format('d/m H:i') }}"></span>
+            @endforeach
+          </div>
+        @endforeach
+
+        <div class="rolagem" tabindex="0" role="region" aria-label="Trechos por operador">
+        <table class="tabela" data-ordenavel>
+          <thead><tr><th>Início</th><th>Fim</th><th>Máquina</th><th>Operador responsável</th><th>Como</th><th class="num">Duração</th><th class="num">Peças (IoT)</th></tr></thead>
+          <tbody>
+          @foreach (array_reverse($linhaOperadores['trechos']) as $t)
+            @php $ini = $t['inicio']->setTimezone(config('oee.fuso_exibicao')); @endphp
+            @php $fim = $t['fim']->setTimezone(config('oee.fuso_exibicao')); @endphp
+            <tr>
+              <td data-valor="{{ $ini->format('Y-m-d H:i:s') }}">{{ $ini->format('d/m/Y H:i') }}</td>
+              <td data-valor="{{ $fim->format('Y-m-d H:i:s') }}">@if ($t['em_aberto'])<span class="etiqueta situacao-online">agora</span>@else{{ $fim->format('d/m/Y H:i') }}@endif</td>
+              <td>{{ $t['maquina']?->nome ?? '—' }}</td>
+              <td><i class="op-marca op-cor-{{ $t['usuario_id'] === null ? 0 : $cores[$t['usuario_id']] }}"></i>{{ $t['usuario']?->nome ?? 'Sem responsável' }}</td>
+              <td class="suave">{{ $t['origem'] ?? '—' }}</td>
+              <td class="num" data-valor="{{ $t['segundos'] }}">{{ Formato::minutos($t['segundos'] / 60) }}</td>
+              <td class="num" data-valor="{{ round($t['pecas']) }}">{{ Formato::inteiro(round($t['pecas'])) }}</td>
+            </tr>
+          @endforeach
+          </tbody>
+        </table>
+        </div>
+      @endif
     </div>
 
     <div class="abas-painel" role="tabpanel" data-painel="kardex" hidden>

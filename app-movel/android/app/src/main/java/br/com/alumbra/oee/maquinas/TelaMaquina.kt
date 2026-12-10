@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -117,6 +118,7 @@ fun TelaMaquina(
     var trocarOp by remember { mutableStateOf(false) }
     var molde by remember { mutableStateOf<MoldeApp?>(null) }
     var confirmarTrocaMotivo by remember { mutableStateOf(false) }
+    var escolherOperador by remember { mutableStateOf(false) }
     // 98 aberto pelo próprio operador ("Trocar motivo"): pede o motivo sem o alarme de parada sem motivo.
     var semAlarmePara by remember { mutableStateOf<Int?>(null) }
     val alarme = remember { Alarme(contexto) }
@@ -241,6 +243,7 @@ fun TelaMaquina(
         aoPerdas = aoPerdas,
         aoConsumo = aoConsumo,
         aoTrocarMotivo = { erroAcao = null; confirmarTrocaMotivo = true },
+        aoTrocarOperador = { erroAcao = null; escolherOperador = true },
     )
     if (esmaecida && !alerta) {
         // Tela escura: o primeiro toque só acende.
@@ -254,9 +257,9 @@ fun TelaMaquina(
     }
     }
 
-    if (d != null && podeAlterar) {
+    if (d != null) {
         when {
-            confirmarTrocaMotivo -> DialogoTrocarMotivo(d, ocupado, erroAcao,
+            podeAlterar && confirmarTrocaMotivo -> DialogoTrocarMotivo(d, ocupado, erroAcao,
                 aoConfirmar = {
                     escopo.launch {
                         ocupado = true
@@ -276,10 +279,10 @@ fun TelaMaquina(
                 },
                 aoCancelar = { if (!ocupado) confirmarTrocaMotivo = false },
             )
-            pendente != null -> DialogoMotivo(pendente, d.legendasMotivo, d.semMotivo.size, ocupado, erroAcao) { legenda ->
+            podeAlterar && pendente != null -> DialogoMotivo(pendente, d.legendasMotivo, d.semMotivo.size, ocupado, erroAcao) { legenda ->
                 executar({ repositorio.informarMotivo(pendente.id, legenda) })
             }
-            semOp || trocarOp -> DialogoOp(
+            podeAlterar && (semOp || trocarOp) -> DialogoOp(
                 repositorio = repositorio,
                 obrigatorio = semOp,
                 opAtual = d.op?.resumo?.numero,
@@ -288,9 +291,18 @@ fun TelaMaquina(
                 aoConfirmar = { numero, modo -> executar({ repositorio.trocarOp(d.id, numero, modo) }) { trocarOp = false } },
                 aoFechar = { trocarOp = false },
             )
-            molde != null -> DialogoCavidades(molde!!, ocupado, erroAcao, { n ->
+            podeAlterar && molde != null -> DialogoCavidades(molde!!, ocupado, erroAcao, { n ->
                 executar({ repositorio.alterarCavidades(molde!!.id, d.id, n) }) { molde = null }
             }, { molde = null })
+            // Operador responsável: só quem o portal deixa indicar (pode_indicar_operador). Ação online, como as outras.
+            escolherOperador && d.podeIndicarOperador -> DialogoOperador(
+                atual = d.operadorResponsavel,
+                ocupado = ocupado,
+                erro = erroAcao,
+                buscar = { termo -> repositorio.operadores(d.id, termo) },
+                aoIndicar = { usuarioId -> executar({ repositorio.indicarOperador(d.id, usuarioId) }) { escolherOperador = false } },
+                aoFechar = { if (!ocupado) escolherOperador = false },
+            )
         }
     }
 }
@@ -314,6 +326,7 @@ fun ConteudoMaquina(
     aoPerdas: (OpResumo) -> Unit = {},
     aoConsumo: () -> Unit = {},
     aoTrocarMotivo: () -> Unit = {},
+    aoTrocarOperador: () -> Unit = {},
     agora: Long = System.currentTimeMillis(),
 ) {
     val hora = SimpleDateFormat("HH:mm:ss", Locale("pt", "BR"))
@@ -341,6 +354,7 @@ fun ConteudoMaquina(
             if (detalhe.op == null) FaixaPiscante("Máquina sem ordem de produção — informe a OP", Situacao.ALERTA)
 
             CartaoSituacao(detalhe, atualizadoEm, hora, podeAlterar, aoTrocarMotivo)
+            if (detalhe.comOperadorResponsavel) CartaoOperador(detalhe, aoTrocarOperador)
             CartaoLinhaDoTempo(detalhe, agora)
             detalhe.producao?.let { CartaoProducao(it, agora, detalhe.situacao == "produzindo") }
 
@@ -536,6 +550,41 @@ private fun MedidorOee(o: OeeApp, modifier: Modifier = Modifier) {
 }
 
 /** Barra de HOJE, só dentro do turno da máquina (o portal manda o período), com as cores das legendas e a marca de "agora". */
+/**
+ * Operador responsável do turno: nome (ou "Sem operador responsável", com a dica de que quem apontar primeiro assume),
+ * de quando até quando (fim do turno) e como assumiu. "Trocar operador" só com pode_indicar_operador.
+ */
+@Composable
+private fun CartaoOperador(d: DetalheMaquina, aoTrocar: () -> Unit) {
+    val o = d.operadorResponsavel
+    val apagado = MaterialTheme.colorScheme.onSurfaceVariant
+    Cartao(preenchimento = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconeRedondo(vetor = Icons.Filled.Person, situacao = if (o == null) Situacao.NEUTRA else Situacao.OK, tamanho = 44.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("OPERADOR RESPONSÁVEL", style = MaterialTheme.typography.labelSmall, color = apagado)
+                if (o == null) {
+                    Text("Sem operador responsável", style = MaterialTheme.typography.titleMedium, color = apagado)
+                    Text("Quem apontar primeiro assume.", style = MaterialTheme.typography.bodyMedium, color = apagado)
+                } else {
+                    Text(o.nome, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val periodo = listOfNotNull(o.desde?.let { "desde $it" }, o.ate?.let { "até $it, fim do turno" }).joinToString(" · ")
+                    if (periodo.isNotEmpty()) Text(periodo, style = MaterialTheme.typography.bodyMedium, color = apagado)
+                    o.origemRotulo?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = apagado) }
+                }
+            }
+            if (o?.eu == true) Selo("Você", Situacao.OK)
+        }
+        if (d.podeIndicarOperador) {
+            Spacer(Modifier.height(10.dp))
+            FilledTonalButton(onClick = aoTrocar, modifier = Modifier.fillMaxWidth().height(46.dp), shape = MaterialTheme.shapes.medium) {
+                Text(if (o == null) "Indicar operador" else "Trocar operador")
+            }
+        }
+    }
+}
+
 @Composable
 private fun CartaoLinhaDoTempo(d: DetalheMaquina, agora: Long) {
     val inicioJanela = paraMs(d.periodoDe) ?: (agora - 12 * 3_600_000L)
@@ -942,6 +991,10 @@ private fun LinhaApontamento(a: ApontamentoApp, aoTocar: () -> Unit = {}) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                a.operador?.let {
+                    Text("Operador: $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

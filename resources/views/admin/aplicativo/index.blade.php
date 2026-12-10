@@ -41,7 +41,7 @@
         <td class="num">{{ $v->codigo }}</td>
         <td class="num">{{ number_format($v->tamanho / 1048576, 1, ',', '.') }} MB</td>
         <td class="quebra"><small>{{ $v->observacao ?? '—' }}</small></td>
-        <td>@dataHora($v->criado_em)<br><small class="suave">{{ $v->criadoPor?->nome }}</small></td>
+        <td>@dataHora($v->criado_em)<br><small class="suave">{{ $v->criadoPor?->nome ?? 'Automático (repositório)' }}</small></td>
         <td>{{ $v->obrigatoria ? 'Sim' : 'Não' }}</td>
         <td>
           @if ($v->excluida())

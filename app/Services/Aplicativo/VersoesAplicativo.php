@@ -4,8 +4,12 @@ namespace App\Services\Aplicativo;
 
 use App\Models\VersaoAplicativo;
 use App\Support\LeitorApk;
+use Illuminate\Http\File;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
@@ -20,8 +24,17 @@ class VersoesAplicativo
 
     public function publicar(UploadedFile $arquivo, bool $obrigatoria, ?string $observacao): VersaoAplicativo
     {
+        return $this->publicarArquivo($arquivo->getRealPath(), $obrigatoria, $observacao);
+    }
+
+    /**
+     * Publica o APK de um caminho no servidor (upload da tela ou o APK do repositório, `publicarDoRepositorio`). A versão
+     * vem do próprio arquivo; o arquivo é COPIADO para o disco "local" (o original fica onde está).
+     */
+    public function publicarArquivo(string $caminho, bool $obrigatoria, ?string $observacao): VersaoAplicativo
+    {
         try {
-            $apk = LeitorApk::ler($arquivo->getRealPath());
+            $apk = LeitorApk::ler($caminho);
         } catch (RuntimeException $e) {
             throw ValidationException::withMessages(['apk' => $e->getMessage()]);
         }
@@ -38,14 +51,14 @@ class VersoesAplicativo
         }
 
         $versao = new VersaoAplicativo(['codigo' => $apk['codigo'], 'nome' => $apk['nome']]);
-        $caminho = $arquivo->storeAs(self::PASTA, $versao->nomeArquivo(), 'local');
-        if ($caminho === false) {
+        $destino = Storage::disk('local')->putFileAs(self::PASTA, new File($caminho), $versao->nomeArquivo());
+        if ($destino === false) {
             throw ValidationException::withMessages(['apk' => 'Não foi possível gravar o arquivo no servidor.']);
         }
         $versao->fill([
-            'arquivo' => $caminho,
-            'tamanho' => (int) $arquivo->getSize(),
-            'sha256' => hash_file('sha256', $arquivo->getRealPath()),
+            'arquivo' => $destino,
+            'tamanho' => (int) filesize($caminho),
+            'sha256' => hash_file('sha256', $caminho),
             'obrigatoria' => $obrigatoria,
             'ativo' => true,
             'observacao' => $observacao !== null && trim($observacao) !== '' ? trim($observacao) : null,
@@ -53,6 +66,72 @@ class VersoesAplicativo
         ])->save();
 
         return $versao;
+    }
+
+    /**
+     * Publicação AUTOMÁTICA (pedido do usuário em 10/12/2026): o APK gerado vai para `oee.app.apk_repositorio`
+     * (app-movel/apk/oee-alumbra.apk, copiado pelo Gradle no assembleRelease) e chega ao servidor com o código. Se o
+     * build dele é MAIOR que todos os publicados, ele é publicado como versão ATIVA e OBRIGATÓRIA, com o texto da versão
+     * tirado do app-movel/VERSOES.md. Build já publicado (ou menor) não faz nada. Roda pelo agendador a cada minuto
+     * (comando aplicativo:publicar-repositorio); o arquivo só é lido de novo quando muda (tamanho + data).
+     *
+     * @return VersaoAplicativo|null a versão publicada agora; null = nada novo
+     */
+    public function publicarDoRepositorio(bool $forcar = false): ?VersaoAplicativo
+    {
+        $caminho = base_path((string) config('oee.app.apk_repositorio', 'app-movel/apk/oee-alumbra.apk'));
+        if (! is_file($caminho)) {
+            return null;
+        }
+        clearstatcache(true, $caminho);
+        $assinatura = filesize($caminho).'-'.filemtime($caminho);
+        if (! $forcar && Cache::get('aplicativo.repositorio.visto') === $assinatura) {
+            return null; // o mesmo arquivo da última conferência
+        }
+        try {
+            $apk = LeitorApk::ler($caminho);
+        } catch (RuntimeException $e) {
+            Log::warning('Aplicativo: o APK do repositório não pôde ser lido', ['arquivo' => $caminho, 'erro' => $e->getMessage()]);
+            Cache::forever('aplicativo.repositorio.visto', $assinatura);
+
+            return null;
+        }
+        $maior = (int) VersaoAplicativo::withoutGlobalScopes()->max('codigo');
+        if ($apk['codigo'] <= $maior) {
+            Cache::forever('aplicativo.repositorio.visto', $assinatura);
+
+            return null; // já publicado (pela tela ou antes) ou mais velho que o publicado
+        }
+        $versao = Cache::lock('aplicativo-publicar-repositorio', 120)->get(function () use ($caminho, $apk) {
+            if (VersaoAplicativo::withoutGlobalScopes()->where('codigo', $apk['codigo'])->exists()) {
+                return null;
+            }
+
+            return $this->publicarArquivo($caminho, true, $this->notasDaVersao($apk['nome'], $apk['codigo']));
+        });
+        Cache::forever('aplicativo.repositorio.visto', $assinatura);
+        if ($versao) {
+            Log::info('Aplicativo: versão publicada automaticamente do repositório', ['versao' => $versao->nome, 'build' => $versao->codigo]);
+        }
+
+        return $versao ?: null;
+    }
+
+    /**
+     * Texto da versão para o celular: a seção "## <nome> (build <código>)" do app-movel/VERSOES.md, sem as marcas do
+     * Markdown, até 1000 caracteres. Sem a seção, um texto padrão.
+     */
+    public function notasDaVersao(string $nome, int $codigo): string
+    {
+        $arquivo = base_path('app-movel/VERSOES.md');
+        $texto = is_file($arquivo) ? (string) file_get_contents($arquivo) : '';
+        $padrao = "Versão {$nome} (build {$codigo}), publicada automaticamente.";
+        if (! preg_match('/^##\s+'.preg_quote($nome, '/').'\s+\(build\s+'.$codigo.'\)\s*$(.*?)(?=^##\s|\z)/ms', $texto, $m)) {
+            return $padrao;
+        }
+        $limpo = trim(preg_replace(['/\*\*|`/', '/[ \t]*\r?\n[ \t]+/', '/\n{2,}/'], ['', ' ', "\n"], $m[1]));
+
+        return $limpo === '' ? $padrao : Str::limit($limpo, 1000, '…');
     }
 
     /** A versão mais nova oferecida ao app (ativa e com o arquivo no servidor). */

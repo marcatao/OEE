@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\Auditavel;
 use App\Services\HorarioApontamento;
 use App\Services\Manutencao\SsAutomatica;
+use App\Services\OperadorResponsavel;
 use App\Services\PecasProduzidas;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -115,6 +116,15 @@ class ApontamentoEstado extends Model
                 report($e);
             }
         });
+        // Operador responsável (App\Services\OperadorResponsavel): o operador que aponta primeiro no turno assume a
+        // máquina sem responsável, e o responsável fica gravado no apontamento. Falha aqui não impede o apontamento.
+        static::saved(function (ApontamentoEstado $ap) {
+            try {
+                app(OperadorResponsavel::class)->aoGravar($ap);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
         static::deleted(function (ApontamentoEstado $ap) {
             if ($ap->pecas !== null && $ap->ordem_producao_id) {
                 app(PecasProduzidas::class)->recalcularOp((int) $ap->ordem_producao_id);
@@ -158,6 +168,12 @@ class ApontamentoEstado extends Model
     public function legenda(): BelongsTo
     {
         return $this->belongsTo(Legenda::class)->withoutGlobalScopes();
+    }
+
+    /** Operador responsável gravado no apontamento (App\Services\OperadorResponsavel). */
+    public function operadorResponsavel(): BelongsTo
+    {
+        return $this->belongsTo(Usuario::class, 'operador_responsavel_id');
     }
 
     public function ordemProducao(): BelongsTo

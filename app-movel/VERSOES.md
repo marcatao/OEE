@@ -1,5 +1,18 @@
 # Versões do aplicativo
 
+## 0.23.0 (build 42)
+
+- **Operador responsável da máquina**: na tela da máquina, logo abaixo da situação, o cartão **Operador responsável**
+  mostra quem responde pela máquina no turno, desde quando e até quando ("desde 06:02 · até 14:00, fim do turno") e
+  como assumiu ("Assumiu ao apontar" ou "Indicado por Fulano"). A OP começa sem operador: quem fizer o primeiro
+  apontamento (ou alteração) assume; no fim do turno a máquina volta a ficar sem responsável ("Sem operador
+  responsável — quem apontar primeiro assume").
+- **Trocar operador** (para quem o portal permite): lista dos operadores com busca, atalho **Eu assumo** e **Deixar sem
+  responsável** (com confirmação). Precisa da rede da fábrica, como as outras ações da máquina.
+- A lista de máquinas mostra o operador responsável de cada uma; os apontamentos reais mostram o operador gravado neles
+  (na lista da tela da máquina e no detalhe do apontamento, "Operador responsável").
+- Publicada automaticamente no portal como atualização obrigatória.
+
 ## 0.22.0 (build 41)
 
 - **Minhas OS — Apontar como e filtros** (a mesma regra da página "Apontar horas" do portal): no topo da aba, o

@@ -196,6 +196,20 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Timeline no mesmo formato do de OP, 2 por vez (as mais antigas primeiro), e bloco piscando "INFORMAR MOTIVO"; troca a
   legenda só daquele apontamento por uma do tipo parada (rota `apontamentos.informar-motivo`, JSON) — regra única em
   `App\Services\MotivoParada` (a mesma do app).
+- **Operador responsável** (pedido do usuário em 10/12/2026; regra ÚNICA `App\Services\OperadorResponsavel`, portal e
+  app): cada máquina com a sua OP começa SEM responsável; quem tem o perfil `operador` e grava o primeiro apontamento real
+  (ou altera um) do turno atual ASSUME (evento `saved` do `ApontamentoEstado`, origem `automatico`); depois disso editar
+  ou apontar (qualquer pessoa) NÃO troca. Indicar à mão (origem `manual`) ou "Deixar sem responsável": aba "Operadores"
+  da tela da OP (rota `ordens-producao.operador`, `permissao:apontamentos`) e app (`GET /api/app/maquinas/{id}/operadores`,
+  `POST /api/app/maquinas/{id}/operador` com `usuario_id` ou null; detalhe da máquina: `operador_responsavel` e
+  `pode_indicar_operador`); só pode ser indicado usuário ATIVO, com o perfil operador e que enxerga a máquina. Vale até
+  o FIM DO TURNO da máquina (fora de turno: até o próximo turno do dia ou a meia-noite) e acaba quando a OP da máquina
+  muda (a OP nova começa sem; o encerramento por troca de OP só acontece ao GRAVAR — `atual()` e telas só leem).
+  Períodos em `operadores_responsaveis` (`PeriodoOperador`); cada apontamento grava `operador_responsavel_id` (o do
+  início dele; o em aberto acompanha a indicação manual; sem período = vazio; os do IoT recebem no
+  `/api/iot/apontamentos/processar`), além de quem criou/alterou (auditoria). Telas: Timeline (nome abaixo da OP),
+  coluna "Operador" no Apontamento real e na aba da OP, aba "Operadores" da OP com resumo por operador e linha do tempo
+  por máquina (`linhaDoTempo`: trechos da OP cortados pelos períodos, peças repartidas pelo tempo).
 - **Lista do Apontamento real** (pedido do usuário em 04/12/2026): filtros máquina (`<select data-busca>`), dia
   (`ApontamentoEstadoController::PERIODOS`: hoje, ontem, últimos 7/15/30 dias ou escolher a data; `?data=` sozinha
   ainda vale), OP (`partials.campo-op` com `vazio`/`compacto`) e legenda; títulos ordenam no SERVIDOR (lista paginada;
@@ -771,6 +785,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `Admin\AplicativoController`) publica o APK em `versoes_aplicativo` (versão lida do arquivo por `App\Support\LeitorApk`;
   arquivo no disco `local`, pasta `aplicativo`; obrigatória/ativa; versão DESATIVADA pode ser EXCLUÍDA — apaga o .apk do servidor e a linha fica como histórico com `excluido_em/por`, sem baixar nem reativar, pedido do usuário em 27/11/2026); o app consulta `GET /api/app/versao` e baixa
   `GET /api/app/versao/apk` (`App\Services\Aplicativo\VersoesAplicativo`), confere o SHA-256 e abre o instalador.
+  **Publicação AUTOMÁTICA** (pedido do usuário em 10/12/2026): o `assembleRelease` copia o APK assinado para
+  `app-movel/apk/oee-alumbra.apk` (tarefa `copiarApkParaPublicacao` do Gradle; o APK vai no commit); no servidor, o
+  comando `aplicativo:publicar-repositorio` (agendador, a cada minuto; `oee.app.apk_repositorio`) publica sozinho o build
+  MAIOR que todos os publicados como ATIVA e OBRIGATÓRIA, com o texto da seção "## nome (build N)" do
+  `app-movel/VERSOES.md` (`VersoesAplicativo::publicarDoRepositorio`; `criado_por` vazio = "Automático (repositório)").
+  Gerou APK novo? Commit do `app-movel/apk/oee-alumbra.apk` junto.
 
 ## Git
 

@@ -64,7 +64,7 @@ class ApontamentoEstadoController extends Controller
         $ordenar = in_array($request->query('ordenar'), self::ORDENAVEIS, true) ? $request->query('ordenar') : 'inicio';
         $direcao = $request->query('direcao') === 'asc' ? 'asc' : 'desc';
 
-        $consulta = ApontamentoEstado::with(['maquina', 'legenda', 'criadoPor', 'atualizadoPor', 'iotDispositivo', 'ordemProducao'])
+        $consulta = ApontamentoEstado::with(['maquina', 'legenda', 'criadoPor', 'atualizadoPor', 'iotDispositivo', 'ordemProducao', 'operadorResponsavel'])
             ->whereHas('maquina') // só das máquinas que o usuário enxerga (unidades dos perfis dele)
             ->when($request->integer('maquina_id'), fn ($q, $id) => $q->where('maquina_id', $id))
             ->when($de, fn ($q) => $q->tocando($de->utc(), $ate->utc()))
