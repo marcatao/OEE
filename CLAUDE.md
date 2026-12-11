@@ -765,6 +765,11 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `SugestaoDescricao::escolher` (sem unidade nenhuma; da máquina/local primeiro; gerais da unidade + "Todas"; sem repetir
   texto) = JS do `_campos.blade.php` = `FormularioSs::sugestoesPara` no app (API `sugestoes_detalhe`; `sugestoes` só texto
   para apps antigos).
+  **Avaliar SS com máquina de outra unidade** (bloco 10): a máquina que a SS JÁ TEM nunca bloqueia nem some (validação de
+  `SolicitacaoController::salvar`, `$maquinaDaSs`); `avisoMaquina()` = só aviso (portal `.aviso-maquina-ss`; app
+  `EstadoAbrirSs::avisoMaquina`); na lista ela vem `fixa` (portal `data-fixa`, app `RecursoForm.fixa`); trocar para OUTRA
+  máquina de outra unidade continua recusado. Revisão no app: `aviso_maquina` e mantenedores com `areas`. SS automática
+  = unidade/área da LEGENDA ("Abre SS"), máquina e CC do apontamento. `os:maquinas-perdidas` só LISTA as que perderam.
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no
   `.env`). Só responde sobre o portal e só com os dados do usuário logado: as consultas ficam em

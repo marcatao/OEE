@@ -12,6 +12,11 @@
 - **Abrir SS e Avaliar SS — sugestões do título**: só aparecem depois de escolher a unidade e só as daquela unidade (e
   de "Todas"); com máquina ou local escolhidos, as sugestões cadastradas para eles vêm primeiro (ex.: Injetora 25 →
   "Abastecer óleo"), sem repetir texto — a mesma regra do portal.
+- **Avaliar SS — unidade, área e máquina de outra unidade**: a tela mostra a **Unidade** e a **Área executante** (com
+  uma só opção, aparece como informação). A máquina que a SS já tem (ex.: SS automática do IoT aberta para a TI numa
+  injetora da Manutenção) fica na lista e selecionada, com o centro de custo dela, e um aviso ("A máquina é da unidade
+  Manutenção; a SS será atendida por TECNOLOGIA.") — não dá mais o erro "Esta máquina não é da área executante
+  escolhida". "Quem vai atender" mostra só os mantenedores da área escolhida.
 
 ## 0.24.0 (build 43)
 

@@ -226,13 +226,20 @@ class OrdensServicoAplicativo
                 'risco_integridade' => (bool) $ss->risco_integridade,
                 'solicitante_pessoa' => $ss->solicitante ? $this->pessoa($ss->solicitante) : null,
                 'pendente' => $ss->status === 'pendente',
+                // Máquina de outra unidade/área que a que vai atender: só aviso, a máquina fica (10/12/2026).
+                'aviso_maquina' => $d['avisoMaquina'] ?? null,
             ],
             'formulario' => $this->montarFormulario($u, true, $d['unidadesSs'], $d['areas'], $d['maquinas'], $d['ccUsuario']),
             // Fotos e vídeos da abertura: o app baixa por os/solicitacoes/anexos/{id} (só quem vê a SS).
             'anexos' => $ss->anexos->map(fn ($a) => ['id' => (int) $a->id, 'nome' => $a->nome, 'mime' => $a->mime,
                 'video' => $a->ehVideo(), 'tamanho' => (int) $a->tamanho, 'tamanho_texto' => $a->tamanhoLegivel()])->values()->all(),
-            'mantenedores' => $d['mantenedoresArea']->map(fn ($m) => ['id' => (int) $m->id, 'nome' => $m->nomeExibicao(),
-                'eu' => $meu !== null && (int) $m->id === (int) $meu->id])->values()->all(),
+            // Mantenedores das áreas que o aprovador pode escolher, com as áreas de cada um (app 0.25.0+: "Quem vai
+            // atender" acompanha a área escolhida na tela; apps antigos mostram todos).
+            'mantenedores' => AcessoOs::mantenedores()
+                ->map(fn ($m) => ['m' => $m, 'areas' => $d['areas']->filter(fn ($a) => AcessoOs::mantenedorAtendeArea($m, $a))->pluck('id')->map(fn ($i) => (int) $i)->values()->all()])
+                ->filter(fn ($x) => $x['areas'] !== [] || ($meu !== null && (int) $x['m']->id === (int) $meu->id))
+                ->map(fn ($x) => ['id' => (int) $x['m']->id, 'nome' => $x['m']->nomeExibicao(), 'areas' => $x['areas'],
+                    'eu' => $meu !== null && (int) $x['m']->id === (int) $meu->id])->values()->all(),
             'meu_mantenedor_id' => $meu ? (int) $meu->id : null,
         ];
     }
@@ -272,6 +279,8 @@ class OrdensServicoAplicativo
                 'areas' => $areas->filter(fn ($a) => AcessoOs::maquinaDaArea($mq, $a))->pluck('id')->values()->all(),
                 // Centro de custo do cadastro da máquina (o portal o trava): o app mostra e não deixa trocar.
                 'centro_custo' => trim((string) $mq->centro_custo) ?: null,
+                // A máquina que a SS já tem: fica na lista mesmo de outra unidade (a tela não a tira ao filtrar).
+                'fixa' => (bool) $mq->fixa,
             ])->values()->all(),
             // Recursos no lugar da máquina, cada um só nas unidades que o aceitam (como o portal).
             'recursos' => [

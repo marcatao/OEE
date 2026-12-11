@@ -128,7 +128,9 @@ fun TelaAvaliarSs(
                         enviando = true
                         erro = null
                         try {
-                            val (msg, os) = repositorio.aprovar(ssId, e.campos(), marcados.toList(), observacao)
+                            // Só os marcados que são da área escolhida (trocar a área tira os da área antiga).
+                            val daArea = r.mantenedores.filter { it.areas.isEmpty() || e.area?.id in it.areas }.map { it.id }.toSet()
+                            val (msg, os) = repositorio.aprovar(ssId, e.campos(), marcados.filter { it in daArea }, observacao)
                             aoAprovada(os?.id, msg)
                         } catch (x: ErroApi) {
                             if (x.semAcesso) aoPerderAcesso(x.message ?: "") else erro = x.message
@@ -244,7 +246,8 @@ fun ConteudoAvaliarSs(
                 Etapa(6, "Aprovação") {
                     Text("Quem vai atender", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        r.mantenedores.sortedByDescending { it.eu }.forEach { m ->
+                        // Só os mantenedores da área escolhida acima (portal antigo, sem as áreas: todos).
+                        r.mantenedores.filter { it.eu || it.areas.isEmpty() || e.area?.id in it.areas }.sortedByDescending { it.eu }.forEach { m ->
                             val marcado = m.eu || m.id in marcados
                             Chip(if (m.eu) "${m.nome} (você, principal)" else m.nome, marcado) {
                                 if (!m.eu) { if (m.id in marcados) marcados.remove(m.id) else marcados.add(m.id) }

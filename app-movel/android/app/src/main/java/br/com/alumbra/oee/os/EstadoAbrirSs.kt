@@ -17,6 +17,9 @@ import androidx.compose.runtime.setValue
  * - solicitante: quem está logado, ou outro Solicitante da unidade (o portal confere);
  * - título, tipo, prioridade, máquina parada, risco à integridade, descrição e fotos/vídeos.
  */
+/** Nomes das unidades (para o aviso quando a unidade não está entre as do usuário). */
+private val NOMES_UNIDADES = mapOf("manutencao" to "Manutenção", "tecnologia" to "Tecnologia", "ferramentaria" to "Ferramentaria", "ambos" to "Todas")
+
 class EstadoAbrirSs(val form: FormularioSs) {
     var unidade by mutableStateOf<String?>(form.unidades.singleOrNull()?.valor)
         private set
@@ -152,6 +155,21 @@ class EstadoAbrirSs(val form: FormularioSs) {
         riscoIntegridade = c.riscoIntegridade
         descricao = c.descricao
     }
+
+    /**
+     * Máquina de outra unidade/área que a que vai atender (ex.: SS automática do IoT): só AVISO, nunca bloqueia nem tira
+     * a máquina — o mesmo texto de SolicitacaoController::avisoMaquina no portal.
+     */
+    val avisoMaquina: String?
+        get() {
+            val m = recurso?.takeIf { tipoRecurso == TipoRecurso.MAQUINA } ?: return null
+            val a = area ?: return null
+            val foraDaUnidade = unidade != null && m.unidade != unidade && m.unidade != "ambos"
+            val foraDaArea = a.unidade != "ambos" && m.unidade != "ambos" && a.unidade != m.unidade
+            if (!foraDaUnidade && !foraDaArea) return null
+            val nome = form.unidades.firstOrNull { it.valor == m.unidade }?.rotulo ?: NOMES_UNIDADES[m.unidade] ?: m.unidade
+            return "A máquina é da unidade $nome; a SS será atendida por ${a.nome}."
+        }
 
     /** Campo → mensagem do que falta (as mesmas exigências do portal). */
     fun faltas(): Map<String, String> = buildMap {

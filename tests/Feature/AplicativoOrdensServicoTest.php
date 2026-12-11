@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\ApontamentoEstado;
 use App\Models\CentroCusto;
 use App\Models\Estoque\ProdutoEstoque;
+use App\Models\Legenda;
 use App\Models\Linha;
 use App\Models\Manutencao\ApontamentoHoras;
 use App\Models\Manutencao\AreaExecutante;
@@ -286,6 +288,49 @@ class AplicativoOrdensServicoTest extends TestCase
         $this->assertFalse($os->fresh()->maquina_parada);
         $this->assertNull($this->api($this->joao, 'GET', 'resumo')->json('rodando'));
         $this->assertSame($os->id, $this->api($this->joao, 'GET', 'avaliacoes')->json('ordens.0.id'));
+    }
+
+    public function test_ss_automatica_de_outra_unidade_mantem_a_maquina_ao_avaliar_no_portal_e_no_app(): void
+    {
+        // SS 000112: o IoT abriu a SS para a Tecnologia (legenda 97) numa injetora da Manutenção.
+        $this->injetora->forceFill(['ativo' => true, 'unidade' => 'manutencao'])->save();
+        $ti = AreaExecutante::create(['codigo' => 'TI', 'nome' => 'TECNOLOGIA', 'unidade' => 'tecnologia']);
+        $adminTi = $this->usuario(['admin_tecnologia', 'mantenedor_tecnologia'], 'adm-ti@alumbra.com.br');
+        $mTi = Mantenedor::create(['nome' => 'Carla TI', 'usuario_id' => $adminTi->id, 'unidade' => 'tecnologia'] + $this->jornadaGravada());
+        $mTi->areas()->attach($ti->id);
+        $nova = fn () => SolicitacaoServico::create(['titulo' => 'OS automática — 97 IOT - Sem resposta — INJ-01', 'unidade' => 'tecnologia',
+            'solicitante_id' => $this->solicitante->id, 'tipo' => 'corretiva', 'area_executante_id' => $ti->id, 'maquina_id' => $this->injetora->id,
+            'centro_custo' => '1001', 'prioridade' => 'alta', 'descricao' => 'Sem resposta do IoT', 'status' => 'pendente', 'automatica' => true]);
+        $campos = fn (SolicitacaoServico $ss, array $mais = []) => $mais + ['unidade' => 'tecnologia', 'titulo' => $ss->titulo, 'tipo' => 'corretiva',
+            'area_executante_id' => $ti->id, 'maquina_id' => $this->injetora->id, 'prioridade' => 'alta', 'descricao' => $ss->descricao];
+        $aviso = 'A máquina é da unidade Manutenção; a SS será atendida por TECNOLOGIA.';
+
+        // Portal: a máquina fica na lista (marcada "de outra unidade") e selecionada, com o aviso; aprovar mantém máquina e CC.
+        $ss = $nova();
+        $this->actingAs($adminTi)->get("/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()
+            ->assertSee('data-fixa="1"', false)->assertSee('(de outra unidade: Manutenção)')->assertSee($aviso);
+        $this->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $campos($ss))->assertRedirect()->assertSessionHasNoErrors();
+        $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
+        $this->assertSame([$this->injetora->id, '1001', 'tecnologia'], [(int) $os->maquina_id, $os->centro_custo, $os->unidade]);
+        // Trocar para OUTRA máquina de outra unidade continua recusado (só a que a SS já tinha fica).
+        $outra = Maquina::forceCreate(['codigo' => 'INJ-02', 'nome' => 'Injetora 02', 'ativo' => true, 'unidade' => 'manutencao', 'centro_custo' => '1001']);
+        $ss2 = $nova();
+        $this->post("/ordens-de-servico/solicitacoes/{$ss2->id}/aprovar", $campos($ss2, ['maquina_id' => $outra->id]))->assertSessionHasErrors('maquina_id');
+
+        // App: a revisão traz a máquina "fixa", o aviso e os mantenedores com as áreas; aprovar não dá mais erro.
+        $r = $this->api($adminTi, 'GET', "solicitacoes/{$ss2->id}/revisao")->assertOk()->assertJsonPath('ss.aviso_maquina', $aviso);
+        $this->assertTrue(collect($r->json('formulario.maquinas'))->firstWhere('id', $this->injetora->id)['fixa']);
+        $this->assertSame([$ti->id], collect($r->json('mantenedores'))->firstWhere('id', $mTi->id)['areas']);
+        $this->api($adminTi, 'POST', "solicitacoes/{$ss2->id}/aprovar", $campos($ss2) + ['mantenedores' => []])->assertOk();
+        $this->assertSame($this->injetora->id, (int) OrdemServico::where('solicitacao_id', $ss2->id)->value('maquina_id'));
+
+        // As que já perderam a máquina: o comando só lista (não altera).
+        $ap = ApontamentoEstado::forceCreate(['maquina_id' => $this->injetora->id, 'legenda_id' => Legenda::forceCreate(['codigo' => '97', 'descricao' => 'IOT - Sem resposta', 'tipo' => 'parada', 'cor' => '#b42318'])->id,
+            'inicio' => now()->subHour(), 'fim' => now()]);
+        $perdida = $nova();
+        $perdida->forceFill(['maquina_id' => null, 'apontamento_estado_id' => $ap->id])->save();
+        $this->artisan('os:maquinas-perdidas')->expectsOutputToContain($perdida->numeroFormatado())->expectsOutputToContain('Nada foi alterado')->assertSuccessful();
+        $this->assertNull($perdida->fresh()->maquina_id);
     }
 
     public function test_avaliar_ss_no_app_com_anexos_revisao_aprovar_e_cancelar(): void

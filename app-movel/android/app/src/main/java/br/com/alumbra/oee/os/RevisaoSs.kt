@@ -41,7 +41,8 @@ data class CamposSs(
 /** Foto ou vídeo da abertura da SS (baixado de os/solicitacoes/anexos/{id}). */
 data class AnexoRemoto(val id: Int, val nome: String, val mime: String, val video: Boolean, val tamanhoTexto: String)
 
-data class MantenedorRevisao(val id: Int, val nome: String, val eu: Boolean)
+/** [areas] (0.25.0+): áreas que o mantenedor atende — "Quem vai atender" acompanha a área escolhida (vazio = portal antigo). */
+data class MantenedorRevisao(val id: Int, val nome: String, val eu: Boolean, val areas: List<Int> = emptyList())
 
 fun revisaoDe(j: JSONObject): RevisaoSs {
     val s = j.getJSONObject("ss")
@@ -69,7 +70,8 @@ fun revisaoDe(j: JSONObject): RevisaoSs {
         anexos = j.optJSONArray("anexos").lista {
             AnexoRemoto(it.optInt("id"), it.optString("nome"), it.optString("mime"), it.optBoolean("video"), it.optString("tamanho_texto"))
         },
-        mantenedores = j.optJSONArray("mantenedores").lista { MantenedorRevisao(it.optInt("id"), it.optString("nome"), it.optBoolean("eu")) },
+        mantenedores = j.optJSONArray("mantenedores").lista { MantenedorRevisao(it.optInt("id"), it.optString("nome"), it.optBoolean("eu"),
+            it.optJSONArray("areas")?.let { a -> List(a.length()) { i -> a.getInt(i) } }.orEmpty()) },
         meuMantenedorId = j.optInt("meu_mantenedor_id").takeIf { !j.isNull("meu_mantenedor_id") && it > 0 },
         pendente = s.optBoolean("pendente", true),
     )

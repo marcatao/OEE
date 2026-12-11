@@ -85,10 +85,11 @@
           <select name="maquina_id" id="ss-maquina" data-busca="Buscar máquina por código ou nome…">
             <option value="" data-cc="">Sem máquina (serviço geral)</option>
             @foreach ($maquinas as $m)
-              <option value="{{ $m->id }}" data-cc="{{ trim((string) $m->centro_custo) }}" data-unidade="{{ $m->unidade }}" @selected((int) old('maquina_id', $ss->maquina_id) === $m->id)>{{ $m->codigo }} — {{ $m->nome }}{{ $m->ativo ? '' : ' (inativa)' }}</option>
+              <option value="{{ $m->id }}" data-cc="{{ trim((string) $m->centro_custo) }}" data-unidade="{{ $m->unidade }}" @if ($m->fixa) data-fixa="1" @endif @selected((int) old('maquina_id', $ss->maquina_id) === (int) $m->id)>{{ $m->codigo }} — {{ $m->nome }}{{ $m->ativo ? '' : ' (inativa)' }}{{ $m->de_outra_unidade ? ' (de outra unidade: '.(config('oee.unidades')[$m->unidade] ?? $m->unidade).')' : '' }}</option>
             @endforeach
           </select>
           <small id="ss-maquina-info" class="suave"></small>
+          @if (! empty($avisoMaquina))<small class="aviso-maquina-ss" role="status">{{ $avisoMaquina }}</small>@endif
         </label>
         {{-- Componente ("submáquina", 09/12/2026): só no recurso Máquina / equipamento, com ou sem a máquina; lista TODOS os
              componentes ativos da unidade (não filtra pela máquina) e mostra onde cada um está hoje. --}}
@@ -195,7 +196,8 @@
       return function (un, inicio) {
         var atual = select.value;
         todas.forEach(function (o) { if (o.parentNode) o.remove(); });
-        var cabem = un ? todas.filter(function (o) { return o.dataset.unidade === un || o.dataset.unidade === 'ambos'; }) : [];
+        // A máquina que a SS já tem (data-fixa) fica sempre, mesmo de outra unidade (10/12/2026).
+        var cabem = todas.filter(function (o) { return o.dataset.fixa || (un && (o.dataset.unidade === un || o.dataset.unidade === 'ambos')); });
         cabem.forEach(function (o) { select.add(o); });
         var continua = cabem.some(function (o) { return o.value === atual; });
         select.value = continua ? atual : '';

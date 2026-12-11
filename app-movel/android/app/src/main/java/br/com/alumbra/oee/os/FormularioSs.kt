@@ -63,7 +63,7 @@ data class FormularioSs(
         TipoRecurso.FERRAMENTA -> ferramentas
         TipoRecurso.ATIVO -> ativos
         TipoRecurso.ITEM_TI -> itensTi
-    }.filter { unidade != null && (it.unidade == unidade || it.unidade == "ambos") }
+    }.filter { it.fixa || (unidade != null && (it.unidade == unidade || it.unidade == "ambos")) }
 }
 
 /** O que o chamado atende, no lugar da máquina (o campo enviado ao portal em [campo]). */
@@ -87,6 +87,8 @@ data class RecursoForm(
     val unidade: String,
     val centroCusto: String? = null,
     val detalhe: String? = null,
+    /** A máquina que a SS já tem (avaliação): fica na lista mesmo de outra unidade. */
+    val fixa: Boolean = false,
 )
 
 /** Pessoa (solicitante): o app busca a foto em os/usuarios/{id}/foto quando [foto] = true. */
@@ -114,7 +116,7 @@ fun formularioDe(j: JSONObject): FormularioSs {
         podeSolicitar = j.optBoolean("pode_solicitar"),
         unidades = opcoes("unidades"),
         areas = j.optJSONArray("areas").lista { AreaForm(it.optInt("id"), it.optString("nome"), it.optString("unidade", "ambos")) },
-        maquinas = j.optJSONArray("maquinas").lista { recurso(it, "nome") },
+        maquinas = j.optJSONArray("maquinas").lista { recurso(it, "nome").copy(fixa = it.optBoolean("fixa")) },
         ferramentas = j.optJSONArray("ferramentas").lista { recurso(it, "descricao") },
         ativos = j.optJSONArray("ativos").lista { a ->
             recurso(a, "descricao", listOfNotNull(a.texto("tipo"), a.texto("local")).joinToString(" · ").ifBlank { null })

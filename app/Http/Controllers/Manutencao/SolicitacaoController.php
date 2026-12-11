@@ -317,6 +317,24 @@ class SolicitacaoController extends Controller
         return redirect()->route('os.solicitacoes.show', $ss)->with('ok', 'Solicitação cancelada.');
     }
 
+    /**
+     * Aviso (não bloqueia) quando a máquina da SS é de outra unidade ou área que não a que vai atender — ex.: "A máquina
+     * é da unidade Manutenção; a SS será atendida por TECNOLOGIA." Regra única da tela do portal e do app.
+     */
+    public static function avisoMaquina(?Maquina $maquina, ?AreaExecutante $area, ?string $unidade): ?string
+    {
+        if (! $maquina || ! $area) {
+            return null;
+        }
+        $foraDaUnidade = $unidade && ! in_array($maquina->unidade, [$unidade, 'ambos'], true);
+        if (! $foraDaUnidade && AcessoOs::maquinaDaArea($maquina, $area)) {
+            return null;
+        }
+        $nomeUnidade = config('oee.unidades')[$maquina->unidade] ?? $maquina->unidade;
+
+        return "A máquina é da unidade {$nomeUnidade}; a SS será atendida por {$area->nome}.";
+    }
+
     private function buscar(Request $request, int $id): SolicitacaoServico
     {
         return AcessoOs::filtrar(SolicitacaoServico::query(), $request->user())
@@ -388,12 +406,20 @@ class SolicitacaoController extends Controller
         if ($ss->exists && $ss->area_executante_id && ! $areas->contains('id', $ss->area_executante_id) && $ss->areaExecutante) {
             $areas->push($ss->areaExecutante);
         }
+        // Só as máquinas das áreas que a pessoa pode escolher (a tela ainda filtra pela unidade escolhida) e SEMPRE a
+        // máquina que a SS já tem, mesmo de outra unidade: fica na lista marcada ("fixa") e selecionada, nunca some.
+        $maquinas = AcessoOs::maquinasDasAreas($areas);
+        if ($ss->exists && $ss->maquina_id && $ss->maquina) {
+            $daSs = $maquinas->first(fn ($m) => (int) $m->id === (int) $ss->maquina_id) ?? $maquinas->push($ss->maquina)->last();
+            $daSs->setAttribute('fixa', true);
+            $daSs->setAttribute('de_outra_unidade', ! in_array($daSs->unidade, [$ss->unidade, 'ambos'], true));
+        }
 
         return [
             'ss' => $ss,
             'unidadesSs' => $this->unidadesPermitidas($request, $ss),
-            // Só as máquinas das áreas que a pessoa pode escolher (a tela ainda filtra pela unidade escolhida).
-            'maquinas' => AcessoOs::maquinasDasAreas($areas),
+            'maquinas' => $maquinas,
+            'avisoMaquina' => $ss->exists ? self::avisoMaquina($ss->maquina, $ss->areaExecutante, $ss->unidade) : null,
             // Ferramentas/moldes: só nas unidades de oee.os_unidades_ferramenta (a tela filtra pela unidade escolhida).
             'ferramentas' => AcessoOs::ferramentas(),
             // Itens do inventário de TI: só nas unidades de oee.os_unidades_item_ti (Tecnologia).
@@ -454,7 +480,11 @@ class SolicitacaoController extends Controller
             && ! ($ss->exists && (int) $ss->maquina_id === (int) $maquina->id)) {
             throw ValidationException::withMessages(['maquina_id' => 'Esta máquina está inativa e não está liberada para SS.']);
         }
-        if ($maquina && ! AcessoOs::maquinaDaArea($maquina, $area)) {
+        // A máquina que a SS JÁ TEM (ex.: SS automática do IoT aberta para outra área) nunca é perdida nem bloqueia: fica
+        // como "onde" o serviço acontece, com o centro de custo dela, e a tela só avisa (avisoMaquina). Trocar para outra
+        // máquina continua exigindo que ela seja da unidade/área escolhida (pedido do usuário em 10/12/2026).
+        $maquinaDaSs = $maquina && $ss->exists && (int) $ss->maquina_id === (int) $maquina->id;
+        if ($maquina && ! $maquinaDaSs && ! AcessoOs::maquinaDaArea($maquina, $area)) {
             throw ValidationException::withMessages(['maquina_id' => 'Esta máquina não é da área executante escolhida.']);
         }
         // Unidade escolhida na tela (só as permitidas ao login); a área e a máquina têm de ser dela (ou de "Todas").
@@ -466,7 +496,7 @@ class SolicitacaoController extends Controller
         if ($area && ! in_array($area->unidade, [$unidade, 'ambos'], true)) {
             throw ValidationException::withMessages(['area_executante_id' => 'Esta área executante não é da unidade escolhida.']);
         }
-        if ($maquina && ! in_array($maquina->unidade, [$unidade, 'ambos'], true)) {
+        if ($maquina && ! $maquinaDaSs && ! in_array($maquina->unidade, [$unidade, 'ambos'], true)) {
             throw ValidationException::withMessages(['maquina_id' => 'Esta máquina não é da unidade escolhida.']);
         }
         // Ferramenta/molde no lugar da máquina: só nas unidades que aceitam (Manutenção e Ferramentaria) e da mesma unidade.

@@ -266,6 +266,9 @@ fun ConteudoAbrirSs(
             if (f.unidades.size > 1) {
                 CampoEscolha("Unidade", f.unidades.firstOrNull { it.valor == e.unidade }?.rotulo, { aberto = "unidade" },
                     obrigatorio = true, erro = faltas["unidade"], vazio = "Escolha a unidade")
+            } else if (e.unidade != null) {
+                // Uma unidade só: aparece mesmo assim (na avaliação, mostra para quem a SS vai).
+                Info("Unidade", f.unidades.firstOrNull { it.valor == e.unidade }?.rotulo ?: e.unidade)
             }
             if (e.unidade != null && e.areas.size != 1) {
                 CampoEscolha("Área executante (quem vai fazer)", e.area?.nome, { aberto = "area" }, obrigatorio = true,
@@ -288,6 +291,8 @@ fun ConteudoAbrirSs(
                 obrigatorio = e.tipoRecurso != TipoRecurso.MAQUINA, erro = faltas["recurso"], detalhe = r?.detalhe,
                 vazio = if (e.tipoRecurso == TipoRecurso.MAQUINA) "Sem máquina (serviço geral)" else "Escolha",
             )
+            // Máquina de outra unidade/área (ex.: SS automática do IoT): fica, só com aviso (a mesma regra do portal).
+            e.avisoMaquina?.let { Aviso(it, Situacao.ALERTA) }
             if (e.tipoRecurso == TipoRecurso.MAQUINA && e.componentes.isNotEmpty()) {
                 val c = e.componente
                 CampoEscolha("Componente", c?.let { "${it.codigo} — ${it.nome}" }, { aberto = "componente" },

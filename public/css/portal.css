@@ -2099,3 +2099,4 @@ circle.ind-cor-outras { stroke:var(--suave); } i.ind-cor-outras { background:var
 .tabela-sugestoes td:nth-child(2) input { min-width:11rem; }
 .tabela-sugestoes .busca-select { width:11rem; max-width:11rem; }
 .tabela-sugestoes .busca-select-botao { width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.aviso-maquina-ss { display:block; margin-top:.3rem; padding:.35rem .6rem; border-radius:8px; background:var(--alerta-suave); color:var(--alerta); font-size:.82rem; font-weight:600; }
