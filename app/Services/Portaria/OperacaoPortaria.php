@@ -609,6 +609,10 @@ class OperacaoPortaria
             if ($this->notasAbertasDoMotorista($motorista->rg)->exists()) {
                 throw ValidationException::withMessages(['motorista_id' => "{$motorista->nome} ainda está na empresa (entrada anterior sem saída): registre a saída antes."]);
             }
+            // Conferida de novo dentro da transação: duas telas gravando a mesma nota ao mesmo tempo não duplicam.
+            if ($repetida = NotaFiscalPortaria::whereIn('CHAVE_NFE', array_column($notas, 'chave'))->where('STATUS', '<>', 9)->value('NR_NF')) {
+                throw ValidationException::withMessages(['notas' => "A nota {$repetida} acabou de ser registrada por outra tela: confira o Fluxo do dia."]);
+            }
             $visitante = $this->visitanteDoMotorista($motorista, $notas[0]['fornecedor']['nome'], $por);
             if ($aberta = $this->visitaAberta((int) $visitante->ID)) {
                 throw ValidationException::withMessages(['motorista_id' => "{$motorista->nome} já está na empresa como visita desde ".$this->hora($aberta->DT_IN).': registre a saída em Visitas antes.']);
@@ -643,6 +647,24 @@ class OperacaoPortaria
     private function notasAbertasDoMotorista(string $rg)
     {
         return NotaFiscalPortaria::where('RG_MOTO', $rg)->where('STATUS', 0)->where('DATA_IN', '>=', now()->subDay());
+    }
+
+    /**
+     * Motoristas (por RG) que ainda estão na empresa com notas: RG => entrada mais antiga em aberto (mesma regra de
+     * `notasAbertasDoMotorista`). Usado na busca da tela para não deixar escolher quem não saiu.
+     *
+     * @param  array<int, string>  $rgs
+     * @return array<string, mixed>
+     */
+    public function motoristasNaEmpresa(array $rgs): array
+    {
+        $rgs = array_values(array_unique(array_filter(array_map('strval', $rgs), fn ($rg) => $rg !== '')));
+        if ($rgs === []) {
+            return [];
+        }
+
+        return NotaFiscalPortaria::query()->whereIn('RG_MOTO', $rgs)->where('STATUS', 0)->where('DATA_IN', '>=', now()->subDay())
+            ->groupBy('RG_MOTO')->selectRaw('RG_MOTO, MIN(DATA_IN) as entrada')->pluck('entrada', 'RG_MOTO')->all();
     }
 
     /** Visitante (PORT001) do motorista pelo RG; sem cadastro, cria com o nome do motorista e a empresa = fornecedor. */

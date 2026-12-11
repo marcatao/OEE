@@ -18,6 +18,9 @@ class NotasFiscaisController extends Controller
     /** Entradas do fluxo de hoje mostradas por vez ("Carregar mais" traz outras tantas). */
     public const POR_VEZ = 20;
 
+    /** Motoristas mostrados na busca (a lista rola; digitar mais filtra). */
+    public const LIMITE_BUSCA = 30;
+
     /**
      * Tela da entrada de NF (pedido do usuário em 11/12/2026): busca e escolha do motorista, leitura das chaves e, embaixo,
      * só o resumo do FLUXO DE HOJE (entradas do dia local, uma linha por entrada com as notas recolhidas).
@@ -28,15 +31,30 @@ class NotasFiscaisController extends Controller
         if ($request->boolean('parcial')) {
             return view('portaria._notas-pendentes', $dados);
         }
-        $busca = trim((string) $request->query('busca', ''));
+        $motorista = $request->filled('motorista') ? Motorista::with('veiculosAtivos')->where('ativo', true)->find((int) $request->query('motorista')) : null;
 
-        return view('portaria.notas', $dados + [
-            'busca' => $busca,
-            'resultados' => $busca !== '' ? $motoristas->buscar($busca) : collect(),
-            'motorista' => $request->filled('motorista') ? Motorista::with('veiculosAtivos')->where('ativo', true)->find((int) $request->query('motorista')) : null,
+        return view('portaria.notas', $dados + $this->busca($request, $operacao, $motoristas) + [
+            'motorista' => $motorista,
+            // Motorista ainda na empresa: a tela avisa e não mostra o formulário (o servidor também recusa).
+            'motoristaNaEmpresa' => $motorista ? ($operacao->motoristasNaEmpresa([$motorista->rg])[$motorista->rg] ?? null) : null,
             'pessoas' => OperacaoPortaria::pessoas()->get(['id', 'nome', 'setor']),
             'cadastrar' => $request->boolean('cadastrar'),
         ]);
+    }
+
+    /** Lista de motoristas ao digitar (HTML parcial, trocado na tela sem recarregar). */
+    public function buscarMotoristas(Request $request, OperacaoPortaria $operacao, CadastroMotoristas $motoristas): View
+    {
+        return view('portaria._notas-motoristas', $this->busca($request, $operacao, $motoristas));
+    }
+
+    private function busca(Request $request, OperacaoPortaria $operacao, CadastroMotoristas $motoristas): array
+    {
+        $busca = mb_substr(trim((string) $request->query('busca', '')), 0, 50);
+        $resultados = mb_strlen($busca) >= 2 ? $motoristas->buscar($busca, self::LIMITE_BUSCA) : collect();
+
+        return ['busca' => $busca, 'resultados' => $resultados, 'limiteBusca' => self::LIMITE_BUSCA,
+            'naEmpresa' => $operacao->motoristasNaEmpresa($resultados->pluck('rg')->all())];
     }
 
     /** Leitura da chave na tela (JSON): número, CNPJ, fornecedor (null = cadastrar) e se a nota já foi registrada. */

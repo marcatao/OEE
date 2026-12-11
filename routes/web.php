@@ -228,6 +228,7 @@ Route::middleware('auth')->group(function () {
             Route::post('notas-fiscais/motoristas', [PortariaNotasController::class, 'cadastrarMotorista'])->name('notas.motoristas');
             Route::post('notas-fiscais/motoristas/{motorista}/veiculos', [PortariaNotasController::class, 'adicionarVeiculo'])->whereNumber('motorista')->name('notas.motoristas.veiculos');
             Route::get('notas-fiscais/chave', [PortariaNotasController::class, 'chave'])->name('notas.chave');
+            Route::get('notas-fiscais/motoristas/buscar', [PortariaNotasController::class, 'buscarMotoristas'])->name('notas.motoristas.buscar');
             Route::post('notas-fiscais/entrada', [PortariaNotasController::class, 'entrada'])->name('notas.entrada');
             Route::post('notas-fiscais/{nota}/saida', [PortariaNotasController::class, 'saida'])->whereNumber('nota')->name('notas.saida');
         });

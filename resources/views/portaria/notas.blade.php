@@ -7,38 +7,26 @@
   <p class="trilha">Portaria</p>
   <div class="titulo-com-acao">
     <h1>Notas fiscais</h1>
-    <a class="botao secundario" href="{{ route('portaria.notas', ['cadastrar' => 1]) }}">@include('layouts.partials.icone', ['nome' => 'mais']) <span>Cadastrar novo motorista</span></a>
+    @unless ($motorista)
+      <a class="botao secundario" href="{{ route('portaria.notas', ['cadastrar' => 1]) }}">@include('layouts.partials.icone', ['nome' => 'mais']) <span>Cadastrar novo motorista</span></a>
+    @endunless
   </div>
-  <p class="suave">Entrada de nota fiscal. <strong>1.</strong> Busque e escolha o motorista (RG, nome ou placa).
-    <strong>2.</strong> Leia com o leitor (ou digite) a <strong>chave da NF-e</strong> de cada nota: o número, o CNPJ e o fornecedor vêm sozinhos;
-    fornecedor que ainda não existe pede o nome para o cadastro. <strong>3.</strong> Escolha o responsável pela visita e registre a entrada.
-    O motorista também entra em <strong>Visitas</strong> (Na empresa agora): a saída é dada lá, como a de qualquer visita, ou no Fluxo do dia.</p>
-  <form method="get" action="{{ route('portaria.notas') }}" class="filtros" novalidate>
-    <label class="portaria-busca">Selecione o motorista
-      <input type="search" name="busca" value="{{ $busca }}" placeholder="RG, nome ou placa" @unless ($motorista) autofocus @endunless minlength="2" autocomplete="off"></label>
-    <button class="botao" type="submit">Buscar</button>
-  </form>
-
-  @if ($busca !== '')
-    @if ($resultados->isEmpty())
-      <p class="texto-alerta">Nenhum motorista encontrado para "{{ $busca }}".
-        <a href="{{ route('portaria.notas', ['cadastrar' => 1]) }}">Cadastrar novo motorista</a>.</p>
-    @else
-      <div class="rolagem" tabindex="0" role="region" aria-label="Motoristas encontrados">
-      <table class="tabela">
-        <thead><tr><th>Motorista</th><th>RG</th><th></th></tr></thead>
-        <tbody>
-        @foreach ($resultados as $m)
-          <tr>
-            <td><strong>{{ $m->nome }}</strong></td>
-            <td>{{ $m->rg }}</td>
-            <td><a class="botao pequeno" href="{{ route('portaria.notas', ['motorista' => $m->id]) }}">Escolher</a></td>
-          </tr>
-        @endforeach
-        </tbody>
-      </table>
-      </div>
-    @endif
+  @if ($motorista)
+    {{-- Motorista escolhido: a caixa fica compacta e o foco vai para a entrada da NF. --}}
+    <p class="portaria-escolhido">Entrada de <strong>{{ $motorista->nome }}</strong> <span class="suave">RG {{ $motorista->rg }}</span>
+      <a class="botao secundario pequeno" href="{{ route('portaria.notas') }}">Trocar motorista</a></p>
+  @else
+    <p class="suave">Entrada de nota fiscal: <strong>1.</strong> digite o RG, o nome ou a placa e clique no motorista;
+      <strong>2.</strong> leia a <strong>chave da NF-e</strong> de cada nota (número, CNPJ e fornecedor vêm sozinhos);
+      <strong>3.</strong> escolha o responsável pela visita e registre. O motorista também entra em <strong>Visitas</strong>: a saída é dada lá ou no Fluxo do dia.</p>
+    <form method="get" action="{{ route('portaria.notas') }}" class="portaria-busca-motorista" role="search" data-busca-motoristas="{{ route('portaria.notas.motoristas.buscar') }}">
+      <label class="portaria-busca">Motorista
+        <input type="search" name="busca" value="{{ $busca }}" placeholder="RG, nome ou placa" autofocus autocomplete="off" spellcheck="false"
+          maxlength="50" aria-controls="resultado-motoristas" aria-describedby="resultado-motoristas" data-busca-campo></label>
+    </form>
+    <div id="resultado-motoristas" class="portaria-resultado-busca" aria-live="polite" data-busca-resultado>
+      @include('portaria._notas-motoristas')
+    </div>
   @endif
 </section>
 
@@ -59,16 +47,16 @@
 @endif
 
 @if ($motorista)
-<section class="cartao">
+<section class="cartao portaria-entrada" id="entrada-nf">
   <h2>Entrada de nota fiscal</h2>
-  <dl class="dados-curtos">
-    <div><dt>Motorista</dt><dd><strong>{{ $motorista->nome }}</strong></dd></div>
-    <div><dt>RG</dt><dd>{{ $motorista->rg }}</dd></div>
-    @if ($motorista->telefone)<div><dt>Telefone</dt><dd>{{ $motorista->telefone }}</dd></div>@endif
-  </dl>
-
+  @if ($motoristaNaEmpresa)
+    <p class="texto-alerta">{{ $motorista->nome }} ainda está na empresa (entrada às @dataHora($motoristaNaEmpresa), sem saída).
+      Registre a saída no Fluxo do dia ou em Visitas antes de uma nova entrada.</p>
+    <p><a class="botao secundario" href="{{ route('portaria.notas') }}">Voltar</a></p>
+  @else
   {{-- Só a chave da NF-e e o responsável pela visita são editáveis; número, CNPJ e fornecedor vêm da chave (o
        fornecedor só é digitado quando o CNPJ ainda não está cadastrado). Tudo obrigatório. --}}
+  @if ($errors->hasAny(['motorista_id', 'notas']))<p class="aviso erro" role="alert">{{ $errors->first('motorista_id') ?: $errors->first('notas') }}</p>@endif
   <form method="post" action="{{ route('portaria.notas.entrada') }}" data-notas-portaria data-url-chave="{{ route('portaria.notas.chave') }}">
     @csrf
     <input type="hidden" name="motorista_id" value="{{ $motorista->id }}">
@@ -112,7 +100,8 @@
     </div>
     <div class="acoes">
       <button class="botao secundario" type="button" data-adicionar-linha>@include('layouts.partials.icone', ['nome' => 'mais']) Mais uma nota</button>
-      <button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'check']) Registrar entrada</button>
+      <button class="botao" type="submit" data-registrar>@include('layouts.partials.icone', ['nome' => 'check']) <span>Registrar entrada</span></button>
+      <a class="botao secundario" href="{{ route('portaria.notas') }}">Cancelar</a>
     </div>
   </form>
 
@@ -125,17 +114,21 @@
       <button class="botao secundario" type="submit">Incluir veículo</button>
     </form>
   </details>
+  @endif
 </section>
 @endif
 
+{{-- Com o motorista escolhido o fluxo fica recolhido (foco na entrada); depois de registrar, a tela volta aberta. --}}
 <section class="cartao">
-  <div class="titulo-com-acao">
-    <h2>Fluxo do dia <small class="suave">— hoje, {{ now(config('oee.fuso_exibicao'))->format('d/m/Y') }}</small></h2>
-    <small class="suave">atualiza sozinho a cada minuto</small>
-  </div>
-  <div data-atualizar-parcial="{{ route('portaria.notas', ['parcial' => 1]) }}">
-    @include('portaria._notas-pendentes')
-  </div>
+  <details class="portaria-fluxo" @unless ($motorista) open @endunless>
+    <summary class="titulo-com-acao">
+      <h2>Fluxo do dia <small class="suave">— hoje, {{ now(config('oee.fuso_exibicao'))->format('d/m/Y') }}</small></h2>
+      <small class="suave">atualiza sozinho a cada minuto</small>
+    </summary>
+    <div data-atualizar-parcial="{{ route('portaria.notas', ['parcial' => 1]) }}">
+      @include('portaria._notas-pendentes')
+    </div>
+  </details>
 </section>
 
 <script>
@@ -254,6 +247,84 @@
   });
   // Voltou com erro do servidor: confere de novo as chaves já preenchidas.
   corpo.querySelectorAll('[data-chave-nfe]').forEach(function (c) { if (c.value) ler(c); });
+})();
+</script>
+<script>
+// Busca do motorista ao digitar: espera a pessoa parar (250 ms), cancela a busca anterior e troca só a lista.
+// Setas ↑/↓ andam pela lista, Enter escolhe (com um só resultado, Enter no campo já escolhe), Esc volta ao campo.
+(function () {
+  var form = document.querySelector('[data-busca-motoristas]');
+  if (!form || !window.fetch) return;
+  var campo = form.querySelector('[data-busca-campo]'), saida = document.querySelector('[data-busca-resultado]');
+  var url = form.dataset.buscaMotoristas, espera = null, pedido = null, ultimo = campo.value.trim();
+
+  function itens() { return Array.prototype.slice.call(saida.querySelectorAll('[data-motorista]')); }
+  async function buscar(termo) {
+    if (pedido) pedido.abort();
+    pedido = new AbortController();
+    saida.setAttribute('aria-busy', 'true');
+    try {
+      var r = await fetch(url + '?busca=' + encodeURIComponent(termo), { signal: pedido.signal, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+      if (!r.ok) throw new Error(String(r.status));
+      saida.innerHTML = await r.text();
+      history.replaceState(null, '', termo ? '?busca=' + encodeURIComponent(termo) : location.pathname);
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      saida.innerHTML = '<p class="texto-alerta">Não foi possível buscar agora. Confira a rede e digite de novo.</p>';
+    } finally { saida.removeAttribute('aria-busy'); }
+  }
+  campo.addEventListener('input', function () {
+    var termo = campo.value.trim();
+    if (termo === ultimo) return;
+    ultimo = termo;
+    clearTimeout(espera);
+    espera = setTimeout(function () { buscar(termo); }, termo.length < 2 ? 0 : 250);
+  });
+  // Enter no campo: escolhe se só há um motorista; com vários, vai para a lista (nunca escolhe "o primeiro" por engano).
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var lista = itens();
+    if (lista.length === 1) lista[0].click(); else if (lista.length) lista[0].focus();
+  });
+  campo.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown' && itens().length) { e.preventDefault(); itens()[0].focus(); }
+  });
+  saida.addEventListener('keydown', function (e) {
+    var lista = itens(), i = lista.indexOf(document.activeElement);
+    if (i < 0) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); (lista[i + 1] || lista[i]).focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); (i === 0 ? campo : lista[i - 1]).focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); campo.focus(); }
+  });
+  // Clique escolhe: um clique só (o segundo não abre de novo).
+  saida.addEventListener('click', function (e) {
+    var item = e.target.closest('[data-motorista]');
+    if (!item) return;
+    if (item.dataset.indo) { e.preventDefault(); return; }
+    item.dataset.indo = '1';
+    item.classList.add('escolhido');
+  });
+  campo.focus();
+  var fim = campo.value.length; campo.setSelectionRange(fim, fim);
+})();
+
+// Registrar entrada: depois de passar pela validação, trava o botão (sem envio duplo) e mostra que está gravando.
+(function () {
+  var form = document.querySelector('form[data-notas-portaria]');
+  if (!form) return;
+  form.addEventListener('submit', function (e) {
+    var botao = form.querySelector('[data-registrar]');
+    setTimeout(function () {
+      if (e.defaultPrevented || !botao) return;
+      botao.disabled = true;
+      botao.querySelector('span').textContent = 'Registrando…';
+    }, 0);
+  });
+  // Voltou pelo "voltar" do navegador: libera o botão.
+  window.addEventListener('pageshow', function () {
+    var botao = form.querySelector('[data-registrar]');
+    if (botao && botao.disabled) { botao.disabled = false; botao.querySelector('span').textContent = 'Registrar entrada'; }
+  });
 })();
 </script>
 @include('portaria._atualizar')

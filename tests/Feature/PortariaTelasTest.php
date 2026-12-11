@@ -199,6 +199,9 @@ class PortariaTelasTest extends TestCase
         $this->getJson(route('portaria.notas.chave', ['chave' => substr($novo, 0, 43).'0']))->assertJson(['valida' => false]);
 
         $base = ['motorista_id' => $motorista->id, 'veiculo_id' => $veiculo->id, 'responsavel_id' => $this->funcionario->id];
+        $this->get(route('portaria.notas', ['motorista' => $motorista->id]))->assertOk()->assertSee('Responsável pela visita')->assertSee('data-url-chave', false)
+            ->assertDontSee('Material devolvido')->assertSee('Trocar motorista');
+        $this->get(route('portaria.notas.motoristas.buscar', ['busca' => '28158']))->assertOk()->assertSee('data-motorista', false)->assertDontSee('Na empresa desde');
         // Chave obrigatória e válida; fornecedor novo exige o nome; responsável pela visita obrigatório.
         $this->post(route('portaria.notas.entrada'), $base + ['notas' => [['chave' => substr($novo, 0, 43).'0']]])->assertSessionHasErrors('notas.0.chave');
         $this->post(route('portaria.notas.entrada'), $base + ['notas' => [['fornecedor' => 'Sem chave']]])->assertSessionHasErrors('notas.0.chave');
@@ -239,8 +242,14 @@ class PortariaTelasTest extends TestCase
         $this->post(route('portaria.notas.entrada'), $base + ['notas' => [['chave' => $this->chave('12345678000195', 999)]]])->assertSessionHasErrors('motorista_id');
         $this->get(route('portaria.notas'))->assertOk()->assertSee('Fluxo do dia')->assertSee('Registrar saída')->assertSee('LEANDRO TELES')
             ->assertDontSee('Motoristas na empresa');
-        $this->get(route('portaria.notas', ['motorista' => $motorista->id]))->assertOk()->assertSee('Responsável pela visita')->assertSee('data-url-chave', false)->assertDontSee('Material devolvido');
-        $this->get(route('portaria.notas', ['busca' => 'Leandro']))->assertOk()->assertSee('LEANDRO TELES')->assertDontSee('<th>Veículos</th>', false);
+        $this->get(route('portaria.notas', ['busca' => 'Leandro']))->assertOk()->assertSee('LEANDRO TELES')->assertDontSee('<th>Veículos</th>', false)->assertDontSee('>Buscar</button>', false);
+        // Busca ao digitar: lista sem botão "Escolher"; quem ainda está na empresa aparece, mas não pode ser escolhido.
+        $this->get(route('portaria.notas.motoristas.buscar', ['busca' => 'le']))->assertOk()->assertSee('LEANDRO TELES')
+            ->assertSee('Na empresa desde')->assertDontSee('data-motorista', false)->assertDontSee('Escolher');
+        $this->get(route('portaria.notas.motoristas.buscar', ['busca' => 'x']))->assertOk()->assertSee('pelo menos 2');
+        $this->get(route('portaria.notas.motoristas.buscar', ['busca' => 'ninguem assim']))->assertOk()->assertSee('Nenhum motorista encontrado');
+        $this->get(route('portaria.notas', ['motorista' => $motorista->id]))->assertOk()->assertSee('ainda está na empresa')
+            ->assertDontSee('name="motorista_id"', false)->assertSee('Trocar motorista');
 
         // Saída pela visita (como qualquer visita) fecha as notas da entrada.
         $this->post(route('portaria.visitas.saida', $visita->ID))->assertRedirect();
