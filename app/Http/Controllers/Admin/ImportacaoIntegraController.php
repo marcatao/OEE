@@ -127,7 +127,7 @@ class ImportacaoIntegraController extends Controller
             fwrite($saida, "\xEF\xBB\xBF"); // Excel abre os acentos certos com o BOM
             fputcsv($saida, $colunas, ';');
             foreach ($linhas as $linha) {
-                fputcsv($saida, array_map(fn ($c) => preg_match('/^[=+\-@]/', (string) $c) ? "'".$c : $c, $linha), ';');
+                fputcsv($saida, array_map(fn ($c) => preg_match('/^[=+\-@\t\r]/', (string) $c) ? "'".$c : $c, $linha), ';');
             }
             fclose($saida);
         }, $nome, ['Content-Type' => 'text/csv; charset=UTF-8']);

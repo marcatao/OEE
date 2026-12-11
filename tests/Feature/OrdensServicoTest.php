@@ -751,6 +751,9 @@ class OrdensServicoTest extends TestCase
         $this->post('/oee/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$ana->id, $carla->id], 'centro_custo' => '2002'])->assertSessionHasErrors('responsaveis');
         $this->post('/oee/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$inativo->id], 'centro_custo' => '2002'])->assertSessionHasErrors('responsaveis');
         $this->post('/oee/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$ana->id, $bruno->id], 'centro_custo' => '9999'])->assertSessionHasErrors('centro_custo');
+        // Segurança (11/12/2026): área executante de outra unidade (Tecnologia) recusada para o administrador da Manutenção.
+        $this->post('/oee/ordens-de-servico/preventivas', ['area_executante_id' => $this->ti->id] + $campos + ['responsaveis' => [$ana->id], 'centro_custo' => '2002'])
+            ->assertSessionHasErrors('area_executante_id');
 
         $this->post('/oee/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$ana->id, $bruno->id], 'centro_custo' => '2002'])->assertSessionHasNoErrors();
         $plano = PlanoPreventiva::where('codigo', 'PREV-GERAL')->firstOrFail();

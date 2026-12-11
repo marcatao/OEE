@@ -66,9 +66,15 @@ class AutenticacaoController extends Controller
     public function callback(Request $request, EntraId $entra, RegistroDeLogin $registro, PerfilEntra $perfil): Response
     {
         if ($request->filled('error')) {
-            $registro->falha(null, 'Entra ID: '.$request->string('error'));
+            // Qualquer pessoa pode montar este endereço: nada do texto recebido vai para a tela (evita mensagem falsa com
+            // o domínio da empresa); só o código do erro, filtrado, e o código AADSTS da Microsoft, se houver.
+            $codigo = Str::limit((string) preg_replace('/[^a-z_]/', '', Str::lower((string) $request->string('error'))), 40, '') ?: 'erro';
+            $aadsts = preg_match('/\bAADSTS\d{4,7}\b/', (string) $request->string('error_description'), $m) ? $m[0] : null;
+            $registro->falha(null, 'Entra ID: '.$codigo.($aadsts ? ' ('.$aadsts.')' : ''));
 
-            return $this->erro($request->string('error_description')->limit(300)->toString());
+            return $this->erro($codigo === 'access_denied'
+                ? 'A entrada foi cancelada ou recusada no Microsoft Entra ID. Tente entrar de novo.'
+                : 'O Microsoft Entra ID não concluiu a entrada ('.($aadsts ?? $codigo).'). Tente de novo ou fale com a TI.');
         }
 
         try {

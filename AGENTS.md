@@ -251,7 +251,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   middleware `CabecalhosSeguranca` (global); limites: `throttle` em `auth/*` (por IP), API do app (por usuário) e
   assistente (+ trava por usuário no limite diário). Token do app vale `oee.app.dias_validade_token` (30) dias desde o
   login; o administrador desconecta celulares em Segurança › Usuários ou › Sessões ativas. Locatário do Entra ID que não é GUID recusa todo
-  login. Exportação CSV escapa células que começam com = + - @. Agendador (`routes/console.php`) roda no fuso LOCAL
+  login. Exportação CSV escapa células que começam com = + - @ TAB e CR. Revisão de segurança (11/12/2026): id vindo do app/tela é conferido pelo escopo de unidade (perda só em máquina que o usuário enxerga; plano de preventiva só com máquina e área visíveis); imagem do Integra por nome só se `origem` = intranet; erro do Entra ID na tela só com mensagem fixa + código AADSTS (nunca o texto da URL); `config/cors.php` sem rotas; IIS com `httpErrors` DetailedLocalOnly + PassThrough; pendente: `script-src` na CSP do portal (exige tirar os `<script>` inline das telas). Agendador (`routes/console.php`) roda no fuso LOCAL
   (`app.schedule_timezone`). Apontamento real que abriu SS/OS automática: ao excluir, o chamado vai junto
   (`App\Services\Manutencao\ExclusaoApontamento`, pedido do usuário em 23/11/2026): SS pendente e OS aberta sem
   atendimento são CANCELADAS, as que já tiveram atendimento só perdem o vínculo; histórico com o motivo; a tela de edição
@@ -460,7 +460,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`?ativo=`); listas em `AcessoOs::ativosManutencao()`; exibição no `manutencao._maquina` (`$ativoManutencao`).
   **Abertura da SS = regra ÚNICA** `SolicitacaoController::abrir($request, $origem)` (portal `store` e API do app): campo
   opcional `solicitante_id` (abrir em nome de outra pessoa — usuário ATIVO que é Solicitante da unidade,
-  `App\Services\Manutencao\SolicitantesUnidade::podeSer`; quem está logado também precisa ser Solicitante dela; o CC
+  `App\Services\Manutencao\SolicitantesUnidade::podeSer`; quem está logado também precisa ser Solicitante dela e, desde
+  11/12/2026, ter cadastro de MANTENEDOR ATIVO na unidade — `SolicitantesUnidade::unidadesQueTrocam|podeTrocar`, regra
+  única: campo "Solicitante" do portal só nessas unidades, `unidades_trocar_solicitante` no formulário do app 0.26.0+; o CC
   padrão passa a ser o do solicitante; histórico "Aberta por X em nome de Y") e `anexos[]` = **fotos e vídeos**
   (pedido do usuário em 03/12/2026; `App\Services\Manutencao\AnexosSolicitacao`: só imagem/vídeo, até `MAX_ARQUIVOS`,
   limite de upload do servidor; foto recompactada no servidor com GD — JPEG, lado maior `LADO_MAX`; tabela `ss_anexos`,
@@ -890,6 +892,11 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   retorno não for `/oee/auth/callback`). Endereços públicos do portal, do app (`/oee/api/app`), do integrador
   (`/oee/api/iot`) e do Entra ID NÃO mudaram. Testes chamam o portal com `/oee/...` (`EnderecoPublicoTest`,
   `SitePublicoTest`). Rota nova do portal: em `routes/web.php` (o prefixo é automático); do site: `routes/site.php`.
+  **Atualizar o site** (11/12/2026): mudou no Site-Novo → `scripts/windows/copiar-site-novo.ps1` (troca
+  `/sitealumbra/sitenovo/` por `/`, páginas em `resources/site`, estáticos e `sitemap.xml` em `public/`, nunca apaga) +
+  commit e push aqui; o `scripts/windows/atualizar-oee-remoto.ps1` (roda da máquina do usuário) leva junto pelo `git pull` (arquivo do site alterado
+  direto no servidor é copiado para `C:\OEE-backups\site` e volta ao do git antes do pull). Nunca edite o site só no
+  servidor.
 - Nunca deixe em `public/` arquivos de diagnóstico como `phpinfo()`: o portal é público.
 - A pasta `php8.3/` (PHP do servidor, php.ini e DLLs do SQL Server) fica versionada de propósito, para a equipe
   compartilhar a configuração do PHP. Nunca coloque segredos nela.

@@ -170,8 +170,11 @@ class LoginTest extends TestCase
 
     public function test_erro_devolvido_pelo_entra_id_e_registrado(): void
     {
-        $this->get('/oee/auth/callback?error=access_denied&error_description=Usuario+cancelou')->assertStatus(401)->assertSee('Usuario cancelou');
-        $this->assertSame('Entra ID: access_denied', RegistroLogin::sole()->motivo);
+        $this->get('/oee/auth/callback?error=access_denied&error_description=Usuario+cancelou')->assertStatus(401)
+            ->assertSee('A entrada foi cancelada')->assertDontSee('Usuario cancelou'); // texto da URL nunca vai para a tela
+        $this->get('/oee/auth/callback?error=server_error&error_description=AADSTS50105:+Ligue+para+0800')->assertStatus(401)
+            ->assertSee('AADSTS50105')->assertDontSee('0800');
+        $this->assertSame(['Entra ID: access_denied', 'Entra ID: server_error (AADSTS50105)'], RegistroLogin::orderBy('id')->pluck('motivo')->all());
     }
 
     public function test_logout_vai_para_o_logout_do_entra_id(): void

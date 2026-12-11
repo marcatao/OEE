@@ -148,7 +148,7 @@ class RelatoriosPortariaController extends Controller
     {
         $texto = (string) ($valor ?? '');
 
-        return preg_match('/^[=+\-@]/', $texto) ? "'".$texto : $texto;
+        return preg_match('/^[=+\-@\t\r]/', $texto) ? "'".$texto : $texto;
     }
 
     private function dt(mixed $valor): string

@@ -94,7 +94,10 @@ class IntegraController extends Controller
         $u = $request->user();
         $pode = ((int) $img->enviado_por_id === (int) $u->id)
             || ($img->id_post && $this->acesso->visiveis($u)->whereKey($img->id_post)->exists())
-            || ($img->nome_original && $this->acesso->noMural($u)->where('MENSAGEM', 'like', '%'.str_replace(['%', '_'], ['\\%', '\\_'], $img->nome_original).'%')->exists());
+            // Imagem copiada da Intranet: vale para quem vê alguma postagem que a cita (".../images/NOME"). Só as da
+            // Intranet: o nome das enviadas no portal vem do navegador ("image.png") e abriria a de outra pessoa.
+            || ($img->origem === 'intranet' && $img->nome_original
+                && $this->acesso->noMural($u)->where('MENSAGEM', 'like', '%images/'.$img->nome_original.'%')->exists());
         abort_unless($pode, 404);
         $disco = Storage::disk(config('integra.disco', 'local'));
         abort_unless($disco->exists($img->arquivo), 404);

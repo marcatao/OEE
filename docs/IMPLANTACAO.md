@@ -59,7 +59,7 @@ apaga o que já foi copiado: **troque os segredos**.
        preventivas (05:10), importação do Entra ID (04:47), conferência das peças (a cada 5 min), pedidos de compra.
 9. [ ] `public/web.config` (só com o seu OK): trocar `errorMode="Detailed"` por `DetailedLocalOnly` (hoje um erro
        mostra caminhos e código a qualquer visitante).
-10. [ ] `public/default.php` (arquivo de diagnóstico "DEFAULT OK"): apagar, se não for usado pelo IIS.
+10. [x] `public/default.php` (arquivo de diagnóstico "DEFAULT OK"): apagado do repositório em 11/12/2026 (apague também no servidor, se ficar).
 11. [ ] Opcional, no SQL Server: `ALTER DATABASE [OEE_Alumbra] SET READ_COMMITTED_SNAPSHOT ON` (a Timeline e o app
         não esperam as gravações do IoT). Fora do horário, com o banco sem conexões.
 

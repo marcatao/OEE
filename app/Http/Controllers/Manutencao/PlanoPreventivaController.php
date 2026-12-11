@@ -186,6 +186,16 @@ class PlanoPreventivaController extends Controller
             'descricao.required' => 'Informe a descrição.', 'area_executante_id.required' => 'Escolha a área executante.',
             'responsaveis.required' => 'Escolha pelo menos um mantenedor responsável pela preventiva.',
         ]);
+        // Máquina e área: só as que o usuário enxerga (escopo de unidade; a que o plano já tinha continua valendo) —
+        // sem isso, um id de outra unidade gerava OS cruzando as unidades.
+        if (! empty($dados['maquina_id']) && (int) $dados['maquina_id'] !== (int) $plano->maquina_id
+            && ! Maquina::whereKey((int) $dados['maquina_id'])->exists()) {
+            back()->withErrors(['maquina_id' => 'Máquina não encontrada.'])->withInput()->throwResponse();
+        }
+        if ((int) $dados['area_executante_id'] !== (int) $plano->area_executante_id
+            && ! AcessoOs::areas()->contains(fn ($a) => (int) $a->id === (int) $dados['area_executante_id'])) {
+            back()->withErrors(['area_executante_id' => 'Área executante não encontrada.'])->withInput()->throwResponse();
+        }
         // Máquina: a mesma regra da SS (a que o plano já tinha continua valendo).
         $maquina = ! empty($dados['maquina_id']) ? Maquina::withoutGlobalScopes()->find($dados['maquina_id']) : null;
         if ($maquina && (int) $maquina->id !== (int) $plano->maquina_id && ! $maquina->liberadaParaChamado()) {

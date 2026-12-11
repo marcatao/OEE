@@ -251,7 +251,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   middleware `CabecalhosSeguranca` (global); limites: `throttle` em `auth/*` (por IP), API do app (por usuário) e
   assistente (+ trava por usuário no limite diário). Token do app vale `oee.app.dias_validade_token` (30) dias desde o
   login; o administrador desconecta celulares em Segurança › Usuários ou › Sessões ativas. Locatário do Entra ID que não é GUID recusa todo
-  login. Exportação CSV escapa células que começam com = + - @. Agendador (`routes/console.php`) roda no fuso LOCAL
+  login. Exportação CSV escapa células que começam com = + - @ TAB e CR. Revisão de segurança (11/12/2026): id vindo do app/tela é conferido pelo escopo de unidade (perda só em máquina que o usuário enxerga; plano de preventiva só com máquina e área visíveis); imagem do Integra por nome só se `origem` = intranet; erro do Entra ID na tela só com mensagem fixa + código AADSTS (nunca o texto da URL); `config/cors.php` sem rotas; IIS com `httpErrors` DetailedLocalOnly + PassThrough; pendente: `script-src` na CSP do portal (exige tirar os `<script>` inline das telas). Agendador (`routes/console.php`) roda no fuso LOCAL
   (`app.schedule_timezone`). Apontamento real que abriu SS/OS automática: ao excluir, o chamado vai junto
   (`App\Services\Manutencao\ExclusaoApontamento`, pedido do usuário em 23/11/2026): SS pendente e OS aberta sem
   atendimento são CANCELADAS, as que já tiveram atendimento só perdem o vínculo; histórico com o motivo; a tela de edição

@@ -190,6 +190,15 @@ class IntegraMuralTest extends TestCase
         $this->actingAs($this->usuario('fora'))->get(route('integra.imagem', $img->id))->assertOk(); // Todos
         PublicoPostagem::where('id_post', $p->ID_POST)->update(['grupo_id' => $this->producao->id]);
         $this->actingAs(Usuario::where('email', 'fora@alumbra.com.br')->first())->get(route('integra.imagem', $img->id))->assertNotFound();
+
+        // Segurança (11/12/2026): imagem ENVIADA no portal (nome do navegador, ex. "image.png") não abre só porque uma
+        // postagem visível cita o mesmo nome — antes, citar "image.png" num post abria a de rascunhos de outras pessoas.
+        PublicoPostagem::where('id_post', $p->ID_POST)->update(['grupo_id' => null]);
+        $p->update(['MENSAGEM' => $p->MENSAGEM.'<p>image.png e images/image.png</p>']);
+        $colada = ImagemIntegra::create(['id_post' => 999999, 'arquivo' => 'integra/portal/x.png', 'nome_original' => 'image.png',
+            'tipo' => 'image/png', 'origem' => 'portal', 'enviado_em' => now()]);
+        Storage::disk(config('integra.disco', 'local'))->put('integra/portal/x.png', 'png');
+        $this->actingAs(Usuario::where('email', 'fora@alumbra.com.br')->first())->get(route('integra.imagem', $colada->id))->assertNotFound();
     }
 
     public function test_sino_avisa_postagem_nova_e_comentario_de_outra_pessoa(): void
