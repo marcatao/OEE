@@ -740,6 +740,50 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   vazia e contada, postagens em lotes de 20 (blocos de 5).
   Fase seguinte: 5 assistente/app. HTML das postagens SEMPRE
   sanitizado na exibição; sem e-mail automático (só o sino; e-mail opcional por postagem, `avisar_email`).
+- **Pedido de 10/12/2026 (blocos 1–12, feitos um por vez)**: **Preventivas** com VÁRIOS responsáveis
+  (`os_plano_preventiva_responsaveis`, `PlanoPreventiva::responsaveis|definirResponsaveis`; `responsavel_id` = o
+  principal; só mantenedores ativos da área, `AcessoOs::mantenedorAtendeArea`) e `centro_custo` (com máquina = o dela;
+  sem máquina obrigatório); a OS gerada leva todos e o CC. Lista: filtro Mês, contadores e seção "OS de preventiva" —
+  situações pela regra única `App\Services\Manutencao\SituacaoPreventiva` (feita, atrasada, programada = gerada antes e
+  não começou, em aberto). **Apontar horas** (portal e "Minhas OS" do app): "Apontar como" e filtros pela regra única
+  `App\Services\Manutencao\FilaApontamento` (quem aprova OS aponta pelos mantenedores das mesmas áreas; "lançado por" =
+  quem está logado). **Horas por setor**: impressão (`.relatorio-setores` no `@media print`) e planilha
+  `App\Support\PlanilhaXlsx` (.xlsx pelo ZipArchive, sem pacote novo). **Tecnologia › Estoque** (permissão `estoque`,
+  só com o perfil `admin_tecnologia`): consumíveis em `estoque_produtos` (TemUnidade, padrão Tecnologia) e histórico em
+  `estoque_movimentacoes` (entrada, ajuste, saída por OS, devolução; saldo depois, OS, usuário) — a quantidade só muda
+  pela regra única `App\Services\Estoque\MovimentacaoEstoque` (trava o produto, nunca negativa); separado de Materiais e
+  do Inventário de TI. **Tela da OS** (bloco 7): ações em 2 linhas (Observação + "Concluir serviço"; depois Aguardando
+  solicitante · Aguardando material · Cancelar OS), "Área executante que atendeu" num card abaixo do custo (`form="os-acoes"`);
+  quadros em `.os-quadros` (flex + gap, NUNCA margem solta): Apontamento de horas · Estoque · Materiais · Componentes ·
+  Interações; Estoque/Materiais/Componentes = `<details class="cartao os-quadro">` recolhidos (abrem com itens ou pelo
+  `#id` do endereço). Quadro **Estoque** = `os_estoque_itens` (`ItemEstoqueOs`) pela regra única
+  `App\Services\Estoque\EstoqueOrdemServico` (portal e app): produtos ativos da unidade da OS + "Todas", baixa na hora,
+  remover ou cancelar a OS devolve (`removido_em`, nunca apaga), valor na linha "Estoque" do `CustoOrdemServico`.
+  **App 0.25.0** (bloco 8): detalhe da OS com `apontar_como`, `pode_lancar_horas` e `estoque`; rotas `os/ordens/{id}/estoque`,
+  `os/estoque/{item}/remover`, `os/ordens/{id}/horas`; lançamento manual = regra única `FluxoOrdemServico::lancarHoras`.
+  **Sugestões do título** (bloco 9): `os_sugestoes_descricao.maquina_id|local_id` opcionais; regra única
+  `SugestaoDescricao::escolher` (sem unidade nenhuma; da máquina/local primeiro; gerais da unidade + "Todas"; sem repetir
+  texto) = JS do `_campos.blade.php` = `FormularioSs::sugestoesPara` no app (API `sugestoes_detalhe`; `sugestoes` só texto
+  para apps antigos).
+  **Avaliar SS com máquina de outra unidade** (bloco 10): a máquina que a SS JÁ TEM nunca bloqueia nem some (validação de
+  `SolicitacaoController::salvar`, `$maquinaDaSs`); `avisoMaquina()` = só aviso (portal `.aviso-maquina-ss`; app
+  `EstadoAbrirSs::avisoMaquina`); na lista ela vem `fixa` (portal `data-fixa`, app `RecursoForm.fixa`); trocar para OUTRA
+  máquina de outra unidade continua recusado. Revisão no app: `aviso_maquina` e mantenedores com `areas`. SS automática
+  = unidade/área da LEGENDA ("Abre SS"), máquina e CC do apontamento. `os:maquinas-perdidas` só LISTA as que perderam.
+  **Lista de SS** (bloco 11): filtros de/até, prioridade (antigas: urgente = Alta, média = Baixa), área e solicitante na
+  consulta-base (os chips contam com eles). **App: fotos e chat da OS** (bloco 12): `GET os/ordens/{id}/imagens`
+  (anexos de imagem/vídeo das interações, inclusive os da SS), `GET|POST os/ordens/{id}/conversa` (a MESMA conversa do
+  portal, `OrdemServicoController::conversa`; envio = regra única `InteracaoController::registrar`),
+  `GET os/interacoes/anexos/{id}`; detalhe da OS com `imagens`. App: `GaleriaTelaCheia` (pager, zoom), `TelaImagensOs`,
+  `TelaChatOs`. `os:anexos-ss {numero}` = diagnóstico só leitura dos anexos de uma SS/OS no servidor.
+- **Limpeza dos chamados da Tecnologia** (pedido do usuário em 11/12/2026, para começar a Tecnologia em produção):
+  comando `os:limpar-unidade tecnologia` (sem `--confirmar` só mostra quanto apagaria; com ele pede confirmação e
+  APAGA) — regra em `App\Services\Manutencao\LimpezaChamadosUnidade` (só aceita `tecnologia`). Apaga as SS e OS da
+  unidade e tudo o que depende delas (interações e anexos, histórico, assinaturas, horas, materiais, checklist,
+  componentes, mantenedores e estoque da OS, recusas do app, anexos da SS, solicitações de material e pedidos de compra
+  do portal; a muro do Protheus não muda) + os arquivos dos anexos; desvincula apontamentos reais e movimentações de
+  estoque (saldo não muda). SS de TI cuja OS é de outra unidade fica. Cadastros nunca. Exceção autorizada à regra de
+  dados intocáveis: só roda à mão, nunca em migração.
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no
   `.env`). Só responde sobre o portal e só com os dados do usuário logado: as consultas ficam em

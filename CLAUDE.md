@@ -776,6 +776,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   portal, `OrdemServicoController::conversa`; envio = regra única `InteracaoController::registrar`),
   `GET os/interacoes/anexos/{id}`; detalhe da OS com `imagens`. App: `GaleriaTelaCheia` (pager, zoom), `TelaImagensOs`,
   `TelaChatOs`. `os:anexos-ss {numero}` = diagnóstico só leitura dos anexos de uma SS/OS no servidor.
+- **Limpeza dos chamados da Tecnologia** (pedido do usuário em 11/12/2026, para começar a Tecnologia em produção):
+  comando `os:limpar-unidade tecnologia` (sem `--confirmar` só mostra quanto apagaria; com ele pede confirmação e
+  APAGA) — regra em `App\Services\Manutencao\LimpezaChamadosUnidade` (só aceita `tecnologia`). Apaga as SS e OS da
+  unidade e tudo o que depende delas (interações e anexos, histórico, assinaturas, horas, materiais, checklist,
+  componentes, mantenedores e estoque da OS, recusas do app, anexos da SS, solicitações de material e pedidos de compra
+  do portal; a muro do Protheus não muda) + os arquivos dos anexos; desvincula apontamentos reais e movimentações de
+  estoque (saldo não muda). SS de TI cuja OS é de outra unidade fica. Cadastros nunca. Exceção autorizada à regra de
+  dados intocáveis: só roda à mão, nunca em migração.
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no
   `.env`). Só responde sobre o portal e só com os dados do usuário logado: as consultas ficam em

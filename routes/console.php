@@ -16,6 +16,7 @@ use App\Services\ImportadorUsuariosEntra;
 use App\Services\InfoBanco;
 use App\Services\Manutencao\AtivosQueSaoLocais;
 use App\Services\Manutencao\GeradorPreventivas;
+use App\Services\Manutencao\LimpezaChamadosUnidade;
 use App\Services\Manutencao\SsAutomatica;
 use App\Services\MaquinasSemIot;
 use App\Services\MetaPorHora;
@@ -304,6 +305,42 @@ Artisan::command('os:preencher-solicitante-preventivas {--confirmar : Grava de v
     }
     $this->info($gerador->preencherSolicitantes().' OS preventiva(s) com o solicitante preenchido.');
 })->purpose('Preenche o solicitante das OS preventivas antigas com o responsável do plano');
+
+// Limpa TODOS os chamados (SS e OS, com interações, avaliações, horas, anexos...) de UMA unidade — só a Tecnologia.
+// Pedido do usuário em 11/12/2026 (começar a Tecnologia em produção com o ambiente limpo; Manutenção e Ferramentaria
+// ficam). APAGA registros: sem --confirmar só mostra o que seria apagado. Faça backup do banco antes.
+Artisan::command('os:limpar-unidade {unidade=tecnologia : Só "tecnologia"} {--confirmar : Apaga de verdade}', function () {
+    try {
+        $limpeza = new LimpezaChamadosUnidade((string) $this->argument('unidade'));
+    } catch (InvalidArgumentException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+    $mostrar = function (array $linhas, string $verbo) {
+        $this->table(['O quê', 'Tabela', 'Ação', 'Linhas'], array_map(fn ($l) => [$l['rotulo'], $l['tabela'],
+            $l['acao'] === 'apagar' ? $verbo : 'desvincular', $l['quantidade']], $linhas));
+    };
+    $unidade = $this->argument('unidade');
+    if (! $this->option('confirmar')) {
+        $mostrar($limpeza->plano(), 'apagar');
+        $this->line('Arquivos de anexos (fotos, vídeos, documentos) que serão apagados: '.$limpeza->quantidadeArquivos().'.');
+        if ($mantidas = $limpeza->ssMantidas()) {
+            $this->line("SS da unidade que FICAM (a OS delas é de outra unidade): {$mantidas}.");
+        }
+        $this->warn("Nada foi apagado. Para apagar: php artisan os:limpar-unidade {$unidade} --confirmar (faça backup do banco antes).");
+
+        return 0;
+    }
+    if (! $this->confirm("Apagar DEFINITIVAMENTE todas as SS e OS da unidade {$unidade}? Não dá para desfazer.", false)) {
+        $this->line('Cancelado. Nada foi apagado.');
+
+        return 1;
+    }
+    $r = $limpeza->executar();
+    $mostrar($r['linhas'], 'apagado');
+    $this->info("Pronto. Arquivos de anexos apagados: {$r['arquivos']}.");
+})->purpose('Apaga todas as SS e OS da Tecnologia (com interações, avaliações, horas e anexos); sem --confirmar só lista');
 
 // Pedidos de compra (tabela muro do Protheus): lê o número, a aprovação, a conclusão e os valores devolvidos pelo
 // Protheus para os pedidos ainda não finalizados. Também é lido ao abrir a solicitação de material e a OS.
