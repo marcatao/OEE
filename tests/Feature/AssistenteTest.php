@@ -65,9 +65,9 @@ class AssistenteTest extends TestCase
     /** Pergunta + etapas até terminar (como a tela faz). */
     private function perguntar(string $texto, ?int $conversa = null): array
     {
-        $r = $this->postJson('/assistente/perguntas', ['pergunta' => $texto, 'conversa_id' => $conversa])->assertOk();
+        $r = $this->postJson('/oee/assistente/perguntas', ['pergunta' => $texto, 'conversa_id' => $conversa])->assertOk();
         for ($i = 0; $i < 10; $i++) {
-            $etapa = $this->postJson("/assistente/perguntas/{$r->json('pergunta_id')}/etapa")->assertOk()->json();
+            $etapa = $this->postJson("/oee/assistente/perguntas/{$r->json('pergunta_id')}/etapa")->assertOk()->json();
             if ($etapa['situacao'] !== 'continuar') {
                 return $etapa + ['conversa_id' => $r->json('conversa_id'), 'pergunta_id' => $r->json('pergunta_id')];
             }
@@ -78,17 +78,17 @@ class AssistenteTest extends TestCase
     public function test_box_aparece_so_para_quem_tem_a_permissao(): void
     {
         $this->actingAs($this->usuario(['admin_producao'], 'adm@empresa.com'));
-        $this->get('/producao/inicio')->assertOk()->assertSee('Pergunte para Alumbra')->assertSee('data-assistente', false)
+        $this->get('/oee/producao/inicio')->assertOk()->assertSee('Pergunte para Alumbra')->assertSee('data-assistente', false)
             ->assertSee('js/assistente.js', false)->assertSee('Qual foi o OEE de cada máquina ontem?');
 
         // Operador (sem a permissão "assistente"): sem box e sem acesso às rotas.
         $this->actingAs($this->usuario(['operador'], 'op@empresa.com'));
-        $this->get('/producao/inicio')->assertOk()->assertDontSee('Pergunte para Alumbra');
-        $this->postJson('/assistente/perguntas', ['pergunta' => 'Oi'])->assertForbidden();
+        $this->get('/oee/producao/inicio')->assertOk()->assertDontSee('Pergunte para Alumbra');
+        $this->postJson('/oee/assistente/perguntas', ['pergunta' => 'Oi'])->assertForbidden();
 
         // Liberado por grupo: aparece, com sugestões só das telas que ele tem.
         $this->actingAs($this->usuario(['operador'], 'op2@empresa.com', ['assistente']));
-        $this->get('/producao/inicio')->assertOk()->assertSee('Pergunte para Alumbra')->assertDontSee('Qual foi o OEE de cada máquina ontem?')
+        $this->get('/oee/producao/inicio')->assertOk()->assertSee('Pergunte para Alumbra')->assertDontSee('Qual foi o OEE de cada máquina ontem?')
             ->assertSee('Quais OPs abertas estão com o custo acima da meta?');
     }
 
@@ -131,7 +131,7 @@ class AssistenteTest extends TestCase
         $this->claude->respostas = [ClienteFalso::texto('Continuando.')];
         $this->perguntar('E as paradas?', $r['conversa_id']);
         $this->assertCount(5, $this->claude->requisicoes[2]['messages']);
-        $tela = $this->getJson('/assistente/conversa')->assertOk();
+        $tela = $this->getJson('/oee/assistente/conversa')->assertOk();
         $this->assertSame($r['conversa_id'], $tela->json('conversa_id'));
         $this->assertSame(['Quais máquinas temos?', 'E as paradas?'], array_column($tela->json('itens'), 'pergunta'));
         $this->assertSame('Continuando.', $tela->json('itens.1.resposta'));
@@ -270,21 +270,21 @@ class AssistenteTest extends TestCase
 
         // Outra pessoa não continua a pergunta de ninguém.
         $this->actingAs($this->usuario(['admin_producao'], 'outro@empresa.com'));
-        $this->postJson("/assistente/perguntas/{$r['pergunta_id']}/etapa")->assertNotFound();
+        $this->postJson("/oee/assistente/perguntas/{$r['pergunta_id']}/etapa")->assertNotFound();
         // Conversa de outro usuário não é reaproveitada: vira uma nova.
-        $nova = $this->postJson('/assistente/perguntas', ['pergunta' => 'Oi', 'conversa_id' => $r['conversa_id']])->assertOk();
+        $nova = $this->postJson('/oee/assistente/perguntas', ['pergunta' => 'Oi', 'conversa_id' => $r['conversa_id']])->assertOk();
         $this->assertNotSame($r['conversa_id'], $nova->json('conversa_id'));
 
         // Limite diário.
         config(['assistente.limite_diario' => 1]);
         $this->actingAs($dono);
-        $this->postJson('/assistente/perguntas', ['pergunta' => 'De novo'])->assertStatus(429)
+        $this->postJson('/oee/assistente/perguntas', ['pergunta' => 'De novo'])->assertStatus(429)
             ->assertJson(['mensagem' => 'Você atingiu o limite de perguntas de hoje. Amanhã tem mais.']);
 
         // Sem chave da API: avisa.
         config(['assistente.limite_diario' => 0, 'assistente.chave' => null]);
-        $this->postJson('/assistente/perguntas', ['pergunta' => 'De novo'])->assertStatus(503);
-        $this->getJson('/assistente/conversa')->assertJson(['configurado' => false, 'restantes' => null]);
+        $this->postJson('/oee/assistente/perguntas', ['pergunta' => 'De novo'])->assertStatus(503);
+        $this->getJson('/oee/assistente/conversa')->assertJson(['configurado' => false, 'restantes' => null]);
     }
 
     public function test_consultas_de_oee_apontamentos_e_ops(): void

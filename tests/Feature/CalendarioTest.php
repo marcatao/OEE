@@ -56,30 +56,30 @@ class CalendarioTest extends TestCase
     public function test_cria_calendario_com_feriados_e_edita_os_dias(): void
     {
         $this->actingAs($this->usuario(['admin_producao'], 'adm@empresa.com'));
-        $this->get('/integra')->assertSee('Calendários');
-        $this->get('/admin/calendarios')->assertOk();
-        $this->post('/admin/calendarios', ['nome' => 'Padrão Manutenção', 'ano' => 2026, 'unidade' => 'manutencao'])->assertRedirect();
+        $this->get('/oee/integra')->assertSee('Calendários');
+        $this->get('/oee/admin/calendarios')->assertOk();
+        $this->post('/oee/admin/calendarios', ['nome' => 'Padrão Manutenção', 'ano' => 2026, 'unidade' => 'manutencao'])->assertRedirect();
         $c = Calendario::sole();
         $this->assertSame(15, $c->dias()->count());
         $esperado = $this->diasUteisPadrao(2026, app(Feriados::class)->doAno(2026));
 
-        $this->get("/admin/calendarios/{$c->id}")->assertOk()->assertSee('Dezembro')->assertSee('data-dia="2026-08-20"', false)
+        $this->get("/oee/admin/calendarios/{$c->id}")->assertOk()->assertSee('Dezembro')->assertSee('data-dia="2026-08-20"', false)
             ->assertSee('cal-feriado', false)->assertSee($esperado.'</strong> dias úteis', false);
 
         // Ponte na sexta depois de Corpus Christi; compensação num sábado; voltar ao padrão.
-        $this->postJson("/admin/calendarios/{$c->id}/dia", ['data' => '2026-06-05', 'tipo' => 'ponte', 'descricao' => 'Ponte de Corpus Christi'])
+        $this->postJson("/oee/admin/calendarios/{$c->id}/dia", ['data' => '2026-06-05', 'tipo' => 'ponte', 'descricao' => 'Ponte de Corpus Christi'])
             ->assertOk()->assertJson(['util' => false, 'tipo' => 'ponte', 'resumo' => ['total' => $esperado - 1]]);
-        $this->postJson("/admin/calendarios/{$c->id}/dia", ['data' => '2026-06-13', 'tipo' => 'compensacao'])
+        $this->postJson("/oee/admin/calendarios/{$c->id}/dia", ['data' => '2026-06-13', 'tipo' => 'compensacao'])
             ->assertJson(['util' => true, 'resumo' => ['total' => $esperado]]);
-        $this->postJson("/admin/calendarios/{$c->id}/dia", ['data' => '2026-06-05', 'tipo' => ''])->assertJson(['util' => true, 'tipo' => null]);
-        $this->postJson("/admin/calendarios/{$c->id}/dia", ['data' => '2027-01-04', 'tipo' => 'ponte'])->assertUnprocessable(); // outro ano
-        $this->postJson("/admin/calendarios/{$c->id}/dia", ['data' => '2026-01-05', 'tipo' => 'xyz'])->assertUnprocessable();
+        $this->postJson("/oee/admin/calendarios/{$c->id}/dia", ['data' => '2026-06-05', 'tipo' => ''])->assertJson(['util' => true, 'tipo' => null]);
+        $this->postJson("/oee/admin/calendarios/{$c->id}/dia", ['data' => '2027-01-04', 'tipo' => 'ponte'])->assertUnprocessable(); // outro ano
+        $this->postJson("/oee/admin/calendarios/{$c->id}/dia", ['data' => '2026-01-05', 'tipo' => 'xyz'])->assertUnprocessable();
 
         // Escala da semana (09/12/2026): nasce segunda a sexta; "Salvar dados" com terça a sábado = sábados úteis e
         // segundas não no ano inteiro, mantendo os feriados e o ajuste (compensação em 13/06, um sábado).
         $this->assertSame('12345', $c->fresh()->diasSemana());
-        $this->get("/admin/calendarios/{$c->id}")->assertSee('name="dias_semana[]" value="6"', false)->assertSee('Padrão (segunda a sexta úteis)');
-        $this->put("/admin/calendarios/{$c->id}", ['nome' => 'Padrão Manutenção', 'unidade' => 'manutencao', 'ativo' => '1',
+        $this->get("/oee/admin/calendarios/{$c->id}")->assertSee('name="dias_semana[]" value="6"', false)->assertSee('Padrão (segunda a sexta úteis)');
+        $this->put("/oee/admin/calendarios/{$c->id}", ['nome' => 'Padrão Manutenção', 'unidade' => 'manutencao', 'ativo' => '1',
             'escala_semana' => '1', 'dias_semana' => ['2', '3', '4', '5', '6']])->assertSessionHasNoErrors();
         $c->refresh();
         $this->assertSame(['23456', 'terça a sábado'], [$c->diasSemana(), $c->rotuloDiasSemana()]);
@@ -88,19 +88,19 @@ class CalendarioTest extends TestCase
         $this->assertFalse($dias->dia($c, '2026-06-22')['util']);  // segunda
         $this->assertFalse($dias->dia($c, '2026-04-21')['util']);  // Tiradentes (terça) continua feriado
         $this->assertSame(16, $c->dias()->count());               // nada reescrito: 15 feriados + a compensação
-        $this->get("/admin/calendarios/{$c->id}")->assertSee('Padrão (terça a sábado úteis)');
-        $this->put("/admin/calendarios/{$c->id}", ['nome' => 'Padrão Manutenção', 'unidade' => 'manutencao', 'ativo' => '1', 'escala_semana' => '1'])
+        $this->get("/oee/admin/calendarios/{$c->id}")->assertSee('Padrão (terça a sábado úteis)');
+        $this->put("/oee/admin/calendarios/{$c->id}", ['nome' => 'Padrão Manutenção', 'unidade' => 'manutencao', 'ativo' => '1', 'escala_semana' => '1'])
             ->assertSessionHasErrors('dias_semana');
         // Calendário novo já com outra escala.
-        $this->post('/admin/calendarios', ['nome' => 'Sábados', 'ano' => 2026, 'unidade' => 'manutencao', 'escala_semana' => '1', 'dias_semana' => [2, 3, 4, 5, 6]])
+        $this->post('/oee/admin/calendarios', ['nome' => 'Sábados', 'ano' => 2026, 'unidade' => 'manutencao', 'escala_semana' => '1', 'dias_semana' => [2, 3, 4, 5, 6]])
             ->assertRedirect();
         $this->assertSame('23456', Calendario::where('nome', 'Sábados')->value('dias_semana'));
 
         // Cada unidade vê só os seus.
         $ti = Calendario::withoutGlobalScopes()->create(['nome' => 'TI', 'ano' => 2026, 'unidade' => 'tecnologia']);
-        $this->get('/admin/calendarios')->assertSee('Padrão Manutenção')->assertDontSee('>TI<', false);
-        $this->get("/admin/calendarios/{$ti->id}")->assertNotFound();
-        $this->get('/admin/calendarios')->assertOk();
+        $this->get('/oee/admin/calendarios')->assertSee('Padrão Manutenção')->assertDontSee('>TI<', false);
+        $this->get("/oee/admin/calendarios/{$ti->id}")->assertNotFound();
+        $this->get('/oee/admin/calendarios')->assertOk();
     }
 
     public function test_maquina_e_mantenedor_precisam_de_calendario_para_ativar(): void
@@ -113,17 +113,17 @@ class CalendarioTest extends TestCase
         $base = ['codigo' => 'INJ-01', 'nome' => 'Injetora', 'linha_id' => $linha->id, 'ativo' => '1',
             'iot1_dispositivo_id' => $iot->id, 'iot1_canal' => 'chd1_value', 'iot1_tipo' => 'producao'];
 
-        $this->get('/admin/maquinas/nova')->assertOk()->assertSee('Calendário e jornada')->assertSee('Padrão 2026');
-        $this->post('/admin/maquinas', $base)->assertSessionHasErrors(['calendario_id', 'dias']);
-        $this->post('/admin/maquinas', $base + ['calendario_id' => $c->id, 'dias' => [1, 2, 3, 4, 5, 6], 'jornada_inicio' => '06:00', 'jornada_fim' => '22:00'])
+        $this->get('/oee/admin/maquinas/nova')->assertOk()->assertSee('Calendário e jornada')->assertSee('Padrão 2026');
+        $this->post('/oee/admin/maquinas', $base)->assertSessionHasErrors(['calendario_id', 'dias']);
+        $this->post('/oee/admin/maquinas', $base + ['calendario_id' => $c->id, 'dias' => [1, 2, 3, 4, 5, 6], 'jornada_inicio' => '06:00', 'jornada_fim' => '22:00'])
             ->assertSessionHasNoErrors();
         $m = Maquina::sole();
         $this->assertSame([$c->id, '123456', '06:00', '22:00'], [$m->calendario_id, $m->dias_semana, $m->jornada_inicio, $m->jornada_fim]);
 
         // Horário por dia da semana: sábado só de manhã; dia marcado sem horário = erro.
-        $this->put("/admin/maquinas/{$m->id}", $base + ['calendario_id' => $c->id, 'dias' => [1, 6],
+        $this->put("/oee/admin/maquinas/{$m->id}", $base + ['calendario_id' => $c->id, 'dias' => [1, 6],
             'horario' => [1 => ['inicio' => '06:00', 'fim' => '22:00'], 6 => ['inicio' => '', 'fim' => '']]])->assertSessionHasErrors('horario.6');
-        $this->put("/admin/maquinas/{$m->id}", $base + ['calendario_id' => $c->id, 'dias' => [1, 2, 3, 4, 5, 6],
+        $this->put("/oee/admin/maquinas/{$m->id}", $base + ['calendario_id' => $c->id, 'dias' => [1, 2, 3, 4, 5, 6],
             'horario' => [1 => ['inicio' => '06:00', 'fim' => '22:00'], 2 => ['inicio' => '06:00', 'fim' => '22:00'], 3 => ['inicio' => '06:00', 'fim' => '22:00'],
                 4 => ['inicio' => '06:00', 'fim' => '22:00'], 5 => ['inicio' => '06:00', 'fim' => '18:00'], 6 => ['inicio' => '07:00', 'fim' => '11:00'],
                 7 => ['inicio' => '08:00', 'fim' => '09:00']]])->assertSessionHasNoErrors();
@@ -132,7 +132,7 @@ class CalendarioTest extends TestCase
             JornadaSemanal::de($m)); // domingo desmarcado não grava
         $this->assertSame('123456', $m->dias_semana);
         $this->assertSame('Seg–Qui 06:00–22:00 · Sex 06:00–18:00 · Sáb 07:00–11:00', JornadaSemanal::texto(JornadaSemanal::de($m)));
-        $this->get("/admin/maquinas/{$m->id}/editar")->assertOk()->assertSee('name="turno[6][1][fim]" value="11:00"', false);
+        $this->get("/oee/admin/maquinas/{$m->id}/editar")->assertOk()->assertSee('name="turno[6][1][fim]" value="11:00"', false);
 
         // A máquina entende os dias úteis: trabalha no sábado (dias dela), não no feriado; compensação num domingo, sim.
         $dias = app(DiasUteis::class);
@@ -147,13 +147,13 @@ class CalendarioTest extends TestCase
         $maria = $this->usuario(['mantenedor_producao'], 'maria@empresa.com');
         $dadosM = ['unidade' => 'manutencao', 'usuario_id' => $maria->id, 'jornada_inicio' => '07:00', 'jornada_fim' => '17:00',
             'intervalo_min' => 60, 'dias' => [1, 2, 3, 4, 5], 'areas' => [$area->id], 'ativo' => '1'];
-        $this->get('/ordens-de-servico/cadastros/mantenedores/novo')->assertOk()->assertSee('Padrão 2026');
-        $this->post('/ordens-de-servico/cadastros/mantenedores', $dadosM + ['calendario_id' => ''])->assertSessionHasErrors('calendario_id');
-        $this->post('/ordens-de-servico/cadastros/mantenedores', $dadosM + ['calendario_id' => $c->id])->assertSessionHasNoErrors();
+        $this->get('/oee/ordens-de-servico/cadastros/mantenedores/novo')->assertOk()->assertSee('Padrão 2026');
+        $this->post('/oee/ordens-de-servico/cadastros/mantenedores', $dadosM + ['calendario_id' => ''])->assertSessionHasErrors('calendario_id');
+        $this->post('/oee/ordens-de-servico/cadastros/mantenedores', $dadosM + ['calendario_id' => $c->id])->assertSessionHasNoErrors();
         $this->assertSame($c->id, Mantenedor::sole()->calendario_id);
         // Mantenedor com horário diferente na sexta: a sexta conta 07:00–16:00 nas horas normais.
         $mant = Mantenedor::sole();
-        $this->put("/ordens-de-servico/cadastros/mantenedores/{$mant->id}", ['calendario_id' => $c->id, 'jornada_inicio' => null, 'jornada_fim' => null,
+        $this->put("/oee/ordens-de-servico/cadastros/mantenedores/{$mant->id}", ['calendario_id' => $c->id, 'jornada_inicio' => null, 'jornada_fim' => null,
             'horario' => [1 => ['inicio' => '07:00', 'fim' => '17:00'], 5 => ['inicio' => '07:00', 'fim' => '16:00']], 'dias' => [1, 5]] + $dadosM)
             ->assertSessionHasNoErrors();
         $h = HorasManutencao::de($mant->fresh());
@@ -165,7 +165,7 @@ class CalendarioTest extends TestCase
         $this->assertSame(510, $h->minutosPorDia()); // (540 + 480) ÷ 2
 
         // Próximo ano: cria o de 2027 com os feriados e leva máquinas e mantenedores.
-        $this->post("/admin/calendarios/{$c->id}/proximo-ano", ['mover' => '1'])->assertRedirect();
+        $this->post("/oee/admin/calendarios/{$c->id}/proximo-ano", ['mover' => '1'])->assertRedirect();
         $novo = Calendario::where('ano', 2027)->sole();
         $this->assertSame([$novo->id, $novo->id], [$m->fresh()->calendario_id, Mantenedor::sole()->calendario_id]);
         $this->assertTrue($novo->dias()->whereDate('data', '2027-03-26')->exists()); // Sexta-feira Santa de 2027

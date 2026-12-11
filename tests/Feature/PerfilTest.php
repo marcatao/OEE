@@ -27,7 +27,7 @@ class PerfilTest extends TestCase
         Storage::fake('local');
         config([
             'services.azure.tenant' => self::TENANT,
-            'services.azure.redirect' => url('/auth/callback'),
+            'services.azure.redirect' => url('/oee/auth/callback'),
             'oee.admins' => ['marcato@alumbra.com.br'],
         ]);
     }
@@ -52,7 +52,7 @@ class PerfilTest extends TestCase
     {
         $identidade = new IdentidadeEntra('oid-maria', self::TENANT, 'Maria Souza', 'maria@empresa.com', 'token-graph', time() + 3600);
         $this->partialMock(EntraId::class, fn (MockInterface $m) => $m->shouldReceive('usuarioAutenticado')->andReturn($identidade));
-        $this->get('/auth/callback?code=c&state=s')->assertRedirect();
+        $this->get('/oee/auth/callback?code=c&state=s')->assertRedirect();
     }
 
     public function test_login_grava_centro_de_custo_departamento_e_gerente_do_entra(): void
@@ -74,11 +74,11 @@ class PerfilTest extends TestCase
             [$u->departamento, $u->local_escritorio, $u->gerente_nome, $u->gerente_email]);
 
         $admin = Usuario::create(['entra_oid' => 'oid-adm', 'nome' => 'Adm', 'email' => 'adm@empresa.com', 'perfil' => 'admin']);
-        $this->actingAs($admin)->get('/cadastros/logins/usuarios')->assertOk()
+        $this->actingAs($admin)->get('/oee/cadastros/logins/usuarios')->assertOk()
             ->assertSee('Centro de custo')->assertSee('Departamento')->assertSee('110101 - Injeção')->assertSee('Manutenção Industrial')
             ->assertDontSee('<th>Perfis</th>', false)->assertDontSee('<th>Grupos</th>', false);
-        $this->get("/cadastros/logins/usuarios/{$u->id}/editar")->assertOk()->assertSee('Gerente responsável')->assertSee('João Gerente');
-        $this->actingAs($u)->get('/perfil')->assertOk()->assertSee('110101 - Injeção')->assertSee('João Gerente');
+        $this->get("/oee/cadastros/logins/usuarios/{$u->id}/editar")->assertOk()->assertSee('Gerente responsável')->assertSee('João Gerente');
+        $this->actingAs($u)->get('/oee/perfil')->assertOk()->assertSee('110101 - Injeção')->assertSee('João Gerente');
     }
 
     public function test_sem_permissao_para_o_gerente_nao_apaga_o_que_ja_tinha(): void
@@ -102,26 +102,26 @@ class PerfilTest extends TestCase
         $u = $this->usuario();
         $foto = UploadedFile::fake()->createWithContent('eu.png', base64_decode(self::PNG_1X1));
 
-        $this->actingAs($u)->get('/perfil')->assertOk()->assertSee('Meu perfil')->assertSee('oid-maria')->assertSee('somente leitura');
-        $this->put('/perfil', ['setor' => 'Qualidade', 'cargo' => 'Analista', 'email_contato' => 'maria.souza@empresa.com',
-            'celular' => '(11) 98888-7777', 'foto' => $foto])->assertRedirect('/perfil')->assertSessionHas('ok');
+        $this->actingAs($u)->get('/oee/perfil')->assertOk()->assertSee('Meu perfil')->assertSee('oid-maria')->assertSee('somente leitura');
+        $this->put('/oee/perfil', ['setor' => 'Qualidade', 'cargo' => 'Analista', 'email_contato' => 'maria.souza@empresa.com',
+            'celular' => '(11) 98888-7777', 'foto' => $foto])->assertRedirect('/oee/perfil')->assertSessionHas('ok');
 
         $u->refresh();
         $this->assertSame(['Qualidade', 'Analista', 'maria.souza@empresa.com', '(11) 98888-7777'], [$u->setor, $u->cargo, $u->email_contato, $u->celular]);
         Storage::disk('local')->assertExists($u->foto);
-        $this->get("/usuarios/{$u->id}/foto")->assertOk();
+        $this->get("/oee/usuarios/{$u->id}/foto")->assertOk();
 
-        $this->put('/perfil', ['setor' => 'Qualidade', 'remover_foto' => '1'])->assertRedirect('/perfil');
+        $this->put('/oee/perfil', ['setor' => 'Qualidade', 'remover_foto' => '1'])->assertRedirect('/oee/perfil');
         $this->assertNull($u->refresh()->foto);
-        $this->get("/usuarios/{$u->id}/foto")->assertNotFound();
+        $this->get("/oee/usuarios/{$u->id}/foto")->assertNotFound();
     }
 
     public function test_ids_nao_mudam_pelo_formulario_e_celular_invalido_e_recusado(): void
     {
         $u = $this->usuario();
-        $this->actingAs($u)->put('/perfil', ['celular' => 'abc', 'entra_oid' => 'outro', 'perfil' => 'admin', 'matricula' => '999'])
+        $this->actingAs($u)->put('/oee/perfil', ['celular' => 'abc', 'entra_oid' => 'outro', 'perfil' => 'admin', 'matricula' => '999'])
             ->assertSessionHasErrors('celular');
-        $this->put('/perfil', ['cargo' => 'X', 'entra_oid' => 'outro', 'perfil' => 'admin', 'matricula' => '999'])->assertRedirect();
+        $this->put('/oee/perfil', ['cargo' => 'X', 'entra_oid' => 'outro', 'perfil' => 'admin', 'matricula' => '999'])->assertRedirect();
 
         $u->refresh();
         $this->assertSame(['oid-maria', 'operador', null], [$u->entra_oid, $u->perfil, $u->matricula]);
@@ -129,8 +129,8 @@ class PerfilTest extends TestCase
 
     public function test_quem_aguarda_liberacao_tambem_edita_o_perfil(): void
     {
-        $this->actingAs($this->usuario('sem_acesso'))->get('/perfil')->assertOk();
-        $this->put('/perfil', ['cargo' => 'Operador de máquina'])->assertRedirect('/perfil');
+        $this->actingAs($this->usuario('sem_acesso'))->get('/oee/perfil')->assertOk();
+        $this->put('/oee/perfil', ['cargo' => 'Operador de máquina'])->assertRedirect('/oee/perfil');
     }
 
     public function test_login_preenche_o_perfil_com_os_dados_do_entra_id(): void
@@ -153,7 +153,7 @@ class PerfilTest extends TestCase
         $this->entrarComToken();
         $this->assertSame('Cargo que eu digitei', $u->refresh()->cargo);
 
-        $this->post('/perfil/entra')->assertRedirect('/perfil')->assertSessionHas('ok');
+        $this->post('/oee/perfil/entra')->assertRedirect('/oee/perfil')->assertSessionHas('ok');
         $this->assertSame('Supervisora', $u->refresh()->cargo);
     }
 
@@ -168,7 +168,7 @@ class PerfilTest extends TestCase
 
     public function test_botao_do_entra_sem_token_pede_novo_login(): void
     {
-        $this->actingAs($this->usuario())->post('/perfil/entra')->assertRedirect('/perfil')->assertSessionHas('erro');
+        $this->actingAs($this->usuario())->post('/oee/perfil/entra')->assertRedirect('/oee/perfil')->assertSessionHas('erro');
     }
 
     public function test_foto_registrada_mas_sem_arquivo_neste_servidor_e_buscada_de_novo_no_login(): void
@@ -198,7 +198,7 @@ class PerfilTest extends TestCase
         $usuario = Usuario::create(['entra_oid' => 'o', 'nome' => 'Lucas Machado', 'email' => 'l@empresa.com', 'perfil' => 'operador',
             'foto' => 'fotos/sumiu.jpg']);
 
-        $html = $this->actingAs($usuario)->get('/perfil')->assertOk()->getContent();
+        $html = $this->actingAs($usuario)->get('/oee/perfil')->assertOk()->getContent();
         $this->assertStringContainsString('LM', $html);
         $this->assertStringNotContainsString('/foto?v=', $html);
     }

@@ -66,7 +66,7 @@ class TimelineFiltrosTest extends TestCase
 
     public function test_padrao_e_hoje_de_01h_ate_23h59_com_todas_as_maquinas(): void
     {
-        $this->actingAs($this->usuario())->get('/dashboards/timeline')->assertOk()
+        $this->actingAs($this->usuario())->get('/oee/dashboards/timeline')->assertOk()
             ->assertSee('value="2026-11-05T01:00"', false)->assertSee('value="2026-11-05T23:59"', false)
             ->assertSee('05/11/2026 01:00 até 05/11/2026 23:59')
             ->assertSee('Injetora 01')->assertSee('Prensa 01')
@@ -77,17 +77,17 @@ class TimelineFiltrosTest extends TestCase
     {
         $this->actingAs($this->usuario());
 
-        $this->get('/dashboards/timeline?plantas[]='.$this->plantaA->id)->assertSee('Injetora 01')->assertDontSee('>Prensa 01<', false);
-        $this->get('/dashboards/timeline?linhas[]='.$this->linhaB->id)->assertSee('Prensa 01')->assertDontSee('>Injetora 01<', false);
-        $this->get('/dashboards/timeline?maquinas[]='.$this->m1->id.'&maquinas[]='.$this->m2->id)->assertSee('2 máquinas');
+        $this->get('/oee/dashboards/timeline?plantas[]='.$this->plantaA->id)->assertSee('Injetora 01')->assertDontSee('>Prensa 01<', false);
+        $this->get('/oee/dashboards/timeline?linhas[]='.$this->linhaB->id)->assertSee('Prensa 01')->assertDontSee('>Injetora 01<', false);
+        $this->get('/oee/dashboards/timeline?maquinas[]='.$this->m1->id.'&maquinas[]='.$this->m2->id)->assertSee('2 máquinas');
         // Os filtros se somam: planta A + máquina da planta B não dá nada.
-        $this->get('/dashboards/timeline?plantas[]='.$this->plantaA->id.'&maquinas[]='.$this->m2->id)
+        $this->get('/oee/dashboards/timeline?plantas[]='.$this->plantaA->id.'&maquinas[]='.$this->m2->id)
             ->assertSee('Nenhuma máquina ativa e com IoT cadastrado com estes filtros');
     }
 
     public function test_atualizacao_parcial_devolve_so_a_area_de_resultado(): void
     {
-        $html = $this->actingAs($this->usuario())->get('/dashboards/timeline?parcial=1&linhas[]='.$this->linhaA->id)
+        $html = $this->actingAs($this->usuario())->get('/oee/dashboards/timeline?parcial=1&linhas[]='.$this->linhaA->id)
             ->assertOk()->getContent();
 
         $this->assertStringContainsString('tl-resultado-conteudo', $html);
@@ -104,29 +104,29 @@ class TimelineFiltrosTest extends TestCase
             'inicio' => Carbon::parse('2026-11-05 11:00', 'UTC'), 'fim' => Carbon::parse('2026-11-05 13:00', 'UTC')]);
         $this->actingAs($this->usuario());
 
-        $this->get('/dashboards/timeline?de=2026-11-05T07:00&ate=2026-11-05T11:59')->assertSee('OP 1')->assertSee('100,0%');
-        $this->get('/dashboards/timeline?de=2026-11-05T10:30&ate=2026-11-05T11:59')->assertDontSee('OP 1')
+        $this->get('/oee/dashboards/timeline?de=2026-11-05T07:00&ate=2026-11-05T11:59')->assertSee('OP 1')->assertSee('100,0%');
+        $this->get('/oee/dashboards/timeline?de=2026-11-05T10:30&ate=2026-11-05T11:59')->assertDontSee('OP 1')
             ->assertSee('Sem apontamentos neste período');
     }
 
     public function test_periodo_invalido_volta_para_o_padrao_com_aviso(): void
     {
         $this->actingAs($this->usuario());
-        $this->get('/dashboards/timeline?de=2026-11-05T10:00&ate=2026-11-05T09:00')
+        $this->get('/oee/dashboards/timeline?de=2026-11-05T10:00&ate=2026-11-05T09:00')
             ->assertSee('O &quot;Até&quot; precisa ser depois do &quot;De&quot;', false)->assertSee('value="2026-11-05T01:00"', false);
-        $this->get('/dashboards/timeline?de=2026-09-01T00:00&ate=2026-11-05T00:00')->assertSee('Período maior que 31 dias');
+        $this->get('/oee/dashboards/timeline?de=2026-09-01T00:00&ate=2026-11-05T00:00')->assertSee('Período maior que 31 dias');
     }
 
     public function test_link_antigo_com_data_mostra_o_dia_inteiro(): void
     {
-        $this->actingAs($this->usuario())->get('/dashboards/timeline?data=2026-11-04')
+        $this->actingAs($this->usuario())->get('/oee/dashboards/timeline?data=2026-11-04')
             ->assertSee('04/11/2026 01:00 até 04/11/2026 23:59');
     }
 
     public function test_salva_filtro_do_dia_atual_como_padrao_e_aplica_ao_abrir(): void
     {
         $u = $this->usuario();
-        $this->actingAs($u)->post('/dashboards/timeline/filtros', [
+        $this->actingAs($u)->post('/oee/dashboards/timeline/filtros', [
             'nome' => 'Só planta A', 'periodo' => 'hoje', 'padrao' => '1',
             'de' => '2026-11-05T06:00', 'ate' => '2026-11-05T14:00', 'plantas' => [$this->plantaA->id],
         ])->assertRedirect()->assertSessionHas('ok');
@@ -137,22 +137,22 @@ class TimelineFiltrosTest extends TestCase
 
         // No dia seguinte, ao abrir a tela sem parâmetros, aplica o padrão no dia atual.
         Carbon::setTestNow(Carbon::parse('2026-11-06 15:00', 'UTC'));
-        $this->get('/dashboards/timeline')->assertSee('06/11/2026 06:00 até 06/11/2026 14:00')
+        $this->get('/oee/dashboards/timeline')->assertSee('06/11/2026 06:00 até 06/11/2026 14:00')
             ->assertSee('Injetora 01')->assertDontSee('>Prensa 01<', false)->assertSee('Só planta A ★ padrão');
 
         // Com parâmetros na URL, vale a URL (não o padrão).
-        $this->get('/dashboards/timeline?linhas[]='.$this->linhaB->id)->assertSee('Prensa 01');
+        $this->get('/oee/dashboards/timeline?linhas[]='.$this->linhaB->id)->assertSee('Prensa 01');
     }
 
     public function test_filtro_com_datas_fixas_mesmo_nome_atualiza_e_so_um_padrao(): void
     {
         $u = $this->usuario();
         $this->actingAs($u);
-        $this->post('/dashboards/timeline/filtros', ['nome' => 'Semana', 'periodo' => 'fixo', 'padrao' => '1',
+        $this->post('/oee/dashboards/timeline/filtros', ['nome' => 'Semana', 'periodo' => 'fixo', 'padrao' => '1',
             'de' => '2026-11-01T01:00', 'ate' => '2026-11-03T23:59']);
-        $this->post('/dashboards/timeline/filtros', ['nome' => 'Outro', 'periodo' => 'hoje', 'padrao' => '1',
+        $this->post('/oee/dashboards/timeline/filtros', ['nome' => 'Outro', 'periodo' => 'hoje', 'padrao' => '1',
             'de' => '2026-11-05T01:00', 'ate' => '2026-11-05T23:59']);
-        $this->post('/dashboards/timeline/filtros', ['nome' => 'Semana', 'periodo' => 'fixo',
+        $this->post('/oee/dashboards/timeline/filtros', ['nome' => 'Semana', 'periodo' => 'fixo',
             'de' => '2026-11-01T01:00', 'ate' => '2026-11-04T23:59']);
 
         $this->assertSame(2, FiltroUsuario::count());
@@ -160,7 +160,7 @@ class TimelineFiltrosTest extends TestCase
         $semana = FiltroUsuario::where('nome', 'Semana')->sole();
         $this->assertSame('2026-11-04T23:59', $semana->filtros['ate']);
 
-        $this->get('/dashboards/timeline?filtro='.$semana->id)->assertSee('01/11/2026 01:00 até 04/11/2026 23:59')
+        $this->get('/oee/dashboards/timeline?filtro='.$semana->id)->assertSee('01/11/2026 01:00 até 04/11/2026 23:59')
             ->assertSee('01/11')->assertSee('03/11'); // eixo de vários dias mostra as datas
     }
 
@@ -168,23 +168,23 @@ class TimelineFiltrosTest extends TestCase
     {
         $dono = $this->usuario('dono@empresa.com');
         $outro = $this->usuario('outro@empresa.com');
-        $this->actingAs($dono)->post('/dashboards/timeline/filtros', ['nome' => 'Meu', 'periodo' => 'hoje',
+        $this->actingAs($dono)->post('/oee/dashboards/timeline/filtros', ['nome' => 'Meu', 'periodo' => 'hoje',
             'de' => '2026-11-05T01:00', 'ate' => '2026-11-05T23:59']);
         $f = FiltroUsuario::sole();
 
-        $this->actingAs($outro)->get('/dashboards/timeline')->assertDontSee('>Meu<', false);
-        $this->get('/dashboards/timeline?filtro='.$f->id)->assertSee('05/11/2026 01:00'); // ignora filtro de outro usuário
-        $this->delete('/dashboards/timeline/filtros/'.$f->id)->assertNotFound();
+        $this->actingAs($outro)->get('/oee/dashboards/timeline')->assertDontSee('>Meu<', false);
+        $this->get('/oee/dashboards/timeline?filtro='.$f->id)->assertSee('05/11/2026 01:00'); // ignora filtro de outro usuário
+        $this->delete('/oee/dashboards/timeline/filtros/'.$f->id)->assertNotFound();
         $this->assertSame(1, FiltroUsuario::count());
 
-        $this->actingAs($dono)->delete('/dashboards/timeline/filtros/'.$f->id)->assertRedirect()->assertSessionHas('ok');
+        $this->actingAs($dono)->delete('/oee/dashboards/timeline/filtros/'.$f->id)->assertRedirect()->assertSessionHas('ok');
         $this->assertSame(0, FiltroUsuario::count());
     }
 
     public function test_sem_permissao_nao_salva_filtro(): void
     {
         $u = Usuario::create(['entra_oid' => 'x', 'nome' => 'X', 'email' => 'x@empresa.com', 'perfil' => 'operador']);
-        $this->actingAs($u)->post('/dashboards/timeline/filtros', ['nome' => 'X', 'periodo' => 'hoje'])->assertForbidden();
+        $this->actingAs($u)->post('/oee/dashboards/timeline/filtros', ['nome' => 'X', 'periodo' => 'hoje'])->assertForbidden();
     }
 
     public function test_marcas_do_eixo_acompanham_o_tamanho_do_periodo(): void
@@ -202,10 +202,10 @@ class TimelineFiltrosTest extends TestCase
         $this->actingAs($this->usuario());
         Maquina::create(['linha_id' => $this->linhaA->id, 'codigo' => 'SEM-IOT', 'nome' => 'Torno sem IoT', 'ativo' => true]);
 
-        $this->get('/dashboards/timeline')->assertOk()->assertSee('Injetora 01')->assertSee('Prensa 01')
+        $this->get('/oee/dashboards/timeline')->assertOk()->assertSee('Injetora 01')->assertSee('Prensa 01')
             ->assertDontSee('Torno sem IoT')->assertSee('2 máquinas');
         // Canal apagado (sem canal): sai da Timeline e da lista do filtro.
         $this->m2->update(['iot1_canal' => null]);
-        $this->get('/dashboards/timeline')->assertDontSee('Prensa 01')->assertSee('1 máquina');
+        $this->get('/oee/dashboards/timeline')->assertDontSee('Prensa 01')->assertSee('1 máquina');
     }
 }

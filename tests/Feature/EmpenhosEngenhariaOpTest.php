@@ -130,14 +130,14 @@ class EmpenhosEngenhariaOpTest extends TestCase
     {
         $this->actingAs($this->admin());
         $op = OrdemProducao::sole();
-        $this->get("/producao/ordens-de-producao/{$op->id}")->assertOk()
+        $this->get("/oee/producao/ordens-de-producao/{$op->id}")->assertOk()
             ->assertSeeInOrder(['data-aba="op"', 'data-aba="apontamentos"', 'data-aba="kardex"', 'data-aba="empenhos"', 'data-aba="estrutura"',
                 'data-aba="roteiro"', 'data-aba="ferramenta"'], false)
             ->assertSeeInOrder(['Resumo de custo', 'Apontamentos reais', 'Kardex da OP', 'Empenhos da OP', 'Estrutura atual do produto', 'Roteiro de operações', 'Ferramenta / molde da OP'])
             ->assertSee('name="h4_qtdcavativas"', false)
             ->assertSee('MOLDE TAMPA 8 CAV')->assertSee('INJETAR NA 02')->assertDontSee('MOLDE TAMPA 4 CAV')
             ->assertSee('RESINA PP')->assertSee('tem estrutura própria')->assertDontSee('ANTIGO');
-        $this->get("/producao/ordens-de-producao/{$op->id}")->assertSee('Vigência da estrutura')->assertSee('<strong>Vigência:</strong> sem limite', false);
+        $this->get("/oee/producao/ordens-de-producao/{$op->id}")->assertSee('Vigência da estrutura')->assertSee('<strong>Vigência:</strong> sem limite', false);
         // Vigência da estrutura inteira: do início mais recente ao fim mais próximo dos componentes.
         $linhas = collect([(object) ['g1_ini' => '20260101', 'g1_fim' => ''], (object) ['g1_ini' => '20260315', 'g1_fim' => '20261231'],
             (object) ['g1_ini' => '', 'g1_fim' => '20270630']]);
@@ -147,9 +147,9 @@ class EmpenhosEngenhariaOpTest extends TestCase
 
         // Cavidades ativas editadas na aba Ferramenta: volta para a OP; acima das do Protheus, erro.
         $molde = Ferramenta::where('h4_codigo', 'MOLD02')->sole();
-        $this->from("/producao/ordens-de-producao/{$op->id}")->put("/producao/ferramentas/{$molde->id}", ['h4_qtdcavativas' => 9, 'op' => $op->id])
-            ->assertRedirect("/producao/ordens-de-producao/{$op->id}")->assertSessionHasErrors('h4_qtdcavativas');
-        $this->put("/producao/ferramentas/{$molde->id}", ['h4_qtdcavativas' => 6, 'op' => $op->id])
+        $this->from("/oee/producao/ordens-de-producao/{$op->id}")->put("/oee/producao/ferramentas/{$molde->id}", ['h4_qtdcavativas' => 9, 'op' => $op->id])
+            ->assertRedirect("/oee/producao/ordens-de-producao/{$op->id}")->assertSessionHasErrors('h4_qtdcavativas');
+        $this->put("/oee/producao/ferramentas/{$molde->id}", ['h4_qtdcavativas' => 6, 'op' => $op->id])
             ->assertRedirect(route('ordens-producao.show', $op).'#aba-ferramenta');
         $this->assertSame(6, $molde->fresh()->h4_qtdcavativas);
 
@@ -158,17 +158,17 @@ class EmpenhosEngenhariaOpTest extends TestCase
         $legenda = Legenda::create(['codigo' => '1', 'descricao' => 'Produzindo', 'tipo' => 'produzindo', 'cor' => '#2e7d32']);
         ApontamentoEstado::create(['maquina_id' => $maquina->id, 'legenda_id' => $legenda->id, 'ordem_producao_id' => $op->id,
             'inicio' => now()->subHours(2), 'fim' => now()->subHour()]);
-        $this->get("/producao/ordens-de-producao/{$op->id}")->assertSee('Injetora 02')->assertSee('1 h 00 min')->assertSee('6/8 cav.');
+        $this->get("/oee/producao/ordens-de-producao/{$op->id}")->assertSee('Injetora 02')->assertSee('1 h 00 min')->assertSee('6/8 cav.');
 
-        $this->get('/integra')->assertSee('Empenhos OP');
-        $this->get('/producao/empenhos-op')->assertOk()->assertSee('50985901001')->assertSee('RESINA PP')
+        $this->get('/oee/integra')->assertSee('Empenhos OP');
+        $this->get('/oee/producao/empenhos-op')->assertOk()->assertSee('50985901001')->assertSee('RESINA PP')
             ->assertDontSee('50999901001'); // OP que não está no portal fica fora com "só OPs não fechadas"
-        $this->get('/producao/empenhos-op?abertas=0')->assertSee('50999901001');
-        $this->get('/producao/empenhos-op?abertas=0&busca=PI001')->assertSee('MASTER AZUL')->assertDontSee('RESINA PP');
+        $this->get('/oee/producao/empenhos-op?abertas=0')->assertSee('50999901001');
+        $this->get('/oee/producao/empenhos-op?abertas=0&busca=PI001')->assertSee('MASTER AZUL')->assertDontSee('RESINA PP');
 
         // Operador sem a permissão não vê a tela.
         $op = Usuario::create(['entra_oid' => 'op', 'nome' => 'Op', 'email' => 'op@empresa.com', 'perfil' => 'operador']);
-        $this->actingAs($op)->get('/producao/empenhos-op')->assertForbidden();
+        $this->actingAs($op)->get('/oee/producao/empenhos-op')->assertForbidden();
     }
 
     public function test_tabela_inexistente_no_protheus_explica_como_resolver(): void

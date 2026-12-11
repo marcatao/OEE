@@ -29,12 +29,12 @@ class PerfisModulosTest extends TestCase
             $sem = $this->usuario([$perfil], "{$perfil}@empresa.com");
             $this->assertFalse($sem->pode('portaria_visitas'));
             $this->actingAs($sem)->get(route('portaria.visitas'))->assertForbidden();
-            $this->get('/perfil')->assertOk()->assertDontSee('data-bloco="portaria"', false);
+            $this->get('/oee/perfil')->assertOk()->assertDontSee('data-bloco="portaria"', false);
         }
 
         $porteiro = $this->usuario(['portaria'], 'porteiro@empresa.com');
         $this->actingAs($porteiro)->get(route('portaria.visitas'))->assertOk();
-        $this->get('/perfil')->assertSee('data-bloco="portaria"', false);
+        $this->get('/oee/perfil')->assertSee('data-bloco="portaria"', false);
         // Relatório por grupo continua valendo, mas só para quem tem o perfil.
         $this->assertFalse($porteiro->pode('portaria_visitas_relatorio'));
         $grupo = Grupo::create(['nome' => 'Relatórios da portaria', 'ativo' => true]);
@@ -50,7 +50,7 @@ class PerfisModulosTest extends TestCase
     {
         $adminTi = $this->usuario(['admin_tecnologia'], 'ti@empresa.com');
         $this->actingAs($adminTi)->get(route('faturamento.pedidos.index'))->assertForbidden();
-        $this->get('/perfil')->assertDontSee('data-bloco="faturamento"', false);
+        $this->get('/oee/perfil')->assertDontSee('data-bloco="faturamento"', false);
 
         // Permissão por grupo sem o perfil: não abre.
         $vendas = $this->usuario(['operador'], 'vendas@empresa.com');
@@ -62,7 +62,7 @@ class PerfisModulosTest extends TestCase
         $faturamento = $this->usuario(['faturamento'], 'fat@empresa.com');
         $this->assertTrue($faturamento->pode('faturamento_pedidos') && $faturamento->pode('faturamento_etapas'));
         $this->assertFalse($faturamento->pode('ordens_producao'));
-        $this->actingAs($faturamento)->get('/perfil')->assertOk()->assertSee('data-bloco="faturamento"', false);
+        $this->actingAs($faturamento)->get('/oee/perfil')->assertOk()->assertSee('data-bloco="faturamento"', false);
     }
 
     public function test_aba_tecnologia_so_do_administrador_de_tecnologia(): void
@@ -70,11 +70,11 @@ class PerfisModulosTest extends TestCase
         foreach (['mantenedor_tecnologia', 'admin_producao', 'admin_ferramentaria'] as $perfil) {
             $u = $this->usuario([$perfil], "{$perfil}@empresa.com");
             $this->assertFalse($u->pode('inventario_ti'), $perfil);
-            $this->actingAs($u)->get('/perfil')->assertOk()->assertDontSee('data-bloco="tecnologia"', false);
+            $this->actingAs($u)->get('/oee/perfil')->assertOk()->assertDontSee('data-bloco="tecnologia"', false);
         }
         $adminTi = $this->usuario(['admin_tecnologia'], 'ti@empresa.com');
         $this->assertTrue($adminTi->pode('inventario_ti'));
-        $this->actingAs($adminTi)->get('/perfil')->assertSee('data-bloco="tecnologia"', false);
+        $this->actingAs($adminTi)->get('/oee/perfil')->assertSee('data-bloco="tecnologia"', false);
     }
 
     public function test_perfil_faturamento_no_cadastro_do_usuario(): void

@@ -32,18 +32,18 @@ class MenuLateralTest extends TestCase
             return $m[1];
         };
         // Página inicial (Integra): nenhuma seção marcada (todas fecham).
-        $this->get('/integra')->assertOk()->assertSee('class="menu-bloco"', false);
-        $this->assertSame([], $abertas('/integra'));
+        $this->get('/oee/integra')->assertOk()->assertSee('class="menu-bloco"', false);
+        $this->assertSame([], $abertas('/oee/integra'));
         // Cada tela abre só o seu módulo — inclusive telas internas sem link próprio no menu.
-        $this->assertSame(['ordens-servico'], $abertas('/ordens-de-servico/ordens'));
-        $this->assertSame(['ordens-servico'], $abertas('/ordens-de-servico/cadastros/ativos/novo'));
-        $this->assertSame(['dashboards'], $abertas('/dashboards/timeline'));
-        $this->assertSame(['ordens-servico'], $abertas('/admin/maquinas')); // Máquinas também está em Produção; abre Ordens de serviço
-        $this->assertSame(['seguranca'], $abertas('/admin/dispositivos-iot'));
-        $this->assertSame(['seguranca'], $abertas('/cadastros/logins/usuarios'));
+        $this->assertSame(['ordens-servico'], $abertas('/oee/ordens-de-servico/ordens'));
+        $this->assertSame(['ordens-servico'], $abertas('/oee/ordens-de-servico/cadastros/ativos/novo'));
+        $this->assertSame(['dashboards'], $abertas('/oee/dashboards/timeline'));
+        $this->assertSame(['ordens-servico'], $abertas('/oee/admin/maquinas')); // Máquinas também está em Produção; abre Ordens de serviço
+        $this->assertSame(['seguranca'], $abertas('/oee/admin/dispositivos-iot'));
+        $this->assertSame(['seguranca'], $abertas('/oee/cadastros/logins/usuarios'));
 
         // A escolha antiga de seções fechadas não é mais lida nem gravada.
-        $html = $this->get('/integra')->getContent();
+        $html = $this->get('/oee/integra')->getContent();
         $this->assertStringNotContainsString("localStorage.setItem('oee-menu-secoes'", $html);
         $this->assertStringContainsString("localStorage.removeItem('oee-menu-secoes')", $html);
     }

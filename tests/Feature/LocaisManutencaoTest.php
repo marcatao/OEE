@@ -78,39 +78,39 @@ class LocaisManutencaoTest extends TestCase
     public function test_cadastro_de_locais_so_para_administradores_e_desativa_sem_excluir(): void
     {
         $adm = $this->usuario(['admin_producao'], 'adm@empresa.com');
-        $this->actingAs($adm)->get('/ordens-de-servico/cadastros/locais')->assertOk()->assertSee('Nenhum local encontrado')->assertSee('Novo local');
-        $this->get('/ordens-de-servico/cadastros/locais/novo')->assertOk()->assertSee('Sala de reunião')->assertSee('Prédio administrativo');
+        $this->actingAs($adm)->get('/oee/ordens-de-servico/cadastros/locais')->assertOk()->assertSee('Nenhum local encontrado')->assertSee('Novo local');
+        $this->get('/oee/ordens-de-servico/cadastros/locais/novo')->assertOk()->assertSee('Sala de reunião')->assertSee('Prédio administrativo');
         $base = ['unidade' => 'manutencao', 'codigo' => 'sr-01', 'nome' => 'Sala de reunião marketing', 'tipo' => 'Sala de reunião',
             'edificacao_id' => $this->predio->id, 'andar' => '1º andar', 'centro_custo' => '3003', 'ativo' => '1'];
-        $this->post('/ordens-de-servico/cadastros/locais', ['tipo' => ''] + $base)->assertSessionHasErrors('tipo');
-        $this->post('/ordens-de-servico/cadastros/locais', ['centro_custo' => '9999'] + $base)->assertSessionHasErrors('centro_custo');
-        $this->post('/ordens-de-servico/cadastros/locais', $base)->assertRedirect('/ordens-de-servico/cadastros/locais');
+        $this->post('/oee/ordens-de-servico/cadastros/locais', ['tipo' => ''] + $base)->assertSessionHasErrors('tipo');
+        $this->post('/oee/ordens-de-servico/cadastros/locais', ['centro_custo' => '9999'] + $base)->assertSessionHasErrors('centro_custo');
+        $this->post('/oee/ordens-de-servico/cadastros/locais', $base)->assertRedirect('/oee/ordens-de-servico/cadastros/locais');
         $local = LocalManutencao::where('codigo', 'SR-01')->firstOrFail();
         $this->assertSame(['manutencao', '3003', true, (int) $this->predio->id, 1], [$local->unidade, $local->centro_custo, $local->ativo, (int) $local->edificacao_id, (int) $local->criado_por_id > 0 ? 1 : 0]);
-        $this->post('/ordens-de-servico/cadastros/locais', $base)->assertSessionHasErrors('codigo'); // código único
+        $this->post('/oee/ordens-de-servico/cadastros/locais', $base)->assertSessionHasErrors('codigo'); // código único
 
-        $this->get('/ordens-de-servico/cadastros/locais')->assertOk()->assertSee('SR-01')->assertSee('Prédio administrativo')
+        $this->get('/oee/ordens-de-servico/cadastros/locais')->assertOk()->assertSee('SR-01')->assertSee('Prédio administrativo')
             ->assertSee('/ordens-de-servico/solicitacoes/nova?local='.$local->id, false);
-        $this->get('/ordens-de-servico/cadastros/locais?tipo=Banheiro')->assertOk()->assertDontSee('<td><strong>SR-01</strong></td>', false);
+        $this->get('/oee/ordens-de-servico/cadastros/locais?tipo=Banheiro')->assertOk()->assertDontSee('<td><strong>SR-01</strong></td>', false);
         // Desativar não exclui: sai da lista padrão e aparece em "Inativos".
-        $this->put("/ordens-de-servico/cadastros/locais/{$local->id}", ['ativo' => '0'] + $base)->assertRedirect();
+        $this->put("/oee/ordens-de-servico/cadastros/locais/{$local->id}", ['ativo' => '0'] + $base)->assertRedirect();
         $this->assertDatabaseHas('os_locais', ['id' => $local->id, 'ativo' => false]);
-        $this->get('/ordens-de-servico/cadastros/locais')->assertDontSee('<td><strong>SR-01</strong></td>', false);
-        $this->get('/ordens-de-servico/cadastros/locais?situacao=inativos')->assertSee('<td><strong>SR-01</strong></td>', false);
+        $this->get('/oee/ordens-de-servico/cadastros/locais')->assertDontSee('<td><strong>SR-01</strong></td>', false);
+        $this->get('/oee/ordens-de-servico/cadastros/locais?situacao=inativos')->assertSee('<td><strong>SR-01</strong></td>', false);
 
         // Quem não é administrador não cadastra.
         $mant = $this->usuario(['mantenedor_producao'], 'mant@empresa.com');
-        $this->actingAs($mant)->get('/ordens-de-servico/cadastros/locais')->assertForbidden();
-        $this->post('/ordens-de-servico/cadastros/locais', ['codigo' => 'SR-02'] + $base)->assertForbidden();
+        $this->actingAs($mant)->get('/oee/ordens-de-servico/cadastros/locais')->assertForbidden();
+        $this->post('/oee/ordens-de-servico/cadastros/locais', ['codigo' => 'SR-02'] + $base)->assertForbidden();
     }
 
     public function test_ss_sem_local_especifico_funciona_como_antes(): void
     {
         $this->banheiro();
         $solic = $this->usuario(['solicitante_manutencao'], 'ana@empresa.com', '1001');
-        $this->actingAs($solic)->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Sem local específico')
+        $this->actingAs($solic)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Sem local específico')
             ->assertSee('BAN-RH — Banheiro do RH · Banheiro · Prédio administrativo');
-        $this->post('/ordens-de-servico/solicitacoes', $this->ss(['local_id' => '', 'centro_custo' => '1001']))->assertRedirect();
+        $this->post('/oee/ordens-de-servico/solicitacoes', $this->ss(['local_id' => '', 'centro_custo' => '1001']))->assertRedirect();
         $ss = SolicitacaoServico::latest('id')->firstOrFail();
         $this->assertSame([null, '1001'], [$ss->local_id, $ss->centro_custo]);
     }
@@ -120,30 +120,30 @@ class LocaisManutencaoTest extends TestCase
         $ban = $this->banheiro();
         $solic = $this->usuario(['solicitante_manutencao'], 'ana@empresa.com');
         // Link "Abrir SS" do cadastro: local, unidade e CC já vêm.
-        $this->actingAs($solic)->get("/ordens-de-servico/solicitacoes/nova?local={$ban->id}")->assertOk()
+        $this->actingAs($solic)->get("/oee/ordens-de-servico/solicitacoes/nova?local={$ban->id}")->assertOk()
             ->assertSee('<option value="'.$ban->id.'" data-unidade="manutencao" data-cc="2002" selected>', false);
         // Sem CC informado: vale o do local.
-        $this->post('/ordens-de-servico/solicitacoes', $this->ss(['local_id' => $ban->id]))->assertRedirect();
+        $this->post('/oee/ordens-de-servico/solicitacoes', $this->ss(['local_id' => $ban->id]))->assertRedirect();
         $ss = SolicitacaoServico::latest('id')->firstOrFail();
         $this->assertSame([(int) $ban->id, '2002', null], [(int) $ss->local_id, $ss->centro_custo, $ss->maquina_id]);
-        $this->get("/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('<dt>Local</dt>', false)->assertSee('Banheiro do RH');
-        $this->get('/ordens-de-servico/solicitacoes')->assertOk()->assertSee('Banheiro do RH')->assertSee('Onde');
+        $this->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('<dt>Local</dt>', false)->assertSee('Banheiro do RH');
+        $this->get('/oee/ordens-de-servico/solicitacoes')->assertOk()->assertSee('Banheiro do RH')->assertSee('Onde');
 
         $adm = $this->usuario(['admin_producao'], 'adm@empresa.com');
-        $this->actingAs($adm)->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", [])->assertRedirect();
+        $this->actingAs($adm)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", [])->assertRedirect();
         $os = $ss->fresh()->ordemServico;
         $this->assertSame([(int) $ban->id, '2002'], [(int) $os->local_id, $os->centro_custo]);
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('<dt>Local</dt>', false)->assertSee('BAN-RH');
-        $this->get("/ordens-de-servico/ordens/{$os->id}/imprimir")->assertOk()->assertSee('Banheiro do RH');
-        $this->get('/ordens-de-servico/ordens')->assertOk()->assertSee('Banheiro do RH');
-        $this->get("/ordens-de-servico/cadastros/locais/{$ban->id}/editar")->assertOk()->assertSee($os->numeroFormatado());
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('<dt>Local</dt>', false)->assertSee('BAN-RH');
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}/imprimir")->assertOk()->assertSee('Banheiro do RH');
+        $this->get('/oee/ordens-de-servico/ordens')->assertOk()->assertSee('Banheiro do RH');
+        $this->get("/oee/ordens-de-servico/cadastros/locais/{$ban->id}/editar")->assertOk()->assertSee($os->numeroFormatado());
 
         // Local inativo não serve para SS nova; local de outra unidade também não.
         $ban->forceFill(['ativo' => false])->save();
-        $this->actingAs($solic)->post('/ordens-de-servico/solicitacoes', $this->ss(['local_id' => $ban->id]))->assertSessionHasErrors('local_id');
+        $this->actingAs($solic)->post('/oee/ordens-de-servico/solicitacoes', $this->ss(['local_id' => $ban->id]))->assertSessionHasErrors('local_id');
         $cpd = $this->banheiro(['codigo' => 'CPD', 'nome' => 'Sala dos servidores', 'tipo' => 'Sala de servidores', 'unidade' => 'tecnologia']);
-        $this->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertDontSee('Sala dos servidores');
-        $this->post('/ordens-de-servico/solicitacoes', $this->ss(['local_id' => $cpd->id]))->assertSessionHasErrors('local_id');
+        $this->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertDontSee('Sala dos servidores');
+        $this->post('/oee/ordens-de-servico/solicitacoes', $this->ss(['local_id' => $cpd->id]))->assertSessionHasErrors('local_id');
     }
 
     public function test_local_junto_da_maquina_ou_do_ativo_nao_exclui_o_recurso(): void
@@ -151,14 +151,14 @@ class LocaisManutencaoTest extends TestCase
         $sala = $this->banheiro(['codigo' => 'SR-01', 'nome' => 'Sala de reunião marketing', 'tipo' => 'Sala de reunião', 'centro_custo' => '3003']);
         $solic = $this->usuario(['solicitante_manutencao'], 'ana@empresa.com', '1001');
         // Máquina + local: o CC é o da máquina (travado), o local fica gravado.
-        $this->actingAs($solic)->post('/ordens-de-servico/solicitacoes', $this->ss(['maquina_id' => $this->injetora->id, 'local_id' => $sala->id]))->assertRedirect();
+        $this->actingAs($solic)->post('/oee/ordens-de-servico/solicitacoes', $this->ss(['maquina_id' => $this->injetora->id, 'local_id' => $sala->id]))->assertRedirect();
         $ss = SolicitacaoServico::latest('id')->firstOrFail();
         $this->assertSame([(int) $this->injetora->id, (int) $sala->id, '1001'], [(int) $ss->maquina_id, (int) $ss->local_id, $ss->centro_custo]);
-        $this->get('/ordens-de-servico/solicitacoes')->assertOk()->assertSee('Injetora 01')->assertSee('Sala de reunião marketing');
+        $this->get('/oee/ordens-de-servico/solicitacoes')->assertOk()->assertSee('Injetora 01')->assertSee('Sala de reunião marketing');
 
         // Ativo + local: o CC do ativo vale antes do do local.
         $projetor = AtivoManutencao::create(['codigo' => 'PRJ-01', 'descricao' => 'Projetor', 'tipo' => 'Projetor', 'centro_custo' => '1001', 'local_id' => $sala->id]);
-        $this->post('/ordens-de-servico/solicitacoes', $this->ss(['ativo_manutencao_id' => $projetor->id, 'local_id' => $sala->id]))->assertRedirect();
+        $this->post('/oee/ordens-de-servico/solicitacoes', $this->ss(['ativo_manutencao_id' => $projetor->id, 'local_id' => $sala->id]))->assertRedirect();
         $ss = SolicitacaoServico::latest('id')->firstOrFail();
         $this->assertSame([(int) $projetor->id, (int) $sala->id, '1001'], [(int) $ss->ativo_manutencao_id, (int) $ss->local_id, $ss->centro_custo]);
     }
@@ -167,11 +167,11 @@ class LocaisManutencaoTest extends TestCase
     {
         $ban = $this->banheiro();
         $solic = $this->usuario(['solicitante_manutencao'], 'ana@empresa.com');
-        $this->actingAs($solic)->post('/ordens-de-servico/solicitacoes', $this->ss(['local_id' => $ban->id]))->assertRedirect();
+        $this->actingAs($solic)->post('/oee/ordens-de-servico/solicitacoes', $this->ss(['local_id' => $ban->id]))->assertRedirect();
         $ss = SolicitacaoServico::latest('id')->firstOrFail();
         // O aprovador revisa sem enviar local_id (como o app anterior à 0.21.0): o local continua.
         $adm = $this->usuario(['admin_producao'], 'adm@empresa.com');
-        $this->actingAs($adm)->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $this->ss(['titulo' => 'Descarga do RH', 'centro_custo' => '2002']))->assertRedirect();
+        $this->actingAs($adm)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $this->ss(['titulo' => 'Descarga do RH', 'centro_custo' => '2002']))->assertRedirect();
         $ss->refresh();
         $this->assertSame(['Descarga do RH', (int) $ban->id], [$ss->titulo, (int) $ss->local_id]);
         $this->assertSame((int) $ban->id, (int) $ss->ordemServico->local_id);
@@ -191,13 +191,13 @@ class LocaisManutencaoTest extends TestCase
         $sala = $this->banheiro(['codigo' => 'SR-01', 'nome' => 'Sala de reunião marketing', 'tipo' => 'Sala de reunião']);
         $ar = AtivoManutencao::create(['codigo' => 'AC-01', 'descricao' => 'Ar-condicionado', 'tipo' => 'Ar-condicionado', 'local' => 'PRÉDIO 01']);
         $adm = $this->usuario(['admin_producao'], 'adm@empresa.com');
-        $this->actingAs($adm)->get('/ordens-de-servico/cadastros/ativos')->assertOk()->assertSee('PRÉDIO 01')->assertSee('(antigo)');
-        $this->get("/ordens-de-servico/cadastros/ativos/{$ar->id}/editar")->assertOk()->assertSee('Local antigo:')->assertSee('PRÉDIO 01')->assertSee('Sem local específico');
-        $this->put("/ordens-de-servico/cadastros/ativos/{$ar->id}", ['unidade' => 'manutencao', 'codigo' => 'AC-01', 'descricao' => 'Ar-condicionado',
+        $this->actingAs($adm)->get('/oee/ordens-de-servico/cadastros/ativos')->assertOk()->assertSee('PRÉDIO 01')->assertSee('(antigo)');
+        $this->get("/oee/ordens-de-servico/cadastros/ativos/{$ar->id}/editar")->assertOk()->assertSee('Local antigo:')->assertSee('PRÉDIO 01')->assertSee('Sem local específico');
+        $this->put("/oee/ordens-de-servico/cadastros/ativos/{$ar->id}", ['unidade' => 'manutencao', 'codigo' => 'AC-01', 'descricao' => 'Ar-condicionado',
             'tipo' => 'Ar-condicionado', 'local_id' => $sala->id, 'ativo' => '1'])->assertRedirect();
         $ar->refresh();
         $this->assertSame([(int) $sala->id, 'PRÉDIO 01'], [(int) $ar->local_id, $ar->local]); // texto antigo NÃO é apagado
-        $this->get('/ordens-de-servico/cadastros/ativos')->assertOk()->assertSee('Sala de reunião marketing')->assertDontSee('(antigo)');
+        $this->get('/oee/ordens-de-servico/cadastros/ativos')->assertOk()->assertSee('Sala de reunião marketing')->assertDontSee('(antigo)');
     }
 
     public function test_indicadores_por_centro_de_custo_usam_o_local_da_os_sem_maquina(): void

@@ -24,7 +24,7 @@ class AplicativoLoginTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['services.azure.tenant' => self::TENANT, 'services.azure.redirect' => url('/auth/callback')]);
+        config(['services.azure.tenant' => self::TENANT, 'services.azure.redirect' => url('/oee/auth/callback')]);
     }
 
     /** Faz o caminho do celular: /app/entrar → Entra ID (simulado) → /auth/callback → /app/entrar/concluir. */
@@ -35,9 +35,9 @@ class AplicativoLoginTest extends TestCase
             $m->shouldReceive('usuarioAutenticado')->andReturn(new IdentidadeEntra(oid: $oid, tenantId: self::TENANT, nome: 'Operador Teste', email: $email));
         });
 
-        $this->get('/app/entrar?desafio='.LoginAplicativo::desafioDe(self::VERIFICADOR))
+        $this->get('/oee/app/entrar?desafio='.LoginAplicativo::desafioDe(self::VERIFICADOR))
             ->assertRedirect('https://login.microsoftonline.com/x');
-        $this->get('/auth/callback?code=c&state=s')->assertRedirect(route('app.entrar.concluir'));
+        $this->get('/oee/auth/callback?code=c&state=s')->assertRedirect(route('app.entrar.concluir'));
 
         return $this->get(route('app.entrar.concluir'));
     }
@@ -65,7 +65,7 @@ class AplicativoLoginTest extends TestCase
         $this->assertGuest(); // a sessão do navegador do celular não fica aberta
         $codigo = $this->codigoDaResposta($resposta);
 
-        $json = $this->postJson('/api/app/token', ['codigo' => $codigo, 'verificador' => self::VERIFICADOR, 'dispositivo' => 'Samsung A15', 'versao' => '0.2.0'])
+        $json = $this->postJson('/oee/api/app/token', ['codigo' => $codigo, 'verificador' => self::VERIFICADOR, 'dispositivo' => 'Samsung A15', 'versao' => '0.2.0'])
             ->assertOk()
             ->assertJsonPath('usuario.nome', 'Operador Teste')
             ->assertJsonPath('usuario.funcoes.operador', true)
@@ -75,11 +75,11 @@ class AplicativoLoginTest extends TestCase
         $this->assertSame(1, TokenAplicativo::count());
         $this->assertNotSame($json['token'], TokenAplicativo::first()->token_hash); // só o hash fica no banco
 
-        $this->getJson('/api/app/eu', ['Authorization' => 'Bearer '.$json['token']])->assertOk()->assertJsonPath('usuario.email', 'op@alumbra.com.br');
-        $this->getJson('/api/app/eu', ['X-Token-App' => $json['token']])->assertOk();
+        $this->getJson('/oee/api/app/eu', ['Authorization' => 'Bearer '.$json['token']])->assertOk()->assertJsonPath('usuario.email', 'op@alumbra.com.br');
+        $this->getJson('/oee/api/app/eu', ['X-Token-App' => $json['token']])->assertOk();
 
         // O código é de uso único.
-        $this->postJson('/api/app/token', ['codigo' => $codigo, 'verificador' => self::VERIFICADOR])->assertStatus(422);
+        $this->postJson('/oee/api/app/token', ['codigo' => $codigo, 'verificador' => self::VERIFICADOR])->assertStatus(422);
     }
 
     public function test_codigo_com_segredo_errado_e_recusado(): void
@@ -87,7 +87,7 @@ class AplicativoLoginTest extends TestCase
         $this->operador();
         $codigo = $this->codigoDaResposta($this->loginPeloApp('oid-op'));
 
-        $this->postJson('/api/app/token', ['codigo' => $codigo, 'verificador' => str_repeat('x', 50)])->assertStatus(422);
+        $this->postJson('/oee/api/app/token', ['codigo' => $codigo, 'verificador' => str_repeat('x', 50)])->assertStatus(422);
         $this->assertSame(0, TokenAplicativo::count());
     }
 
@@ -112,8 +112,8 @@ class AplicativoLoginTest extends TestCase
         $usuario = $this->operador();
         $token = $this->tokenDireto($usuario);
 
-        $this->postJson('/api/app/sair', [], ['Authorization' => "Bearer {$token}"])->assertOk();
-        $this->getJson('/api/app/eu', ['Authorization' => "Bearer {$token}"])->assertStatus(401);
+        $this->postJson('/oee/api/app/sair', [], ['Authorization' => "Bearer {$token}"])->assertOk();
+        $this->getJson('/oee/api/app/eu', ['Authorization' => "Bearer {$token}"])->assertStatus(401);
     }
 
     public function test_token_cai_sem_uso_ou_sem_acesso(): void
@@ -122,22 +122,22 @@ class AplicativoLoginTest extends TestCase
         $token = $this->tokenDireto($usuario);
 
         TokenAplicativo::query()->update(['ultimo_uso_em' => now()->subDays(8)]);
-        $this->getJson('/api/app/eu', ['Authorization' => "Bearer {$token}"])->assertStatus(401);
+        $this->getJson('/oee/api/app/eu', ['Authorization' => "Bearer {$token}"])->assertStatus(401);
 
         TokenAplicativo::query()->update(['ultimo_uso_em' => now()]);
         $usuario->forceFill(['ativo' => false])->save();
-        $this->getJson('/api/app/eu', ['Authorization' => "Bearer {$token}"])->assertStatus(401);
+        $this->getJson('/oee/api/app/eu', ['Authorization' => "Bearer {$token}"])->assertStatus(401);
     }
 
     public function test_api_sem_token_responde_401_em_json(): void
     {
-        $this->getJson('/api/app/eu')->assertStatus(401)->assertJsonPath('erro', 'sessao_expirada');
-        $this->get('/api/app/eu')->assertStatus(401);
+        $this->getJson('/oee/api/app/eu')->assertStatus(401)->assertJsonPath('erro', 'sessao_expirada');
+        $this->get('/oee/api/app/eu')->assertStatus(401);
     }
 
     public function test_entrar_exige_desafio_valido(): void
     {
-        $this->get('/app/entrar?desafio=curto')->assertSessionHasErrors('desafio');
+        $this->get('/oee/app/entrar?desafio=curto')->assertSessionHasErrors('desafio');
     }
 
     private function tokenDireto(Usuario $usuario): string
@@ -153,18 +153,18 @@ class AplicativoLoginTest extends TestCase
         $op = $this->operador();
         $token = Str::random(64);
         $registro = TokenAplicativo::create(['usuario_id' => $op->id, 'token_hash' => hash('sha256', $token), 'dispositivo' => 'Moto G', 'ultimo_uso_em' => now()]);
-        $this->getJson('/api/app/eu', ['Authorization' => "Bearer {$token}"])->assertOk();
+        $this->getJson('/oee/api/app/eu', ['Authorization' => "Bearer {$token}"])->assertOk();
 
         $adm = Usuario::create(['entra_oid' => 'adm-ti', 'nome' => 'TI', 'email' => 'ti@alumbra.com.br', 'perfil' => 'admin']);
-        $this->actingAs($adm)->get("/cadastros/logins/usuarios/{$op->id}/editar")->assertOk()->assertSee('Moto G');
-        $this->post("/cadastros/logins/usuarios/{$op->id}/celulares/{$registro->id}/revogar")->assertSessionHas('ok');
+        $this->actingAs($adm)->get("/oee/cadastros/logins/usuarios/{$op->id}/editar")->assertOk()->assertSee('Moto G');
+        $this->post("/oee/cadastros/logins/usuarios/{$op->id}/celulares/{$registro->id}/revogar")->assertSessionHas('ok');
         $this->app['auth']->forgetGuards();
-        $this->getJson('/api/app/eu', ['Authorization' => "Bearer {$token}"])->assertStatus(401);
+        $this->getJson('/oee/api/app/eu', ['Authorization' => "Bearer {$token}"])->assertStatus(401);
 
         // Usado todo dia, mas conectado há mais de 30 dias: vence.
         $token2 = Str::random(64);
         $velho = TokenAplicativo::create(['usuario_id' => $op->id, 'token_hash' => hash('sha256', $token2), 'ultimo_uso_em' => now()]);
         $velho->forceFill(['criado_em' => now()->subDays(31)])->save();
-        $this->getJson('/api/app/eu', ['Authorization' => "Bearer {$token2}"])->assertStatus(401);
+        $this->getJson('/oee/api/app/eu', ['Authorization' => "Bearer {$token2}"])->assertStatus(401);
     }
 }

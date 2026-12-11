@@ -45,7 +45,7 @@ class TimelineOpPendenteTest extends TestCase
             'ordem_producao_id' => $aberta->id] + $this->jornadaGravada());
         $maquina->update(['ordem_producao_id' => $fechada->id]);
 
-        $this->get('/dashboards/timeline')->assertOk();
+        $this->get('/oee/dashboards/timeline')->assertOk();
         $this->assertNull($maquina->fresh()->ordem_producao_id);
         $this->assertSame($aberta->id, $outra->fresh()->ordem_producao_id);
         $this->assertSame(0, app(SituacaoMaquina::class)->desvincularOpsFechadas([$aberta->id]));
@@ -56,10 +56,10 @@ class TimelineOpPendenteTest extends TestCase
         [$maquina, $produz, $aberta, $fechada] = $this->cenario();
         $ap = ApontamentoEstado::create(['maquina_id' => $maquina->id, 'legenda_id' => $produz->id, 'inicio' => now()->subHour()]);
 
-        $this->get('/dashboards/timeline')->assertOk()->assertSee('INFORMAR OP')->assertSee('tl-pendente-op', false)
+        $this->get('/oee/dashboards/timeline')->assertOk()->assertSee('INFORMAR OP')->assertSee('tl-pendente-op', false)
             ->assertSee('1 apontamento exige ordem de produção', false)->assertSee('Informar OP</button>', false)->assertSee('Injetora 01 · 1 · Produzindo')->assertSee('tl-dialogo-op', false);
 
-        $url = "/producao/apontamentos/{$ap->id}/informar-op";
+        $url = "/oee/producao/apontamentos/{$ap->id}/informar-op";
         $this->postJson($url, ['ordem_producao' => $fechada->numero])->assertUnprocessable()->assertJsonValidationErrors('ordem_producao');
         $this->postJson($url, ['ordem_producao' => ''])->assertUnprocessable();
         $this->postJson($url, ['ordem_producao' => $aberta->numero])->assertOk()->assertJson(['ok' => true]);
@@ -67,6 +67,6 @@ class TimelineOpPendenteTest extends TestCase
         $this->assertSame($aberta->id, $ap->fresh()->ordem_producao_id);
         $this->assertSame($aberta->id, $maquina->fresh()->ordem_producao_id);
         $this->assertSame('andamento', $aberta->fresh()->status);
-        $this->get('/dashboards/timeline')->assertOk()->assertDontSee('INFORMAR OP');
+        $this->get('/oee/dashboards/timeline')->assertOk()->assertDontSee('INFORMAR OP');
     }
 }

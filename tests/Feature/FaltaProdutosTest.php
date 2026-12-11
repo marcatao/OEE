@@ -165,31 +165,31 @@ class FaltaProdutosTest extends TestCase
         FaltaProduto::where('r_e_c_n_o_', 4)->update(['zb5_filial' => '02']);
         $this->assertSame(4500.0, (float) $this->montar()['painel']['valor_pedidos']);
 
-        $this->actingAs($this->admin())->get('/producao/falta-de-produtos')->assertOk()->assertSee('3 pedidos com falta em aberto');
+        $this->actingAs($this->admin())->get('/oee/producao/falta-de-produtos')->assertOk()->assertSee('3 pedidos com falta em aberto');
     }
 
     public function test_tela_permissao_e_filtro_salvo(): void
     {
         $operador = Usuario::create(['entra_oid' => 'op', 'nome' => 'Operador', 'email' => 'op@empresa.com', 'perfil' => 'operador']);
-        $this->actingAs($operador)->get('/producao/falta-de-produtos')->assertForbidden();
+        $this->actingAs($operador)->get('/oee/producao/falta-de-produtos')->assertForbidden();
 
         $admin = $this->admin();
-        $this->actingAs($admin)->get('/integra')->assertSee('Falta de produtos');
-        $this->get('/producao/falta-de-produtos')->assertOk()
+        $this->actingAs($admin)->get('/oee/integra')->assertSee('Falta de produtos');
+        $this->get('/oee/producao/falta-de-produtos')->assertOk()
             ->assertSee('Solicitação pendente')->assertSee('Atendida parcialmente')->assertSee('Solicitação concluída')->assertSee('Solicitação cancelada')
             ->assertSee('0000000001')->assertSee('0000000004')->assertDontSee('0000000005')->assertDontSee('0000000006')
             ->assertSee('Produzindo na')->assertSee('Tempo médio de atendimento')->assertSee('Faltantes × atendidas mês a mês')
             ->assertSee('Produtos que mais faltam');
         // Só o resultado (troca sem recarregar a página).
-        $this->get('/producao/falta-de-produtos?f=1&producao[]=sem_op&parcial=1')->assertOk()
+        $this->get('/oee/producao/falta-de-produtos?f=1&producao[]=sem_op&parcial=1')->assertOk()
             ->assertSee('0000000004')->assertDontSee('0000000001')->assertDontSee('<html', false);
 
         // Filtro salvo como padrão: abre com ele.
-        $this->post('/producao/falta-de-produtos/filtros', ['nome' => 'Só concluídas', 'padrao' => '1', 'f' => '1', 'status' => ['C']])
+        $this->post('/oee/producao/falta-de-produtos/filtros', ['nome' => 'Só concluídas', 'padrao' => '1', 'f' => '1', 'status' => ['C']])
             ->assertRedirect();
         $this->assertSame(['C'], FiltroUsuario::sole()->filtros['status']);
-        $this->get('/producao/falta-de-produtos')->assertOk()->assertSee('0000000005')->assertDontSee('0000000001');
-        $this->delete('/producao/falta-de-produtos/filtros/'.FiltroUsuario::sole()->id)->assertRedirect();
+        $this->get('/oee/producao/falta-de-produtos')->assertOk()->assertSee('0000000005')->assertDontSee('0000000001');
+        $this->delete('/oee/producao/falta-de-produtos/filtros/'.FiltroUsuario::sole()->id)->assertRedirect();
         $this->assertSame(0, FiltroUsuario::count());
     }
 
@@ -207,7 +207,7 @@ class FaltaProdutosTest extends TestCase
 
         DB::connection('protheus')->table('ZB5')->where('R_E_C_N_O_', 4)->update(['ZB5_PRODUT' => '85016          ']);
         app(SincronizadorProtheus::class)->sincronizar('faltas_produto', 'comando');
-        $this->actingAs($this->admin())->get('/producao/falta-de-produtos')->assertOk()
+        $this->actingAs($this->admin())->get('/oee/producao/falta-de-produtos')->assertOk()
             ->assertSee('INTER. BIPOLAR 25A')->assertSee('TAMPA');
     }
 

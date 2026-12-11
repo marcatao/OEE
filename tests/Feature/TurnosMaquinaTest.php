@@ -46,13 +46,13 @@ class TurnosMaquinaTest extends TestCase
 
     private function salvar(array $turnos)
     {
-        return $this->post('/admin/maquinas', ['linha_id' => $this->linha->id, 'codigo' => 'INJ-01', 'nome' => 'Injetora 01', 'ativo' => '0']
+        return $this->post('/oee/admin/maquinas', ['linha_id' => $this->linha->id, 'codigo' => 'INJ-01', 'nome' => 'Injetora 01', 'ativo' => '0']
             + $this->turnos($turnos));
     }
 
     public function test_cadastro_com_tres_turnos_soma_as_horas_e_grava_o_envelope(): void
     {
-        $this->get('/admin/maquinas/nova')->assertOk()->assertSee('Turno 3')->assertSee('Horas disponíveis');
+        $this->get('/oee/admin/maquinas/nova')->assertOk()->assertSee('Turno 3')->assertSee('Horas disponíveis');
         $this->salvar([1 => ['06:00', '14:00'], 2 => ['14:00', '22:00'], 3 => ['22:00', '06:00']])->assertSessionHasNoErrors();
         $m = Maquina::sole();
         $turnos = JornadaSemanal::turnos($m);
@@ -60,7 +60,7 @@ class TurnosMaquinaTest extends TestCase
         $this->assertSame(1440, JornadaSemanal::minutosDoDia($turnos[1]));          // 24 h disponíveis
         $this->assertSame(['06:00', '05:59'], JornadaSemanal::de($m)[1]);              // envelope para quem lê a jornada antiga
         $this->assertSame('12345', $m->dias_semana);
-        $this->get("/admin/maquinas/{$m->id}/editar")->assertSee('name="turno[1][3][inicio]" value="22:00"', false);
+        $this->get("/oee/admin/maquinas/{$m->id}/editar")->assertSee('name="turno[1][3][inicio]" value="22:00"', false);
     }
 
     public function test_turnos_invalidos_sao_recusados(): void

@@ -186,27 +186,27 @@ class OrdensProducaoTest extends TestCase
         $this->actingAs($this->usuario(['apontamentos', 'timeline']));
 
         // Campo da OP com busca: acha as OPs não fechadas pelo número ou produto, com a descrição do produto.
-        $this->get('/producao/apontamentos/novo')->assertOk()->assertSee('data-busca-url', false);
-        $this->getJson('/producao/ordens-de-producao/busca?q=5098')->assertOk()
+        $this->get('/oee/producao/apontamentos/novo')->assertOk()->assertSee('data-busca-url', false);
+        $this->getJson('/oee/producao/ordens-de-producao/busca?q=5098')->assertOk()
             ->assertJsonFragment(['valor' => '50985901001', 'texto' => '50985901001 · PA001 TAMPA 50MM · Aberta'])
             ->assertJsonMissing(['valor' => '50986101001']); // fechada não aparece
 
-        $this->post('/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $prod->id,
+        $this->post('/oee/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $prod->id,
             'inicio' => '2026-11-05T08:00', 'ordem_producao' => '50985901001'])->assertSessionDoesntHaveErrors();
         $this->assertSame($op->id, ApontamentoEstado::sole()->ordem_producao_id);
         $this->assertSame('andamento', $op->fresh()->status);
 
         // Parada em aberto na mesma OP → parada; o apontamento anterior é encerrado.
-        $this->post('/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $dt->id,
+        $this->post('/oee/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $dt->id,
             'inicio' => '2026-11-05T10:00', 'ordem_producao' => '50985901001'])->assertSessionDoesntHaveErrors();
         $this->assertSame('parada', $op->fresh()->status);
 
         // Timeline mostra a OP na barra e a lista de apontamentos mostra a OP com o status.
-        $this->get('/dashboards/timeline')->assertSee('OP 50985901001');
-        $this->get('/producao/apontamentos')->assertSee('50985901001')->assertSee('op-parada', false);
+        $this->get('/oee/dashboards/timeline')->assertSee('OP 50985901001');
+        $this->get('/oee/producao/apontamentos')->assertSee('50985901001')->assertSee('op-parada', false);
 
         // Excluir o apontamento em aberto: volta a andamento (ainda tem apontamento de produção).
-        $this->delete('/producao/apontamentos/'.ApontamentoEstado::whereNull('fim')->sole()->id);
+        $this->delete('/oee/producao/apontamentos/'.ApontamentoEstado::whereNull('fim')->sole()->id);
         $this->assertSame('andamento', $op->fresh()->status);
     }
 
@@ -217,9 +217,9 @@ class OrdensProducaoTest extends TestCase
         $this->actingAs($this->usuario(['apontamentos']));
         $base = ['maquina_id' => $this->maquina->id, 'legenda_id' => $prod->id, 'inicio' => '2026-11-05T08:00'];
 
-        $this->post('/producao/apontamentos', $base + ['ordem_producao' => '999'])->assertSessionHasErrors('ordem_producao');
-        $this->post('/producao/apontamentos', $base + ['ordem_producao' => '50986101001'])->assertSessionHasErrors('ordem_producao');
-        $this->post('/producao/apontamentos', $base)->assertSessionDoesntHaveErrors(); // OP é opcional
+        $this->post('/oee/producao/apontamentos', $base + ['ordem_producao' => '999'])->assertSessionHasErrors('ordem_producao');
+        $this->post('/oee/producao/apontamentos', $base + ['ordem_producao' => '50986101001'])->assertSessionHasErrors('ordem_producao');
+        $this->post('/oee/producao/apontamentos', $base)->assertSessionDoesntHaveErrors(); // OP é opcional
     }
 
     public function test_tela_de_ordens_de_producao(): void
@@ -227,15 +227,15 @@ class OrdensProducaoTest extends TestCase
         $this->sincronizar('produtos');
         $this->sincronizar('ordens_producao');
 
-        $this->actingAs($this->usuario(['apontamentos'], 'sem@empresa.com', ['mantenedor_producao']))->get('/producao/ordens-de-producao')->assertForbidden();
+        $this->actingAs($this->usuario(['apontamentos'], 'sem@empresa.com', ['mantenedor_producao']))->get('/oee/producao/ordens-de-producao')->assertForbidden();
 
         $this->actingAs($this->usuario(['ordens_producao']));
-        $this->get('/producao/ordens-de-producao')->assertOk()
+        $this->get('/oee/producao/ordens-de-producao')->assertOk()
             ->assertSee('50985901001')->assertSee('TAMPA 50MM')->assertSee('FRASCO 100ML')
             ->assertSee('Ordens de produção', false)->assertSee('op-parada', false)
             ->assertSee('03/11/2026 a 10/11/2026');
-        $this->get('/producao/ordens-de-producao?status[]=fechada')->assertSee('50986101001')->assertDontSee('50985901001');
-        $this->get('/producao/ordens-de-producao?busca=frasco')->assertSee('50986001001')->assertDontSee('50985901001');
+        $this->get('/oee/producao/ordens-de-producao?status[]=fechada')->assertSee('50986101001')->assertDontSee('50985901001');
+        $this->get('/oee/producao/ordens-de-producao?busca=frasco')->assertSee('50986001001')->assertDontSee('50985901001');
     }
 
     public function test_inicio_mostra_ops_em_andamento_e_lista_as_abertas(): void
@@ -244,10 +244,10 @@ class OrdensProducaoTest extends TestCase
         $this->sincronizar('ordens_producao');
 
         // Sem a permissão da tela de OPs: nada de OPs na página inicial.
-        $this->actingAs($this->usuario(['apontamentos'], 'sem@empresa.com', ['mantenedor_producao']))->get('/producao/inicio')->assertOk()
+        $this->actingAs($this->usuario(['apontamentos'], 'sem@empresa.com', ['mantenedor_producao']))->get('/oee/producao/inicio')->assertOk()
             ->assertDontSee('OPs em andamento')->assertDontSee('50985901001');
 
-        $this->actingAs($this->usuario(['ordens_producao']))->get('/producao/inicio')->assertOk()
+        $this->actingAs($this->usuario(['ordens_producao']))->get('/oee/producao/inicio')->assertOk()
             ->assertSee('OPs em andamento')->assertSee('3 abertas')->assertSee('1 parada')
             ->assertSee('Ordens de produção abertas')
             ->assertSee('50985901001')->assertSee('50986001001')->assertSee('50986201001') // aberta, andamento e parada
@@ -391,7 +391,7 @@ class OrdensProducaoTest extends TestCase
         $this->assertEqualsWithDelta(0.9, DB::table('movimentos_producao')->where('r_e_c_n_o_', 9)->value('custo_medio'), 0.0001);
 
         $this->actingAs($this->usuario(['ordens_producao']));
-        $this->get('/producao/ordens-de-producao?busca=50986001001')->assertOk()
+        $this->get('/oee/producao/ordens-de-producao?busca=50986001001')->assertOk()
             ->assertSee('Custo unit. meta')->assertSee('Custo simulado (OEE)')->assertSee('R$ 2,3900')->assertSee('R$ 2,0000')->assertSee('+19,5%')->assertSee('div-acima', false)
             ->assertSee(route('ordens-producao.show', $op), false);
 
@@ -403,7 +403,7 @@ class OrdensProducaoTest extends TestCase
             ->assertSee('R$ 239,00')                                                // baixas rateadas na produção (kardex)
             ->assertSeeInOrder(['Produzido (apontamentos PR)', '100 UN', 'na OP do Protheus (C2_QUJE): 120'])  // soma das PR, não o C2_QUJE
             ->assertDontSee('R$ 999,00');                                          // estornado e excluído fora
-        $this->get('/producao/ordens-de-producao/999999')->assertNotFound();
+        $this->get('/oee/producao/ordens-de-producao/999999')->assertNotFound();
 
         $this->actingAs($this->usuario(['apontamentos'], 'sem@empresa.com', ['mantenedor_producao']))->get(route('ordens-producao.show', $op))->assertForbidden();
     }
@@ -412,17 +412,17 @@ class OrdensProducaoTest extends TestCase
     {
         $this->cenarioDeCusto();
 
-        $this->actingAs($this->usuario(['ordens_producao'], 'sem@empresa.com'))->get('/producao/apontamentos-de-producao')->assertForbidden();
+        $this->actingAs($this->usuario(['ordens_producao'], 'sem@empresa.com'))->get('/oee/producao/apontamentos-de-producao')->assertForbidden();
 
         $this->actingAs($this->usuario(['apontamentos_producao']));
-        $this->get('/producao/apontamentos-de-producao')->assertOk()
+        $this->get('/oee/producao/apontamentos-de-producao')->assertOk()
             ->assertSee('Apontamentos OP')->assertSee('Legendas do D3_CF')
             ->assertSee('DOC1')->assertSee('DOC4')->assertSee('000123')->assertSee('Nota fiscal')
             ->assertSee('mov-producao', false)->assertSee('mov-consumo', false)->assertSee('mov-nota_fiscal', false)
             ->assertDontSee('DOC5')->assertDontSee('DOC6')->assertDontSee('DOC7')->assertDontSee('000124');
-        $this->get('/producao/apontamentos-de-producao?tipo[]=producao')->assertSee('DOC4')->assertDontSee('DOC1');
-        $this->get('/producao/apontamentos-de-producao?busca=resina')->assertSee('DOC1')->assertDontSee('DOC4');
-        $this->get('/producao/apontamentos-de-producao?de=2026-11-06')->assertSee('000123')->assertDontSee('DOC4');
+        $this->get('/oee/producao/apontamentos-de-producao?tipo[]=producao')->assertSee('DOC4')->assertDontSee('DOC1');
+        $this->get('/oee/producao/apontamentos-de-producao?busca=resina')->assertSee('DOC1')->assertDontSee('DOC4');
+        $this->get('/oee/producao/apontamentos-de-producao?de=2026-11-06')->assertSee('000123')->assertDontSee('DOC4');
     }
 
     public function test_sincronizacao_em_etapas_continua_de_onde_parou(): void
@@ -452,27 +452,27 @@ class OrdensProducaoTest extends TestCase
         $admin = Usuario::create(['entra_oid' => 'oid-adm', 'nome' => 'Adm', 'email' => 'adm@empresa.com', 'perfil' => 'admin']);
 
         // 1ª chamada só abre a execução e devolve o id na hora.
-        $r = $this->actingAs($admin)->postJson('/admin/banco/sincronizar/etapa', ['tabela' => 'ordens_producao'])->assertOk()
+        $r = $this->actingAs($admin)->postJson('/oee/admin/banco/sincronizar/etapa', ['tabela' => 'ordens_producao'])->assertOk()
             ->assertJson(['tabela' => 'ordens_producao', 'situacao' => 'executando', 'terminou' => false, 'retomada' => false, 'lidos' => 0]);
-        $this->postJson('/admin/banco/sincronizar/etapa', ['tabela' => 'ordens_producao', 'id' => $r->json('id')])->assertOk()
+        $this->postJson('/oee/admin/banco/sincronizar/etapa', ['tabela' => 'ordens_producao', 'id' => $r->json('id')])->assertOk()
             ->assertJson(['id' => $r->json('id'), 'situacao' => 'sucesso', 'terminou' => true, 'lidos' => 4, 'novos' => 4]);
 
         // Continuar uma execução que já terminou só devolve o resultado.
-        $this->postJson('/admin/banco/sincronizar/etapa', ['tabela' => 'ordens_producao', 'id' => $r->json('id')])
+        $this->postJson('/oee/admin/banco/sincronizar/etapa', ['tabela' => 'ordens_producao', 'id' => $r->json('id')])
             ->assertOk()->assertJson(['id' => $r->json('id'), 'terminou' => true]);
 
         // Já existe uma execução em andamento (ex.: a etapa anterior foi cortada pelo IIS): o botão retoma essa, sem erro.
         $aberta = app(SincronizadorProtheus::class)->iniciar('produtos', 'manual', $admin);
-        $this->postJson('/admin/banco/sincronizar/etapa', ['tabela' => 'produtos'])
+        $this->postJson('/oee/admin/banco/sincronizar/etapa', ['tabela' => 'produtos'])
             ->assertOk()->assertJson(['id' => $aberta->id, 'retomada' => true, 'terminou' => false]);
-        $this->postJson('/admin/banco/sincronizar/etapa', ['tabela' => 'produtos', 'id' => $aberta->id])
+        $this->postJson('/oee/admin/banco/sincronizar/etapa', ['tabela' => 'produtos', 'id' => $aberta->id])
             ->assertOk()->assertJson(['id' => $aberta->id, 'situacao' => 'sucesso', 'novos' => 2])
             ->assertJsonStructure(['segundos', 'tempos' => ['Protheus', 'portal']]);
         $this->assertSame(0, Sincronizacao::where('situacao', 'erro')->count());
 
-        $this->postJson('/admin/banco/sincronizar/etapa', ['tabela' => 'usuarios'])->assertUnprocessable();
-        $this->actingAs($this->usuario(['ordens_producao']))->postJson('/admin/banco/sincronizar/etapa', ['tabela' => 'produtos'])->assertForbidden();
-        $this->get('/admin/banco')->assertForbidden();
+        $this->postJson('/oee/admin/banco/sincronizar/etapa', ['tabela' => 'usuarios'])->assertUnprocessable();
+        $this->actingAs($this->usuario(['ordens_producao']))->postJson('/oee/admin/banco/sincronizar/etapa', ['tabela' => 'produtos'])->assertForbidden();
+        $this->get('/oee/admin/banco')->assertForbidden();
     }
 
     public function test_etapa_cortada_no_meio_retoma_do_ultimo_lote_gravado(): void
@@ -526,7 +526,7 @@ class OrdensProducaoTest extends TestCase
         $this->assertSame(1, $this->sincronizar('movimentos_producao')->novos);
 
         $this->actingAs(Usuario::create(['entra_oid' => 'oid-a', 'nome' => 'A', 'email' => 'a@empresa.com', 'perfil' => 'admin']))
-            ->get('/admin/banco')->assertOk();
+            ->get('/oee/admin/banco')->assertOk();
     }
 
     public function test_movimentos_sao_lidos_de_forma_incremental(): void

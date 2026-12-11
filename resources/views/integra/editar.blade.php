@@ -146,5 +146,5 @@
     </details>
   </div>
 </div>
-<script src="{{ asset('js/integra-editor.js') }}?v={{ @filemtime(public_path('js/integra-editor.js')) }}" defer></script>
+<script src="{{ asset('oee/js/integra-editor.js') }}?v={{ @filemtime(public_path('js/integra-editor.js')) }}" defer></script>
 @endsection

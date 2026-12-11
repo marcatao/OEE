@@ -171,7 +171,7 @@ class HtmlPostagem
                 }
                 $img->setAttribute('src', $imagens[$nome]);
             }
-        } elseif (! preg_match('~^(https?://|data:image/(png|jpe?g|gif|webp);base64,)~i', $src) && ! str_starts_with($src, url('/'))) {
+        } elseif (! preg_match('~^(https?://|data:image/(png|jpe?g|gif|webp);base64,)~i', $src) && ! str_starts_with($src, url('/oee'))) {
             return false;
         }
         foreach (['width', 'height'] as $medida) {

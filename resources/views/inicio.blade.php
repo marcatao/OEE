@@ -7,7 +7,7 @@
   {{-- Visitante: tela de entrada --}}
   <section class="entrada">
     <div class="entrada-marca">
-      <img class="logo" src="{{ asset('img/alumbra-logo.svg') }}" alt="Alumbra">
+      <img class="logo" src="{{ asset('oee/img/alumbra-logo.svg') }}" alt="Alumbra">
       <div>
         <h1>{{ config('oee.nome') }}</h1>
         <p>{{ config('oee.descricao') }}: acompanhe a produção, as paradas e a eficiência de cada máquina.</p>
@@ -19,7 +19,7 @@
       </div>
     </div>
     <div class="entrada-acesso">
-      <img class="a" src="{{ asset('img/alumbra-icone.svg') }}" alt="">
+      <img class="a" src="{{ asset('oee/img/alumbra-icone.svg') }}" alt="">
       <h2>Acesse o portal</h2>
       <p class="suave">Entre com a sua conta corporativa da Alumbra (Microsoft Entra ID). Não é preciso outra senha.</p>
       <a class="botao botao-microsoft" href="{{ route('login') }}">

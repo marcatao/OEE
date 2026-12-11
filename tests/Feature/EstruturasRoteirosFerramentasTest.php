@@ -106,29 +106,29 @@ class EstruturasRoteirosFerramentasTest extends TestCase
 
         // Operador não vê (sem permissão).
         $this->actingAs($this->usuario(['operador'], 'op@empresa.com'));
-        foreach (['/producao/estruturas', '/producao/roteiros', '/producao/ferramentas'] as $url) {
+        foreach (['/oee/producao/estruturas', '/oee/producao/roteiros', '/oee/producao/ferramentas'] as $url) {
             $this->get($url)->assertForbidden();
         }
 
         $this->actingAs($this->usuario(['admin_producao'], 'adm@empresa.com'));
-        $this->get('/integra')->assertSee('Estruturas de produto')->assertSee('Roteiros de operação')->assertSee('Ferramentas');
-        $this->get('/producao/estruturas')->assertOk()->assertSee('PRE-FORMA')->assertSee('RESINA PP')
+        $this->get('/oee/integra')->assertSee('Estruturas de produto')->assertSee('Roteiros de operação')->assertSee('Ferramentas');
+        $this->get('/oee/producao/estruturas')->assertOk()->assertSee('PRE-FORMA')->assertSee('RESINA PP')
             ->assertDontSee('20/12/2020'); // vencida fica fora das vigentes
-        $this->get('/producao/estruturas?validade=todas')->assertSee('31/12/2020');
-        $this->get('/producao/estruturas?produto=PI001')->assertSee('RESINA PP')->assertDontSee('TAMPA 28MM'); // só o nível do PI001
+        $this->get('/oee/producao/estruturas?validade=todas')->assertSee('31/12/2020');
+        $this->get('/oee/producao/estruturas?produto=PI001')->assertSee('RESINA PP')->assertDontSee('TAMPA 28MM'); // só o nível do PI001
         // Quantidade com as casas decimais do Protheus (G1_QUANT 0.0025 não vira "0,00").
-        $this->get('/producao/estruturas?produto=PI001')->assertSee('0,0025')->assertDontSee('>0,00 <', false);
+        $this->get('/oee/producao/estruturas?produto=PI001')->assertSee('0,0025')->assertDontSee('>0,00 <', false);
         EstruturaProduto::where('g1_cod', 'PI001')->update(['g1_quant' => 0.000604]);
-        $this->get('/producao/estruturas?produto=PI001')->assertSee('0,000604');
-        $this->get('/producao/roteiros')->assertOk()->assertSee('INJECAO')->assertSee('MOLD01')->assertSee('8/8 cavidades');
-        $this->get('/producao/ferramentas')->assertOk()->assertSee('MOLDE TAMPA 28MM 8 CAV')->assertSee('Editar');
+        $this->get('/oee/producao/estruturas?produto=PI001')->assertSee('0,000604');
+        $this->get('/oee/producao/roteiros')->assertOk()->assertSee('INJECAO')->assertSee('MOLD01')->assertSee('8/8 cavidades');
+        $this->get('/oee/producao/ferramentas')->assertOk()->assertSee('MOLDE TAMPA 28MM 8 CAV')->assertSee('Editar');
 
         // Edição: cavidades ativas de 0 até as cavidades da ferramenta.
-        $this->get("/producao/ferramentas/{$f->id}/editar")->assertOk()->assertSee('INJECAO');
-        $this->put("/producao/ferramentas/{$f->id}", ['h4_qtdcavativas' => 9])->assertSessionHasErrors('h4_qtdcavativas');
-        $this->put("/producao/ferramentas/{$f->id}", ['h4_qtdcavativas' => 7])->assertRedirect('/producao/ferramentas')->assertSessionHas('ok');
+        $this->get("/oee/producao/ferramentas/{$f->id}/editar")->assertOk()->assertSee('INJECAO');
+        $this->put("/oee/producao/ferramentas/{$f->id}", ['h4_qtdcavativas' => 9])->assertSessionHasErrors('h4_qtdcavativas');
+        $this->put("/oee/producao/ferramentas/{$f->id}", ['h4_qtdcavativas' => 7])->assertRedirect('/oee/producao/ferramentas')->assertSessionHas('ok');
         $this->assertSame([7, 8, 'manutencao'], [$f->fresh()->h4_qtdcavativas, $f->fresh()->h4_qtdcav, $f->fresh()->unidade]);
-        $this->get('/producao/ferramentas')->assertSee('1 desativada(s)');
+        $this->get('/oee/producao/ferramentas')->assertSee('1 desativada(s)');
     }
 
     public function test_so_administrador_edita_ferramenta(): void
@@ -140,9 +140,9 @@ class EstruturasRoteirosFerramentasTest extends TestCase
         $grupo->definirPermissoes(['ferramentas']);
         $grupo->usuarios()->attach($u->id);
 
-        $this->actingAs($u)->get('/producao/ferramentas')->assertOk()->assertDontSee('>Editar<', false);
-        $this->get("/producao/ferramentas/{$f->id}/editar")->assertForbidden();
-        $this->put("/producao/ferramentas/{$f->id}", ['h4_qtdcavativas' => 1])->assertForbidden();
+        $this->actingAs($u)->get('/oee/producao/ferramentas')->assertOk()->assertDontSee('>Editar<', false);
+        $this->get("/oee/producao/ferramentas/{$f->id}/editar")->assertForbidden();
+        $this->put("/oee/producao/ferramentas/{$f->id}", ['h4_qtdcavativas' => 1])->assertForbidden();
     }
 
     public function test_ferramenta_disponivel_editavel_e_filtro_de_disponiveis(): void
@@ -152,14 +152,14 @@ class EstruturasRoteirosFerramentasTest extends TestCase
         $this->assertTrue($f->disponivel);                                       // nasce disponível
 
         $this->actingAs($this->usuario(['admin_producao'], 'adm@empresa.com'));
-        $this->get('/producao/ferramentas?disponivel=0')->assertOk()->assertDontSee($f->h4_descri)->assertSee('Indisponíveis (0)');
-        $this->put("/producao/ferramentas/{$f->id}", ['h4_qtdcavativas' => 8, 'disponivel' => '0'])->assertRedirect('/producao/ferramentas');
+        $this->get('/oee/producao/ferramentas?disponivel=0')->assertOk()->assertDontSee($f->h4_descri)->assertSee('Indisponíveis (0)');
+        $this->put("/oee/producao/ferramentas/{$f->id}", ['h4_qtdcavativas' => 8, 'disponivel' => '0'])->assertRedirect('/oee/producao/ferramentas');
         $this->assertFalse($f->fresh()->disponivel);
-        $this->get('/producao/ferramentas?disponivel=0')->assertSee($f->h4_descri)->assertSee('Indisponíveis (1)');
-        $this->get('/producao/ferramentas?disponivel=1')->assertDontSee($f->h4_descri);
+        $this->get('/oee/producao/ferramentas?disponivel=0')->assertSee($f->h4_descri)->assertSee('Indisponíveis (1)');
+        $this->get('/oee/producao/ferramentas?disponivel=1')->assertDontSee($f->h4_descri);
 
         // Sem o campo (aba Ferramenta da OP só manda as cavidades): continua como está.
-        $this->put("/producao/ferramentas/{$f->id}", ['h4_qtdcavativas' => 7])->assertRedirect();
+        $this->put("/oee/producao/ferramentas/{$f->id}", ['h4_qtdcavativas' => 7])->assertRedirect();
         $this->assertFalse($f->fresh()->disponivel);
         // A sincronização não muda a disponibilidade.
         DB::connection('protheus')->table('SH4')->update(['H4_DESCRI' => 'MOLDE RENOVADO']);

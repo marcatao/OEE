@@ -162,7 +162,7 @@ class PrevisaoTerminoOpTest extends TestCase
         $this->get(route('ordens-producao.index'))->assertOk()->assertSee('Término estimado')
             ->assertSee('Termina em', false)->assertSee('Prazo para terminar', false);
         // Painéis com a OP da máquina: Timeline, Produção por hora e Dashboard por máquina.
-        $this->get('/dashboards/timeline?parcial=1')->assertOk()->assertSee('class="prev-op prev-prevista"', false);
+        $this->get('/oee/dashboards/timeline?parcial=1')->assertOk()->assertSee('class="prev-op prev-prevista"', false);
         $this->get(route('producao-hora'))->assertOk()->assertSee('class="prev-op prev-prevista"', false);
         $this->get(route('dashboard.maquinas'))->assertOk()->assertSee('class="prev-op prev-prevista"', false);
         $this->get(route('dashboard.maquina', $maquina))->assertOk()->assertSee('class="prev-op prev-prevista"', false);

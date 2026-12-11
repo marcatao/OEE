@@ -1,0 +1,29 @@
+SITE COM ENDEREÇOS REAIS PARA O GOOGLE
+======================================
+Este pacote traz o site com um endereço para cada página (opção A). As páginas são geradas pelo gerenciador a cada publicação:
+  /produtos/<linha>/   /representantes/<uf>/   /trabalhe-conosco/   /politica-privacidade-alumbra/ (e as versões em espanhol e inglês)
+com título, descrição, endereço canônico, dados estruturados e o texto da página já no HTML. Também saem sitemap.xml, robots.txt e rewritemaps.config.
+
+NO SERVIDOR (IIS)
+  1. Copie esta pasta para a raiz do site (modelo.html é o modelo usado pelo gerenciador; não apague).
+  2. No gerenciador (.env): CMS_PASTA_SITE=<pasta do site>, CMS_SITE_URL=https://www.alumbra.com.br/ e, SÓ NO LANÇAMENTO, CMS_SITE_INDEXAVEL=true.
+     Com CMS_SITE_INDEXAVEL=false (padrão) as páginas saem com noindex e o robots.txt fecha o site: ideal para a cópia de teste.
+  3. Instale o módulo URL Rewrite do IIS. No lançamento, troque o web.config pelo web.config.producao (renomeie para web.config).
+  4. Publique no gerenciador (ou rode: php artisan cms:site-gerar). Confira /sitemap.xml, /robots.txt e /produtos/bliss-pro/.
+  5. No Google Search Console: envie o sitemap, use "Inspeção de URL" na home e em um produto e acompanhe "Indexação > Páginas" por 4 a 8 semanas.
+
+ENDEREÇOS FIXOS QUE NÃO SÃO GERADOS
+  /politica-de-privacidade-alumbra-smart-xcontrol/  política do aplicativo Smart X-Control (copiada do site antigo; lojas de aplicativos usam este endereço)
+  /404.html  página de erro com links úteis
+
+NÃO MEXER
+  lp.alumbra.com.br (páginas locais, gerenciadas pela empresa de marketing) e a intranet continuam como estão.
+
+ENDEREÇOS DE SPAM NO GOOGLE (apostas e jogos)
+  Os endereços como https://www.alumbra.com.br/?www.alumbra.com.br/Android?edu=...-bet-09 NÃO são páginas do site: são links colocados em sites de terceiros
+  com texto aleatório depois do ?. O servidor atual manda todos para a home (302). O web.config.producao responde 410 (endereço inexistente) a esses padrões e o site novo
+  tem endereço canônico em todas as páginas, então nada disso é indexado como página da Alumbra.
+
+SEGURANÇA DO SERVIDOR: o web.config.producao já remove X-Powered-By e o cabeçalho Server e acrescenta HSTS, nosniff, X-Frame-Options, Referrer-Policy e Permissions-Policy.
+  A Content-Security-Policy já vem em modo de teste (Content-Security-Policy-Report-Only): confira o console do navegador (F12) no site publicado e, sem avisos, troque o nome do cabeçalho para Content-Security-Policy.
+  Se o formulário de contato apontar para outro endereço que não o gerenciador.alumbra.com.br, inclua-o em connect-src.

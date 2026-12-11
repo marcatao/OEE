@@ -58,10 +58,10 @@ class CorrecoesAuditoriaProducaoTest extends TestCase
         $numero = $ss->numeroFormatado();
 
         // A tela avisa antes (no texto e na confirmação) que a SS será cancelada.
-        $this->get("/producao/apontamentos/{$ap->id}/editar")->assertOk()
+        $this->get("/oee/producao/apontamentos/{$ap->id}/editar")->assertOk()
             ->assertSee("Este apontamento abriu {$numero} (aguardando análise)")->assertSee('serão CANCELADAS');
 
-        $this->delete("/producao/apontamentos/{$ap->id}")->assertRedirect()
+        $this->delete("/oee/producao/apontamentos/{$ap->id}")->assertRedirect()
             ->assertSessionHas('ok', fn ($m) => str_contains($m, "{$numero} cancelada"));
         $this->assertNull($ap->fresh());
         $ss->refresh();
@@ -77,7 +77,7 @@ class CorrecoesAuditoriaProducaoTest extends TestCase
         $os = app(FluxoOrdemServico::class)->aprovar($ss, auth()->user());
         $os->forceFill(['status' => 'em_execucao', 'total_minutos' => 30, 'apontamento_estado_id' => $ap->id])->save();
 
-        $this->delete("/producao/apontamentos/{$ap->id}")->assertRedirect()
+        $this->delete("/oee/producao/apontamentos/{$ap->id}")->assertRedirect()
             ->assertSessionHas('ok', fn ($m) => str_contains($m, $os->numeroFormatado().' continua (em execução)'));
         $this->assertNull($ap->fresh());
         $this->assertSame(['em_execucao', null], [$os->fresh()->status, $os->fresh()->apontamento_estado_id]);
@@ -98,7 +98,7 @@ class CorrecoesAuditoriaProducaoTest extends TestCase
         DB::table('apontamentos_estado')->where('id', $p)->update(['fim' => null]);
 
         config(['oee.iot.token' => str_repeat('t', 40)]);
-        $this->postJson('/api/iot/apontamentos/processar', ['excluir' => [$sem->id, $manual->id]], ['Authorization' => 'Bearer '.str_repeat('t', 40)])
+        $this->postJson('/oee/api/iot/apontamentos/processar', ['excluir' => [$sem->id, $manual->id]], ['Authorization' => 'Bearer '.str_repeat('t', 40)])
             ->assertOk()->assertJsonPath('excluidos.0.id', (int) $sem->id);
         $this->assertNull($sem->fresh());
         $this->assertNotNull($manual->fresh());   // só apontamentos do IoT são excluídos pela API
@@ -145,14 +145,14 @@ class CorrecoesAuditoriaProducaoTest extends TestCase
         ApontamentoEstado::create(['maquina_id' => $this->maquina->id, 'legenda_id' => $setup->id, 'inicio' => $hora('11:00:00'), 'fim' => $hora('11:59:59')]);
 
         // Dividir a parada das 08:00: encurta até 09:00 → das 09:00:01 às 09:59:59 vira 98 para editar.
-        $this->put("/producao/apontamentos/{$a->id}", ['maquina_id' => $this->maquina->id, 'legenda_id' => $setup->id,
+        $this->put("/oee/producao/apontamentos/{$a->id}", ['maquina_id' => $this->maquina->id, 'legenda_id' => $setup->id,
             'dia' => '2026-11-20', 'hora_inicio' => '08:00:00', 'hora_fim' => '09:00:00'])->assertSessionHasNoErrors();
         $buraco = ApontamentoEstado::where('legenda_id', $sem->id)->sole();
         $local = fn ($c) => $c->copy()->setTimezone($fuso)->format('H:i:s');
         $this->assertSame(['09:00:01', '09:59:59'], [$local($buraco->inicio), $local($buraco->fim)]);
 
         // Excluir o do meio (10:00–10:59:59): também vira 98.
-        $this->delete("/producao/apontamentos/{$b->id}")->assertRedirect();
+        $this->delete("/oee/producao/apontamentos/{$b->id}")->assertRedirect();
         $this->assertSame(2, ApontamentoEstado::where('legenda_id', $sem->id)->count());
         // Sem buracos: cada um começa 1 s depois do fim do anterior.
         $lista = ApontamentoEstado::where('maquina_id', $this->maquina->id)->orderBy('inicio')->get();
@@ -195,17 +195,17 @@ class CorrecoesAuditoriaProducaoTest extends TestCase
         // 1) Aviso do integrador depois de cada ciclo.
         $abrir();
         config(['oee.iot.token' => str_repeat('t', 40)]);
-        $this->postJson('/api/iot/apontamentos/processar', ['ops' => [1]], ['Authorization' => 'Bearer '.str_repeat('t', 40)])->assertOk();
+        $this->postJson('/oee/api/iot/apontamentos/processar', ['ops' => [1]], ['Authorization' => 'Bearer '.str_repeat('t', 40)])->assertOk();
         $this->assertSame(1, $abertos());
 
         // 2) Ao abrir o Dashboard da máquina.
         $abrir();
-        $this->get("/producao/dashboard/{$this->maquina->id}");
+        $this->get("/oee/producao/dashboard/{$this->maquina->id}");
         $this->assertSame(1, $abertos());
 
         // 3) Ao abrir (ou atualizar) a Timeline.
         $abrir();
-        $this->get('/dashboards/timeline?parcial=1');
+        $this->get('/oee/dashboards/timeline?parcial=1');
         $this->assertSame(1, $abertos());
     }
 
@@ -218,7 +218,7 @@ class CorrecoesAuditoriaProducaoTest extends TestCase
         ApontamentoEstado::create(['maquina_id' => $this->maquina->id, 'legenda_id' => $setup->id, 'inicio' => $hora('09:00:00')]);
 
         // Portal: tirar o horário final de um apontamento que não é o último é recusado, com o motivo.
-        $this->put("/producao/apontamentos/{$a->id}", ['maquina_id' => $this->maquina->id, 'legenda_id' => $setup->id,
+        $this->put("/oee/producao/apontamentos/{$a->id}", ['maquina_id' => $this->maquina->id, 'legenda_id' => $setup->id,
             'dia' => '2026-11-20', 'hora_inicio' => '08:00:00', 'hora_fim' => ''])
             ->assertSessionHasErrors(['hora_fim' => 'Só o último apontamento da máquina pode ficar em aberto: já existe o apontamento XST às 20/11/2026 09:00, depois deste. Informe o horário final.']);
         $this->assertNotNull($a->fresh()->fim);

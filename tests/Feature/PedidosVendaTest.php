@@ -104,7 +104,7 @@ class PedidosVendaTest extends TestCase
     public function test_dashboard_por_etapa_no_mes(): void
     {
         $this->actingAs($this->usuario(['faturamento_pedidos']));
-        $r = $this->get('/faturamento/pedidos-de-venda')->assertOk()
+        $r = $this->get('/oee/faturamento/pedidos-de-venda')->assertOk()
             ->assertSee('Pedidos de venda')->assertSee('novembro de 2026')
             ->assertSee('000001')->assertSee('000002')->assertSee('000003')
             ->assertDontSee('000004')  // faturado em outubro
@@ -119,51 +119,51 @@ class PedidosVendaTest extends TestCase
         $this->assertSame(0, $cartoes['expedicao']['quantidade']);
 
         // Outubro: só o faturado de outubro e o em aberto com entrega até outubro (atrasado).
-        $this->get('/faturamento/pedidos-de-venda?f=1&mes=2026-10')->assertOk()->assertSee('outubro de 2026')
+        $this->get('/oee/faturamento/pedidos-de-venda?f=1&mes=2026-10')->assertOk()->assertSee('outubro de 2026')
             ->assertSee('000004')->assertSee('000002')->assertDontSee('000003')->assertDontSee('000001');
         // Todos os em aberto (inclusive entrega futura); cartão filtra a lista (?parcial=1 devolve só o resultado).
-        $this->get('/faturamento/pedidos-de-venda?f=1&abertos=todos&etapas[]=expedicao&parcial=1')->assertOk()
+        $this->get('/oee/faturamento/pedidos-de-venda?f=1&abertos=todos&etapas[]=expedicao&parcial=1')->assertOk()
             ->assertSee('000005')->assertDontSee('000001')->assertDontSee('<html', false);
         // Busca por cliente e por produto.
-        $this->get('/faturamento/pedidos-de-venda?f=1&busca=Cliente%20000002')->assertSee('000002')->assertDontSee('000001');
-        $this->get('/faturamento/pedidos-de-venda?f=1&busca=PA000')->assertSee('000001')->assertDontSee('000002');
-        $this->get('/faturamento/pedidos-de-venda?f=1&busca=Produto%201')->assertSee('000002')->assertDontSee('000001');
+        $this->get('/oee/faturamento/pedidos-de-venda?f=1&busca=Cliente%20000002')->assertSee('000002')->assertDontSee('000001');
+        $this->get('/oee/faturamento/pedidos-de-venda?f=1&busca=PA000')->assertSee('000001')->assertDontSee('000002');
+        $this->get('/oee/faturamento/pedidos-de-venda?f=1&busca=Produto%201')->assertSee('000002')->assertDontSee('000001');
     }
 
     public function test_filtro_salvo_nao_guarda_o_mes(): void
     {
         $u = $this->usuario(['faturamento_pedidos']);
-        $this->actingAs($u)->post('/faturamento/pedidos-de-venda/filtros', ['nome' => 'Separação', 'padrao' => 1, 'f' => 1,
+        $this->actingAs($u)->post('/oee/faturamento/pedidos-de-venda/filtros', ['nome' => 'Separação', 'padrao' => 1, 'f' => 1,
             'mes' => '2026-10', 'etapas' => ['separacao']])->assertRedirect();
         $salvo = FiltroUsuario::where('tela', 'faturamento_pedidos')->firstOrFail();
         $this->assertSame(['etapas' => ['separacao'], 'abertos' => 'mes_atrasados', 'busca' => ''], $salvo->filtros);
 
         // Abre com o padrão, no mês atual.
-        $this->get('/faturamento/pedidos-de-venda')->assertSee('novembro de 2026')->assertSee('000001')->assertDontSee('000002');
-        $this->delete("/faturamento/pedidos-de-venda/filtros/{$salvo->id}")->assertRedirect();
+        $this->get('/oee/faturamento/pedidos-de-venda')->assertSee('novembro de 2026')->assertSee('000001')->assertDontSee('000002');
+        $this->delete("/oee/faturamento/pedidos-de-venda/filtros/{$salvo->id}")->assertRedirect();
         $this->assertSame(0, FiltroUsuario::count());
     }
 
     public function test_regras_do_wms_recalculam_os_pedidos(): void
     {
         $this->actingAs($this->usuario(['faturamento_etapas']));
-        $this->get('/faturamento/etapas')->assertOk()->assertSee('C9_STSERV')->assertSee('Valores encontrados');
+        $this->get('/oee/faturamento/etapas')->assertOk()->assertSee('C9_STSERV')->assertSee('Valores encontrados');
 
         // Campo de outra tabela e valores vazios são recusados.
-        $this->post('/faturamento/etapas', ['etapa' => 'logistica', 'campo' => 'C5_X', 'operador' => 'igual', 'valores' => '1'])
+        $this->post('/oee/faturamento/etapas', ['etapa' => 'logistica', 'campo' => 'C5_X', 'operador' => 'igual', 'valores' => '1'])
             ->assertSessionHasErrors('campo');
-        $this->post('/faturamento/etapas', ['etapa' => 'logistica', 'campo' => 'C9_CARGA', 'operador' => 'igual', 'valores' => ' , '])
+        $this->post('/oee/faturamento/etapas', ['etapa' => 'logistica', 'campo' => 'C9_CARGA', 'operador' => 'igual', 'valores' => ' , '])
             ->assertSessionHasErrors('valores');
 
         // "Vazio" no C9_STSERV = aguardando faturamento: o 000005 muda na hora.
-        $this->post('/faturamento/etapas', ['etapa' => 'aguardando_faturamento', 'campo' => 'c9_stserv',
-            'operador' => 'vazio'])->assertRedirect('/faturamento/etapas')->assertSessionHas('ok');
+        $this->post('/oee/faturamento/etapas', ['etapa' => 'aguardando_faturamento', 'campo' => 'c9_stserv',
+            'operador' => 'vazio'])->assertRedirect('/oee/faturamento/etapas')->assertSessionHas('ok');
         $this->assertSame('aguardando_faturamento', $this->etapa('000005'));
         $this->assertSame(now()->format('Y-m-d H:i'), PedidoVendaEtapa::where('c5_num', '000005')->first()->etapa_desde->format('Y-m-d H:i'));
 
         // Desativar volta para expedição (regras são desativadas, não excluídas).
         $regra = RegraEtapaPedido::where('etapa', 'aguardando_faturamento')->firstOrFail();
-        $this->patch("/faturamento/etapas/{$regra->id}")->assertRedirect();
+        $this->patch("/oee/faturamento/etapas/{$regra->id}")->assertRedirect();
         $this->assertFalse($regra->fresh()->ativo);
         $this->assertSame('expedicao', $this->etapa('000005'));
         $this->assertSame(2, RegraEtapaPedido::count());
@@ -176,22 +176,22 @@ class PedidosVendaTest extends TestCase
             TipoOperacaoPedido::where('ativo', true)->pluck('codigo')->sortBy(fn ($c) => (int) $c)->values()->all());
 
         $this->actingAs($this->usuario(['faturamento_etapas']));
-        $this->get('/faturamento/etapas')->assertOk()->assertSee('Tipos de operação sincronizados')
+        $this->get('/oee/faturamento/etapas')->assertOk()->assertSee('Tipos de operação sincronizados')
             ->assertSee('VENDA DE MERCADORIA')->assertSee('<code>01</code>', false)->assertSee('<code>11</code>', false);
 
         // "05" = "5": já está na lista; código inválido é recusado.
-        $this->post('/faturamento/etapas/tipos-operacao', ['codigo' => '05'])->assertSessionHasErrors('codigo', null, 'tipos');
-        $this->post('/faturamento/etapas/tipos-operacao', ['codigo' => 'AB'])->assertSessionHasErrors('codigo', null, 'tipos');
-        $this->post('/faturamento/etapas/tipos-operacao', ['codigo' => '100'])->assertSessionHasErrors('codigo', null, 'tipos');
+        $this->post('/oee/faturamento/etapas/tipos-operacao', ['codigo' => '05'])->assertSessionHasErrors('codigo', null, 'tipos');
+        $this->post('/oee/faturamento/etapas/tipos-operacao', ['codigo' => 'AB'])->assertSessionHasErrors('codigo', null, 'tipos');
+        $this->post('/oee/faturamento/etapas/tipos-operacao', ['codigo' => '100'])->assertSessionHasErrors('codigo', null, 'tipos');
 
         // Incluir "04" grava "4"; excluir desativa (não apaga); incluir de novo reativa.
-        $this->post('/faturamento/etapas/tipos-operacao', ['codigo' => '04', 'descricao' => 'bonificação'])->assertSessionHas('ok');
+        $this->post('/oee/faturamento/etapas/tipos-operacao', ['codigo' => '04', 'descricao' => 'bonificação'])->assertSessionHas('ok');
         $quatro = TipoOperacaoPedido::where('codigo', '4')->sole();
         $this->assertSame([true, 'BONIFICAÇÃO'], [$quatro->ativo, $quatro->descricao]);
-        $this->delete("/faturamento/etapas/tipos-operacao/{$quatro->id}")->assertRedirect()->assertSessionHas('ok');
+        $this->delete("/oee/faturamento/etapas/tipos-operacao/{$quatro->id}")->assertRedirect()->assertSessionHas('ok');
         $this->assertFalse($quatro->fresh()->ativo);
-        $this->get('/faturamento/etapas')->assertSee('Excluídos da lista (1)');
-        $this->post('/faturamento/etapas/tipos-operacao', ['codigo' => '4'])->assertSessionHas('ok');
+        $this->get('/oee/faturamento/etapas')->assertSee('Excluídos da lista (1)');
+        $this->post('/oee/faturamento/etapas/tipos-operacao', ['codigo' => '4'])->assertSessionHas('ok');
         $this->assertTrue($quatro->fresh()->ativo);
         $this->assertSame(1, TipoOperacaoPedido::where('codigo', '4')->count());
 
@@ -210,9 +210,9 @@ class PedidosVendaTest extends TestCase
     public function test_sem_permissao_nao_ve(): void
     {
         $this->actingAs($this->usuario(['timeline']));
-        $this->get('/faturamento/pedidos-de-venda')->assertForbidden();
-        $this->get('/faturamento/etapas')->assertForbidden();
-        $this->get('/integra')->assertDontSee('Pedidos de venda');
+        $this->get('/oee/faturamento/pedidos-de-venda')->assertForbidden();
+        $this->get('/oee/faturamento/etapas')->assertForbidden();
+        $this->get('/oee/integra')->assertDontSee('Pedidos de venda');
     }
 
     public function test_recalculo_e_sincronizacao_so_pela_procedure_no_servidor(): void

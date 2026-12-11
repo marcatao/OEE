@@ -63,7 +63,7 @@ class SsAutomaticaTest extends TestCase
             'legenda_id' => $this->quebra->id, 'inicio' => now()->subHour(), 'observacao' => '[IoT] teste', 'criado_em' => now(), 'atualizado_em' => now()]);
         $this->assertSame(0, SolicitacaoServico::count());
 
-        $url = '/api/iot/apontamentos/processar';
+        $url = '/oee/api/iot/apontamentos/processar';
         config(['oee.iot.token' => '']);
         $this->postJson($url, ['apontamentos' => [$id]])->assertStatus(503);       // sem token no portal: desligada
         config(['oee.iot.token' => 'curto']);
@@ -89,18 +89,18 @@ class SsAutomaticaTest extends TestCase
         $this->actingAs($this->usuario(['admin_producao'], 'adm@empresa.com'));
         $dados = ['unidade' => 'manutencao', 'codigo' => '10', 'descricao' => 'Quebra de molde', 'tipo' => 'parada', 'cor' => '#d97706',
             'ordem' => 1, 'ativo' => 1, 'exige_op' => 0];
-        $this->get("/admin/legendas/{$this->quebra->id}/editar")->assertOk()->assertSee('Abre SS')->assertSee('Mecânica')
+        $this->get("/oee/admin/legendas/{$this->quebra->id}/editar")->assertOk()->assertSee('Abre SS')->assertSee('Mecânica')
             ->assertDontSee('<option value="tecnologia"', false); // só as unidades do login
         // Área de outra unidade é recusada; unidade sem área também.
-        $this->put("/admin/legendas/{$this->quebra->id}", $dados + ['abre_ss_unidade' => 'manutencao', 'abre_ss_area_executante_id' => $this->ti->id])
+        $this->put("/oee/admin/legendas/{$this->quebra->id}", $dados + ['abre_ss_unidade' => 'manutencao', 'abre_ss_area_executante_id' => $this->ti->id])
             ->assertSessionHasErrors('abre_ss_area_executante_id');
-        $this->put("/admin/legendas/{$this->quebra->id}", $dados + ['abre_ss_unidade' => 'manutencao'])->assertSessionHasErrors('abre_ss_area_executante_id');
-        $this->put("/admin/legendas/{$this->quebra->id}", $dados + ['abre_ss_unidade' => 'manutencao', 'abre_ss_area_executante_id' => $this->mecanica->id])
+        $this->put("/oee/admin/legendas/{$this->quebra->id}", $dados + ['abre_ss_unidade' => 'manutencao'])->assertSessionHasErrors('abre_ss_area_executante_id');
+        $this->put("/oee/admin/legendas/{$this->quebra->id}", $dados + ['abre_ss_unidade' => 'manutencao', 'abre_ss_area_executante_id' => $this->mecanica->id])
             ->assertSessionHasNoErrors();
         $this->assertSame($this->mecanica->id, (int) $this->quebra->fresh()->abre_ss_area_executante_id);
-        $this->get('/admin/legendas')->assertOk()->assertSee('Manutenção · Mecânica');
+        $this->get('/oee/admin/legendas')->assertOk()->assertSee('Manutenção · Mecânica');
         // Sem unidade: deixa de abrir SS.
-        $this->put("/admin/legendas/{$this->quebra->id}", $dados + ['abre_ss_unidade' => ''])->assertSessionHasNoErrors();
+        $this->put("/oee/admin/legendas/{$this->quebra->id}", $dados + ['abre_ss_unidade' => ''])->assertSessionHasNoErrors();
         $this->assertNull($this->quebra->fresh()->abre_ss_area_executante_id);
     }
 
@@ -125,13 +125,13 @@ class SsAutomaticaTest extends TestCase
 
         // Aprovada: a OS também é automática; quem avalia é o administrador da unidade (o IoT não entra no portal).
         $adm = $this->usuario(['admin_producao'], 'adm@empresa.com');
-        $this->actingAs($adm)->get("/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('OS automática');
-        $this->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
+        $this->actingAs($adm)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('OS automática');
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
         $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
         $this->assertTrue($os->automatica);
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('Automática · IoT IOT-T1 / chd1_value');
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('Automática · IoT IOT-T1 / chd1_value');
         $os->forceFill(['status' => 'concluida', 'concluida_em' => now()])->save();
-        $this->post("/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'boa'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'boa'])->assertRedirect();
         $this->assertSame('encerrada', $os->fresh()->status);
 
         // Com a OS fechada, um novo apontamento da legenda abre uma SS nova.
@@ -157,11 +157,11 @@ class SsAutomaticaTest extends TestCase
         $this->assertSame($ss->numeroFormatado(), ChamadoDaParada::da($this->maquina->fresh())['numero']);
 
         // A OS é avaliada pelo próprio operador (solicitante), não pelo administrador.
-        $this->actingAs($lider)->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
+        $this->actingAs($lider)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
         $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
         $os->forceFill(['status' => 'concluida', 'concluida_em' => now()])->save();
-        $this->post("/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'boa'])->assertForbidden();
-        $this->actingAs($operador)->post("/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'boa'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'boa'])->assertForbidden();
+        $this->actingAs($operador)->post("/oee/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'boa'])->assertRedirect();
         $this->assertSame('encerrada', $os->fresh()->status);
     }
 
@@ -174,9 +174,9 @@ class SsAutomaticaTest extends TestCase
     public function test_risco_a_integridade_vai_da_ss_para_a_os(): void
     {
         $sol = $this->usuario(['solicitante_manutencao'], 'sol@empresa.com');
-        $this->actingAs($sol)->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Oferece risco à integridade')
+        $this->actingAs($sol)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Oferece risco à integridade')
             ->assertSee('name="unidade"', false);
-        $this->post('/ordens-de-servico/solicitacoes', ['unidade' => 'manutencao', 'titulo' => 'Fio exposto', 'tipo' => 'corretiva',
+        $this->post('/oee/ordens-de-servico/solicitacoes', ['unidade' => 'manutencao', 'titulo' => 'Fio exposto', 'tipo' => 'corretiva',
             'area_executante_id' => $this->mecanica->id, 'prioridade' => 'alta', 'risco_integridade' => '1', 'descricao' => 'Fio exposto no painel',
             'centro_custo' => '1001'])->assertRedirect()->assertSessionHasNoErrors();
         $ss = SolicitacaoServico::sole();
@@ -184,10 +184,10 @@ class SsAutomaticaTest extends TestCase
         $this->assertFalse($ss->maquina_parada);
 
         $adm = $this->usuario(['admin_producao'], 'adm@empresa.com');
-        $this->actingAs($adm)->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
+        $this->actingAs($adm)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
         $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
         $this->assertTrue($os->risco_integridade);
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertSee('Risco à integridade');
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertSee('Risco à integridade');
     }
 
     public function test_informar_motivo_na_timeline_abre_a_ss_da_legenda(): void
@@ -199,13 +199,13 @@ class SsAutomaticaTest extends TestCase
         $this->assertSame(0, SolicitacaoServico::count());
 
         $operador = $this->usuario(['operador', 'solicitante_manutencao', 'admin_producao'], 'operador@empresa.com');
-        $this->actingAs($operador)->postJson("/producao/apontamentos/{$ap->id}/informar-motivo", ['legenda_id' => $this->quebra->id])
+        $this->actingAs($operador)->postJson("/oee/producao/apontamentos/{$ap->id}/informar-motivo", ['legenda_id' => $this->quebra->id])
             ->assertOk()->assertJsonPath('mensagem', 'SS automática '.SolicitacaoServico::sole()->numeroFormatado().' aberta para Mecânica.');
         $this->assertSame(1, SolicitacaoServico::count());
 
         // Outra parada sem motivo na mesma máquina: com a SS automática ainda pendente, não abre outra e a tela diz por quê.
         $ap2 = ApontamentoEstado::create(['maquina_id' => $this->maquina->id, 'legenda_id' => $semMotivo->id, 'inicio' => now()->subMinute()]);
-        $this->postJson("/producao/apontamentos/{$ap2->id}/informar-motivo", ['legenda_id' => $this->quebra->id])->assertOk()
+        $this->postJson("/oee/producao/apontamentos/{$ap2->id}/informar-motivo", ['legenda_id' => $this->quebra->id])->assertOk()
             ->assertJsonPath('mensagem', 'SS automática da legenda 10 NÃO aberta: já existe a SS '.SolicitacaoServico::sole()->numeroFormatado()
                 .' automática em aberto desta máquina (uma por máquina) — vinculada a esta parada.');
         $this->assertSame(1, SolicitacaoServico::count());

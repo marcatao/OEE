@@ -76,7 +76,7 @@ class AplicativoMaquinasTest extends TestCase
 
     private function api(string $metodo, string $url, array $dados = [])
     {
-        return $this->json($metodo, '/api/app/'.$url, $dados, ['Authorization' => 'Bearer '.$this->token]);
+        return $this->json($metodo, '/oee/api/app/'.$url, $dados, ['Authorization' => 'Bearer '.$this->token]);
     }
 
     public function test_lista_so_maquinas_ativas_com_iot_e_conta_paradas_sem_motivo(): void
@@ -273,7 +273,7 @@ class AplicativoMaquinasTest extends TestCase
 
         $this->assertFalse($token['usuario']->temPerfil('operador'));
         app('auth')->forgetGuards();
-        $this->getJson('/api/app/maquinas', ['Authorization' => 'Bearer '.$token['token']])->assertForbidden();
+        $this->getJson('/oee/api/app/maquinas', ['Authorization' => 'Bearer '.$token['token']])->assertForbidden();
         $this->api('GET', 'maquinas')->assertOk(); // o operador entra
     }
 
@@ -302,7 +302,7 @@ class AplicativoMaquinasTest extends TestCase
             'ciclos' => 5, 'observacao' => '[IoT] x', 'criado_em' => now(), 'atualizado_em' => now()]);
 
         config(['oee.iot.token' => 'token-do-integrador-com-mais-de-32-caracteres']);
-        $this->postJson('/api/iot/apontamentos/processar', ['producao' => [$a1, $a2, $parada]], ['Authorization' => 'Bearer token-do-integrador-com-mais-de-32-caracteres'])
+        $this->postJson('/oee/api/iot/apontamentos/processar', ['producao' => [$a1, $a2, $parada]], ['Authorization' => 'Bearer token-do-integrador-com-mais-de-32-caracteres'])
             ->assertOk()->assertJsonPath('ops', [$this->op1->id]);
         // 4 cavidades ativas no molde da OP nesta máquina; pulsos numa parada (ciclo lento) também são peças.
         $this->assertSame([4, 400], [ApontamentoEstado::find($a1)->cavidades, ApontamentoEstado::find($a1)->pecas]);
@@ -312,7 +312,7 @@ class AplicativoMaquinasTest extends TestCase
         // Próximo ciclo do integrador: o aberto cresceu. As cavidades ficam as da 1ª conta, mesmo mudando no molde.
         $molde->update(['h4_qtdcavativas' => 8]);
         DB::table('apontamentos_estado')->where('id', $a2)->update(['ciclos' => 45]);
-        $this->postJson('/api/iot/apontamentos/processar', ['producao' => [$a2]], ['Authorization' => 'Bearer token-do-integrador-com-mais-de-32-caracteres'])->assertOk();
+        $this->postJson('/oee/api/iot/apontamentos/processar', ['producao' => [$a2]], ['Authorization' => 'Bearer token-do-integrador-com-mais-de-32-caracteres'])->assertOk();
         $this->assertEquals(580, $this->op1->fresh()->quantidade_real);
 
         // App: peças por hora no turno (06:00–22:00), total e peças por minuto (60 ÷ 20 s × 8 cavidades).
@@ -334,14 +334,14 @@ class AplicativoMaquinasTest extends TestCase
 
         // Timeline: peças por minuto no cartão da máquina.
         $adm = Usuario::create(['entra_oid' => 'adm-tl', 'nome' => 'Adm', 'email' => 'adm-tl@alumbra.com.br', 'perfil' => 'admin']);
-        $this->actingAs($adm)->get('/dashboards/timeline?parcial=1')->assertOk()->assertSee('<b>24</b> pç/min · sem meta', false)
+        $this->actingAs($adm)->get('/oee/dashboards/timeline?parcial=1')->assertOk()->assertSee('<b>24</b> pç/min · sem meta', false)
             ->assertSee('class="tl-meta tl-oee', false); // o quadrado mostra o OEE (IoT) do período
         // A OP da Timeline abre a tela da OP em nova aba.
-        $this->get('/dashboards/timeline?parcial=1')->assertSee('href="'.route('ordens-producao.show', $this->op1).'" target="_blank" rel="noopener"', false);
+        $this->get('/oee/dashboards/timeline?parcial=1')->assertSee('href="'.route('ordens-producao.show', $this->op1).'" target="_blank" rel="noopener"', false);
 
         // Nenhum link dentro de link (o navegador desmonta o cartão): lista e tela do Dashboard por máquina, Timeline e
         // Produção por hora, todas com a OP na máquina.
-        foreach (['/producao/dashboard', "/producao/dashboard/{$this->maquina->id}", '/dashboards/timeline', '/dashboards/producao-por-hora'] as $url) {
+        foreach (['/oee/producao/dashboard', "/oee/producao/dashboard/{$this->maquina->id}", '/oee/dashboards/timeline', '/oee/dashboards/producao-por-hora'] as $url) {
             $html = $this->actingAs($adm)->get($url)->assertOk()->getContent();
             $profundidade = 0;
             preg_match_all('#<a\b|</a>#i', $html, $marcas);
@@ -357,7 +357,7 @@ class AplicativoMaquinasTest extends TestCase
         $prod = $this->api('GET', "maquinas/{$this->maquina->id}")->assertOk()->json('producao');
         $this->assertSame([0, 0.04, '0,040 s'], [$prod['ciclo_medio'], $prod['ciclo_medio_s'], $prod['ciclo_medio_texto']]);
         $this->assertEquals(12000, $prod['pecas_por_minuto']);
-        $this->actingAs($adm)->get('/dashboards/timeline?parcial=1')->assertSee('cl: 0,040 s')->assertSee('<b>12.000</b> pç/min', false);
+        $this->actingAs($adm)->get('/oee/dashboards/timeline?parcial=1')->assertSee('cl: 0,040 s')->assertSee('<b>12.000</b> pç/min', false);
     }
 
     public function test_conferencia_refaz_pecas_desatualizadas_e_soma_a_op(): void
@@ -376,9 +376,7 @@ class AplicativoMaquinasTest extends TestCase
 
     public function test_porta_de_entrada_com_maiusculas_vai_para_a_subpasta_certa(): void
     {
-        config(['app.url' => 'https://www.alumbra.com.br/oee']);
-        $this->call('GET', '/OEE/dashboards/timeline', [], [], [], ['REQUEST_URI' => '/OEE/dashboards/timeline'])
-            ->assertRedirect('https://www.alumbra.com.br/oee/dashboards/timeline')->assertStatus(301);
+        $this->get('/OEE/dashboards/timeline?x=1')->assertRedirect(url('/oee/dashboards/timeline?x=1'))->assertStatus(301);
     }
 
     public function test_detalhes_da_op_com_kardex_empenhos_e_engenharia(): void
@@ -427,7 +425,7 @@ class AplicativoMaquinasTest extends TestCase
         $this->assertEquals([1000, 250], [$this->op1->fresh()->c2_quant, $this->op1->fresh()->c2_quje]); // OP do Protheus intacta
 
         $adm = Usuario::create(['entra_oid' => 'adm-op', 'nome' => 'Adm', 'email' => 'adm-op@alumbra.com.br', 'perfil' => 'admin']);
-        $this->actingAs($adm)->get("/producao/ordens-de-producao/{$this->op1->id}")->assertOk()->assertSee('Contagem IoT')->assertSee('165');
+        $this->actingAs($adm)->get("/oee/producao/ordens-de-producao/{$this->op1->id}")->assertOk()->assertSee('Contagem IoT')->assertSee('165');
     }
 
     public function test_detalhe_do_apontamento_e_troca_so_da_op(): void

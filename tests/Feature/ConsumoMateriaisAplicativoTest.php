@@ -67,7 +67,7 @@ class ConsumoMateriaisAplicativoTest extends TestCase
 
     private function api(string $token, string $metodo, string $url, array $dados = [])
     {
-        return $this->json($metodo, '/api/app/'.$url, $dados, ['Authorization' => 'Bearer '.$token]);
+        return $this->json($metodo, '/oee/api/app/'.$url, $dados, ['Authorization' => 'Bearer '.$token]);
     }
 
     /** Relógio em 17/11/2026 (terça), no horário local informado. */

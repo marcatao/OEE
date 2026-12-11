@@ -92,7 +92,7 @@ class AplicativoOrdensServicoTest extends TestCase
     {
         app('auth')->forgetGuards();
 
-        return $this->json($metodo, '/api/app/os/'.$url, $dados, ['Authorization' => 'Bearer '.$this->token($u)]);
+        return $this->json($metodo, '/oee/api/app/os/'.$url, $dados, ['Authorization' => 'Bearer '.$this->token($u)]);
     }
 
     /** SS aberta pelo solicitante (no portal), pendente para os mantenedores. */
@@ -127,27 +127,27 @@ class AplicativoOrdensServicoTest extends TestCase
         $soJoao = $os('aberta', [$this->mJoao->id], '2026-12-08 12:00:00');
 
         // Portal: João (mantenedor, aprova OS) vê Pedro (mesma área) no "Apontar como"; Zeca (outra área) não.
-        $pagina = $this->actingAs($this->joao)->get('/ordens-de-servico/minhas');
+        $pagina = $this->actingAs($this->joao)->get('/oee/ordens-de-servico/minhas');
         $pagina->assertOk()->assertSee('Apontar como:')->assertSee('Eu (Joao)');
         $this->assertSame(['João', 'Pedro'], $pagina->viewData('opcoes')->pluck('nome')->all());
         $ids = fn ($r) => $r->viewData('ordens')->pluck('id')->map(fn ($i) => (int) $i)->sort()->values()->all();
         // Padrão (comportamento antigo): as dele + as sem responsável.
         $this->assertSame([$pedroEJoao->id, $semNinguem->id, $soJoao->id], $ids($pagina));
         // Como Pedro: a fila e o cabeçalho passam a ser dele; Iniciar manda o mantenedor escolhido.
-        $comoPedro = $this->get('/ordens-de-servico/minhas?mantenedor='.$this->mPedro->id);
+        $comoPedro = $this->get('/oee/ordens-de-servico/minhas?mantenedor='.$this->mPedro->id);
         $this->assertSame([$soPedro->id, $pedroEJoao->id, $semNinguem->id], $ids($comoPedro));
         $comoPedro->assertSee('Iniciar para Pedro')->assertSee('name="mantenedor_id" value="'.$this->mPedro->id.'"', false);
         // Filtros juntos (responsável, situações e emitida de/até).
-        $this->assertSame([$soPedro->id], $ids($this->get('/ordens-de-servico/minhas?mantenedor='.$this->mPedro->id.'&responsavel=minhas')));
-        $this->assertSame([$pedroEJoao->id], $ids($this->get('/ordens-de-servico/minhas?mantenedor='.$this->mPedro->id.'&responsavel=compartilhadas')));
-        $this->assertSame([$semNinguem->id], $ids($this->get('/ordens-de-servico/minhas?responsavel=sem')));
-        $this->assertSame([$pedroEJoao->id], $ids($this->get('/ordens-de-servico/minhas?situacoes[]=em_execucao')));
-        $this->assertSame([$semNinguem->id, $soJoao->id], $ids($this->get('/ordens-de-servico/minhas?de=2026-12-06&ate=2026-12-08')));
+        $this->assertSame([$soPedro->id], $ids($this->get('/oee/ordens-de-servico/minhas?mantenedor='.$this->mPedro->id.'&responsavel=minhas')));
+        $this->assertSame([$pedroEJoao->id], $ids($this->get('/oee/ordens-de-servico/minhas?mantenedor='.$this->mPedro->id.'&responsavel=compartilhadas')));
+        $this->assertSame([$semNinguem->id], $ids($this->get('/oee/ordens-de-servico/minhas?responsavel=sem')));
+        $this->assertSame([$pedroEJoao->id], $ids($this->get('/oee/ordens-de-servico/minhas?situacoes[]=em_execucao')));
+        $this->assertSame([$semNinguem->id, $soJoao->id], $ids($this->get('/oee/ordens-de-servico/minhas?de=2026-12-06&ate=2026-12-08')));
         // Mantenedor de fora das opções na URL: volta para o próprio usuário.
-        $this->assertSame('João', $this->get('/ordens-de-servico/minhas?mantenedor='.$mOutraArea->id)->viewData('mantenedor')->nome);
+        $this->assertSame('João', $this->get('/oee/ordens-de-servico/minhas?mantenedor='.$mOutraArea->id)->viewData('mantenedor')->nome);
 
         // Iniciar por Pedro: o apontamento é dele e o "lançado por" é João.
-        $this->post("/ordens-de-servico/ordens/{$soPedro->id}/apontamentos/iniciar", ['mantenedor_id' => $this->mPedro->id]);
+        $this->post("/oee/ordens-de-servico/ordens/{$soPedro->id}/apontamentos/iniciar", ['mantenedor_id' => $this->mPedro->id]);
         $ap = ApontamentoHoras::where('ordem_servico_id', $soPedro->id)->firstOrFail();
         $this->assertSame([$this->mPedro->id, $this->joao->id], [(int) $ap->mantenedor_id, (int) $ap->criado_por_id]);
         $ap->delete();
@@ -307,15 +307,15 @@ class AplicativoOrdensServicoTest extends TestCase
 
         // Portal: a máquina fica na lista (marcada "de outra unidade") e selecionada, com o aviso; aprovar mantém máquina e CC.
         $ss = $nova();
-        $this->actingAs($adminTi)->get("/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()
+        $this->actingAs($adminTi)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()
             ->assertSee('data-fixa="1"', false)->assertSee('(de outra unidade: Manutenção)')->assertSee($aviso);
-        $this->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $campos($ss))->assertRedirect()->assertSessionHasNoErrors();
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $campos($ss))->assertRedirect()->assertSessionHasNoErrors();
         $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
         $this->assertSame([$this->injetora->id, '1001', 'tecnologia'], [(int) $os->maquina_id, $os->centro_custo, $os->unidade]);
         // Trocar para OUTRA máquina de outra unidade continua recusado (só a que a SS já tinha fica).
         $outra = Maquina::forceCreate(['codigo' => 'INJ-02', 'nome' => 'Injetora 02', 'ativo' => true, 'unidade' => 'manutencao', 'centro_custo' => '1001']);
         $ss2 = $nova();
-        $this->post("/ordens-de-servico/solicitacoes/{$ss2->id}/aprovar", $campos($ss2, ['maquina_id' => $outra->id]))->assertSessionHasErrors('maquina_id');
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss2->id}/aprovar", $campos($ss2, ['maquina_id' => $outra->id]))->assertSessionHasErrors('maquina_id');
 
         // App: a revisão traz a máquina "fixa", o aviso e os mantenedores com as áreas; aprovar não dá mais erro.
         $r = $this->api($adminTi, 'GET', "solicitacoes/{$ss2->id}/revisao")->assertOk()->assertJsonPath('ss.aviso_maquina', $aviso);
@@ -353,7 +353,7 @@ class AplicativoOrdensServicoTest extends TestCase
         $this->assertSame((int) $this->mJoao->id, $r['meu_mantenedor_id']);
         // A foto abre no app (a mesma regra do portal: só quem vê a SS).
         app('auth')->forgetGuards();
-        $this->get("/api/app/os/solicitacoes/anexos/{$anexo->id}", ['Authorization' => 'Bearer '.$this->token($this->joao)])->assertOk();
+        $this->get("/oee/api/app/os/solicitacoes/anexos/{$anexo->id}", ['Authorization' => 'Bearer '.$this->token($this->joao)])->assertOk();
         // Só quem aprova revisa.
         $this->api($this->solicitante, 'GET', "solicitacoes/{$ss->id}/revisao")->assertForbidden();
 
@@ -403,23 +403,23 @@ class AplicativoOrdensServicoTest extends TestCase
         // Portal: "Remover" só para quem não apontou; "Salvar mantenedores" não tira quem apontou.
         $ss2 = $this->abrirSs();
         app('auth')->forgetGuards();
-        $this->actingAs($this->joao)->post("/ordens-de-servico/solicitacoes/{$ss2->id}/aprovar", ['mantenedores' => [$this->mPedro->id]])->assertRedirect();
+        $this->actingAs($this->joao)->post("/oee/ordens-de-servico/solicitacoes/{$ss2->id}/aprovar", ['mantenedores' => [$this->mPedro->id]])->assertRedirect();
         $os2 = OrdemServico::where('solicitacao_id', $ss2->id)->firstOrFail();
-        $this->post("/ordens-de-servico/ordens/{$os2->id}/apontamentos/iniciar")->assertRedirect();
-        $this->get("/ordens-de-servico/ordens/{$os2->id}")->assertOk()->assertSee('Para concluir:')
+        $this->post("/oee/ordens-de-servico/ordens/{$os2->id}/apontamentos/iniciar")->assertRedirect();
+        $this->get("/oee/ordens-de-servico/ordens/{$os2->id}")->assertOk()->assertSee('Para concluir:')
             ->assertSee(route('os.ordens.mantenedores.remover', [$os2, $this->mPedro->id]), false)
             ->assertDontSee(route('os.ordens.mantenedores.remover', [$os2, $this->mJoao->id]), false);
-        $this->post("/ordens-de-servico/ordens/{$os2->id}/mantenedores/{$this->mJoao->id}/remover")->assertSessionHasErrors('mantenedor_id');
-        $this->post("/ordens-de-servico/ordens/{$os2->id}/distribuir", ['mantenedores' => [$this->mPedro->id]])->assertSessionHasErrors('mantenedores');
-        $this->post("/ordens-de-servico/ordens/{$os2->id}/mantenedores/{$this->mPedro->id}/remover")->assertRedirect()->assertSessionHasNoErrors();
+        $this->post("/oee/ordens-de-servico/ordens/{$os2->id}/mantenedores/{$this->mJoao->id}/remover")->assertSessionHasErrors('mantenedor_id');
+        $this->post("/oee/ordens-de-servico/ordens/{$os2->id}/distribuir", ['mantenedores' => [$this->mPedro->id]])->assertSessionHasErrors('mantenedores');
+        $this->post("/oee/ordens-de-servico/ordens/{$os2->id}/mantenedores/{$this->mPedro->id}/remover")->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame([(int) $this->mJoao->id], $os2->fresh()->mantenedores()->pluck('os_mantenedores.id')->map(fn ($i) => (int) $i)->all());
         // Com o próprio apontamento aberto, o botão Concluir também recusa.
-        $this->post("/ordens-de-servico/ordens/{$os2->id}/acao", ['acao' => 'concluir'])->assertSessionHasErrors('concluir');
+        $this->post("/oee/ordens-de-servico/ordens/{$os2->id}/acao", ['acao' => 'concluir'])->assertSessionHasErrors('concluir');
         // Portal: com o Pedro apontando junto, "Encerrar e concluir a OS" do João fecha as horas dele e a OS fica aberta.
         $this->api($this->pedro, 'POST', "ordens/{$os2->id}/iniciar")->assertOk();
         app('auth')->forgetGuards();
         $apJoao2 = ApontamentoHoras::where('ordem_servico_id', $os2->id)->where('mantenedor_id', $this->mJoao->id)->value('id');
-        $this->actingAs($this->joao)->post("/ordens-de-servico/apontamentos/{$apJoao2}/encerrar", ['descricao' => 'Troca', 'concluir_os' => '1'])
+        $this->actingAs($this->joao)->post("/oee/ordens-de-servico/apontamentos/{$apJoao2}/encerrar", ['descricao' => 'Troca', 'concluir_os' => '1'])
             ->assertRedirect()->assertSessionHas('ok', 'Apontamento encerrado.')
             ->assertSessionHas('erro', fn ($m) => str_contains($m, 'Pedro ainda está com o apontamento aberto'));
         $this->assertNotNull(ApontamentoHoras::findOrFail($apJoao2)->fim);
@@ -447,10 +447,10 @@ class AplicativoOrdensServicoTest extends TestCase
         $this->assertSame('Ana', $assinatura->nome_assinante);
 
         // A tela da OS (web) mostra a avaliação, o comentário e a assinatura feita no app; a impressão também.
-        $this->actingAs($this->solicitante)->get("/ordens-de-servico/ordens/{$osId}")->assertOk()
+        $this->actingAs($this->solicitante)->get("/oee/ordens-de-servico/ordens/{$osId}")->assertOk()
             ->assertSee('Avaliação do solicitante')->assertSee('Excelente')->assertSee('Sem comentário.')
             ->assertSee('data:image/png;base64,'.$assinatura->imagem_png, false)->assertSee('assinado no aplicativo');
-        $this->get("/ordens-de-servico/ordens/{$osId}/imprimir")->assertOk()->assertSee('data:image/png;base64,', false);
+        $this->get("/oee/ordens-de-servico/ordens/{$osId}/imprimir")->assertOk()->assertSee('data:image/png;base64,', false);
     }
 
     /** No SQL Server os ids chegam como texto: o dono do apontamento tem de continuar sendo reconhecido. */

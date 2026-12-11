@@ -84,8 +84,8 @@ class AberturaSsAplicativoTest extends TestCase
 
         // Com arquivo: multipart (como o app envia); sem arquivo: JSON.
         return array_filter($dados, fn ($v) => $v instanceof UploadedFile || is_array($v) && $v && reset($v) instanceof UploadedFile)
-            ? $this->call($metodo, '/api/app/os/'.$url, $dados, [], [], $this->transformHeadersToServerVars($cabecalhos))
-            : $this->json($metodo, '/api/app/os/'.$url, $dados, $cabecalhos);
+            ? $this->call($metodo, '/oee/api/app/os/'.$url, $dados, [], [], $this->transformHeadersToServerVars($cabecalhos))
+            : $this->json($metodo, '/oee/api/app/os/'.$url, $dados, $cabecalhos);
     }
 
     private function ss(array $dados = []): array
@@ -166,7 +166,7 @@ class AberturaSsAplicativoTest extends TestCase
             ->where('observacao', 'Aberta por Joao em nome de Ana. Anexos: 1 foto e 1 vídeo. (aplicativo)')->where('usuario_id', $this->joao->id)->exists());
 
         // O portal mostra os anexos na SS e entrega o arquivo só para quem vê a SS.
-        $this->actingAs($this->ana)->get("/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('Fotos e vídeos')
+        $this->actingAs($this->ana)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('Fotos e vídeos')
             ->assertSee(route('os.solicitacoes.anexo', $a1->id), false);
         $this->get(route('os.solicitacoes.anexo', $a1->id))->assertOk();
         $outra = $this->usuario(['solicitante_tecnologia'], 'outra@alumbra.com.br');
@@ -178,13 +178,13 @@ class AberturaSsAplicativoTest extends TestCase
         $this->assertSame(['image/jpeg', 'video/mp4'], collect($rev->json('anexos'))->pluck('mime')->all());
 
         // Aprovada: os anexos viram uma interação da OS (mesmos arquivos) e entram no histórico.
-        $this->actingAs($adm)->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", [])->assertRedirect();
+        $this->actingAs($adm)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", [])->assertRedirect();
         $os = $ss->fresh()->ordemServico;
         $interacao = InteracaoOs::where('ordem_servico_id', $os->id)->firstOrFail();
         $this->assertSame((int) $this->ana->id, (int) $interacao->usuario_id);
         $this->assertSame([$a1->caminho, $a2->caminho], AnexoInteracaoOs::where('interacao_id', $interacao->id)->orderBy('id')->pluck('caminho')->all());
         $this->assertTrue(HistoricoOs::where('ordem_servico_id', $os->id)->where('acao', 'anexos')->exists());
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('Fotos e vídeos enviados na abertura');
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('Fotos e vídeos enviados na abertura');
         $this->get(route('os.interacoes.anexo', AnexoInteracaoOs::where('interacao_id', $interacao->id)->value('id')))->assertOk();
 
         // App 0.25.0: "Ver imagens (2)" na OS, a galeria e o arquivo pela API (só quem vê a OS).
@@ -205,7 +205,7 @@ class AberturaSsAplicativoTest extends TestCase
         $this->assertSame(['Peça trocada, segue foto.', true, 1], [$ultima['texto'], $ultima['minha'], count($ultima['anexos'])]);
         $this->api($this->joao, 'POST', "ordens/{$os->id}/conversa", [])->assertStatus(422); // nem texto nem foto
         // A mensagem do app aparece no portal.
-        $this->actingAs($adm)->get("/ordens-de-servico/ordens/{$os->id}")->assertSee('Peça trocada, segue foto.');
+        $this->actingAs($adm)->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertSee('Peça trocada, segue foto.');
         $this->api($this->joao, 'GET', "ordens/{$os->id}")->assertJsonPath('imagens', 3);
 
         // Diagnóstico (só leitura) da SS no servidor.
@@ -239,12 +239,12 @@ class AberturaSsAplicativoTest extends TestCase
 
     public function test_portal_abre_ss_com_anexos(): void
     {
-        $this->actingAs($this->ana)->get('/ordens-de-servico/solicitacoes/nova')->assertOk()
+        $this->actingAs($this->ana)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()
             ->assertSee('enctype="multipart/form-data"', false)->assertSee('Fotos e vídeos (opcional)');
-        $this->post('/ordens-de-servico/solicitacoes', $this->ss(['anexos' => [UploadedFile::fake()->image('foto.png', 800, 600)]]))->assertRedirect();
+        $this->post('/oee/ordens-de-servico/solicitacoes', $this->ss(['anexos' => [UploadedFile::fake()->image('foto.png', 800, 600)]]))->assertRedirect();
         $ss = SolicitacaoServico::latest('id')->firstOrFail();
         $this->assertSame([(int) $this->ana->id, 1], [(int) $ss->solicitante_id, $ss->anexos()->count()]);
         // A edição não mostra o campo de anexos.
-        $this->get("/ordens-de-servico/solicitacoes/{$ss->id}/editar")->assertOk()->assertDontSee('Fotos e vídeos (opcional)');
+        $this->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}/editar")->assertOk()->assertDontSee('Fotos e vídeos (opcional)');
     }
 }

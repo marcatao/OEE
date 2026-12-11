@@ -19,8 +19,8 @@ class ProximaSincronizacaoTest extends TestCase
         $this->actingAs(Usuario::create(['entra_oid' => 'adm', 'nome' => 'Admin', 'email' => 'adm@empresa.com', 'perfil' => 'admin']));
         AgendaSincronizacao::create(['chave' => 'ordens_producao', 'ativo' => true, 'intervalo_minutos' => 60, 'inicio' => '00:30']);
 
-        $this->get('/producao/ordens-de-producao')->assertOk()->assertSee('Próxima sincronização: <strong>hoje às 10:30</strong>', false);
-        foreach (['/producao/apontamentos-de-producao', '/producao/empenhos-op', '/producao/estruturas', '/producao/roteiros', '/producao/ferramentas', '/producao/falta-de-produtos'] as $url) {
+        $this->get('/oee/producao/ordens-de-producao')->assertOk()->assertSee('Próxima sincronização: <strong>hoje às 10:30</strong>', false);
+        foreach (['/oee/producao/apontamentos-de-producao', '/oee/producao/empenhos-op', '/oee/producao/estruturas', '/oee/producao/roteiros', '/oee/producao/ferramentas', '/oee/producao/falta-de-produtos'] as $url) {
             $this->get($url)->assertOk()->assertSee('Próxima sincronização: automática desligada.');
         }
 

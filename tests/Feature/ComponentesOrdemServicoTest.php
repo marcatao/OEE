@@ -99,29 +99,29 @@ class ComponentesOrdemServicoTest extends TestCase
         $this->assertSame('Hora homem', $this->mJoao->fresh()->rotuloTipoHora());
         $this->assertTrue($this->torno->fresh()->horaMaquina());
 
-        $this->actingAs($this->adm)->get('/ordens-de-servico/cadastros/mantenedores')->assertOk()->assertSee('Hora máquina')->assertSee('Hora homem');
-        $this->get("/ordens-de-servico/cadastros/mantenedores/{$this->mJoao->id}/editar")->assertOk()->assertSee('name="tipo_hora"', false);
+        $this->actingAs($this->adm)->get('/oee/ordens-de-servico/cadastros/mantenedores')->assertOk()->assertSee('Hora máquina')->assertSee('Hora homem');
+        $this->get("/oee/ordens-de-servico/cadastros/mantenedores/{$this->mJoao->id}/editar")->assertOk()->assertSee('name="tipo_hora"', false);
     }
 
     public function test_cadastro_de_componentes_por_unidade(): void
     {
-        $this->actingAs($this->adm)->get('/ordens-de-servico/cadastros/componentes')->assertOk()->assertSee('Nenhum componente encontrado');
+        $this->actingAs($this->adm)->get('/oee/ordens-de-servico/cadastros/componentes')->assertOk()->assertSee('Nenhum componente encontrado');
         $base = ['unidade' => 'manutencao', 'codigo' => 'red-01', 'descricao' => 'Redutor da rosca', 'maquina_id' => $this->injetora->id, 'ativo' => '1'];
-        $this->post('/ordens-de-servico/cadastros/componentes', $base)->assertRedirect('/ordens-de-servico/cadastros/componentes');
+        $this->post('/oee/ordens-de-servico/cadastros/componentes', $base)->assertRedirect('/oee/ordens-de-servico/cadastros/componentes');
         $c = ComponenteManutencao::where('codigo', 'RED-01')->firstOrFail();
         $this->assertSame([(int) $this->injetora->id, 'manutencao'], [(int) $c->maquina_id, $c->unidade]);
-        $this->post('/ordens-de-servico/cadastros/componentes', $base)->assertSessionHasErrors('codigo'); // código único
-        $this->get('/ordens-de-servico/cadastros/componentes')->assertSee('RED-01')->assertSee('Injetora 01');
+        $this->post('/oee/ordens-de-servico/cadastros/componentes', $base)->assertSessionHasErrors('codigo'); // código único
+        $this->get('/oee/ordens-de-servico/cadastros/componentes')->assertSee('RED-01')->assertSee('Injetora 01');
         // Unidade só a que o administrador tem: Tecnologia recusada para o administrador de produção.
-        $this->post('/ordens-de-servico/cadastros/componentes', ['codigo' => 'X-1', 'unidade' => 'tecnologia'] + $base)->assertSessionHasErrors('unidade');
+        $this->post('/oee/ordens-de-servico/cadastros/componentes', ['codigo' => 'X-1', 'unidade' => 'tecnologia'] + $base)->assertSessionHasErrors('unidade');
         // Desativar não exclui.
-        $this->put("/ordens-de-servico/cadastros/componentes/{$c->id}", ['ativo' => '0'] + $base)->assertRedirect();
+        $this->put("/oee/ordens-de-servico/cadastros/componentes/{$c->id}", ['ativo' => '0'] + $base)->assertRedirect();
         $this->assertDatabaseHas('os_componentes', ['id' => $c->id, 'ativo' => false]);
 
         // Componente de outra unidade não aparece para quem não a tem; mantenedor não cadastra.
         $this->componente('TI-01', 'tecnologia');
-        $this->get('/ordens-de-servico/cadastros/componentes?situacao=inativos')->assertSee('RED-01')->assertDontSee('TI-01');
-        $this->actingAs($this->joao)->get('/ordens-de-servico/cadastros/componentes')->assertForbidden();
+        $this->get('/oee/ordens-de-servico/cadastros/componentes?situacao=inativos')->assertSee('RED-01')->assertDontSee('TI-01');
+        $this->actingAs($this->joao)->get('/oee/ordens-de-servico/cadastros/componentes')->assertForbidden();
     }
 
     public function test_box_de_componentes_horas_e_conclusao(): void
@@ -131,13 +131,13 @@ class ComponentesOrdemServicoTest extends TestCase
         $painel = $this->componente('PAINEL');
         $ti = $this->componente('TI-01', 'tecnologia');
 
-        $this->actingAs($this->joao)->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('id="componentes"', false)
+        $this->actingAs($this->joao)->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('id="componentes"', false)
             ->assertSee('RED-01 — Componente RED-01')->assertDontSee('TI-01');
         // Incluir: só da unidade da OS e sem repetir.
-        $this->post("/ordens-de-servico/ordens/{$os->id}/componentes", ['componente_id' => $ti->id, 'prioridade' => 'alta'])->assertSessionHasErrors('componente_id');
-        $this->post("/ordens-de-servico/ordens/{$os->id}/componentes", ['componente_id' => $red->id, 'prioridade' => 'alta', 'prazo' => '2026-12-10'])->assertRedirect();
-        $this->post("/ordens-de-servico/ordens/{$os->id}/componentes", ['componente_id' => $red->id, 'prioridade' => 'baixa'])->assertSessionHasErrors('componente_id');
-        $this->post("/ordens-de-servico/ordens/{$os->id}/componentes", ['componente_id' => $painel->id, 'prioridade' => 'media'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/componentes", ['componente_id' => $ti->id, 'prioridade' => 'alta'])->assertSessionHasErrors('componente_id');
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/componentes", ['componente_id' => $red->id, 'prioridade' => 'alta', 'prazo' => '2026-12-10'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/componentes", ['componente_id' => $red->id, 'prioridade' => 'baixa'])->assertSessionHasErrors('componente_id');
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/componentes", ['componente_id' => $painel->id, 'prioridade' => 'media'])->assertRedirect();
         $coRed = ComponenteOs::where('componente_id', $red->id)->firstOrFail();
         $coPainel = ComponenteOs::where('componente_id', $painel->id)->firstOrFail();
         $this->assertSame(['alta', '2026-12-10', 0, 'andamento'], [$coRed->prioridade, $coRed->prazo->format('Y-m-d'), $coRed->percentual, $coRed->situacao]);
@@ -145,51 +145,51 @@ class ComponentesOrdemServicoTest extends TestCase
         // Horas: o João aponta as dele; o administrador aponta a hora máquina do torno. Tudo soma no total da OS.
         // Só mantenedor ativo da unidade da OS.
         $deTi = Mantenedor::create(['nome' => 'Técnico TI', 'unidade' => 'tecnologia'] + $this->jornadaGravada());
-        $this->post("/ordens-de-servico/componentes-os/{$coRed->id}/horas", ['mantenedor_id' => $deTi->id,
+        $this->post("/oee/ordens-de-servico/componentes-os/{$coRed->id}/horas", ['mantenedor_id' => $deTi->id,
             'inicio' => '2026-12-02T08:00', 'fim' => '2026-12-02T09:00'])->assertSessionHasErrors('mantenedor_id');
-        $this->post("/ordens-de-servico/componentes-os/{$coRed->id}/horas", ['mantenedor_id' => $this->mJoao->id,
+        $this->post("/oee/ordens-de-servico/componentes-os/{$coRed->id}/horas", ['mantenedor_id' => $this->mJoao->id,
             'inicio' => '2026-12-02T09:00', 'fim' => '2026-12-02T08:00'])->assertSessionHasErrors('fim');
-        $this->post("/ordens-de-servico/componentes-os/{$coRed->id}/horas", ['mantenedor_id' => $this->mJoao->id,
+        $this->post("/oee/ordens-de-servico/componentes-os/{$coRed->id}/horas", ['mantenedor_id' => $this->mJoao->id,
             'inicio' => '2026-12-02T08:00', 'fim' => '2026-12-02T10:00', 'descricao' => 'Troca do rolamento'])->assertRedirect()->assertSessionHasNoErrors();
-        $this->actingAs($this->adm)->post("/ordens-de-servico/componentes-os/{$coRed->id}/horas", ['mantenedor_id' => $this->torno->id,
+        $this->actingAs($this->adm)->post("/oee/ordens-de-servico/componentes-os/{$coRed->id}/horas", ['mantenedor_id' => $this->torno->id,
             'inicio' => '2026-12-02T10:00', 'fim' => '2026-12-02T10:30'])->assertSessionHasNoErrors();
         $this->assertSame(2, ApontamentoHoras::where('ordem_componente_id', $coRed->id)->count());
         $this->assertSame(150, (int) $os->fresh()->total_minutos); // 2 h homem + 30 min máquina
         $this->assertSame('em_execucao', $os->fresh()->status);    // primeiras horas: a OS entra em atendimento
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('Apontamentos deste componente (2)')
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('Apontamentos deste componente (2)')
             ->assertSee('Troca do rolamento')->assertSee('hora máquina');
 
         // Concluir a OS: bloqueado com componente abaixo de 100%.
-        $concluir = fn () => $this->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'concluir', 'observacao' => 'Feito']);
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertSee('O componente RED-01 — Componente RED-01 está em 0%');
+        $concluir = fn () => $this->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'concluir', 'observacao' => 'Feito']);
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertSee('O componente RED-01 — Componente RED-01 está em 0%');
         $concluir()->assertSessionHasErrors('concluir');
 
         // Excluir só sem horas; cancelar exige motivo.
-        $this->delete("/ordens-de-servico/componentes-os/{$coRed->id}")->assertSessionHasErrors('componente');
-        $this->post("/ordens-de-servico/componentes-os/{$coPainel->id}/cancelar", ['motivo' => ''])->assertSessionHasErrors('motivo');
-        $this->delete("/ordens-de-servico/componentes-os/{$coPainel->id}")->assertRedirect();
+        $this->delete("/oee/ordens-de-servico/componentes-os/{$coRed->id}")->assertSessionHasErrors('componente');
+        $this->post("/oee/ordens-de-servico/componentes-os/{$coPainel->id}/cancelar", ['motivo' => ''])->assertSessionHasErrors('motivo');
+        $this->delete("/oee/ordens-de-servico/componentes-os/{$coPainel->id}")->assertRedirect();
         $this->assertNotNull($coPainel->fresh()->excluido_em); // marcado, não apagado
         $this->assertSame(1, $os->componentes()->count());
 
         // 100% conclui o componente; daí a OS conclui.
-        $this->put("/ordens-de-servico/componentes-os/{$coRed->id}", ['prioridade' => 'alta', 'prazo' => '2026-12-10', 'percentual' => 100])->assertRedirect();
+        $this->put("/oee/ordens-de-servico/componentes-os/{$coRed->id}", ['prioridade' => 'alta', 'prazo' => '2026-12-10', 'percentual' => 100])->assertRedirect();
         $this->assertSame('concluido', $coRed->fresh()->situacao);
         $this->assertNotNull($coRed->fresh()->concluido_em);
-        $this->put("/ordens-de-servico/componentes-os/{$coRed->id}", ['prioridade' => 'alta', 'percentual' => 101])->assertSessionHasErrors('percentual');
+        $this->put("/oee/ordens-de-servico/componentes-os/{$coRed->id}", ['prioridade' => 'alta', 'percentual' => 101])->assertSessionHasErrors('percentual');
         $concluir()->assertSessionHasNoErrors();
         $this->assertSame('concluida', $os->fresh()->status);
         // OS fechada: o box fica só para consulta.
-        $this->put("/ordens-de-servico/componentes-os/{$coRed->id}", ['prioridade' => 'baixa', 'percentual' => 50])->assertSessionHasErrors('os');
+        $this->put("/oee/ordens-de-servico/componentes-os/{$coRed->id}", ['prioridade' => 'baixa', 'percentual' => 50])->assertSessionHasErrors('os');
     }
 
     public function test_componente_cancelado_libera_a_conclusao(): void
     {
         $os = $this->os();
         $co = ComponenteOs::create(['ordem_servico_id' => $os->id, 'componente_id' => $this->componente('RED-01')->id, 'percentual' => 40]);
-        $this->actingAs($this->adm)->post("/ordens-de-servico/componentes-os/{$co->id}/cancelar", ['motivo' => 'Peça trocada inteira'])->assertRedirect();
+        $this->actingAs($this->adm)->post("/oee/ordens-de-servico/componentes-os/{$co->id}/cancelar", ['motivo' => 'Peça trocada inteira'])->assertRedirect();
         $this->assertSame('cancelado', $co->fresh()->situacao);
         $this->assertSame([], ComponentesOrdemServico::impedimentos($os));
-        $this->post("/ordens-de-servico/componentes-os/{$co->id}/reativar")->assertRedirect();
+        $this->post("/oee/ordens-de-servico/componentes-os/{$co->id}/reativar")->assertRedirect();
         $this->assertSame('andamento', $co->fresh()->situacao);
     }
 
@@ -205,7 +205,7 @@ class ComponentesOrdemServicoTest extends TestCase
         $this->assertStringContainsString('1 dia de atraso', $noSino($this->adm)[0]['texto']);
         $outro = $this->usuario(['mantenedor_tecnologia'], 'ti@empresa.com');
         $this->assertCount(0, $noSino($outro));
-        $this->actingAs($this->joao)->get("/ordens-de-servico/ordens/{$os->id}")->assertSee('Atrasado 1 dia');
+        $this->actingAs($this->joao)->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertSee('Atrasado 1 dia');
 
         // Concluído (100%) não avisa mais.
         $co->forceFill(['percentual' => 100, 'situacao' => 'concluido'])->save();
@@ -215,9 +215,9 @@ class ComponentesOrdemServicoTest extends TestCase
     public function test_compras_no_protheus_fora_da_tela_da_os(): void
     {
         $os = $this->os();
-        $this->actingAs($this->adm)->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertDontSee('Compras no Protheus')
+        $this->actingAs($this->adm)->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertDontSee('Compras no Protheus')
             ->assertDontSee('Gerar no Protheus');
-        $this->post("/ordens-de-servico/pedidos-de-compra/da-ordem/{$os->id}", [])->assertNotFound();
+        $this->post("/oee/ordens-de-servico/pedidos-de-compra/da-ordem/{$os->id}", [])->assertNotFound();
     }
 
     public function test_componente_escolhido_na_ss_entra_na_os(): void
@@ -232,32 +232,32 @@ class ComponentesOrdemServicoTest extends TestCase
         $avulso = ComponenteManutencao::withoutGlobalScopes()->create(['codigo' => 'RED01', 'descricao' => 'REDUTOR', 'unidade' => 'manutencao']);
         ComponenteManutencao::withoutGlobalScopes()->create(['codigo' => 'OFF01', 'descricao' => 'DESATIVADO', 'unidade' => 'manutencao', 'ativo' => false]);
 
-        $this->actingAs($sol)->get('/ordens-de-servico/solicitacoes/nova')->assertOk()
+        $this->actingAs($sol)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()
             ->assertSee('<option value="">Sem componente</option>', false)->assertDontSee('máquina geral')->assertSee('CDT01 — CONTROLADOR DE TEMPERATURA · hoje em INJ-01 Injetora 01')
             ->assertSee('RED01 — REDUTOR · avulso')->assertDontSee('OFF01')->assertDontSee('(inativo)');
 
         $campos = ['unidade' => 'manutencao', 'titulo' => 'Controlador', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
             'prioridade' => 'alta', 'descricao' => 'Não aquece', 'centro_custo' => '1001'];
         // (a) sem máquina + componente; (b) máquina + componente; (c) máquina sem componente.
-        $this->post('/ordens-de-servico/solicitacoes', $campos + ['componente_id' => $cdt->id])->assertSessionHasNoErrors();
+        $this->post('/oee/ordens-de-servico/solicitacoes', $campos + ['componente_id' => $cdt->id])->assertSessionHasNoErrors();
         $a = SolicitacaoServico::latest('id')->first();
         $this->assertSame([null, (int) $cdt->id], [$a->maquina_id, (int) $a->componente_id]);
-        $this->post('/ordens-de-servico/solicitacoes', $campos + ['maquina_id' => $this->injetora->id, 'componente_id' => $avulso->id])->assertSessionHasNoErrors();
+        $this->post('/oee/ordens-de-servico/solicitacoes', $campos + ['maquina_id' => $this->injetora->id, 'componente_id' => $avulso->id])->assertSessionHasNoErrors();
         $b = SolicitacaoServico::latest('id')->first();
         $this->assertSame([(int) $this->injetora->id, (int) $avulso->id], [(int) $b->maquina_id, (int) $b->componente_id]);
-        $this->post('/ordens-de-servico/solicitacoes', $campos + ['maquina_id' => $this->injetora->id])->assertSessionHasNoErrors();
+        $this->post('/oee/ordens-de-servico/solicitacoes', $campos + ['maquina_id' => $this->injetora->id])->assertSessionHasNoErrors();
         $this->assertNull(SolicitacaoServico::latest('id')->first()->componente_id);
         // Componente só no recurso máquina; inativo recusado.
         $off = ComponenteManutencao::withoutGlobalScopes()->where('codigo', 'OFF01')->first();
-        $this->post('/ordens-de-servico/solicitacoes', $campos + ['componente_id' => $off->id])->assertSessionHasErrors('componente_id');
+        $this->post('/oee/ordens-de-servico/solicitacoes', $campos + ['componente_id' => $off->id])->assertSessionHasErrors('componente_id');
 
         // Detalhe da SS e aprovação: entra no quadro "Componentes" da OS; a máquina do componente não muda.
-        $this->get("/ordens-de-servico/solicitacoes/{$a->id}")->assertOk()->assertSee('CONTROLADOR DE TEMPERATURA');
-        $this->actingAs($this->adm)->post("/ordens-de-servico/solicitacoes/{$a->id}/aprovar", ['mantenedores' => [$this->mJoao->id]])->assertRedirect();
+        $this->get("/oee/ordens-de-servico/solicitacoes/{$a->id}")->assertOk()->assertSee('CONTROLADOR DE TEMPERATURA');
+        $this->actingAs($this->adm)->post("/oee/ordens-de-servico/solicitacoes/{$a->id}/aprovar", ['mantenedores' => [$this->mJoao->id]])->assertRedirect();
         $os = OrdemServico::where('solicitacao_id', $a->id)->firstOrFail();
         $co = ComponenteOs::where('ordem_servico_id', $os->id)->firstOrFail();
         $this->assertSame([(int) $cdt->id, 'alta', 0], [(int) $co->componente_id, $co->prioridade, (int) $co->percentual]);
         $this->assertSame((int) $this->injetora->id, (int) $cdt->fresh()->maquina_id);
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('<dt>Componente</dt>', false)->assertSee('Incluído pela SS: CDT01');
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('<dt>Componente</dt>', false)->assertSee('Incluído pela SS: CDT01');
     }
 }

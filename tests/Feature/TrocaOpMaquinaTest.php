@@ -56,14 +56,14 @@ class TrocaOpMaquinaTest extends TestCase
 
     private function trocar(string $modo, ?string $numero = null)
     {
-        return $this->postJson("/producao/apontamentos/maquinas/{$this->maquina->id}/trocar-op",
+        return $this->postJson("/oee/producao/apontamentos/maquinas/{$this->maquina->id}/trocar-op",
             ['ordem_producao' => $numero ?? $this->op2->numero, 'modo' => $modo]);
     }
 
     public function test_timeline_mostra_trocar_op_ao_lado_da_op(): void
     {
         $this->emAndamento();
-        $this->get('/dashboards/timeline')->assertOk()->assertSee('Trocar OP')->assertSee('tl-dialogo-troca', false)
+        $this->get('/oee/dashboards/timeline')->assertOk()->assertSee('Trocar OP')->assertSee('tl-dialogo-troca', false)
             ->assertSee('Novo apontamento a partir de agora');
     }
 
@@ -100,22 +100,22 @@ class TrocaOpMaquinaTest extends TestCase
             'inicio' => $hoje->addHours($h)->utc(), 'fim' => $hoje->addHours($h)->addMinutes(30)->utc()]));
         $this->travelTo($hoje->addHours(5));
 
-        $pagina = $this->get('/dashboards/timeline')->assertOk()
+        $pagina = $this->get('/oee/dashboards/timeline')->assertOk()
             ->assertSee('3 paradas estão')->assertSee('E mais 1 parada sem motivo')->assertSee('INFORMAR MOTIVO')
             ->assertSee('tl-dialogo-motivo', false)->assertSee('10 — Quebra de molde')->getContent();
         // 2 no aviso + 3 blocos piscando
         $this->assertSame(5, substr_count($pagina, 'data-informar-motivo='));
 
-        $this->postJson("/producao/apontamentos/{$aps[0]->id}/informar-motivo", ['legenda_id' => $this->produzindo->id])->assertUnprocessable();
-        $this->postJson("/producao/apontamentos/{$aps[0]->id}/informar-motivo", ['legenda_id' => $quebra->id])->assertOk()->assertJson(['ok' => true]);
+        $this->postJson("/oee/producao/apontamentos/{$aps[0]->id}/informar-motivo", ['legenda_id' => $this->produzindo->id])->assertUnprocessable();
+        $this->postJson("/oee/producao/apontamentos/{$aps[0]->id}/informar-motivo", ['legenda_id' => $quebra->id])->assertOk()->assertJson(['ok' => true]);
         $this->assertSame($quebra->id, $aps[0]->fresh()->legenda_id);
 
-        $this->get('/dashboards/timeline')->assertOk()->assertSee('2 paradas estão')->assertDontSee('E mais');
+        $this->get('/oee/dashboards/timeline')->assertOk()->assertSee('2 paradas estão')->assertDontSee('E mais');
     }
 
     public function test_filtros_da_timeline_comecam_escondidos(): void
     {
-        $this->get('/dashboards/timeline')->assertOk()
+        $this->get('/oee/dashboards/timeline')->assertOk()
             ->assertSee('<div id="tl-painel-filtros" class="tl-painel-filtros" hidden>', false)
             ->assertSee('<span data-rotulo>Mostrar filtros</span>', false)
             ->assertDontSee('localStorage.getItem(\'oee-timeline-filtros\')', false);

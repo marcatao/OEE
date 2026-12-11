@@ -82,16 +82,16 @@ class AgendaSincronizacaoTest extends TestCase
     public function test_tela_salva_a_periodicidade_e_o_comando_sincroniza_na_hora(): void
     {
         $admin = Usuario::create(['entra_oid' => 'adm', 'nome' => 'Admin', 'email' => 'adm@empresa.com', 'perfil' => 'admin']);
-        $this->actingAs($admin)->get('/admin/banco')->assertOk()->assertSee('Periodicidade')->assertSee('Desligada');
+        $this->actingAs($admin)->get('/oee/admin/banco')->assertOk()->assertSee('Periodicidade')->assertSee('Desligada');
 
-        $this->put('/admin/banco/agendas/centros_custo', ['ativo' => '1', 'intervalo' => '00:02', 'inicio' => '00:00'])
+        $this->put('/oee/admin/banco/agendas/centros_custo', ['ativo' => '1', 'intervalo' => '00:02', 'inicio' => '00:00'])
             ->assertSessionHasErrors('intervalo');
-        $this->put('/admin/banco/agendas/inexistente', ['ativo' => '1', 'intervalo' => '01:00', 'inicio' => '00:00'])->assertNotFound();
-        $this->put('/admin/banco/agendas/centros_custo', ['ativo' => '1', 'intervalo' => '01:00', 'inicio' => '00:00'])
-            ->assertRedirect('/admin/banco')->assertSessionHas('ok', fn ($m) => str_contains($m, '24x ao dia'));
+        $this->put('/oee/admin/banco/agendas/inexistente', ['ativo' => '1', 'intervalo' => '01:00', 'inicio' => '00:00'])->assertNotFound();
+        $this->put('/oee/admin/banco/agendas/centros_custo', ['ativo' => '1', 'intervalo' => '01:00', 'inicio' => '00:00'])
+            ->assertRedirect('/oee/admin/banco')->assertSessionHas('ok', fn ($m) => str_contains($m, '24x ao dia'));
         $agenda = AgendaSincronizacao::sole();
         $this->assertSame([true, 60, '00:00', $admin->id], [$agenda->ativo, $agenda->intervalo_minutos, $agenda->inicio, $agenda->criado_por_id]);
-        $this->get('/admin/banco')->assertSee('A cada 01:00')->assertSee('20/11/2026 11:00');
+        $this->get('/oee/admin/banco')->assertSee('A cada 01:00')->assertSee('20/11/2026 11:00');
 
         // Salva às 10:30: o horário das 10:00 já passou e não dispara; o das 11:00 sim, uma vez só.
         $this->artisan('protheus:sincronizar-agendadas')->expectsOutputToContain('Nenhuma tabela')->assertSuccessful();
@@ -107,7 +107,7 @@ class AgendaSincronizacaoTest extends TestCase
         $this->assertSame(2, Sincronizacao::count());
 
         // Desligada: não roda.
-        $this->put('/admin/banco/agendas/centros_custo', ['intervalo' => '01:00', 'inicio' => '00:00'])->assertSessionHas('ok', fn ($m) => str_contains($m, 'desligada'));
+        $this->put('/oee/admin/banco/agendas/centros_custo', ['intervalo' => '01:00', 'inicio' => '00:00'])->assertSessionHas('ok', fn ($m) => str_contains($m, 'desligada'));
         Carbon::setTestNow(Carbon::parse('2026-11-20 20:00:30', 'UTC'));
         $this->artisan('protheus:sincronizar-agendadas')->expectsOutputToContain('Nenhuma tabela')->assertSuccessful();
         $this->assertSame(2, Sincronizacao::count());

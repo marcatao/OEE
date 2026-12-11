@@ -3,7 +3,7 @@
      a cada minuto pela rota `notificacoes` e mostra pop-up no Windows com o navegador minimizado
      (public/js/componentes.js, [data-notificacoes]; App\Services\Notificacoes\NotificacoesUsuario). --}}
 @php($notificacoes = rescue(fn () => app(\App\Services\Notificacoes\NotificacoesUsuario::class)->para(auth()->user()), [], false))
-<div class="notificacoes" data-notificacoes data-url="{{ route('notificacoes') }}" data-icone="{{ asset('img/alumbra-icone.svg') }}">
+<div class="notificacoes" data-notificacoes data-url="{{ route('notificacoes') }}" data-icone="{{ asset('oee/img/alumbra-icone.svg') }}">
   <button type="button" class="topo-icone notificacoes-botao" data-notificacoes-botao aria-expanded="false" aria-controls="notificacoes-painel"
           title="Notificações" aria-label="Notificações{{ $notificacoes ? ' ('.count($notificacoes).' novas)' : '' }}">
     @include('layouts.partials.icone', ['nome' => 'sino'])

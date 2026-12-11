@@ -44,7 +44,7 @@ class MaquinaSituacaoTest extends TestCase
 
     private function apontar(string $legenda, string $hora, ?string $op = null)
     {
-        return $this->post('/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => Legenda::where('codigo', $legenda)->value('id'),
+        return $this->post('/oee/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => Legenda::where('codigo', $legenda)->value('id'),
             'inicio' => now('America/Sao_Paulo')->format('Y-m-d').'T'.$hora, 'ordem_producao' => $op])->assertSessionHasNoErrors();
     }
 
@@ -56,28 +56,28 @@ class MaquinaSituacaoTest extends TestCase
         $this->assertSame(['produzindo', $this->op->id], [$m->situacao, $m->ordem_producao_id]);
 
         // Apontamento novo para a máquina já vem com a OP dela.
-        $this->get('/producao/apontamentos/novo?maquina_id='.$this->maquina->id)->assertOk()
+        $this->get('/oee/producao/apontamentos/novo?maquina_id='.$this->maquina->id)->assertOk()
             ->assertSee('value="06267801001"', false)->assertSee('data-op="06267801001"', false);
 
         // Timeline e lista de máquinas mostram.
-        $this->get('/dashboards/timeline')->assertSee('estado-produzindo', false)->assertSee('OP 06267801001')->assertSee('INTERRUPTOR PARALELO');
-        $this->get('/admin/maquinas')->assertSee('maq-produzindo', false)->assertSee('06267801001');
+        $this->get('/oee/dashboards/timeline')->assertSee('estado-produzindo', false)->assertSee('OP 06267801001')->assertSee('INTERRUPTOR PARALELO');
+        $this->get('/oee/admin/maquinas')->assertSee('maq-produzindo', false)->assertSee('06267801001');
 
         // Apontamento de parada SEM OP: máquina parada e a OP desvincula.
         $this->apontar('3', '02:00');
         $m = $this->maquina->fresh();
         $this->assertSame(['parada', null], [$m->situacao, $m->ordem_producao_id]);
-        $this->get('/dashboards/timeline')->assertSee('estado-parada', false)->assertDontSee('<strong>OP 06267801001</strong>', false);
-        $this->get('/admin/maquinas')->assertSee('maq-parada', false);
+        $this->get('/oee/dashboards/timeline')->assertSee('estado-parada', false)->assertDontSee('<strong>OP 06267801001</strong>', false);
+        $this->get('/oee/admin/maquinas')->assertSee('maq-parada', false);
 
         // Parada planejada: situação "parada", cartão em âmbar na timeline.
         $this->apontar('16', '03:00');
         $this->assertSame('parada', $this->maquina->fresh()->situacao);
-        $this->get('/dashboards/timeline')->assertSee('estado-planejada', false)->assertSee('Parada planejada');
+        $this->get('/oee/dashboards/timeline')->assertSee('estado-planejada', false)->assertSee('Parada planejada');
 
         // Excluir o apontamento mais recente: a máquina volta a seguir o anterior.
         $ultimo = ApontamentoEstado::orderByDesc('inicio')->first();
-        $this->delete("/producao/apontamentos/{$ultimo->id}");
+        $this->delete("/oee/producao/apontamentos/{$ultimo->id}");
         $this->assertSame('3', $this->maquina->fresh()->situacaoLegenda->codigo);
     }
 
@@ -86,7 +86,7 @@ class MaquinaSituacaoTest extends TestCase
         $this->apontar('2', '01:00', '06267801001');
         $this->apontar('3', '02:00');
         $antigo = ApontamentoEstado::orderBy('inicio')->first();
-        $this->put("/producao/apontamentos/{$antigo->id}", ['maquina_id' => $this->maquina->id, 'legenda_id' => $antigo->legenda_id,
+        $this->put("/oee/producao/apontamentos/{$antigo->id}", ['maquina_id' => $this->maquina->id, 'legenda_id' => $antigo->legenda_id,
             'inicio' => $antigo->inicio->setTimezone('America/Sao_Paulo')->format('Y-m-d\TH:i'),
             'fim' => $antigo->fim->setTimezone('America/Sao_Paulo')->format('Y-m-d\TH:i'), 'ordem_producao' => ''])->assertSessionHasNoErrors();
 
@@ -97,17 +97,17 @@ class MaquinaSituacaoTest extends TestCase
     {
         $dados = ['codigo' => 'INJ-12', 'nome' => 'Injetora 12', 'linha_id' => $this->maquina->linha_id, 'ativo' => '1'];
 
-        $this->get("/admin/maquinas/{$this->maquina->id}/editar")->assertOk()->assertSee('Máquina trabalhando ou parada')->assertSee('OP atual');
-        $this->put("/admin/maquinas/{$this->maquina->id}", $dados + ['situacao' => 'produzindo', 'ordem_producao' => '06267801001'])
+        $this->get("/oee/admin/maquinas/{$this->maquina->id}/editar")->assertOk()->assertSee('Máquina trabalhando ou parada')->assertSee('OP atual');
+        $this->put("/oee/admin/maquinas/{$this->maquina->id}", $dados + ['situacao' => 'produzindo', 'ordem_producao' => '06267801001'])
             ->assertSessionHasNoErrors();
         $m = $this->maquina->fresh();
         $this->assertSame(['produzindo', $this->op->id, null], [$m->situacao, $m->ordem_producao_id, $m->situacao_legenda_id]);
         $this->assertNotNull($m->situacao_desde);
-        $this->get('/dashboards/timeline')->assertSee('informada no cadastro')->assertSee('OP 06267801001');
+        $this->get('/oee/dashboards/timeline')->assertSee('informada no cadastro')->assertSee('OP 06267801001');
 
-        $this->put("/admin/maquinas/{$this->maquina->id}", $dados + ['situacao' => 'parada', 'ordem_producao' => 'XYZ'])
+        $this->put("/oee/admin/maquinas/{$this->maquina->id}", $dados + ['situacao' => 'parada', 'ordem_producao' => 'XYZ'])
             ->assertSessionHasErrors('ordem_producao');
-        $this->put("/admin/maquinas/{$this->maquina->id}", $dados + ['situacao' => 'parada', 'ordem_producao' => ''])->assertSessionHasNoErrors();
+        $this->put("/oee/admin/maquinas/{$this->maquina->id}", $dados + ['situacao' => 'parada', 'ordem_producao' => ''])->assertSessionHasNoErrors();
         $this->assertSame(['parada', null], [$this->maquina->fresh()->situacao, $this->maquina->fresh()->ordem_producao_id]);
 
         // O apontamento mais recente volta a mandar.
@@ -132,28 +132,28 @@ class MaquinaSituacaoTest extends TestCase
             'c2_produto' => 'PA002', 'status' => 'fechada', 'c2_datrf' => '20261101']);
 
         // Os dois formulários usam a lista com busca compacta, ligada à busca de OP.
-        $this->get('/producao/apontamentos/novo')->assertOk()->assertSee('data-busca-url="'.route('ordens-producao.busca').'"', false)
+        $this->get('/oee/producao/apontamentos/novo')->assertOk()->assertSee('data-busca-url="'.route('ordens-producao.busca').'"', false)
             ->assertSee('data-compacto', false)->assertDontSee('<datalist', false);
-        $this->get("/admin/maquinas/{$this->maquina->id}/editar")->assertOk()->assertSee('data-busca-url="'.route('ordens-producao.busca').'"', false);
+        $this->get("/oee/admin/maquinas/{$this->maquina->id}/editar")->assertOk()->assertSee('data-busca-url="'.route('ordens-producao.busca').'"', false);
 
         // Pelo número, pelo código e pela descrição do produto; só OPs que ainda podem ser apontadas (não fechadas).
-        $this->getJson('/producao/ordens-de-producao/busca?q=062678')->assertOk()
+        $this->getJson('/oee/producao/ordens-de-producao/busca?q=062678')->assertOk()
             ->assertJson([['valor' => '06267801001', 'texto' => '06267801001 · PA001 INTERRUPTOR PARALELO · Aberta']]);
-        $this->getJson('/producao/ordens-de-producao/busca?q=interruptor')->assertJsonCount(1)->assertJsonPath('0.valor', '06267801001');
-        $this->getJson('/producao/ordens-de-producao/busca?q=PA00')->assertJsonCount(1);  // a 062679 (fechada) não vem
-        $this->getJson('/producao/ordens-de-producao/busca?q=0')->assertExactJson([]);   // mínimo 2 letras
+        $this->getJson('/oee/producao/ordens-de-producao/busca?q=interruptor')->assertJsonCount(1)->assertJsonPath('0.valor', '06267801001');
+        $this->getJson('/oee/producao/ordens-de-producao/busca?q=PA00')->assertJsonCount(1);  // a 062679 (fechada) não vem
+        $this->getJson('/oee/producao/ordens-de-producao/busca?q=0')->assertExactJson([]);   // mínimo 2 letras
         // Qualquer parte do número, do SKU ou da descrição, e várias palavras juntas (cada uma em qualquer campo).
-        $this->getJson('/producao/ordens-de-producao/busca?q=7801')->assertJsonCount(1)->assertJsonPath('0.valor', '06267801001');
-        $this->getJson('/producao/ordens-de-producao/busca?q=A001')->assertJsonCount(1);
-        $this->getJson('/producao/ordens-de-producao/busca?q=paralelo interr')->assertJsonCount(1);
-        $this->getJson('/producao/ordens-de-producao/busca?q=PA001 paralelo')->assertJsonCount(1);
-        $this->getJson('/producao/ordens-de-producao/busca?q=paralelo tomada')->assertExactJson([]);
-        $this->getJson('/producao/ordens-de-producao/busca?q=50%25')->assertExactJson([]); // % é texto, não curinga
-        $this->get('/producao/ordens-de-producao?busca=interruptor')->assertOk()->assertSee('06267801001');
+        $this->getJson('/oee/producao/ordens-de-producao/busca?q=7801')->assertJsonCount(1)->assertJsonPath('0.valor', '06267801001');
+        $this->getJson('/oee/producao/ordens-de-producao/busca?q=A001')->assertJsonCount(1);
+        $this->getJson('/oee/producao/ordens-de-producao/busca?q=paralelo interr')->assertJsonCount(1);
+        $this->getJson('/oee/producao/ordens-de-producao/busca?q=PA001 paralelo')->assertJsonCount(1);
+        $this->getJson('/oee/producao/ordens-de-producao/busca?q=paralelo tomada')->assertExactJson([]);
+        $this->getJson('/oee/producao/ordens-de-producao/busca?q=50%25')->assertExactJson([]); // % é texto, não curinga
+        $this->get('/oee/producao/ordens-de-producao?busca=interruptor')->assertOk()->assertSee('06267801001');
 
         // Quem não aponta nem administra não usa a busca.
         $u = Usuario::create(['entra_oid' => 'oid-m', 'nome' => 'M', 'email' => 'm@empresa.com', 'perfil' => 'operador']);
         $u->definirPerfis(['mantenedor_producao']);
-        $this->actingAs($u)->getJson('/producao/ordens-de-producao/busca?q=0626')->assertForbidden();
+        $this->actingAs($u)->getJson('/oee/producao/ordens-de-producao/busca?q=0626')->assertForbidden();
     }
 }

@@ -83,13 +83,13 @@ class AuditoriaApontamentoRealTest extends TestCase
 
     public function test_edicao_pelo_formulario_grava_quem_alterou_e_quando(): void
     {
-        $this->actingAs($this->autor)->post('/producao/apontamentos', $this->formulario())->assertSessionHasNoErrors();
+        $this->actingAs($this->autor)->post('/oee/producao/apontamentos', $this->formulario())->assertSessionHasNoErrors();
         $ap = ApontamentoEstado::sole();
         $this->assertSame($this->autor->id, (int) $ap->criado_por_id);
         $this->assertNull($ap->atualizado_por_id);
 
         Carbon::setTestNow(Carbon::parse('2026-11-18 21:30', 'UTC'));
-        $this->actingAs($this->editor)->put("/producao/apontamentos/{$ap->id}", $this->formulario(['hora_fim' => '07:30:00']))
+        $this->actingAs($this->editor)->put("/oee/producao/apontamentos/{$ap->id}", $this->formulario(['hora_fim' => '07:30:00']))
             ->assertSessionHasNoErrors();
 
         $ap->refresh();
@@ -98,23 +98,23 @@ class AuditoriaApontamentoRealTest extends TestCase
         $this->assertSame('2026-11-18 21:30:00', $ap->atualizado_em->utc()->format('Y-m-d H:i:s'));
 
         // Formulário: "Registrado por" e "Alterado por" no fuso local; lista: coluna "Alterado".
-        $this->get("/producao/apontamentos/{$ap->id}/editar")->assertOk()
+        $this->get("/oee/producao/apontamentos/{$ap->id}/editar")->assertOk()
             ->assertSee('Registrado por Ana Autora')->assertSee('Alterado por Beto Editor em 18/11/2026 18:30')
             ->assertDontSee('Automático (IoT');
-        $this->get('/producao/apontamentos')->assertOk()->assertSee('>Alterado<span class="th-seta"', false)
+        $this->get('/oee/producao/apontamentos')->assertOk()->assertSee('>Alterado<span class="th-seta"', false)
             ->assertSee('Beto Editor')->assertSee('18/11 18:30');
     }
 
     public function test_sem_edicao_nao_mostra_alterado_por(): void
     {
-        $this->actingAs($this->autor)->post('/producao/apontamentos', $this->formulario())->assertSessionHasNoErrors();
-        $this->get('/producao/apontamentos/'.ApontamentoEstado::sole()->id.'/editar')->assertOk()->assertDontSee('Alterado por');
+        $this->actingAs($this->autor)->post('/oee/producao/apontamentos', $this->formulario())->assertSessionHasNoErrors();
+        $this->get('/oee/producao/apontamentos/'.ApontamentoEstado::sole()->id.'/editar')->assertOk()->assertDontSee('Alterado por');
     }
 
     public function test_encerramento_automatico_do_anterior_grava_quem_alterou(): void
     {
-        $this->actingAs($this->autor)->post('/producao/apontamentos', $this->formulario(['hora_fim' => null]))->assertSessionHasNoErrors();
-        $this->actingAs($this->editor)->post('/producao/apontamentos', $this->formulario(['legenda_id' => $this->prod,
+        $this->actingAs($this->autor)->post('/oee/producao/apontamentos', $this->formulario(['hora_fim' => null]))->assertSessionHasNoErrors();
+        $this->actingAs($this->editor)->post('/oee/producao/apontamentos', $this->formulario(['legenda_id' => $this->prod,
             'hora_inicio' => '08:00:00', 'hora_fim' => null]))->assertSessionHasNoErrors();
 
         $anterior = ApontamentoEstado::orderBy('inicio')->first();
@@ -130,7 +130,7 @@ class AuditoriaApontamentoRealTest extends TestCase
             'c2_produto' => 'PA1', 'c2_datrf' => '', 'status' => 'aberta', 'd_e_l_e_t_' => ' ', 'r_e_c_n_o_' => 1]);
         $ap = $this->apontamentoIot(['legenda_id' => $legenda->id, 'fim' => null]);
 
-        $this->actingAs($this->editor)->postJson("/producao/apontamentos/{$ap->id}/informar-op", ['ordem_producao' => $op->numero])->assertOk();
+        $this->actingAs($this->editor)->postJson("/oee/producao/apontamentos/{$ap->id}/informar-op", ['ordem_producao' => $op->numero])->assertOk();
 
         $ap->refresh();
         $this->assertSame($op->id, (int) $ap->ordem_producao_id);
@@ -146,9 +146,9 @@ class AuditoriaApontamentoRealTest extends TestCase
         $this->assertTrue($ap->automaticoIot());
         $this->assertSame("Automático (IoT: {$codigo} / chd1_value)", $ap->fresh()->textoOrigem());
 
-        $this->actingAs($this->autor)->get("/producao/apontamentos/{$ap->id}/editar")->assertOk()
+        $this->actingAs($this->autor)->get("/oee/producao/apontamentos/{$ap->id}/editar")->assertOk()
             ->assertSee("Automático (IoT: {$codigo} / chd1_value)")->assertDontSee('Alterado por');
-        $this->get('/producao/apontamentos')->assertOk()->assertSee('selo-iot', false)
+        $this->get('/oee/producao/apontamentos')->assertOk()->assertSee('selo-iot', false)
             ->assertSee('title="Automático (IoT: '.$codigo.' / chd1_value)"', false);
     }
 
@@ -168,7 +168,7 @@ class AuditoriaApontamentoRealTest extends TestCase
         $ap = $this->apontamentoIot();
         $outro = DispositivoIot::withoutGlobalScopes()->create(['codigo' => 'OUTRO', 'nome' => 'Outro', 'tipo' => 'sensor', 'protocolo' => 'mqtt', 'ativo' => true]);
 
-        $this->actingAs($this->editor)->put("/producao/apontamentos/{$ap->id}", $this->formulario([
+        $this->actingAs($this->editor)->put("/oee/producao/apontamentos/{$ap->id}", $this->formulario([
             'legenda_id' => $this->parada, 'hora_inicio' => '06:00:00', 'hora_fim' => '07:00:00',
             'observacao' => '[IoT] Produção Normal', 'iot_dispositivo_id' => $outro->id, 'iot_canal' => 'chd6_value',
         ]))->assertSessionHasNoErrors();

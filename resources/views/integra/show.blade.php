@@ -14,5 +14,5 @@
     @include('integra._postagem', ['post' => $post, 'aberta' => true, 'comentarios' => $comentarios])
   </div>
 </section>
-<script src="{{ asset('js/integra.js') }}?v={{ @filemtime(public_path('js/integra.js')) }}" defer></script>
+<script src="{{ asset('oee/js/integra.js') }}?v={{ @filemtime(public_path('js/integra.js')) }}" defer></script>
 @endsection

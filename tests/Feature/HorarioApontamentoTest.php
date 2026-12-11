@@ -47,20 +47,20 @@ class HorarioApontamentoTest extends TestCase
 
     private function apontar(array $dados)
     {
-        return $this->post('/producao/apontamentos', $dados + ['maquina_id' => $this->maquina->id, 'legenda_id' => $this->prod, 'dia' => '2026-11-05']);
+        return $this->post('/oee/producao/apontamentos', $dados + ['maquina_id' => $this->maquina->id, 'legenda_id' => $this->prod, 'dia' => '2026-11-05']);
     }
 
     public function test_primeiro_do_dia_e_livre_e_os_seguintes_encadeiam_com_1_segundo(): void
     {
-        $this->getJson('/producao/apontamentos/proximo-inicio?maquina_id='.$this->maquina->id.'&dia=2026-11-05')
+        $this->getJson('/oee/producao/apontamentos/proximo-inicio?maquina_id='.$this->maquina->id.'&dia=2026-11-05')
             ->assertJson(['travado' => false, 'hora' => null]);
 
         $this->apontar(['hora_inicio' => '06:13:00', 'hora_fim' => '08:00:00'])->assertSessionHasNoErrors();
 
         // O próximo começa às 08:00:01, travado.
-        $this->getJson('/producao/apontamentos/proximo-inicio?maquina_id='.$this->maquina->id.'&dia=2026-11-05')
+        $this->getJson('/oee/producao/apontamentos/proximo-inicio?maquina_id='.$this->maquina->id.'&dia=2026-11-05')
             ->assertJson(['travado' => true, 'hora' => '08:00:01']);
-        $this->get('/producao/apontamentos/novo?maquina_id='.$this->maquina->id)->assertOk()
+        $this->get('/oee/producao/apontamentos/novo?maquina_id='.$this->maquina->id)->assertOk()
             ->assertSee('value="08:00:01"', false)->assertSee('readonly', false);
 
         $this->apontar(['legenda_id' => $this->parada, 'hora_inicio' => '08:00:00'])->assertSessionHasErrors('hora_inicio');
@@ -75,7 +75,7 @@ class HorarioApontamentoTest extends TestCase
     public function test_anterior_em_aberto_e_encerrado_1_segundo_antes(): void
     {
         $this->apontar(['hora_inicio' => '07:00:00'])->assertSessionHasNoErrors(); // em aberto
-        $this->getJson('/producao/apontamentos/proximo-inicio?maquina_id='.$this->maquina->id.'&dia=2026-11-05')->assertJson(['travado' => false]);
+        $this->getJson('/oee/producao/apontamentos/proximo-inicio?maquina_id='.$this->maquina->id.'&dia=2026-11-05')->assertJson(['travado' => false]);
 
         $this->apontar(['legenda_id' => $this->parada, 'hora_inicio' => '06:00:00'])->assertSessionHasErrors('hora_inicio'); // antes dele
         $this->apontar(['legenda_id' => $this->parada, 'hora_inicio' => '09:30:00'])->assertSessionHasNoErrors();
@@ -87,7 +87,7 @@ class HorarioApontamentoTest extends TestCase
     {
         // Fim antes do início no mesmo dia, ou em outro dia (formato antigo): recusado.
         $this->apontar(['hora_inicio' => '10:00:00', 'hora_fim' => '09:00:00'])->assertSessionHasErrors('hora_fim');
-        $this->post('/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $this->prod,
+        $this->post('/oee/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $this->prod,
             'inicio' => '2026-11-04T22:00', 'fim' => '2026-11-05T02:00'])->assertSessionHasErrors('hora_fim');
         $this->assertSame(0, ApontamentoEstado::count());
 
@@ -98,7 +98,7 @@ class HorarioApontamentoTest extends TestCase
         $this->assertSame('2026-11-04 23:59:59', $ontem->fim->setTimezone('America/Sao_Paulo')->format('Y-m-d H:i:s'));
 
         // Dia completo (o último vai até 23:59:59): não cabe outro.
-        $this->getJson('/producao/apontamentos/proximo-inicio?maquina_id='.$this->maquina->id.'&dia=2026-11-04')
+        $this->getJson('/oee/producao/apontamentos/proximo-inicio?maquina_id='.$this->maquina->id.'&dia=2026-11-04')
             ->assertJson(['travado' => true, 'completo' => true]);
         $this->apontar(['dia' => '2026-11-04', 'hora_inicio' => '23:59:59'])->assertSessionHasErrors('hora_inicio');
     }

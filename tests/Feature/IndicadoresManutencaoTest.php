@@ -139,24 +139,24 @@ class IndicadoresManutencaoTest extends TestCase
 
         // A tela: abre no mês atual, com as abas de unidade, os setores e os gráficos.
         // Padrão: "Setor por" = centro de custo da máquina (selecionado no select).
-        $this->actingAs($adm)->get('/ordens-de-servico/indicadores')->assertOk()
+        $this->actingAs($adm)->get('/oee/ordens-de-servico/indicadores')->assertOk()
             ->assertSee('<option value="centro_custo" selected>', false)->assertSee('Sem centro de custo')
             ->assertSee('data-ind-maquina', false)->assertDontSee('máquina(s):');
-        $this->get('/ordens-de-servico/indicadores?setor=linha')->assertOk()
+        $this->get('/oee/ordens-de-servico/indicadores?setor=linha')->assertOk()
             ->assertSee('Indicadores da manutenção')->assertSee('01/10/2026 a 31/10/2026')->assertSee('Injeção')->assertSee('INJ-031')
             ->assertSee('Tempo de atendimento por área executante')->assertSee('Meta 1:00')->assertSee('Distribuição das horas por área')
             ->assertSee('class="ind-meses"', false)
             // Legenda da rosca: a descrição da máquina (a mesma da tabela), com "código – descrição" na dica.
             ->assertSee('<span class="ind-rosca-nome">Injetora 31</span>', false)->assertSee('title="INJ-031 – Injetora 31"', false);
-        $this->get('/ordens-de-servico/indicadores?setor=planta')->assertOk()->assertSee('Fábrica');
-        $this->get('/ordens-de-servico/indicadores?setor=centro_custo')->assertOk();
+        $this->get('/oee/ordens-de-servico/indicadores?setor=planta')->assertOk()->assertSee('Fábrica');
+        $this->get('/oee/ordens-de-servico/indicadores?setor=centro_custo')->assertOk();
         // Setor por edificação (09/12/2026): a Injeção está no Galpão 01; a Montagem ainda sem edificação.
-        $this->get('/ordens-de-servico/indicadores?setor=edificacao')->assertOk()->assertSee('Galpão 01')->assertSee('Sem edificação')
+        $this->get('/oee/ordens-de-servico/indicadores?setor=edificacao')->assertOk()->assertSee('Galpão 01')->assertSee('Sem edificação')
             ->assertSee('<option value="edificacao" selected>Edificação da máquina</option>', false);
-        $this->get('/ordens-de-servico/indicadores?de=2026-09-01&ate=2026-09-30')->assertOk()->assertSee('01/09/2026 a 30/09/2026');
+        $this->get('/oee/ordens-de-servico/indicadores?de=2026-09-01&ate=2026-09-30')->assertOk()->assertSee('01/09/2026 a 30/09/2026');
 
         // Sem a permissão: proibido.
         $sol->definirPerfis(['solicitante_manutencao']);
-        $this->actingAs($sol->fresh())->get('/ordens-de-servico/indicadores')->assertForbidden();
+        $this->actingAs($sol->fresh())->get('/oee/ordens-de-servico/indicadores')->assertForbidden();
     }
 }

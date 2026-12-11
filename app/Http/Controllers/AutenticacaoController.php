@@ -28,6 +28,20 @@ class AutenticacaoController extends Controller
         // cookie da sessão não volta junto e o login falha. Aí levamos o navegador para o endereço do retorno.
         // Em produção (endereço público, ex.: https://www.alumbra.com.br/oee) NÃO redirecionamos: atrás de proxy o
         // nome que chega ao servidor pode ser outro, e o redirecionamento cairia num endereço que não responde.
+        // O retorno do login é sempre /oee/auth/callback (a raiz é o site público). ENTRA_REDIRECT_URI antigo
+        // ("${APP_URL}/auth/callback", do tempo da subpasta do IIS) faria a Microsoft devolver para o site: explica.
+        $caminhoRetorno = rtrim((string) parse_url((string) config('services.azure.redirect'), PHP_URL_PATH), '/');
+        $caminhoCerto = rtrim((string) parse_url(route('auth.callback'), PHP_URL_PATH), '/');
+        if ($caminhoRetorno !== '' && $caminhoRetorno !== $caminhoCerto) {
+            return $this->erro(
+                "O endereço de retorno do login (ENTRA_REDIRECT_URI) termina em \"{$caminhoRetorno}\", mas o portal recebe "
+                ."o retorno em \"{$caminhoCerto}\". O administrador precisa ajustar ENTRA_REDIRECT_URI no .env (ex.: "
+                .'https://www.alumbra.com.br/oee/auth/callback), rodar php artisan config:cache e conferir o mesmo endereço '
+                .'nas URIs de redirecionamento do registro do aplicativo no Entra ID.',
+                500,
+            );
+        }
+
         $base = $this->baseDoRetorno();
         $hostDoRetorno = strtolower((string) parse_url((string) $base, PHP_URL_HOST));
         $hostDaRequisicao = strtolower($request->getHost());
@@ -97,9 +111,9 @@ class AutenticacaoController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        // Volta para a página inicial com barra no final (ex.: https://www.alumbra.com.br/oee/): esse endereço precisa
-        // estar cadastrado igualzinho nas URIs de redirecionamento do registro do aplicativo no Entra ID.
-        return redirect()->away($entra->urlDeLogout(rtrim(url('/'), '/').'/'));
+        // Volta para a página inicial DO PORTAL com barra no final (https://www.alumbra.com.br/oee/; a raiz é o site
+        // público): esse endereço precisa estar cadastrado igualzinho nas URIs de redirecionamento do Entra ID.
+        return redirect()->away($entra->urlDeLogout(rtrim(route('inicio'), '/').'/'));
     }
 
     /**

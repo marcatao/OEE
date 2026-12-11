@@ -851,9 +851,20 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
 ## Ambiente
 
 - O servidor usa **PHP 8.3** e o `composer.lock` é gerado nele: não atualize pacotes para versões que exijam PHP 8.4+.
-- Publicação: aplicação do IIS na subpasta `/oee` de `https://www.alumbra.com.br` (`public/web.config` é do
-  servidor; não troque as regras sem pedido). Com subpasta no `APP_URL`, `AppServiceProvider::aplicarEnderecoPublico()`
-  força esse endereço em links e no login; teste rotas na subpasta como em `tests/Feature/EnderecoPublicoTest.php`.
+- **Site público na raiz + portal em `/oee`** (pedido do usuário em 11/12/2026): o IIS tem UMA aplicação na RAIZ de
+  `https://www.alumbra.com.br` (caminho físico `C:\OEE\public`; `public/web.config`). A raiz é o **site público da
+  Alumbra** (sem login, sem sessão; copiado do repositório `Lucasxnd/Site-Novo`, pasta `alumbra-site`): páginas em
+  `resources/site/<endereço>/index.html` servidas por `routes/site.php` (`Site\SiteController`, middleware
+  `SitePublico`: CSP do site, 410 para spam de apostas; `config/site.php`, `SITE_INDEXAVEL`), css/js/img/fonts/dados e
+  `sitemap.xml` em `public/` (o IIS entrega direto), endereços antigos pelo `resources/site/rewritemaps.config` (301,
+  formato do IIS gerado pelo gerenciador do site), PDFs no diretório virtual `/arquivos` do IIS. O **portal** fica TODO
+  em `/oee`: rotas web com prefixo `oee` e API em `oee/api` (`bootstrap/app.php`), arquivos do portal em
+  `public/oee/{css,js,img}` (`asset('oee/...')`), cookie da sessão só em `/oee`, `/OEE` (outra grafia) → `/oee`
+  (`RaizDaSubpasta`). `APP_URL=https://www.alumbra.com.br` (raiz; em HTTPS `aplicarEnderecoPublico()` força esse
+  endereço) e `ENTRA_REDIRECT_URI=https://www.alumbra.com.br/oee/auth/callback` (o login recusa com explicação se o
+  retorno não for `/oee/auth/callback`). Endereços públicos do portal, do app (`/oee/api/app`), do integrador
+  (`/oee/api/iot`) e do Entra ID NÃO mudaram. Testes chamam o portal com `/oee/...` (`EnderecoPublicoTest`,
+  `SitePublicoTest`). Rota nova do portal: em `routes/web.php` (o prefixo é automático); do site: `routes/site.php`.
 - Nunca deixe em `public/` arquivos de diagnóstico como `phpinfo()`: o portal é público.
 - A pasta `php8.3/` (PHP do servidor, php.ini e DLLs do SQL Server) fica versionada de propósito, para a equipe
   compartilhar a configuração do PHP. Nunca coloque segredos nela.

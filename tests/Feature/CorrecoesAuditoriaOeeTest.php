@@ -55,11 +55,11 @@ class CorrecoesAuditoriaOeeTest extends TestCase
             'inicio' => Carbon::parse('2026-11-05 11:00', 'UTC'), 'fim' => Carbon::parse('2026-11-05 12:00', 'UTC')]);
         $ti = $this->usuario(['admin_tecnologia'], 'ti@empresa.com');
 
-        $this->actingAs($ti)->get("/producao/apontamentos/{$ap->id}/editar")->assertNotFound();
-        $this->delete("/producao/apontamentos/{$ap->id}")->assertNotFound();
-        $this->post('/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $this->produz->id,
+        $this->actingAs($ti)->get("/oee/producao/apontamentos/{$ap->id}/editar")->assertNotFound();
+        $this->delete("/oee/producao/apontamentos/{$ap->id}")->assertNotFound();
+        $this->post('/oee/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $this->produz->id,
             'dia' => '2026-11-05', 'hora_inicio' => '10:00:00'])->assertSessionHasErrors(['maquina_id', 'legenda_id']);
-        $this->getJson('/producao/apontamentos/proximo-inicio?maquina_id='.$this->maquina->id.'&dia=2026-11-05')->assertNotFound();
+        $this->getJson('/oee/producao/apontamentos/proximo-inicio?maquina_id='.$this->maquina->id.'&dia=2026-11-05')->assertNotFound();
         $this->assertSame(1, ApontamentoEstado::count());
     }
 
@@ -72,8 +72,8 @@ class CorrecoesAuditoriaOeeTest extends TestCase
         app(SituacaoMaquina::class)->aplicar($a);
 
         $this->actingAs($this->usuario(['admin_producao'], 'adm@empresa.com'));
-        $this->get('/dashboards/timeline')->assertOk()->assertSee('Parada sem motivo');
-        $this->get('/producao/dashboard')->assertOk();
+        $this->get('/oee/dashboards/timeline')->assertOk()->assertSee('Parada sem motivo');
+        $this->get('/oee/producao/dashboard')->assertOk();
     }
 
     public function test_apontamento_aberto_que_passa_da_meia_noite_nao_perde_a_madrugada(): void
@@ -83,7 +83,7 @@ class CorrecoesAuditoriaOeeTest extends TestCase
         // PROD aberto desde 04/11 22:00 (local); DT em 05/11 09:00 (local).
         $aberto = ApontamentoEstado::create(['maquina_id' => $this->maquina->id, 'legenda_id' => $this->produz->id,
             'inicio' => Carbon::parse('2026-11-05 01:00', 'UTC'), 'ordem_producao_id' => null]);
-        $this->post('/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $dt->id,
+        $this->post('/oee/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $dt->id,
             'dia' => '2026-11-05', 'hora_inicio' => '09:00:00'])->assertSessionHasNoErrors();
 
         $local = fn ($c) => $c->copy()->setTimezone(HorarioApontamento::fuso())->format('d/m H:i:s');

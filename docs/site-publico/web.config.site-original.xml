@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Site Alumbra: web.config de PRODUÇÃO (renomeie para web.config na raiz do site, junto do index.html).
+  Exige o módulo "URL Rewrite" do IIS. O arquivo rewritemaps.config é gerado pela publicação a partir da tela Redirecionamentos.
+  Diferente do web.config de visualização, este NÃO bloqueia o Google (sem X-Robots-Tag noindex).
+-->
+<configuration>
+  <system.webServer>
+    <defaultDocument enabled="true">
+      <files><clear /><add value="index.html" /></files>
+    </defaultDocument>
+    <rewrite>
+      <rewriteMaps configSource="rewritemaps.config" />
+      <rules>
+        <rule name="Sempre HTTPS" stopProcessing="true">
+          <match url="(.*)" />
+          <conditions><add input="{HTTPS}" pattern="off" /></conditions>
+          <action type="Redirect" url="https://www.alumbra.com.br/{R:1}" redirectType="Permanent" />
+        </rule>
+        <rule name="Endereço único: www" stopProcessing="true">
+          <match url="(.*)" />
+          <conditions><add input="{HTTP_HOST}" pattern="^alumbra\.com\.br$" /></conditions>
+          <action type="Redirect" url="https://www.alumbra.com.br/{R:1}" redirectType="Permanent" />
+        </rule>
+        <rule name="Endereços de spam (apostas, jogos): 410" stopProcessing="true">
+          <match url=".*" />
+          <conditions logicalGrouping="MatchAny">
+            <add input="{QUERY_STRING}" pattern="(^|[?&amp;/=])www\.alumbra\.com\.br" />
+            <add input="{QUERY_STRING}" pattern="(android|ios|game|play)\?(edu|gov|play)=" />
+            <add input="{QUERY_STRING}" pattern="(^|[-=&amp;/_])(bet|bets|casino|cassino|slot|slots|jackpot|aposta|apostas)([-=&amp;/_]|$)" />
+            <add input="{URL}" pattern="^/(android|ios|game)(/|$)" />
+          </conditions>
+          <action type="CustomResponse" statusCode="410" statusReason="Gone" statusDescription="Este endereço não existe." />
+        </rule>
+        <rule name="Redirecionamentos 301 (endereços antigos)" stopProcessing="true">
+          <match url=".*" />
+          <conditions><add input="{Redirecionamentos:{REQUEST_URI}}" pattern="(.+)" /></conditions>
+          <action type="Redirect" url="{C:1}" appendQueryString="false" redirectType="Permanent" />
+        </rule>
+      </rules>
+    </rewrite>
+    <staticContent>
+      <remove fileExtension=".webp" />
+      <mimeMap fileExtension=".webp" mimeType="image/webp" />
+      <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="00:05:00" />
+    </staticContent>
+    <httpProtocol>
+      <customHeaders>
+        <remove name="X-Powered-By" />
+        <remove name="X-Content-Type-Options" />
+        <add name="X-Content-Type-Options" value="nosniff" />
+        <add name="Strict-Transport-Security" value="max-age=31536000" />
+        <add name="X-Frame-Options" value="SAMEORIGIN" />
+        <add name="Referrer-Policy" value="strict-origin-when-cross-origin" />
+        <add name="Permissions-Policy" value="camera=(), microphone=(), geolocation=()" />
+        <!-- Política de segurança de conteúdo, valendo de verdade. challenges.cloudflare.com é a verificação anti-robô invisível do formulário.
+             Se o gerenciador usar outro endereço, ajuste connect-src; se as imagens publicadas vierem de outro domínio, ajuste img-src. -->
+        <add name="Content-Security-Policy" value="default-src 'self'; img-src 'self' data: https://www.alumbra.com.br; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' https://challenges.cloudflare.com; connect-src 'self' https://www.alumbra.com.br https://gerenciador.alumbra.com.br; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" />
+      </customHeaders>
+    </httpProtocol>
+    <security>
+      <requestFiltering removeServerHeader="true">
+        <!-- mapas de código-fonte nunca são servidos -->
+        <fileExtensions><remove fileExtension=".map" /><add fileExtension=".map" allowed="false" /></fileExtensions>
+      </requestFiltering>
+    </security>
+    <httpErrors errorMode="Custom" existingResponse="Replace">
+      <remove statusCode="404" />
+      <error statusCode="404" path="/404.html" responseMode="ExecuteURL" />
+    </httpErrors>
+  </system.webServer>
+  <!-- Imagens e fontes mudam raramente: 7 dias e 30 dias no navegador (css e js seguem em 5 minutos, para uma versão nova do site aparecer logo). -->
+  <location path="img">
+    <system.webServer>
+      <staticContent><clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="7.00:00:00" /></staticContent>
+    </system.webServer>
+  </location>
+  <location path="fonts">
+    <system.webServer>
+      <staticContent><clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="30.00:00:00" /></staticContent>
+    </system.webServer>
+  </location>
+</configuration>

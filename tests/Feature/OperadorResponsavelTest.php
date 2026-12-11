@@ -257,7 +257,7 @@ class OperadorResponsavelTest extends TestCase
     {
         $login = app(LoginAplicativo::class);
         $token = $login->trocarCodigo($login->criarCodigo($this->beto, LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
-        $api = fn (string $metodo, string $url, array $dados = []) => $this->json($metodo, '/api/app/'.$url, $dados, ['Authorization' => 'Bearer '.$token]);
+        $api = fn (string $metodo, string $url, array $dados = []) => $this->json($metodo, '/oee/api/app/'.$url, $dados, ['Authorization' => 'Bearer '.$token]);
         $this->apontar($this->ana);
 
         $detalhe = $api('GET', "maquinas/{$this->maquina->id}")->assertOk()->json();
@@ -292,14 +292,14 @@ class OperadorResponsavelTest extends TestCase
             ->assertSee('Operador responsável')->assertSee('Automático (quem apontar primeiro no turno)')->assertSee('Ana Operadora')
             ->assertDontSee('>Admin Produção</option>', false);
 
-        $this->post('/producao/apontamentos', $this->formulario())->assertSessionHasNoErrors();
+        $this->post('/oee/producao/apontamentos', $this->formulario())->assertSessionHasNoErrors();
         $this->assertNull($this->atual()); // o administrador não é operador: ninguém assume
         $this->assertNull(ApontamentoEstado::sole()->operador_responsavel_id);
     }
 
     public function test_operador_informado_no_apontamento_em_aberto_vira_o_responsavel(): void
     {
-        $this->actingAs($this->admin)->post('/producao/apontamentos', $this->formulario(['operador_responsavel_id' => $this->beto->id]))
+        $this->actingAs($this->admin)->post('/oee/producao/apontamentos', $this->formulario(['operador_responsavel_id' => $this->beto->id]))
             ->assertSessionHasNoErrors();
 
         $ap = ApontamentoEstado::sole();
@@ -337,7 +337,7 @@ class OperadorResponsavelTest extends TestCase
 
     public function test_operador_informado_invalido_e_recusado(): void
     {
-        $this->actingAs($this->admin)->post('/producao/apontamentos', $this->formulario(['operador_responsavel_id' => $this->admin->id]))
+        $this->actingAs($this->admin)->post('/oee/producao/apontamentos', $this->formulario(['operador_responsavel_id' => $this->admin->id]))
             ->assertSessionHasErrors('operador_responsavel_id');
         $this->assertSame(0, ApontamentoEstado::count());
     }
@@ -346,7 +346,7 @@ class OperadorResponsavelTest extends TestCase
     {
         $login = app(LoginAplicativo::class);
         $token = $login->trocarCodigo($login->criarCodigo($this->beto, LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
-        $api = fn (string $metodo, string $url, array $dados = []) => $this->json($metodo, '/api/app/'.$url, $dados, ['Authorization' => 'Bearer '.$token]);
+        $api = fn (string $metodo, string $url, array $dados = []) => $this->json($metodo, '/oee/api/app/'.$url, $dados, ['Authorization' => 'Bearer '.$token]);
         $parada = Legenda::create(['codigo' => '10', 'descricao' => 'Quebra', 'tipo' => 'parada', 'cor' => '#d97706']);
         $semMotivo = Legenda::create(['codigo' => '98', 'descricao' => 'Parada sem motivo', 'tipo' => 'parada', 'cor' => '#b42318']);
         $this->apontar($this->ana);

@@ -24,19 +24,19 @@ class AdminTest extends TestCase
         $admin = $this->usuario('admin', 'admin@empresa.com');
         $this->usuario('sem_acesso', 'novo@empresa.com');
 
-        $this->actingAs($admin)->get('/cadastros/logins/usuarios')->assertOk()
+        $this->actingAs($admin)->get('/oee/cadastros/logins/usuarios')->assertOk()
             ->assertSee('novo@empresa.com')->assertSee('1 usuário aguarda liberação')
             ->assertDontSee('Administração')->assertSee('Segurança')->assertSee('Grupos')->assertSee('Histórico de logins');
-        $this->get('/cadastros/logins/grupos')->assertOk();
-        $this->get('/cadastros/logins/grupos/novo')->assertOk();
-        $this->get('/cadastros/logins/acessos')->assertOk();
-        $this->get('/admin/banco')->assertOk()->assertSee('Conexão OK')->assertSee('grupo_usuario');
+        $this->get('/oee/cadastros/logins/grupos')->assertOk();
+        $this->get('/oee/cadastros/logins/grupos/novo')->assertOk();
+        $this->get('/oee/cadastros/logins/acessos')->assertOk();
+        $this->get('/oee/admin/banco')->assertOk()->assertSee('Conexão OK')->assertSee('grupo_usuario');
     }
 
     public function test_quem_nao_e_admin_nao_acessa_cadastros(): void
     {
         $this->actingAs($this->usuario('operador', 'op@empresa.com'));
-        foreach (['/cadastros/logins/usuarios', '/cadastros/logins/grupos', '/cadastros/logins/acessos', '/admin/banco'] as $url) {
+        foreach (['/oee/cadastros/logins/usuarios', '/oee/cadastros/logins/grupos', '/oee/cadastros/logins/acessos', '/oee/admin/banco'] as $url) {
             $this->get($url)->assertForbidden();
         }
     }
@@ -47,28 +47,28 @@ class AdminTest extends TestCase
         $maria = $this->usuario('operador', 'maria@empresa.com');
         $joao = $this->usuario('operador', 'joao@empresa.com');
 
-        $this->actingAs($admin)->get("/cadastros/logins/usuarios/{$maria->id}/editar")->assertOk()
+        $this->actingAs($admin)->get("/oee/cadastros/logins/usuarios/{$maria->id}/editar")->assertOk()
             ->assertSee('Usuário Protheus')->assertSee('ID Protheus');
 
         // Opcionais: sem eles, salva normalmente.
-        $this->put("/cadastros/logins/usuarios/{$maria->id}", ['perfis' => ['operador'], 'ativo' => '1'])->assertSessionHas('ok');
+        $this->put("/oee/cadastros/logins/usuarios/{$maria->id}", ['perfis' => ['operador'], 'ativo' => '1'])->assertSessionHas('ok');
         $this->assertNull($maria->fresh()->usuario_protheus);
 
         // Login do Protheus vai em maiúsculas; aparece na lista e entra na busca.
-        $this->put("/cadastros/logins/usuarios/{$maria->id}", ['perfis' => ['operador'], 'ativo' => '1',
+        $this->put("/oee/cadastros/logins/usuarios/{$maria->id}", ['perfis' => ['operador'], 'ativo' => '1',
             'usuario_protheus' => ' msilva ', 'id_protheus' => '000123'])->assertSessionHas('ok');
         $this->assertSame(['MSILVA', '000123'], [$maria->fresh()->usuario_protheus, $maria->fresh()->id_protheus]);
-        $this->get('/cadastros/logins/usuarios?busca=000123')->assertSee('maria@empresa.com')->assertSee('Protheus: MSILVA')
+        $this->get('/oee/cadastros/logins/usuarios?busca=000123')->assertSee('maria@empresa.com')->assertSee('Protheus: MSILVA')
             ->assertDontSee('joao@empresa.com');
 
         // Cada usuário/ID do Protheus em um só usuário do portal.
-        $this->put("/cadastros/logins/usuarios/{$joao->id}", ['perfis' => ['operador'], 'ativo' => '1', 'id_protheus' => '000123'])
+        $this->put("/oee/cadastros/logins/usuarios/{$joao->id}", ['perfis' => ['operador'], 'ativo' => '1', 'id_protheus' => '000123'])
             ->assertSessionHasErrors('id_protheus');
-        $this->put("/cadastros/logins/usuarios/{$joao->id}", ['perfis' => ['operador'], 'ativo' => '1', 'usuario_protheus' => 'MSILVA'])
+        $this->put("/oee/cadastros/logins/usuarios/{$joao->id}", ['perfis' => ['operador'], 'ativo' => '1', 'usuario_protheus' => 'MSILVA'])
             ->assertSessionHasErrors('usuario_protheus');
 
         // Apagar os campos desfaz a ligação.
-        $this->put("/cadastros/logins/usuarios/{$maria->id}", ['perfis' => ['operador'], 'ativo' => '1', 'usuario_protheus' => '', 'id_protheus' => '']);
+        $this->put("/oee/cadastros/logins/usuarios/{$maria->id}", ['perfis' => ['operador'], 'ativo' => '1', 'usuario_protheus' => '', 'id_protheus' => '']);
         $this->assertSame([null, null], [$maria->fresh()->usuario_protheus, $maria->fresh()->id_protheus]);
     }
 
@@ -76,10 +76,10 @@ class AdminTest extends TestCase
     {
         $this->actingAs($this->usuario('sem_acesso', 'novo@empresa.com'));
 
-        $this->get('/integra')->assertOk()->assertSee('Sem perfil cadastrado')->assertDontSee('Calculadora');
-        $this->get('/calculadora')->assertRedirect('/aguardando-liberacao');
-        $this->get('/cadastros/logins/usuarios')->assertRedirect('/aguardando-liberacao');
-        $this->get('/aguardando-liberacao')->assertOk()->assertSee('Sem perfil cadastrado');
+        $this->get('/oee/integra')->assertOk()->assertSee('Sem perfil cadastrado')->assertDontSee('Calculadora');
+        $this->get('/oee/calculadora')->assertRedirect('/oee/aguardando-liberacao');
+        $this->get('/oee/cadastros/logins/usuarios')->assertRedirect('/oee/aguardando-liberacao');
+        $this->get('/oee/aguardando-liberacao')->assertOk()->assertSee('Sem perfil cadastrado');
 
         // Sem perfil não vê dado nenhum: nem os cadastros de "Todas" nem as unidades da manutenção.
         $u = Usuario::where('email', 'novo@empresa.com')->sole();
@@ -93,21 +93,21 @@ class AdminTest extends TestCase
         $maria = $this->usuario('sem_acesso', 'maria@empresa.com');
         $grupo = Grupo::create(['nome' => 'Supervisores']);
 
-        $this->actingAs($admin)->get("/cadastros/logins/usuarios/{$maria->id}/editar")->assertOk()->assertSee('Supervisores')
+        $this->actingAs($admin)->get("/oee/cadastros/logins/usuarios/{$maria->id}/editar")->assertOk()->assertSee('Supervisores')
             ->assertSee('Administrador de Produção')->assertSee('Mantenedor de Tecnologia');
-        $this->put("/cadastros/logins/usuarios/{$maria->id}", ['perfis' => ['operador', 'mantenedor_tecnologia'], 'ativo' => '1', 'grupos' => [$grupo->id]])
-            ->assertRedirect('/cadastros/logins/usuarios')->assertSessionHas('ok');
+        $this->put("/oee/cadastros/logins/usuarios/{$maria->id}", ['perfis' => ['operador', 'mantenedor_tecnologia'], 'ativo' => '1', 'grupos' => [$grupo->id]])
+            ->assertRedirect('/oee/cadastros/logins/usuarios')->assertSessionHas('ok');
 
         $maria = $maria->fresh();
         $this->assertSame(['operador', 'mantenedor_tecnologia'], $maria->perfisAcesso());
         $this->assertSame(['manutencao', 'tecnologia'], $maria->unidades());
         $this->assertSame('operador', $maria->perfil); // coluna antiga acompanha (sem_acesso / operador / admin)
         $this->assertSame(['Supervisores'], $maria->grupos->pluck('nome')->all());
-        $this->get('/cadastros/logins/usuarios?perfil=mantenedor_tecnologia')->assertSee('maria@empresa.com');
-        $this->get('/cadastros/logins/usuarios?perfil=admin_producao')->assertDontSee('maria@empresa.com');
+        $this->get('/oee/cadastros/logins/usuarios?perfil=mantenedor_tecnologia')->assertSee('maria@empresa.com');
+        $this->get('/oee/cadastros/logins/usuarios?perfil=admin_producao')->assertDontSee('maria@empresa.com');
 
         // e depois tira todos os perfis e os grupos: volta a "sem acesso"
-        $this->put("/cadastros/logins/usuarios/{$maria->id}", ['ativo' => '1']);
+        $this->put("/oee/cadastros/logins/usuarios/{$maria->id}", ['ativo' => '1']);
         $maria = $maria->fresh();
         $this->assertSame([], $maria->perfisAcesso());
         $this->assertSame('sem_acesso', $maria->perfil);
@@ -127,7 +127,7 @@ class AdminTest extends TestCase
     {
         $admin = $this->usuario('admin', 'admin@empresa.com');
 
-        $this->actingAs($admin)->put("/cadastros/logins/usuarios/{$admin->id}", ['perfis' => ['admin_producao'], 'ativo' => '1'])
+        $this->actingAs($admin)->put("/oee/cadastros/logins/usuarios/{$admin->id}", ['perfis' => ['admin_producao'], 'ativo' => '1'])
             ->assertSessionHas('erro');
         $this->assertTrue($admin->fresh()->ehAdminTecnologia());
     }
@@ -137,7 +137,7 @@ class AdminTest extends TestCase
         $admin = $this->usuario('admin', 'admin@empresa.com');
         $maria = $this->usuario('operador', 'maria@empresa.com');
 
-        $this->actingAs($admin)->put("/cadastros/logins/usuarios/{$maria->id}", ['perfis' => ['dono'], 'ativo' => '1'])
+        $this->actingAs($admin)->put("/oee/cadastros/logins/usuarios/{$maria->id}", ['perfis' => ['dono'], 'ativo' => '1'])
             ->assertSessionHasErrors('perfis.0');
     }
 
@@ -147,9 +147,9 @@ class AdminTest extends TestCase
         $producao->definirPerfis(['admin_producao']);
 
         // Menu: os cadastros (Máquinas) sim; a seção Segurança não.
-        $this->actingAs($producao)->get('/integra')->assertSee('Máquinas')->assertDontSee('Segurança');
-        $this->get('/admin/maquinas')->assertOk();                 // cadastros: sim
-        foreach (['/cadastros/logins/usuarios', '/cadastros/logins/grupos', '/cadastros/logins/acessos', '/admin/banco'] as $url) {
+        $this->actingAs($producao)->get('/oee/integra')->assertSee('Máquinas')->assertDontSee('Segurança');
+        $this->get('/oee/admin/maquinas')->assertOk();                 // cadastros: sim
+        foreach (['/oee/cadastros/logins/usuarios', '/oee/cadastros/logins/grupos', '/oee/cadastros/logins/acessos', '/oee/admin/banco'] as $url) {
             $this->get($url)->assertForbidden();                    // segurança: não
         }
     }
@@ -159,22 +159,22 @@ class AdminTest extends TestCase
         $admin = $this->usuario('admin', 'admin@empresa.com');
         $op = $this->usuario('operador', 'op@empresa.com');
 
-        $this->actingAs($admin)->post('/cadastros/logins/grupos', [
+        $this->actingAs($admin)->post('/oee/cadastros/logins/grupos', [
             'nome' => 'Operadores Linha 1', 'descricao' => 'Turno A', 'ativo' => '1',
             'permissoes' => ['calculadora', 'inexistente'], 'usuarios' => [$op->id],
         ])->assertSessionHasErrors('permissoes.1');
         $this->assertSame(0, Grupo::count());
 
-        $this->post('/cadastros/logins/grupos', [
+        $this->post('/oee/cadastros/logins/grupos', [
             'nome' => 'Operadores Linha 1', 'ativo' => '1', 'permissoes' => ['calculadora'], 'usuarios' => [$op->id],
-        ])->assertRedirect('/cadastros/logins/grupos');
+        ])->assertRedirect('/oee/cadastros/logins/grupos');
 
         $grupo = Grupo::sole();
         $this->assertSame(['calculadora'], $grupo->permissoes());
         $this->assertSame([$op->id], $grupo->usuarios->pluck('id')->all());
         $this->assertSame($admin->id, $grupo->criado_por_id);
 
-        $this->put("/cadastros/logins/grupos/{$grupo->id}", ['nome' => 'Operadores L1', 'ativo' => '1'])->assertRedirect();
+        $this->put("/oee/cadastros/logins/grupos/{$grupo->id}", ['nome' => 'Operadores L1', 'ativo' => '1'])->assertRedirect();
         $grupo->refresh();
         $this->assertSame('Operadores L1', $grupo->nome);
         $this->assertSame([], $grupo->permissoes());
@@ -185,24 +185,24 @@ class AdminTest extends TestCase
     {
         Grupo::create(['nome' => 'Qualidade']);
         $this->actingAs($this->usuario('admin', 'admin@empresa.com'))
-            ->post('/cadastros/logins/grupos', ['nome' => 'Qualidade', 'ativo' => '1'])
+            ->post('/oee/cadastros/logins/grupos', ['nome' => 'Qualidade', 'ativo' => '1'])
             ->assertSessionHasErrors(['nome' => 'Já existe um grupo com esse nome.']);
     }
 
     public function test_permissao_de_tela_vem_dos_grupos_ativos(): void
     {
         $op = $this->usuario('operador', 'op@empresa.com');
-        $this->actingAs($op)->get('/calculadora')->assertForbidden(); // operador sem grupo
+        $this->actingAs($op)->get('/oee/calculadora')->assertForbidden(); // operador sem grupo
 
         $grupo = Grupo::create(['nome' => 'Produção']);
         $grupo->definirPermissoes(['calculadora']);
         $grupo->usuarios()->attach($op);
-        $this->actingAs($op->fresh())->get('/calculadora')->assertOk();
+        $this->actingAs($op->fresh())->get('/oee/calculadora')->assertOk();
 
         $grupo->update(['ativo' => false]); // grupo inativo não dá permissão
-        $this->actingAs($op->fresh())->get('/calculadora')->assertForbidden();
+        $this->actingAs($op->fresh())->get('/oee/calculadora')->assertForbidden();
 
-        $this->actingAs($this->usuario('admin', 'admin@empresa.com'))->get('/calculadora')->assertOk(); // admin pode tudo
+        $this->actingAs($this->usuario('admin', 'admin@empresa.com'))->get('/oee/calculadora')->assertOk(); // admin pode tudo
     }
 
     public function test_historico_de_acessos_filtra_recusados(): void
@@ -211,7 +211,7 @@ class AdminTest extends TestCase
         RegistroLogin::create(['email' => 'ok@empresa.com', 'data_hora' => now(), 'sucesso' => true]);
         RegistroLogin::create(['email' => 'ruim@outra.com', 'data_hora' => now(), 'sucesso' => false, 'motivo' => 'outro locatário']);
 
-        $this->actingAs($admin)->get('/cadastros/logins/acessos?resultado=recusado')
+        $this->actingAs($admin)->get('/oee/cadastros/logins/acessos?resultado=recusado')
             ->assertSee('ruim@outra.com')->assertDontSee('ok@empresa.com');
     }
 

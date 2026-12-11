@@ -1,0 +1,146 @@
+SITE ALUMBRA - VERSÃO PARA VISUALIZAÇÃO (CONCEITO)
+===================================================
+
+O que é
+-------
+O site de conceito (redesenho) da Alumbra em arquivos estáticos: HTML + CSS + JavaScript + imagens.
+Não precisa de PHP, banco de dados nem de nenhum programa no servidor. Serve para publicar como TESTE e
+conferir o visual no computador e no celular.
+
+Conteúdo do pacote
+------------------
+  index.html          página única do site (abre todas as telas: início, produtos, empresa, contato...)
+  css/site.css        estilos
+  js/00-config.js            CONFIGURAÇÃO: endereço do config/atual.json publicado pelo Gerenciador (vazio = site independente)
+  js/01-dados-e-imagens.js   lista de imagens e dados iniciais
+  js/02-site.js              lógica do site (menu, produtos, carrossel, detalhe, busca)
+  js/03-formulario-e-busca.js  formulário de contato e busca
+  js/04-extras.js            avisos, selos, rodapé e ajustes finais
+  img/                imagens (WebP/JPG/PNG): produtos, banners, selos, logo
+  fonts/              fonte Outfit (licença SIL OFL 1.1) hospedada junto com o site: nada é pedido ao Google
+  .htaccess           opcional (Apache): tipos de arquivo, cache curto e bloqueio de indexação
+  web.config          opcional (IIS/Windows): documento padrão, tipo .webp, cache curto e bloqueio de indexação
+
+Como publicar o teste (qualquer servidor web)
+---------------------------------------------
+1. Crie uma pasta no servidor, por exemplo:   /var/www/html/teste-site/   (ou a pasta do site de testes).
+2. Envie TODO o conteúdo desta pasta (index.html, css, js, img e o .htaccess) para lá, mantendo a estrutura.
+3. Abra no navegador:   https://SEU-DOMINIO/teste-site/
+   Os caminhos são relativos: funciona em qualquer subpasta, sem ajustar nada.
+
+IIS (Windows): veja o passo a passo no final deste arquivo.
+
+Nginx (se não usar Apache): a pasta já funciona como está; para bloquear buscadores, no bloco do site de teste:
+    add_header X-Robots-Tag "noindex, nofollow";
+Se o servidor não servir .webp corretamente, inclua em mime.types:   image/webp  webp;
+
+Conferência rápida (2 minutos)
+------------------------------
+- A página abre com o carrossel e o menu (Empresa, Produtos, Representantes, Contato, Documentos, Outlet).
+- Em Produtos aparecem as miniaturas com os selos de garantia; ao clicar em uma linha abre o detalhe.
+- Rodapé centralizado com o endereço e os três selos (ISO 9001, Empresa 100% brasileira, ECO).
+- Nenhuma imagem quebrada (abra o console do navegador: F12 > Rede; não deve haver arquivos em vermelho).
+
+Botão de WhatsApp e SAC
+-----------------------
+- O botão verde no canto inferior direito ("Fale com a gente") abre um cartão com WhatsApp, ligação para o SAC e o formulário.
+- O número do WhatsApp e o do SAC são os da seção Contatos; a mensagem pronta muda conforme a página ou a linha vista.
+- Texto, horário de atendimento, páginas em que aparece e opções são configurados no gerenciador (Menu, rodapé e redes > WhatsApp e SAC)
+  e chegam ao site pelo conteúdo publicado (veja js/00-config.js).
+
+Observações importantes
+-----------------------
+- É um CONCEITO, não o site oficial: os textos e as linhas são do material atual da Alumbra.
+- A fonte (Outfit) está na pasta fonts/ e é servida pelo próprio site: o site não depende de nenhum serviço externo.
+  Tudo (imagens, ícones, selos, fontes e PDFs) vem do domínio da Alumbra. O ?diagnostico=1 confirma: "Origens externas: nenhuma".
+- O formulário "Fale conosco" só envia mensagens depois de ligado ao gerenciador (endereço do formulário em
+  "Menu, rodapé e redes"). Neste teste ele não envia nada.
+- Os links de catálogos, manuais e fichas apontam para os endereços atuais do site da Alumbra (alumbra.com.br).
+- O Catálogo Geral hoje usa o atalho tinyurl.com/Alumbra2026. Quando o PDF for hospedado no gerenciador e publicado, todos os botões
+  do catálogo passam a usar o endereço do PDF no site (veja docs/INSTALACAO-SITE.md).
+- O arquivo tem META "noindex": buscadores não indexam o teste. Remova a linha quando for ao ar de verdade.
+- PARA LIGAR O SITE AO GERENCIADOR: abra js/00-config.js e preencha window.ALUMBRA_CONFIG_URL com o endereço do
+  config/atual.json que o Gerenciador publica (ex.: https://www.alumbra.com.br/cms/config/atual.json). A partir daí, tudo que
+  for PUBLICADO no gerenciador (selos, linhas, carrossel, avisos, textos...) aparece no site. Sem isso o site mostra só o
+  conteúdo embutido e NADA do que for publicado no gerenciador chega a ele.
+  Importante: o arquivo atual.json precisa estar no mesmo domínio do site (ou liberar CORS), senão o navegador bloqueia a leitura.
+
+Para remover o teste: apague a pasta que você criou no servidor.
+
+
+PUBLICAR NO IIS (WINDOWS) - PASSO A PASSO
+=========================================
+1. Confirme que o IIS está instalado: Gerenciador do Servidor > Adicionar funções e recursos > Servidor Web (IIS),
+   com "Conteúdo estático" e "Documento padrão" marcados. (No Windows 10/11: Recursos do Windows > Serviços de Informações da Internet.)
+2. Crie a pasta do teste, por exemplo:   C:\inetpub\teste-site
+   Copie para ela TODO o conteúdo desta pasta (index.html, css, js, img, web.config), mantendo a estrutura.
+3. Permissão de leitura: botão direito na pasta > Propriedades > Segurança > Editar > Adicionar > IIS_IUSRS (e IUSR) > somente "Leitura e execução".
+4. Abra o Gerenciador do IIS (inetmgr) e escolha UMA das opções:
+   A) Como um site novo (recomendado para testar numa porta ou nome separado):
+      Sites > botão direito > Adicionar Site da Web... > Nome: teste-site > Caminho físico: C:\inetpub\teste-site >
+      Associação: porta 8080 (ou o nome do host do teste) > OK. Acesse: http://SERVIDOR:8080/
+   B) Como uma subpasta de um site que já existe:
+      Sites > (seu site) > botão direito > Adicionar Diretório Virtual... > Alias: teste-site > Caminho físico: C:\inetpub\teste-site > OK.
+      Acesse: https://SEU-DOMINIO/teste-site/
+5. Se usou porta nova (8080), libere-a no Firewall do Windows (Regra de entrada > Porta > TCP 8080).
+6. HTTPS (se for público): em Associações do site, adicione https com o certificado do domínio.
+7. Teste: abra o endereço; o carrossel e as imagens devem aparecer. Em F12 > Rede não deve haver arquivo em vermelho.
+
+Se algo falhar no IIS:
+- Página 403: faltou a permissão do passo 3 (IIS_IUSRS com leitura).
+- Imagens .webp não aparecem (erro 404.3): o IIS não conhece o tipo. O web.config deste pacote já corrige; se o servidor bloquear o
+  web.config, adicione em IIS > (site) > Tipos MIME: extensão .webp, tipo image/webp.
+- Erro 500.19 ao abrir: o IIS não permite o web.config (bloqueio de "mimeMap"/"customHeaders"). Peça à TI para liberar essas seções
+  ou apague o web.config e cadastre o tipo .webp manualmente (acima).
+- Abre a lista de arquivos ou 404 em vez da página: confirme que "Documento padrão" está ativo e que index.html está na pasta do site.
+- O .htaccess pode ser apagado: o IIS não o usa.
+
+
+CASO DA ALUMBRA (servidor SATURNO, Default Web Site)
+====================================================
+Pasta do site atual:      C:\INTRANET4\public\sitealumbra
+Pasta do teste (criar):   C:\INTRANET4\public\sitealumbra\sitenovo      (o index.html fica direto dentro de "sitenovo")
+Endereço do teste:        https://www.alumbra.com.br/sitealumbra/sitenovo/
+Nada do que já existe em "sitealumbra" é alterado: apenas se cria a subpasta "sitenovo".
+Atenção: a pasta pai pode ter web.config próprio (regras de reescrita, documento padrão). Se o teste abrir com erro,
+anote o texto completo do erro; para testar rápido, apague o web.config do "sitenovo" e cadastre o tipo .webp em Tipos MIME.
+
+
+DIAGNÓSTICO: O SITE ESTÁ LENDO O GERENCIADOR?
+=============================================
+Abra o site com  ?diagnostico=1  no final do endereço, por exemplo:
+    https://www.alumbra.com.br/sitealumbra/sitenovo/?diagnostico=1
+Aparece uma caixa no canto inferior esquerdo com:
+  - Fonte: "conteúdo embutido (teste)" ou "publicado pelo gerenciador";
+  - o endereço do config/atual.json que o site está usando (vazio = não lê o gerenciador);
+  - a data e quem publicou, e quantas linhas, selos de garantia e selos extras o site recebeu.
+Se aparecer "O site NÃO está lendo o gerenciador": falta preencher window.ALUMBRA_CONFIG_URL em js/00-config.js.
+Se aparecer "Não foi possível ler o conteúdo publicado": confira o endereço e se o arquivo atual.json existe e está
+no mesmo domínio do site. Com o conteúdo publicado, os selos ligados no gerenciador passam a aparecer no site.
+
+
+INDEPENDÊNCIA DO SITE ANTIGO
+============================
+O site novo não depende de nada do site antigo (/sitealumbra/UPCATALOGOS, /app/...). O ?diagnostico=1 mostra "Documentos que ainda dependem do site antigo":
+enquanto houver, hospede os PDFs pelo gerenciador (Catálogos e manuais > Hospedar PDF no site) ou use o comando php artisan cms:documentos-migrar
+(veja docs/INSTALACAO-SITE.md). Quando o Catálogo Geral for hospedado e publicado, todos os botões do catálogo passam a usar o PDF do próprio site.
+
+
+LINHAS DO SITE ANTIGO
+=====================
+O site traz todas as linhas do site antigo (33), inclusive Tradicional, Infoline, Sensor de presença e Fita isolante autofusão, com as mesmas imagens e textos.
+Os catálogos dessas linhas ficam no site novo (https://www.alumbra.com.br/arquivos/catalogos/): copie os 3 PDFs da pasta database/seeders/arquivos/catalogos do pacote do gerenciador para essa pasta no servidor,
+ou publique-os pelo gerenciador (Catálogos e manuais). A política de privacidade é a página #privacidade (editável no gerenciador).
+
+
+PDFS NO SERVIDOR
+================
+Os catálogos, folders, flyers, manuais e o relatório de transparência são servidos pelo SITE NOVO em https://www.alumbra.com.br/arquivos/ (catalogos, manuais, documentos).
+Esses PDFs vêm no pacote do gerenciador (database/seeders/arquivos). Para ver os botões de download funcionando no teste, copie as pastas catalogos, manuais e documentos para C:\INTRANET4\public\arquivos\ no servidor.
+
+----------------------------------------------------------------------------------------------------
+NOVO: ENDEREÇOS REAIS PARA O GOOGLE
+Este pacote agora traz uma pasta com index.html para cada endereço do site (produtos/<linha>/, representantes/<uf>/, trabalhe-conosco/,
+políticas de privacidade em português, espanhol e inglês), com sitemap.xml, robots.txt (fechado: cópia de teste) e rewritemaps.config.
+Leia LEIA-ME-GOOGLE.txt. As páginas são geradas pelo gerenciador a cada publicação (php artisan cms:site-gerar).
+Instale o módulo URL Rewrite do IIS antes de usar o web.config.producao no lançamento. Em teste, mantenha o web.config deste pacote (noindex).

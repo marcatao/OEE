@@ -17,7 +17,7 @@
   data-csrf="{{ csrf_token() }}">
   <div class="assistente-topo">
     <div class="assistente-marca">
-      <img src="{{ asset('img/alumbra-icone.svg') }}" alt="">
+      <img src="{{ asset('oee/img/alumbra-icone.svg') }}" alt="">
       <div>
         <h3>Pergunte para Alumbra</h3>
         <small class="suave">Assistente de IA do {{ config('oee.nome') }}: responde sobre o portal com os dados que você pode ver.</small>
@@ -44,4 +44,4 @@
   </form>
   <p class="assistente-rodape suave"><small>As respostas são geradas por IA (Claude) a partir dos dados do portal. Confira os números importantes nas telas. <span data-assistente-restantes></span></small></p>
 </section>
-<script src="{{ asset('js/assistente.js') }}?v={{ @filemtime(public_path('js/assistente.js')) }}" defer></script>
+<script src="{{ asset('oee/js/assistente.js') }}?v={{ @filemtime(public_path('js/assistente.js')) }}" defer></script>

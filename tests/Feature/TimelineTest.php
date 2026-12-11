@@ -75,20 +75,20 @@ class TimelineTest extends TestCase
     public function test_admin_cadastra_legenda_com_cor(): void
     {
         $this->actingAs($this->usuario('admin'));
-        $this->get('/admin/legendas')->assertOk()->assertSee('Parada não planejada')->assertSee('#e53935');
-        $this->get('/admin/legendas/nova')->assertOk()->assertSee('type="color"', false);
+        $this->get('/oee/admin/legendas')->assertOk()->assertSee('Parada não planejada')->assertSee('#e53935');
+        $this->get('/oee/admin/legendas/nova')->assertOk()->assertSee('type="color"', false);
 
-        $this->post('/admin/legendas', ['codigo' => 'lim', 'descricao' => 'Limpeza', 'tipo' => 'planejada', 'cor' => '#00ACC1', 'ordem' => 5, 'ativo' => '1'])
-            ->assertRedirect('/admin/legendas');
+        $this->post('/oee/admin/legendas', ['codigo' => 'lim', 'descricao' => 'Limpeza', 'tipo' => 'planejada', 'cor' => '#00ACC1', 'ordem' => 5, 'ativo' => '1'])
+            ->assertRedirect('/oee/admin/legendas');
         $nova = $this->legenda('LIM');
         $this->assertSame('#00acc1', $nova->cor);
 
-        $this->post('/admin/legendas', ['codigo' => 'X', 'descricao' => 'X', 'tipo' => 'parada', 'cor' => 'vermelho', 'ativo' => '1'])
+        $this->post('/oee/admin/legendas', ['codigo' => 'X', 'descricao' => 'X', 'tipo' => 'parada', 'cor' => 'vermelho', 'ativo' => '1'])
             ->assertSessionHasErrors('cor');
-        $this->post('/admin/legendas', ['codigo' => 'dt', 'descricao' => 'Outra', 'tipo' => 'parada', 'cor' => '#000000', 'ativo' => '1'])
+        $this->post('/oee/admin/legendas', ['codigo' => 'dt', 'descricao' => 'Outra', 'tipo' => 'parada', 'cor' => '#000000', 'ativo' => '1'])
             ->assertSessionHasErrors('codigo');
 
-        $this->put("/admin/legendas/{$nova->id}", ['codigo' => 'LIM', 'descricao' => 'Limpeza', 'tipo' => 'planejada', 'cor' => '#123456', 'ativo' => '0'])
+        $this->put("/oee/admin/legendas/{$nova->id}", ['codigo' => 'LIM', 'descricao' => 'Limpeza', 'tipo' => 'planejada', 'cor' => '#123456', 'ativo' => '0'])
             ->assertRedirect();
         $this->assertSame(['#123456', false], [$nova->refresh()->cor, $nova->ativo]);
     }
@@ -96,34 +96,34 @@ class TimelineTest extends TestCase
     public function test_quem_nao_e_admin_nao_altera_legendas(): void
     {
         $this->actingAs($this->usuario('operador', ['timeline', 'apontamentos']));
-        $this->get('/admin/legendas')->assertForbidden();
-        $this->post('/admin/legendas', [])->assertForbidden();
+        $this->get('/oee/admin/legendas')->assertForbidden();
+        $this->post('/oee/admin/legendas', [])->assertForbidden();
     }
 
     public function test_apontamentos_encerram_o_estado_anterior_e_recusam_sobreposicao(): void
     {
         $this->actingAs($this->usuario('operador', ['apontamentos', 'timeline']));
 
-        $this->post('/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $this->legenda('PROD')->id,
-            'inicio' => '2026-11-05T08:00', 'referencia' => 'OP 509859'])->assertRedirect('/producao/apontamentos');
+        $this->post('/oee/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $this->legenda('PROD')->id,
+            'inicio' => '2026-11-05T08:00', 'referencia' => 'OP 509859'])->assertRedirect('/oee/producao/apontamentos');
         $producao = ApontamentoEstado::sole();
         $this->assertSame('2026-11-05 11:00:00', $producao->inicio->format('Y-m-d H:i:s')); // gravado em UTC
         $this->assertNull($producao->fim);
 
-        $this->post('/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $this->legenda('DT')->id,
-            'inicio' => '2026-11-05T10:00', 'voltar' => 'timeline'])->assertRedirect('/dashboards/timeline?data=2026-11-05');
+        $this->post('/oee/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $this->legenda('DT')->id,
+            'inicio' => '2026-11-05T10:00', 'voltar' => 'timeline'])->assertRedirect('/oee/dashboards/timeline?data=2026-11-05');
         // O estado em aberto é encerrado 1 segundo antes do novo.
         $this->assertSame('2026-11-05 12:59:59', $producao->refresh()->fim->format('Y-m-d H:i:s'));
 
         // Antes do último apontamento do dia: recusado (o novo tem de vir depois dele).
-        $this->post('/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $this->legenda('OFF')->id,
+        $this->post('/oee/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $this->legenda('OFF')->id,
             'inicio' => '2026-11-05T09:00', 'fim' => '2026-11-05T09:30'])->assertSessionHasErrors('hora_inicio');
-        $this->post('/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $this->legenda('OFF')->id,
+        $this->post('/oee/producao/apontamentos', ['maquina_id' => $this->maquina->id, 'legenda_id' => $this->legenda('OFF')->id,
             'inicio' => '2026-11-05T07:00', 'fim' => '2026-11-05T06:00'])->assertSessionHasErrors('hora_fim');
         $this->assertSame(2, ApontamentoEstado::count());
 
-        $this->get('/producao/apontamentos')->assertOk()->assertSee('OP 509859')->assertSee('em andamento');
-        $this->get("/producao/apontamentos/{$producao->id}/editar")->assertOk()->assertSee('value="2026-11-05"', false)->assertSee('value="08:00:00"', false);
+        $this->get('/oee/producao/apontamentos')->assertOk()->assertSee('OP 509859')->assertSee('em andamento');
+        $this->get("/oee/producao/apontamentos/{$producao->id}/editar")->assertOk()->assertSee('value="2026-11-05"', false)->assertSee('value="08:00:00"', false);
     }
 
     public function test_timeline_pinta_as_maquinas_com_a_cor_da_legenda(): void
@@ -137,13 +137,13 @@ class TimelineTest extends TestCase
             'inicio' => Carbon::parse('2026-11-05 13:00', 'UTC')]);
 
         $this->actingAs($this->usuario('mantenedor_producao'));
-        $this->get('/dashboards/timeline')->assertOk()
+        $this->get('/oee/dashboards/timeline')->assertOk()
             ->assertSee('Injetora 01')->assertSee('OP 509859')
             ->assertSee('background-color: #43a047', false)->assertSee('background-color: #e53935', false)
             ->assertSee('50,0%')->assertSee('06:00')->assertSee('05:00')
             ->assertDontSee('/producao/apontamentos/'); // sem permissão de apontar, a barra não vira link
 
-        $this->get('/dashboards/timeline?data=2026-11-04')->assertOk()->assertSee('Sem apontamentos neste período');
+        $this->get('/oee/dashboards/timeline?data=2026-11-04')->assertOk()->assertSee('Sem apontamentos neste período');
     }
 
     public function test_barra_mostra_o_codigo_da_legenda_e_a_maquina_mostra_op_produto_e_situacao(): void
@@ -162,7 +162,7 @@ class TimelineTest extends TestCase
             'situacao_desde' => Carbon::parse('2026-11-05 13:00', 'UTC'), 'ordem_producao_id' => $op->id]);
 
         $this->actingAs($this->usuario('mantenedor_producao'));
-        $html = $this->get('/dashboards/timeline')->assertOk()
+        $html = $this->get('/oee/dashboards/timeline')->assertOk()
             ->assertSee('<b>PROD</b>', false)->assertSee('<b>DT</b>', false)  // na barra, sempre o código da legenda
             ->assertDontSee('<span>OP 06267801001</span>', false)->assertDontSee('<span>texto antigo</span>', false)
             ->assertSee('OP 06267801001')->assertSee('TAMPA 28MM BRANCA')                    // OP e produto embaixo da máquina
@@ -170,20 +170,20 @@ class TimelineTest extends TestCase
 
         // Máquina produzindo: o cartão aparece "Produzindo".
         $this->maquina->update(['situacao' => 'produzindo', 'situacao_legenda_id' => $this->legenda('PROD')->id]);
-        $this->get('/dashboards/timeline')->assertSee('estado-produzindo', false)->assertSee('Produzindo')->assertSee('OP 06267801001');
+        $this->get('/oee/dashboards/timeline')->assertSee('estado-produzindo', false)->assertSee('Produzindo')->assertSee('OP 06267801001');
     }
 
     public function test_permissoes_da_timeline_e_dos_apontamentos(): void
     {
         // Operador: aponta, mas não vê a timeline (a não ser que um grupo dê).
         $this->actingAs($this->usuario('operador'));
-        $this->get('/dashboards/timeline')->assertForbidden();
-        $this->get('/producao/apontamentos')->assertOk();
+        $this->get('/oee/dashboards/timeline')->assertForbidden();
+        $this->get('/oee/producao/apontamentos')->assertOk();
 
         // Mantenedor de produção: vê os dashboards, mas não aponta.
         $this->actingAs($this->usuario('mantenedor_producao'));
-        $this->get('/dashboards/timeline')->assertOk();
-        $this->get('/producao/apontamentos')->assertForbidden();
-        $this->post('/producao/apontamentos', [])->assertForbidden();
+        $this->get('/oee/dashboards/timeline')->assertOk();
+        $this->get('/oee/producao/apontamentos')->assertForbidden();
+        $this->post('/oee/producao/apontamentos', [])->assertForbidden();
     }
 }

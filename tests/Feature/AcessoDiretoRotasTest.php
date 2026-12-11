@@ -94,7 +94,7 @@ class AcessoDiretoRotasTest extends TestCase
         $this->actingAs($this->usuario([], 'semperfil@empresa.com'));
         $deTodos = config('oee.permissoes_todos_ativos', []);
         foreach ($this->rotasInternas() as [$metodo, $uri, $rota]) {
-            if (str_starts_with($uri, '/api/') || in_array($rota->getName(), self::SO_LOGIN, true)) {
+            if (str_starts_with($uri, '/oee/api/') || in_array($rota->getName(), self::SO_LOGIN, true)) {
                 continue;
             }
             // Integra (mural da empresa): de todo usuário ativo, mesmo sem perfil (conferido em IntegraMuralTest).
@@ -114,7 +114,7 @@ class AcessoDiretoRotasTest extends TestCase
             $this->actingAs($u);
             foreach ($this->rotasInternas() as [$metodo, $uri, $rota]) {
                 [$permissoes, $exigePerfis] = $this->exigencias($rota);
-                if (str_starts_with($uri, '/api/') || ($permissoes === [] && $exigePerfis === []) || $this->libera($u, $permissoes, $exigePerfis)) {
+                if (str_starts_with($uri, '/oee/api/') || ($permissoes === [] && $exigePerfis === []) || $this->libera($u, $permissoes, $exigePerfis)) {
                     continue;
                 }
                 $status = $this->call($metodo, $uri)->getStatusCode();
@@ -131,7 +131,7 @@ class AcessoDiretoRotasTest extends TestCase
             TokenAplicativo::create(['usuario_id' => $u->id, 'token_hash' => hash('sha256', $token), 'ultimo_uso_em' => now()]);
             foreach ($this->rotasInternas() as [$metodo, $uri, $rota]) {
                 [$permissoes, $exigePerfis] = $this->exigencias($rota);
-                if (! str_starts_with($uri, '/api/app/') || ($temAcesso && ($permissoes === [] && $exigePerfis === [] || $this->libera($u, $permissoes, $exigePerfis)))) {
+                if (! str_starts_with($uri, '/oee/api/app/') || ($temAcesso && ($permissoes === [] && $exigePerfis === [] || $this->libera($u, $permissoes, $exigePerfis)))) {
                     continue;
                 }
                 $status = $this->json($metodo, $uri, [], ['Authorization' => "Bearer {$token}"])->getStatusCode();

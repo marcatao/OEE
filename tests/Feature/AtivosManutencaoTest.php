@@ -58,29 +58,29 @@ class AtivosManutencaoTest extends TestCase
     public function test_cadastro_de_ativos_so_para_administradores_e_desativa_sem_excluir(): void
     {
         $adm = $this->usuario(['admin_producao'], 'adm@empresa.com');
-        $this->actingAs($adm)->get('/ordens-de-servico/cadastros/ativos')->assertOk()->assertSee('Nenhum ativo encontrado');
-        $this->get('/ordens-de-servico/cadastros/ativos/novo')->assertOk()->assertSee('Novo ativo');
+        $this->actingAs($adm)->get('/oee/ordens-de-servico/cadastros/ativos')->assertOk()->assertSee('Nenhum ativo encontrado');
+        $this->get('/oee/ordens-de-servico/cadastros/ativos/novo')->assertOk()->assertSee('Novo ativo');
         $base = ['unidade' => 'manutencao', 'codigo' => 'ac-01', 'descricao' => 'Ar-condicionado sala de reunião', 'tipo' => 'Ar-condicionado',
             'centro_custo' => '3003', 'ativo' => '1'];
-        $this->post('/ordens-de-servico/cadastros/ativos', ['tipo' => '', 'ativo' => '1'] + $base)->assertSessionHasErrors('tipo');
-        $this->post('/ordens-de-servico/cadastros/ativos', ['centro_custo' => '9999'] + $base)->assertSessionHasErrors('centro_custo');
-        $this->post('/ordens-de-servico/cadastros/ativos', $base)->assertRedirect('/ordens-de-servico/cadastros/ativos');
+        $this->post('/oee/ordens-de-servico/cadastros/ativos', ['tipo' => '', 'ativo' => '1'] + $base)->assertSessionHasErrors('tipo');
+        $this->post('/oee/ordens-de-servico/cadastros/ativos', ['centro_custo' => '9999'] + $base)->assertSessionHasErrors('centro_custo');
+        $this->post('/oee/ordens-de-servico/cadastros/ativos', $base)->assertRedirect('/oee/ordens-de-servico/cadastros/ativos');
         $ativo = AtivoManutencao::where('codigo', 'AC-01')->firstOrFail();
         $this->assertSame(['manutencao', '3003', true], [$ativo->unidade, $ativo->centro_custo, $ativo->ativo]);
-        $this->post('/ordens-de-servico/cadastros/ativos', $base)->assertSessionHasErrors('codigo'); // código único
+        $this->post('/oee/ordens-de-servico/cadastros/ativos', $base)->assertSessionHasErrors('codigo'); // código único
 
-        $this->get('/ordens-de-servico/cadastros/ativos')->assertOk()->assertSee('AC-01')->assertSee('Ar-condicionado');
-        $this->get('/ordens-de-servico/cadastros/ativos?tipo=Compressor')->assertOk()->assertDontSee('<td><strong>AC-01</strong></td>', false);
+        $this->get('/oee/ordens-de-servico/cadastros/ativos')->assertOk()->assertSee('AC-01')->assertSee('Ar-condicionado');
+        $this->get('/oee/ordens-de-servico/cadastros/ativos?tipo=Compressor')->assertOk()->assertDontSee('<td><strong>AC-01</strong></td>', false);
         // Desativar não exclui: sai da lista padrão e aparece em "Inativos".
-        $this->put("/ordens-de-servico/cadastros/ativos/{$ativo->id}", ['ativo' => '0'] + $base)->assertRedirect();
+        $this->put("/oee/ordens-de-servico/cadastros/ativos/{$ativo->id}", ['ativo' => '0'] + $base)->assertRedirect();
         $this->assertDatabaseHas('os_ativos', ['id' => $ativo->id, 'ativo' => false]);
-        $this->get('/ordens-de-servico/cadastros/ativos')->assertDontSee('<td><strong>AC-01</strong></td>', false);
-        $this->get('/ordens-de-servico/cadastros/ativos?situacao=inativos')->assertSee('<td><strong>AC-01</strong></td>', false);
+        $this->get('/oee/ordens-de-servico/cadastros/ativos')->assertDontSee('<td><strong>AC-01</strong></td>', false);
+        $this->get('/oee/ordens-de-servico/cadastros/ativos?situacao=inativos')->assertSee('<td><strong>AC-01</strong></td>', false);
 
         // Quem não é administrador não cadastra.
         $mant = $this->usuario(['mantenedor_producao'], 'mant@empresa.com');
-        $this->actingAs($mant)->get('/ordens-de-servico/cadastros/ativos')->assertForbidden();
-        $this->post('/ordens-de-servico/cadastros/ativos', ['codigo' => 'AC-02'] + $base)->assertForbidden();
+        $this->actingAs($mant)->get('/oee/ordens-de-servico/cadastros/ativos')->assertForbidden();
+        $this->post('/oee/ordens-de-servico/cadastros/ativos', ['codigo' => 'AC-02'] + $base)->assertForbidden();
     }
 
     public function test_ss_da_manutencao_para_um_ativo_vira_os_com_o_ativo(): void
@@ -90,32 +90,32 @@ class AtivosManutencaoTest extends TestCase
         $solic = $this->usuario(['solicitante_manutencao'], 'ana@empresa.com', '1001');
 
         // A tela da SS oferece o ativo (e abre já com ele pelo link do cadastro).
-        $this->actingAs($solic)->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Ativo (não produtivo)')->assertSee('AC-01 — Ar-condicionado sala de reunião');
-        $this->get("/ordens-de-servico/solicitacoes/nova?ativo={$ar->id}")->assertOk()
+        $this->actingAs($solic)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Ativo (não produtivo)')->assertSee('AC-01 — Ar-condicionado sala de reunião');
+        $this->get("/oee/ordens-de-servico/solicitacoes/nova?ativo={$ar->id}")->assertOk()
             ->assertSee('<option value="'.$ar->id.'" data-unidade="manutencao" data-cc="3003" selected>', false);
 
         // Ativo e máquina juntos: recusa.
-        $this->post('/ordens-de-servico/solicitacoes', $this->ss(['ativo_manutencao_id' => $ar->id, 'maquina_id' => $this->injetora->id]))
+        $this->post('/oee/ordens-de-servico/solicitacoes', $this->ss(['ativo_manutencao_id' => $ar->id, 'maquina_id' => $this->injetora->id]))
             ->assertSessionHasErrors('ativo_manutencao_id');
         // Sem CC informado: vale o do ativo.
-        $this->post('/ordens-de-servico/solicitacoes', $this->ss(['ativo_manutencao_id' => $ar->id]))->assertRedirect();
+        $this->post('/oee/ordens-de-servico/solicitacoes', $this->ss(['ativo_manutencao_id' => $ar->id]))->assertRedirect();
         $ss = SolicitacaoServico::latest('id')->firstOrFail();
         $this->assertSame([(int) $ar->id, '3003', null], [(int) $ss->ativo_manutencao_id, $ss->centro_custo, $ss->maquina_id]);
-        $this->get("/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('AC-01')->assertSee('Prédio 2');
+        $this->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('AC-01')->assertSee('Prédio 2');
 
         // Aprovada: a OS leva o ativo e o mostra no lugar da máquina.
         $adm = $this->usuario(['admin_producao'], 'adm@empresa.com');
-        $this->actingAs($adm)->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", [])->assertRedirect();
+        $this->actingAs($adm)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", [])->assertRedirect();
         $os = $ss->fresh()->ordemServico;
         $this->assertSame((int) $ar->id, (int) $os->ativo_manutencao_id);
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('<dt>Ativo</dt>', false)->assertSee('AC-01');
-        $this->get('/ordens-de-servico/ordens')->assertOk()->assertSee('AC-01');
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('<dt>Ativo</dt>', false)->assertSee('AC-01');
+        $this->get('/oee/ordens-de-servico/ordens')->assertOk()->assertSee('AC-01');
         // O cadastro do ativo lista os chamados dele.
-        $this->get("/ordens-de-servico/cadastros/ativos/{$ar->id}/editar")->assertOk()->assertSee($os->numeroFormatado());
+        $this->get("/oee/ordens-de-servico/cadastros/ativos/{$ar->id}/editar")->assertOk()->assertSee($os->numeroFormatado());
 
         // Ativo inativo não serve para SS nova.
         $ar->forceFill(['ativo' => false])->save();
-        $this->actingAs($solic)->post('/ordens-de-servico/solicitacoes', $this->ss(['ativo_manutencao_id' => $ar->id]))->assertSessionHasErrors('ativo_manutencao_id');
+        $this->actingAs($solic)->post('/oee/ordens-de-servico/solicitacoes', $this->ss(['ativo_manutencao_id' => $ar->id]))->assertSessionHasErrors('ativo_manutencao_id');
     }
 
     public function test_ativo_so_na_manutencao(): void
@@ -123,11 +123,11 @@ class AtivosManutencaoTest extends TestCase
         $ar = AtivoManutencao::create(['codigo' => 'AC-01', 'descricao' => 'Ar-condicionado', 'tipo' => 'Ar-condicionado']);
         $solic = $this->usuario(['solicitante_manutencao', 'solicitante_tecnologia'], 'bia@empresa.com', '1001');
         // SS da Tecnologia não aceita ativo da manutenção.
-        $this->actingAs($solic)->post('/ordens-de-servico/solicitacoes', $this->ss(['unidade' => 'tecnologia', 'area_executante_id' => $this->ti->id,
+        $this->actingAs($solic)->post('/oee/ordens-de-servico/solicitacoes', $this->ss(['unidade' => 'tecnologia', 'area_executante_id' => $this->ti->id,
             'ativo_manutencao_id' => $ar->id, 'centro_custo' => '1001']))->assertSessionHasErrors('ativo_manutencao_id');
         // Ativo cadastrado para outra unidade não entra na lista da SS nem é aceito.
         $outro = AtivoManutencao::create(['codigo' => 'TI-AC', 'descricao' => 'Ar do CPD', 'tipo' => 'Ar-condicionado', 'unidade' => 'tecnologia']);
-        $this->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertDontSee('TI-AC');
-        $this->post('/ordens-de-servico/solicitacoes', $this->ss(['ativo_manutencao_id' => $outro->id]))->assertSessionHasErrors('ativo_manutencao_id');
+        $this->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertDontSee('TI-AC');
+        $this->post('/oee/ordens-de-servico/solicitacoes', $this->ss(['ativo_manutencao_id' => $outro->id]))->assertSessionHasErrors('ativo_manutencao_id');
     }
 }

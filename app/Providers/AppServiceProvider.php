@@ -37,14 +37,16 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Portal publicado numa subpasta (ex.: APP_URL=https://www.alumbra.com.br/oee): todos os links, redirecionamentos e
-     * o retorno do login passam a usar esse endereço, mesmo quando o servidor recebe a requisição por um proxy ou por
-     * outro nome. Sem subpasta no APP_URL, nada muda (o Laravel usa o endereço da própria requisição).
+     * Endereço público (APP_URL=https://www.alumbra.com.br; o portal fica em /oee pelas rotas): todos os links,
+     * redirecionamentos e o retorno do login usam esse endereço, mesmo quando o servidor recebe a requisição por um
+     * proxy ou por outro nome. Vale para APP_URL em HTTPS (produção) ou com subpasta; em desenvolvimento
+     * (http://localhost...) nada muda: o Laravel usa o endereço da própria requisição.
      */
     public static function aplicarEnderecoPublico(): void
     {
         $url = rtrim((string) config('app.url'), '/');
-        if (trim((string) parse_url($url, PHP_URL_PATH), '/') === '') {
+        $temSubpasta = trim((string) parse_url($url, PHP_URL_PATH), '/') !== '';
+        if (! str_starts_with($url, 'https://') && ! $temSubpasta) {
             return;
         }
 

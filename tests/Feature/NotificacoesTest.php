@@ -14,7 +14,7 @@ class NotificacoesTest extends TestCase
     public function test_topo_tem_tema_e_sino_e_a_rota_devolve_json_so_do_logado(): void
     {
         $u = Usuario::create(['entra_oid' => 'oid-a', 'nome' => 'Ana', 'email' => 'ana@empresa.com', 'perfil' => 'admin']);
-        $this->actingAs($u->fresh())->get('/integra')->assertOk()
+        $this->actingAs($u->fresh())->get('/oee/integra')->assertOk()
             ->assertSee('data-alternar-tema', false)->assertSee('data-notificacoes', false)
             ->assertSee("localStorage.getItem('oee-tema')", false)
             ->assertSee('Nenhuma notificação.');

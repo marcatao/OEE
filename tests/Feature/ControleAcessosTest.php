@@ -29,20 +29,20 @@ class ControleAcessosTest extends TestCase
     {
         $admin = $this->usuario(['admin_tecnologia'], 'ti@empresa.com');
         $this->actingAs($admin);
-        $this->get('/cadastros/logins/painel')->assertOk()->assertSee('Painel de logins')->assertSee('Usuários ativos hoje');
-        $this->get('/cadastros/logins/acessos')->assertOk();
-        $this->get('/cadastros/logins/paginas')->assertOk();
-        $this->get('/cadastros/logins/sessoes')->assertOk()->assertSee('SESSION_DRIVER=database', false);
-        $this->get('/integra')->assertSee('Painel de logins')->assertSee('Sessões ativas')->assertSee('Acesso às páginas');
+        $this->get('/oee/cadastros/logins/painel')->assertOk()->assertSee('Painel de logins')->assertSee('Usuários ativos hoje');
+        $this->get('/oee/cadastros/logins/acessos')->assertOk();
+        $this->get('/oee/cadastros/logins/paginas')->assertOk();
+        $this->get('/oee/cadastros/logins/sessoes')->assertOk()->assertSee('SESSION_DRIVER=database', false);
+        $this->get('/oee/integra')->assertSee('Painel de logins')->assertSee('Sessões ativas')->assertSee('Acesso às páginas');
     }
 
     public function test_admin_de_producao_nao_ve_controle_de_acessos_pelo_asterisco(): void
     {
         $this->actingAs($this->usuario(['admin_producao'], 'prod@empresa.com'));
         foreach (['painel', 'acessos', 'paginas', 'sessoes'] as $tela) {
-            $this->get("/cadastros/logins/{$tela}")->assertForbidden();
+            $this->get("/oee/cadastros/logins/{$tela}")->assertForbidden();
         }
-        $this->get('/integra')->assertDontSee('Painel de logins');
+        $this->get('/oee/integra')->assertDontSee('Painel de logins');
     }
 
     public function test_liberacao_por_grupo_e_direto_no_usuario(): void
@@ -51,48 +51,48 @@ class ControleAcessosTest extends TestCase
         $grupo = Grupo::create(['nome' => 'Auditoria']);
         $grupo->definirPermissoes(['seguranca_painel']);
         $grupo->usuarios()->attach($porGrupo);
-        $this->actingAs($porGrupo->fresh())->get('/cadastros/logins/painel')->assertOk()->assertSee('Painel de logins');
-        $this->get('/cadastros/logins/sessoes')->assertForbidden();
-        $this->get('/cadastros/logins/usuarios')->assertForbidden(); // usuários e grupos continuam só do Admin de Tecnologia
+        $this->actingAs($porGrupo->fresh())->get('/oee/cadastros/logins/painel')->assertOk()->assertSee('Painel de logins');
+        $this->get('/oee/cadastros/logins/sessoes')->assertForbidden();
+        $this->get('/oee/cadastros/logins/usuarios')->assertForbidden(); // usuários e grupos continuam só do Admin de Tecnologia
 
         $direto = $this->usuario(['operador'], 'direto@empresa.com');
         $admin = $this->usuario(['admin_tecnologia'], 'ti@empresa.com');
-        $this->actingAs($admin)->put("/cadastros/logins/usuarios/{$direto->id}", [
+        $this->actingAs($admin)->put("/oee/cadastros/logins/usuarios/{$direto->id}", [
             'perfis' => ['operador'], 'ativo' => 1, 'permissoes' => ['seguranca_sessoes', 'calculadora'],
         ])->assertRedirect();
         $this->assertEqualsCanonicalizing(['seguranca_sessoes', 'calculadora'], $direto->fresh()->permissoesDiretas());
-        $this->actingAs($direto->fresh())->get('/cadastros/logins/sessoes')->assertOk();
-        $this->get('/calculadora')->assertOk();
-        $this->get('/cadastros/logins/painel')->assertForbidden();
+        $this->actingAs($direto->fresh())->get('/oee/cadastros/logins/sessoes')->assertOk();
+        $this->get('/oee/calculadora')->assertOk();
+        $this->get('/oee/cadastros/logins/painel')->assertForbidden();
 
         // tirar a liberação
-        $this->actingAs($admin)->put("/cadastros/logins/usuarios/{$direto->id}", ['perfis' => ['operador'], 'ativo' => 1])->assertRedirect();
+        $this->actingAs($admin)->put("/oee/cadastros/logins/usuarios/{$direto->id}", ['perfis' => ['operador'], 'ativo' => 1])->assertRedirect();
         $this->assertSame([], $direto->fresh()->permissoesDiretas());
-        $this->actingAs($direto->fresh())->get('/cadastros/logins/sessoes')->assertForbidden();
+        $this->actingAs($direto->fresh())->get('/oee/cadastros/logins/sessoes')->assertForbidden();
     }
 
     public function test_liberacao_direta_sem_perfil_nao_abre_nada(): void
     {
         $u = $this->usuario([], 'semperfil@empresa.com');
         $u->definirPermissoesDiretas(['seguranca_painel']);
-        $this->actingAs($u->fresh())->get('/cadastros/logins/painel')->assertRedirect();
+        $this->actingAs($u->fresh())->get('/oee/cadastros/logins/painel')->assertRedirect();
     }
 
     public function test_paginas_abertas_sao_registradas_e_atualizam_o_ultimo_acesso(): void
     {
         $admin = $this->usuario(['admin_tecnologia'], 'ti@empresa.com');
-        $this->actingAs($admin)->get('/cadastros/logins/painel')->assertOk();
-        $this->get('/cadastros/logins/paginas?parcial=1'); // trecho recarregado não conta
-        $this->getJson('/cadastros/logins/painel');           // JSON não conta
-        $this->post('/cadastros/logins/sessoes/'.str_repeat('a', 64).'/encerrar'); // POST não conta
+        $this->actingAs($admin)->get('/oee/cadastros/logins/painel')->assertOk();
+        $this->get('/oee/cadastros/logins/paginas?parcial=1'); // trecho recarregado não conta
+        $this->getJson('/oee/cadastros/logins/painel');           // JSON não conta
+        $this->post('/oee/cadastros/logins/sessoes/'.str_repeat('a', 64).'/encerrar'); // POST não conta
 
         $acesso = AcessoPagina::sole();
         $this->assertSame((int) $admin->id, (int) $acesso->usuario_id);
         $this->assertSame('cadastros.painel-acessos', $acesso->rota);
-        $this->assertSame('/cadastros/logins/painel', $acesso->caminho);
+        $this->assertSame('/oee/cadastros/logins/painel', $acesso->caminho);
         $this->assertNotNull($admin->fresh()->ultimo_acesso_em);
 
-        $this->get('/cadastros/logins/paginas?usuario='.$admin->id)->assertOk()->assertSee('/cadastros/logins/painel');
+        $this->get('/oee/cadastros/logins/paginas?usuario='.$admin->id)->assertOk()->assertSee('/cadastros/logins/painel');
     }
 
     public function test_painel_conta_entradas_recusas_e_usuarios_sem_uso(): void
@@ -104,7 +104,7 @@ class ControleAcessosTest extends TestCase
         RegistroLogin::create(['usuario_id' => $admin->id, 'email' => 'ti@empresa.com', 'data_hora' => now(), 'sucesso' => true]);
         RegistroLogin::create(['email' => 'x@outra.com', 'data_hora' => now(), 'sucesso' => false, 'motivo' => 'outro locatário']);
 
-        $r = $this->actingAs($admin)->get('/cadastros/logins/painel?dias=7&sem_uso=60')->assertOk();
+        $r = $this->actingAs($admin)->get('/oee/cadastros/logins/painel?dias=7&sem_uso=60')->assertOk();
         $r->assertSee('outro locatário')->assertSee('Nunca entrou')->assertSee('Sem uso há');
         $this->assertSame(1, $r->viewData('entradasHoje'));
         $this->assertSame(1, $r->viewData('recusasPeriodo'));
@@ -113,7 +113,7 @@ class ControleAcessosTest extends TestCase
         $this->assertSame(1, $r->viewData('ativosHoje'));
         $this->assertCount(7, $r->viewData('porDia'));
 
-        $this->get('/cadastros/logins/painel?mostrar=nunca')->assertSee('nunca@empresa.com')->assertDontSee('antigo@empresa.com');
+        $this->get('/oee/cadastros/logins/painel?mostrar=nunca')->assertSee('nunca@empresa.com')->assertDontSee('antigo@empresa.com');
     }
 
     public function test_historico_filtra_por_usuario_periodo_motivo_e_ip(): void
@@ -125,11 +125,11 @@ class ControleAcessosTest extends TestCase
         RegistroLogin::create(['email' => 'ruim@outra.com', 'data_hora' => now(), 'sucesso' => false, 'motivo' => 'outro locatário']);
 
         $this->actingAs($admin);
-        $this->get('/cadastros/logins/acessos?usuario='.$outro->id)->assertSee('op@empresa.com')->assertDontSee('ruim@outra.com');
-        $this->get('/cadastros/logins/acessos?de='.now()->subDays(2)->format('Y-m-d'))->assertDontSee('velho@empresa.com')->assertSee('ruim@outra.com');
-        $this->get('/cadastros/logins/acessos?motivo='.urlencode('outro locatário'))->assertSee('ruim@outra.com')->assertDontSee('<td>op@empresa.com</td>', false);
-        $this->get('/cadastros/logins/acessos?ip=192.168')->assertSee('velho@empresa.com')->assertDontSee('ruim@outra.com');
-        $this->get('/cadastros/logins/acessos?de=lixo&ate=2026-99-99')->assertOk();
+        $this->get('/oee/cadastros/logins/acessos?usuario='.$outro->id)->assertSee('op@empresa.com')->assertDontSee('ruim@outra.com');
+        $this->get('/oee/cadastros/logins/acessos?de='.now()->subDays(2)->format('Y-m-d'))->assertDontSee('velho@empresa.com')->assertSee('ruim@outra.com');
+        $this->get('/oee/cadastros/logins/acessos?motivo='.urlencode('outro locatário'))->assertSee('ruim@outra.com')->assertDontSee('<td>op@empresa.com</td>', false);
+        $this->get('/oee/cadastros/logins/acessos?ip=192.168')->assertSee('velho@empresa.com')->assertDontSee('ruim@outra.com');
+        $this->get('/oee/cadastros/logins/acessos?de=lixo&ate=2026-99-99')->assertOk();
     }
 
     public function test_sessoes_ativas_do_portal_e_do_app_com_desconectar(): void
@@ -143,16 +143,16 @@ class ControleAcessosTest extends TestCase
         ]);
         $token = TokenAplicativo::create(['usuario_id' => $op->id, 'token_hash' => hash('sha256', 't'), 'dispositivo' => 'Galaxy A15', 'ultimo_uso_em' => now()]);
 
-        $this->actingAs($admin)->get('/cadastros/logins/sessoes')->assertOk()
+        $this->actingAs($admin)->get('/oee/cadastros/logins/sessoes')->assertOk()
             ->assertSee('Edge · Windows')->assertSee('10.0.0.5')->assertDontSee('10.0.0.6')
             ->assertDontSee('sessao-do-operador') // o id da sessão nunca vai para a tela
             ->assertSee('Galaxy A15');
 
-        $this->post('/cadastros/logins/sessoes/'.hash('sha256', 'sessao-do-operador').'/encerrar')->assertSessionHas('ok');
+        $this->post('/oee/cadastros/logins/sessoes/'.hash('sha256', 'sessao-do-operador').'/encerrar')->assertSessionHas('ok');
         $this->assertFalse(DB::table('sessions')->where('id', 'sessao-do-operador')->exists());
         $this->assertTrue(DB::table('sessions')->where('id', 'sessao-velha')->exists());
 
-        $this->post("/cadastros/logins/sessoes/celulares/{$token->id}/revogar")->assertSessionHas('ok');
+        $this->post("/oee/cadastros/logins/sessoes/celulares/{$token->id}/revogar")->assertSessionHas('ok');
         $this->assertNotNull($token->fresh()->revogado_em);
     }
 

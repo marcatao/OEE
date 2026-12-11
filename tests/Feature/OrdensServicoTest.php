@@ -94,7 +94,7 @@ class OrdensServicoTest extends TestCase
 
     private function abrirSs(Usuario $u, array $dados = []): SolicitacaoServico
     {
-        $this->actingAs($u)->post('/ordens-de-servico/solicitacoes', $dados + [
+        $this->actingAs($u)->post('/oee/ordens-de-servico/solicitacoes', $dados + [
             'titulo' => 'Vazamento de óleo', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id, 'maquina_id' => $this->injetora->id,
             'prioridade' => 'alta', 'maquina_parada' => '1', 'descricao' => 'Vazamento de óleo no cilindro',
         ])->assertRedirect()->assertSessionHasNoErrors();
@@ -107,27 +107,27 @@ class OrdensServicoTest extends TestCase
         $molde = \App\Models\Ferramenta::forceCreate(['h4_filial' => '', 'h4_codigo' => 'M123', 'h4_descri' => 'MOLDE TAMPA 28MM', 'unidade' => 'manutencao']);
         $doFerr = \App\Models\Ferramenta::forceCreate(['h4_filial' => '', 'h4_codigo' => 'F900', 'h4_descri' => 'ESTAMPO', 'unidade' => 'ferramentaria']);
         $sol = $this->usuario(['solicitante_manutencao', 'solicitante_tecnologia'], 'sol-molde@empresa.com');
-        $this->actingAs($sol)->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Ferramenta / molde')->assertSee('M123')
+        $this->actingAs($sol)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Ferramenta / molde')->assertSee('M123')
             ->assertDontSee('F900'); // não é solicitante da Ferramentaria
 
         $base = ['unidade' => 'manutencao', 'titulo' => 'Molde vazando', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
             'prioridade' => 'alta', 'descricao' => 'Rebarba na cavidade 3', 'centro_custo' => '1001'];
         $ss = $this->abrirSs($sol, $base + ['maquina_id' => null, 'ferramenta_id' => $molde->id]);
         $this->assertSame([null, $molde->id], [$ss->maquina_id, (int) $ss->ferramenta_id]);
-        $this->get("/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('Ferramenta/molde')->assertSee('MOLDE TAMPA 28MM');
+        $this->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('Ferramenta/molde')->assertSee('MOLDE TAMPA 28MM');
 
         // Máquina e ferramenta juntas, ferramenta de outra unidade, ou na Tecnologia: recusado.
-        $this->post('/ordens-de-servico/solicitacoes', $base + ['maquina_id' => $this->injetora->id, 'ferramenta_id' => $molde->id])->assertSessionHasErrors('ferramenta_id');
-        $this->post('/ordens-de-servico/solicitacoes', $base + ['ferramenta_id' => $doFerr->id])->assertSessionHasErrors('ferramenta_id');
-        $this->post('/ordens-de-servico/solicitacoes', ['unidade' => 'tecnologia', 'area_executante_id' => $this->ti->id, 'ferramenta_id' => $molde->id] + $base)
+        $this->post('/oee/ordens-de-servico/solicitacoes', $base + ['maquina_id' => $this->injetora->id, 'ferramenta_id' => $molde->id])->assertSessionHasErrors('ferramenta_id');
+        $this->post('/oee/ordens-de-servico/solicitacoes', $base + ['ferramenta_id' => $doFerr->id])->assertSessionHasErrors('ferramenta_id');
+        $this->post('/oee/ordens-de-servico/solicitacoes', ['unidade' => 'tecnologia', 'area_executante_id' => $this->ti->id, 'ferramenta_id' => $molde->id] + $base)
             ->assertSessionHasErrors('ferramenta_id');
 
         // Aprovada: a OS leva a ferramenta.
         $os = app(FluxoOrdemServico::class)->aprovar($ss->fresh(), $this->usuario(['admin_producao'], 'adm-molde@empresa.com'));
         $this->assertSame($molde->id, (int) $os->ferramenta_id);
-        $this->actingAs($this->usuario(['admin_producao'], 'adm2-molde@empresa.com'))->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()
+        $this->actingAs($this->usuario(['admin_producao'], 'adm2-molde@empresa.com'))->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()
             ->assertSee('Ferramenta/molde')->assertSee('M123');
-        $this->get('/ordens-de-servico/ordens')->assertOk()->assertSee('MOLDE TAMPA 28MM');
+        $this->get('/oee/ordens-de-servico/ordens')->assertOk()->assertSee('MOLDE TAMPA 28MM');
     }
 
     public function test_maquina_inativa_do_protheus_liberada_para_ss_aparece_para_abrir_chamado(): void
@@ -137,20 +137,20 @@ class OrdensServicoTest extends TestCase
         $doPortal = Maquina::forceCreate(['codigo' => 'POR-01', 'nome' => 'Bancada do portal', 'ativo' => false, 'unidade' => 'manutencao']);
         $sol = $this->usuario(['solicitante_manutencao'], 'sol-lib@empresa.com', '1001');
 
-        $this->actingAs($sol)->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Prensa Protheus (inativa)')->assertDontSee('Bancada do portal');
+        $this->actingAs($sol)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Prensa Protheus (inativa)')->assertDontSee('Bancada do portal');
         $ss = $this->abrirSs($sol, ['maquina_id' => $protheus->id]);
         $this->assertSame($protheus->id, (int) $ss->maquina_id);
-        $this->post('/ordens-de-servico/solicitacoes', ['unidade' => 'manutencao', 'titulo' => 'x', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
+        $this->post('/oee/ordens-de-servico/solicitacoes', ['unidade' => 'manutencao', 'titulo' => 'x', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
             'prioridade' => 'baixa', 'descricao' => 'x', 'maquina_id' => $doPortal->id])->assertSessionHasErrors('maquina_id');
 
         // Administrador marca "Não": some da abertura de SS e o servidor recusa.
         $protheus->forceFill(['liberado_ss' => false])->save();
-        $this->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertDontSee('Prensa Protheus');
-        $this->post('/ordens-de-servico/solicitacoes', ['unidade' => 'manutencao', 'titulo' => 'x', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
+        $this->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertDontSee('Prensa Protheus');
+        $this->post('/oee/ordens-de-servico/solicitacoes', ['unidade' => 'manutencao', 'titulo' => 'x', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
             'prioridade' => 'baixa', 'descricao' => 'x', 'maquina_id' => $protheus->id])->assertSessionHasErrors('maquina_id');
         // Excluída no Protheus nunca aparece.
         $protheus->forceFill(['liberado_ss' => true, 'd_e_l_e_t_' => '*'])->save();
-        $this->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertDontSee('Prensa Protheus');
+        $this->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertDontSee('Prensa Protheus');
     }
 
     public function test_fluxo_completo_da_corretiva(): void
@@ -164,13 +164,13 @@ class OrdensServicoTest extends TestCase
         $this->assertSame('pendente', $ss->status);
         $this->assertSame('manutencao', $ss->unidade);
         $this->assertSame('1001', $ss->centro_custo); // veio da máquina
-        $this->get('/ordens-de-servico/solicitacoes')->assertOk()->assertSee($ss->numeroFormatado());
+        $this->get('/oee/ordens-de-servico/solicitacoes')->assertOk()->assertSee($ss->numeroFormatado());
 
         // Operador não aprova.
-        $this->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertForbidden();
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertForbidden();
 
         // Líder aprova e distribui: a SS vira OS com os mesmos dados.
-        $this->actingAs($lider)->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", ['mantenedores' => [$mantenedor->id]])->assertRedirect();
+        $this->actingAs($lider)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", ['mantenedores' => [$mantenedor->id]])->assertRedirect();
         $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
         $this->assertSame('aberta', $os->status);
         $this->assertSame($lider->id, $ss->fresh()->analisado_por_id);
@@ -181,45 +181,45 @@ class OrdensServicoTest extends TestCase
         $this->assertSame($mantenedor->id, $os->responsavel_id);
 
         // Sem botão "Iniciar execução": a OS só entra em atendimento no primeiro apontamento de horas.
-        $this->actingAs($mecanico)->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertDontSee('value="iniciar"', false);
-        $this->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'iniciar'])->assertSessionHasErrors('acao');
+        $this->actingAs($mecanico)->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertDontSee('value="iniciar"', false);
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'iniciar'])->assertSessionHasErrors('acao');
         $this->assertSame('aberta', $os->fresh()->status);
 
         // Mecânico inicia o apontamento (a OS entra em atendimento), requisita material e encerra o apontamento.
-        $this->actingAs($mecanico)->get('/ordens-de-servico/minhas')->assertOk()->assertSee($os->numeroFormatado());
-        $this->post("/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertRedirect();
+        $this->actingAs($mecanico)->get('/oee/ordens-de-servico/minhas')->assertOk()->assertSee($os->numeroFormatado());
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertRedirect();
         $this->assertSame('em_execucao', $os->fresh()->status);
         $this->assertSame(1, $os->historico()->where('acao', 'iniciar')->count()); // "Em atendimento" na linha do tempo
-        $this->post("/ordens-de-servico/ordens/{$os->id}/materiais", ['descricao' => 'Retentor 40mm', 'quantidade' => 2, 'um' => 'PC'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/materiais", ['descricao' => 'Retentor 40mm', 'quantidade' => 2, 'um' => 'PC'])->assertRedirect();
         $ap = ApontamentoHoras::firstOrFail();
         $ap->forceFill(['inicio' => now()->startOfMinute()->subMinutes(90)])->save();
-        $this->post("/ordens-de-servico/apontamentos/{$ap->id}/encerrar", ['descricao' => 'Trocado o retentor'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/apontamentos/{$ap->id}/encerrar", ['descricao' => 'Trocado o retentor'])->assertRedirect();
         $ap->refresh();
         $this->assertSame(90, (int) $ap->minutos_normais + (int) $ap->minutos_extras);
         $this->assertSame(90, $os->fresh()->total_minutos);
 
         // Conclui: data do último apontamento.
-        $this->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'concluir', 'observacao' => 'Retentor trocado e testado'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'concluir', 'observacao' => 'Retentor trocado e testado'])->assertRedirect();
         $os->refresh();
         $this->assertSame('concluida', $os->status);
         $this->assertEquals($ap->fim->getTimestamp(), $os->concluida_em->getTimestamp());
 
         // Solicitante vê a OS dele e dá o aceite.
         // O solicitante vê o pedido de avaliação; Ruim exige motivo e reabre; Excelente encerra.
-        $this->actingAs($operador)->get('/ordens-de-servico/solicitacoes')->assertOk()->assertSee('esperando a sua avaliação');
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('avalie o atendimento');
-        $this->post("/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'ruim'])->assertSessionHasErrors('observacao');
-        $this->post("/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'ruim', 'observacao' => 'Ainda vaza óleo'])->assertRedirect();
+        $this->actingAs($operador)->get('/oee/ordens-de-servico/solicitacoes')->assertOk()->assertSee('esperando a sua avaliação');
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('avalie o atendimento');
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'ruim'])->assertSessionHasErrors('observacao');
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'ruim', 'observacao' => 'Ainda vaza óleo'])->assertRedirect();
         $this->assertSame('em_execucao', $os->fresh()->status);
         $this->assertSame('ruim', $os->fresh()->avaliacao);
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('Ainda vaza óleo');
-        $this->actingAs($mecanico)->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'concluir'])->assertRedirect();
-        $this->actingAs($operador)->post("/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'excelente'])->assertRedirect();
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('Ainda vaza óleo');
+        $this->actingAs($mecanico)->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'concluir'])->assertRedirect();
+        $this->actingAs($operador)->post("/oee/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'excelente'])->assertRedirect();
         $this->assertSame('encerrada', $os->fresh()->status);
         $this->assertSame('excelente', $os->fresh()->avaliacao);
         $this->assertSame($operador->id, $os->fresh()->aceite_por_id);
         // Histórico mostra a abertura da SS e as avaliações; linha do tempo completa.
-        $pagina = $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('Avaliação: Excelente')->getContent();
+        $pagina = $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('Avaliação: Excelente')->getContent();
         // Agora junto das interações, em balões e em ordem cronológica (do mais antigo para o mais novo).
         $historico = substr($pagina, strpos($pagina, '<h2>Interações e histórico</h2>'));
         $this->assertStringContainsString('chat-evento', $historico);
@@ -229,7 +229,7 @@ class OrdensServicoTest extends TestCase
         foreach (['SS aberta', 'Aprovada', 'Em atendimento', 'Concluída', 'Avaliada'] as $marco) {
             $this->assertStringContainsString($marco, $pagina);
         }
-        $this->get("/ordens-de-servico/ordens/{$os->id}/imprimir")->assertOk()->assertSee('Solicitante');
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}/imprimir")->assertOk()->assertSee('Solicitante');
         $this->assertGreaterThanOrEqual(5, $os->historico()->count());
     }
 
@@ -240,22 +240,22 @@ class OrdensServicoTest extends TestCase
         $mecanico = $this->usuario(['mantenedor_producao'], 'mecanico@empresa.com');
         $mantenedor = Mantenedor::create(['nome' => 'João Mecânico', 'usuario_id' => $mecanico->id, 'area_executante_id' => $this->mecanica->id]);
         $ss = $this->abrirSs($operador);
-        $this->actingAs($lider)->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", ['mantenedores' => [$mantenedor->id]])->assertRedirect();
+        $this->actingAs($lider)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", ['mantenedores' => [$mantenedor->id]])->assertRedirect();
         $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
-        $this->actingAs($mecanico)->post("/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertRedirect();
+        $this->actingAs($mecanico)->post("/oee/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertRedirect();
         $this->assertSame('em_execucao', $os->fresh()->status);
 
         // Botão na OS em execução, ao lado de "Aguardando material"; o texto vai para o histórico.
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('value="aguardar_solicitante"', false)->assertSee('value="aguardar_material"', false);
-        $this->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'aguardar_solicitante', 'observacao' => 'Teste a impressora e avise'])->assertRedirect();
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('value="aguardar_solicitante"', false)->assertSee('value="aguardar_material"', false);
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'aguardar_solicitante', 'observacao' => 'Teste a impressora e avise'])->assertRedirect();
         $os->refresh();
         $this->assertSame('aguard_solicitante', $os->status);
         $this->assertTrue($os->estaAberta());
         $this->assertSame('Ag. solicitante', $os->rotuloStatusCurto());
         $this->assertSame(1, $os->historico()->where('acao', 'aguardar_solicitante')->where('observacao', 'Teste a impressora e avise')->count());
         // Lista: chip "Ag. solicitante" com contador e a OS em "Em aberto".
-        $this->get('/ordens-de-servico/ordens')->assertOk()->assertSee('Ag. solicitante')->assertSee($os->numeroFormatado());
-        $this->get('/ordens-de-servico/ordens?status=aguard_solicitante')->assertOk()->assertSee($os->numeroFormatado());
+        $this->get('/oee/ordens-de-servico/ordens')->assertOk()->assertSee('Ag. solicitante')->assertSee($os->numeroFormatado());
+        $this->get('/oee/ordens-de-servico/ordens?status=aguard_solicitante')->assertOk()->assertSee($os->numeroFormatado());
         // Mantenedor pode retomar; ações da OS esperando: retomar, concluir, cancelar.
         $this->assertArrayHasKey('retomar', FluxoOrdemServico::acoesPossiveis($os));
 
@@ -263,12 +263,12 @@ class OrdensServicoTest extends TestCase
         $notif = collect(app(NotificacoesUsuario::class)->para($operador))->firstWhere('tipo', 'retorno');
         $this->assertNotNull($notif);
         $this->assertStringContainsString('Teste a impressora', $notif['texto']);
-        $this->actingAs($operador)->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('Aguardando o solicitante')->assertSee('Responda na');
+        $this->actingAs($operador)->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('Aguardando o solicitante')->assertSee('Responda na');
 
         // Mensagem de outra pessoa não muda a situação; a do solicitante devolve para "Em execução".
-        $this->actingAs($mecanico)->post("/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'Aguardo o teste'])->assertRedirect();
+        $this->actingAs($mecanico)->post("/oee/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'Aguardo o teste'])->assertRedirect();
         $this->assertSame('aguard_solicitante', $os->fresh()->status);
-        $this->actingAs($operador)->post("/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'Funcionou!'])->assertRedirect()
+        $this->actingAs($operador)->post("/oee/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'Funcionou!'])->assertRedirect()
             ->assertSessionHas('ok', fn ($m) => str_contains($m, 'Em execução'));
         $this->assertSame('em_execucao', $os->fresh()->status);
         $this->assertSame(1, $os->historico()->where('acao', 'retomada_solicitante')->count());
@@ -277,8 +277,8 @@ class OrdensServicoTest extends TestCase
         $this->assertSame('O solicitante respondeu', collect(app(NotificacoesUsuario::class)->para($mecanico))->firstWhere('tipo', 'retorno')['titulo'] ?? null);
 
         // "Retomar" manual também funciona; e concluir sai direto do "Aguardando solicitante".
-        $this->actingAs($mecanico)->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'aguardar_solicitante'])->assertRedirect();
-        $this->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'retomar'])->assertRedirect();
+        $this->actingAs($mecanico)->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'aguardar_solicitante'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'retomar'])->assertRedirect();
         $this->assertSame('em_execucao', $os->fresh()->status);
     }
 
@@ -291,23 +291,23 @@ class OrdensServicoTest extends TestCase
 
         $ss = $this->abrirSs($joao);
         // Na aprovação, o mantenedor logado já vem marcado.
-        $this->get("/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('você — fica atribuído');
+        $this->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('você — fica atribuído');
         // Mesmo sem se marcar, ele fica atribuído; e pode incluir outros.
-        $this->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", ['mantenedores' => [$mPedro->id]])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", ['mantenedores' => [$mPedro->id]])->assertRedirect();
         $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
         $this->assertEqualsCanonicalizing([$mJoao->id, $mPedro->id], $os->mantenedores()->pluck('os_mantenedores.id')->map(fn ($i) => (int) $i)->all());
         $this->assertSame($mJoao->id, $os->responsavel_id);
         // A OS aparece em "Apontar horas" dos dois.
-        $this->actingAs($pedro)->get('/ordens-de-servico/minhas')->assertOk()->assertSee($os->numeroFormatado());
+        $this->actingAs($pedro)->get('/oee/ordens-de-servico/minhas')->assertOk()->assertSee($os->numeroFormatado());
 
         // Aprovador que não é mantenedor pode deixar para definir depois e distribuir depois.
         $lider = $this->usuario(['admin_producao', 'solicitante_manutencao'], 'lider@empresa.com');
         $ss2 = $this->abrirSs($lider);
-        $this->post("/ordens-de-servico/solicitacoes/{$ss2->id}/aprovar")->assertRedirect();
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss2->id}/aprovar")->assertRedirect();
         $os2 = OrdemServico::where('solicitacao_id', $ss2->id)->firstOrFail();
         $this->assertSame(0, $os2->mantenedores()->count());
         $this->assertNull($os2->responsavel_id);
-        $this->post("/ordens-de-servico/ordens/{$os2->id}/distribuir", ['mantenedores' => [$mPedro->id, $mJoao->id]])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os2->id}/distribuir", ['mantenedores' => [$mPedro->id, $mJoao->id]])->assertRedirect();
         $this->assertSame(2, $os2->mantenedores()->count());
         $this->assertSame($mPedro->id, $os2->fresh()->responsavel_id);
     }
@@ -325,23 +325,23 @@ class OrdensServicoTest extends TestCase
 
         $ss = $this->abrirSs($operador); // área Mecânica
         // O eletricista vê (mesmo CC), mas não aprova nem rejeita: não é da área.
-        $this->actingAs($eletricista)->get("/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertDontSee('Aprovar e emitir OS');
-        $this->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertForbidden();
-        $this->post("/ordens-de-servico/solicitacoes/{$ss->id}/rejeitar", ['motivo_rejeicao' => 'x'])->assertForbidden();
+        $this->actingAs($eletricista)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertDontSee('Aprovar e emitir OS');
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertForbidden();
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/rejeitar", ['motivo_rejeicao' => 'x'])->assertForbidden();
 
         // O mecânico (Mecânica + Elétrica) aprova; a lista de mantenedores mostra só os da área Mecânica.
-        $this->actingAs($mecanico)->get("/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('Aprovar e emitir OS')
+        $this->actingAs($mecanico)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('Aprovar e emitir OS')
             ->assertSee('da área Mecânica')->assertDontSee('Eletricista');
-        $this->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
         $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
 
         // O eletricista não inicia apontamento nem requisita material numa OS da Mecânica.
-        $this->actingAs($eletricista)->post("/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertForbidden();
-        $this->post("/ordens-de-servico/ordens/{$os->id}/materiais", ['descricao' => 'Fita', 'quantidade' => 1])->assertForbidden();
-        $this->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'concluir'])->assertForbidden();
+        $this->actingAs($eletricista)->post("/oee/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertForbidden();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/materiais", ['descricao' => 'Fita', 'quantidade' => 1])->assertForbidden();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'concluir'])->assertForbidden();
         // ...a não ser que seja atribuído à OS.
         $os->incluirMantenedor(Mantenedor::where('usuario_id', $eletricista->id)->value('id'));
-        $this->post("/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertRedirect();
     }
 
     public function test_ferramentas_avulsas_e_amarradas_ao_mantenedor(): void
@@ -349,44 +349,44 @@ class OrdensServicoTest extends TestCase
         $admin = $this->usuario(['admin_producao'], 'adm@empresa.com');
         $maria = $this->usuario(['mantenedor_producao'], 'maria@empresa.com');
         $this->actingAs($admin);
-        $this->post('/ordens-de-servico/cadastros/equipamentos', ['unidade' => 'manutencao', 'codigo' => 'fer-01', 'descricao' => 'Multímetro', 'ativo' => '1'])->assertRedirect();
-        $this->post('/ordens-de-servico/cadastros/equipamentos', ['unidade' => 'manutencao', 'codigo' => 'FER-02', 'descricao' => 'Torquímetro', 'ativo' => '1'])->assertRedirect();
+        $this->post('/oee/ordens-de-servico/cadastros/equipamentos', ['unidade' => 'manutencao', 'codigo' => 'fer-01', 'descricao' => 'Multímetro', 'ativo' => '1'])->assertRedirect();
+        $this->post('/oee/ordens-de-servico/cadastros/equipamentos', ['unidade' => 'manutencao', 'codigo' => 'FER-02', 'descricao' => 'Torquímetro', 'ativo' => '1'])->assertRedirect();
         $multimetro = Ferramenta::where('codigo', 'FER-01')->firstOrFail();
         $this->assertTrue($multimetro->avulsa());
 
         // No cadastro do mantenedor, as avulsas aparecem para amarrar.
-        $this->get('/ordens-de-servico/cadastros/mantenedores/novo')->assertOk()->assertSee('FER-01 — Multímetro')->assertSee('Torquímetro');
-        $this->post('/ordens-de-servico/cadastros/mantenedores', ['unidade' => 'manutencao', 'usuario_id' => $maria->id, 'jornada_inicio' => '07:00',
+        $this->get('/oee/ordens-de-servico/cadastros/mantenedores/novo')->assertOk()->assertSee('FER-01 — Multímetro')->assertSee('Torquímetro');
+        $this->post('/oee/ordens-de-servico/cadastros/mantenedores', ['unidade' => 'manutencao', 'usuario_id' => $maria->id, 'jornada_inicio' => '07:00',
             'jornada_fim' => '17:00', 'intervalo_min' => 60, 'dias' => [1, 2, 3, 4, 5], 'areas' => [$this->mecanica->id],
             'ferramentas' => [$multimetro->id], 'ativo' => '1', 'calendario_id' => $this->jornada()['calendario_id']])->assertRedirect();
         $m = Mantenedor::where('usuario_id', $maria->id)->firstOrFail();
         $this->assertSame($m->id, $multimetro->fresh()->mantenedor_id);
         $this->assertNotNull($multimetro->fresh()->atribuida_em);
-        $this->get('/ordens-de-servico/cadastros/equipamentos?situacao=avulsas')->assertOk()->assertSee('Torquímetro')->assertDontSee('Multímetro');
-        $this->get('/ordens-de-servico/cadastros/equipamentos?situacao=com_mantenedor')->assertOk()->assertSee('Multímetro')->assertSee('Maria');
-        $this->get('/ordens-de-servico/cadastros/mantenedores')->assertOk()->assertSee('1 equipamento');
+        $this->get('/oee/ordens-de-servico/cadastros/equipamentos?situacao=avulsas')->assertOk()->assertSee('Torquímetro')->assertDontSee('Multímetro');
+        $this->get('/oee/ordens-de-servico/cadastros/equipamentos?situacao=com_mantenedor')->assertOk()->assertSee('Multímetro')->assertSee('Maria');
+        $this->get('/oee/ordens-de-servico/cadastros/mantenedores')->assertOk()->assertSee('1 equipamento');
 
         // Desmarcar no mantenedor devolve (fica avulsa); pelo cadastro da ferramenta também se troca o dono.
-        $this->put("/ordens-de-servico/cadastros/mantenedores/{$m->id}", ['unidade' => 'manutencao', 'usuario_id' => $maria->id, 'jornada_inicio' => '07:00',
+        $this->put("/oee/ordens-de-servico/cadastros/mantenedores/{$m->id}", ['unidade' => 'manutencao', 'usuario_id' => $maria->id, 'jornada_inicio' => '07:00',
             'jornada_fim' => '17:00', 'intervalo_min' => 60, 'dias' => [1, 2, 3, 4, 5], 'areas' => [$this->mecanica->id], 'ativo' => '1'])->assertRedirect();
         $this->assertNull($multimetro->fresh()->mantenedor_id);
 
         // A tela usa a grade de turnos da máquina: o horário antigo aparece como turno 1; até 3 turnos por dia.
-        $this->get("/ordens-de-servico/cadastros/mantenedores/{$m->id}/editar")->assertOk()
+        $this->get("/oee/ordens-de-servico/cadastros/mantenedores/{$m->id}/editar")->assertOk()
             ->assertSee('Dias e turnos de trabalho')->assertSee('name="turno[1][1][inicio]" value="07:00"', false)
             ->assertSee('name="turno[1][3][fim]"', false);
         $turnos = ['turno' => [1 => [1 => ['inicio' => '05:00', 'fim' => '13:30'], 2 => ['inicio' => '13:30', 'fim' => '22:00']],
             2 => [2 => ['inicio' => '13:30', 'fim' => '22:00']]]];
         $base = ['unidade' => 'manutencao', 'usuario_id' => $maria->id, 'intervalo_min' => 60, 'areas' => [$this->mecanica->id], 'ativo' => '0'];
-        $this->put("/ordens-de-servico/cadastros/mantenedores/{$m->id}", $base + ['dias' => [1, 2]] + $turnos)->assertSessionHasErrors('turno.2');
-        $this->put("/ordens-de-servico/cadastros/mantenedores/{$m->id}", $base + ['dias' => [1]] + $turnos)->assertSessionHasNoErrors();
+        $this->put("/oee/ordens-de-servico/cadastros/mantenedores/{$m->id}", $base + ['dias' => [1, 2]] + $turnos)->assertSessionHasErrors('turno.2');
+        $this->put("/oee/ordens-de-servico/cadastros/mantenedores/{$m->id}", $base + ['dias' => [1]] + $turnos)->assertSessionHasNoErrors();
         $m->refresh();
         $this->assertSame([1 => [1 => ['05:00', '13:30'], 2 => ['13:30', '22:00']]], JornadaSemanal::turnos($m));
         $this->assertSame(['05:00', '22:00', '1'], [$m->jornada_inicio, $m->jornada_fim, $m->dias_semana]); // envelope p/ quem lê a jornada antiga
         $this->assertSame(17 * 60 - 60, HorasManutencao::de($m)->minutosPorDia());
-        $this->get('/ordens-de-servico/cadastros/mantenedores')->assertOk()->assertSee('T1 05:00–13:30, T2 13:30–22:00');
+        $this->get('/oee/ordens-de-servico/cadastros/mantenedores')->assertOk()->assertSee('T1 05:00–13:30, T2 13:30–22:00');
 
-        $this->put("/ordens-de-servico/cadastros/equipamentos/{$multimetro->id}", ['unidade' => 'manutencao', 'codigo' => 'FER-01', 'descricao' => 'Multímetro',
+        $this->put("/oee/ordens-de-servico/cadastros/equipamentos/{$multimetro->id}", ['unidade' => 'manutencao', 'codigo' => 'FER-01', 'descricao' => 'Multímetro',
             'mantenedor_id' => $m->id, 'ativo' => '1'])->assertRedirect();
         $this->assertSame($m->id, $multimetro->fresh()->mantenedor_id);
     }
@@ -398,29 +398,29 @@ class OrdensServicoTest extends TestCase
         $lider = $this->usuario(['admin_producao'], 'lider@empresa.com');
         $estranho = $this->usuario(['solicitante_manutencao'], 'estranho@empresa.com', '2002');
         $ss = $this->abrirSs($operador);
-        $this->actingAs($lider)->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
+        $this->actingAs($lider)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
         $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
 
         // Vazio não vale; texto com link e print anexado vale.
-        $this->actingAs($operador)->post("/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => ' '])->assertSessionHasErrors('texto');
-        $this->post("/ordens-de-servico/ordens/{$os->id}/interacoes", [
+        $this->actingAs($operador)->post("/oee/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => ' '])->assertSessionHasErrors('texto');
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/interacoes", [
             'texto' => 'Segue o print, veja https://exemplo.com/manual',
             'anexos' => [UploadedFile::fake()->image('print.png', 200, 100), UploadedFile::fake()->create('laudo.pdf', 100, 'application/pdf')],
         ])->assertRedirect();
-        $this->post("/ordens-de-servico/ordens/{$os->id}/interacoes", ['anexos' => [UploadedFile::fake()->create('virus.exe', 10)]])->assertSessionHasErrors('anexos.0');
-        $this->actingAs($lider)->post("/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'Recebido, vamos verificar.'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/interacoes", ['anexos' => [UploadedFile::fake()->create('virus.exe', 10)]])->assertSessionHasErrors('anexos.0');
+        $this->actingAs($lider)->post("/oee/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'Recebido, vamos verificar.'])->assertRedirect();
 
-        $pagina = $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk();
+        $pagina = $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk();
         $pagina->assertSee('Recebido, vamos verificar.')->assertSee('laudo.pdf')->assertSee('href="https://exemplo.com/manual"', false);
         $anexo = AnexoInteracaoOs::where('nome', 'print.png')->firstOrFail();
         Storage::disk('local')->assertExists($anexo->caminho);
-        $this->get("/ordens-de-servico/anexos/{$anexo->id}")->assertOk();
+        $this->get("/oee/ordens-de-servico/anexos/{$anexo->id}")->assertOk();
         // Quem não vê a OS não comenta nem baixa anexo.
-        $this->actingAs($estranho)->get("/ordens-de-servico/anexos/{$anexo->id}")->assertNotFound();
-        $this->post("/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'oi'])->assertNotFound();
+        $this->actingAs($estranho)->get("/oee/ordens-de-servico/anexos/{$anexo->id}")->assertNotFound();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'oi'])->assertNotFound();
         // Texto com HTML é escapado.
-        $this->actingAs($operador)->post("/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => '<script>alert(1)</script>'])->assertRedirect();
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertDontSee('<script>alert(1)</script>', false);
+        $this->actingAs($operador)->post("/oee/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => '<script>alert(1)</script>'])->assertRedirect();
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertDontSee('<script>alert(1)</script>', false);
     }
 
     public function test_os_fechada_so_reabre_e_so_o_solicitante_avalia(): void
@@ -431,32 +431,32 @@ class OrdensServicoTest extends TestCase
         $m = Mantenedor::create(['nome' => 'Mecânico', 'usuario_id' => $mecanico->id]);
         $m->definirAreas([$this->mecanica->id]);
         $ss = $this->abrirSs($operador);
-        $this->actingAs($mecanico)->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
+        $this->actingAs($mecanico)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
         $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
-        $this->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'concluir'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'concluir'])->assertRedirect();
 
         // Fechada (concluída): ninguém conversa, aponta, requisita material, edita nem distribui.
-        $this->post("/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'oi'])->assertSessionHasErrors('os');
-        $this->post("/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertSessionHasErrors('os');
-        $this->post("/ordens-de-servico/ordens/{$os->id}/materiais", ['descricao' => 'Fita', 'quantidade' => 1])->assertSessionHasErrors('os');
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'oi'])->assertSessionHasErrors('os');
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertSessionHasErrors('os');
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/materiais", ['descricao' => 'Fita', 'quantidade' => 1])->assertSessionHasErrors('os');
         // Nem o administrador altera os dados da OS (não existe mais edição da OS).
-        $this->actingAs($adm)->put("/ordens-de-servico/ordens/{$os->id}", ['descricao' => 'mudou'])->assertStatus(405);
-        $this->get("/ordens-de-servico/ordens/{$os->id}/editar")->assertNotFound();
-        $this->post("/ordens-de-servico/ordens/{$os->id}/distribuir", ['mantenedores' => [$m->id]])->assertSessionHasErrors('os');
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('reabra a OS')->assertDontSee('id="chat-form"', false);
+        $this->actingAs($adm)->put("/oee/ordens-de-servico/ordens/{$os->id}", ['descricao' => 'mudou'])->assertStatus(405);
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}/editar")->assertNotFound();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/distribuir", ['mantenedores' => [$m->id]])->assertSessionHasErrors('os');
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('reabra a OS')->assertDontSee('id="chat-form"', false);
         $this->assertSame('concluida', $os->fresh()->status);
 
         // Só o solicitante avalia: nem o administrador da área.
-        $this->post("/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'boa'])->assertForbidden();
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertDontSee('avalie o atendimento');
-        $this->actingAs($operador)->post("/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'boa'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'boa'])->assertForbidden();
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertDontSee('avalie o atendimento');
+        $this->actingAs($operador)->post("/oee/ordens-de-servico/ordens/{$os->id}/avaliar", ['avaliacao' => 'boa'])->assertRedirect();
         $this->assertSame('encerrada', $os->fresh()->status);
 
         // Avaliada (encerrada): ninguém reabre, nem o administrador; o botão some.
-        $this->actingAs($adm)->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'reabrir'])->assertSessionHasErrors('acao');
+        $this->actingAs($adm)->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'reabrir'])->assertSessionHasErrors('acao');
         $this->assertSame('encerrada', $os->fresh()->status);
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('não pode ser reaberta')->assertDontSee('value="reabrir"', false);
-        $this->post("/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'Reaberta para ajuste'])->assertSessionHasErrors('os');
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('não pode ser reaberta')->assertDontSee('value="reabrir"', false);
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'Reaberta para ajuste'])->assertSessionHasErrors('os');
         $this->assertSame(0, $os->interacoes()->count());
     }
 
@@ -471,28 +471,28 @@ class OrdensServicoTest extends TestCase
         $pendente = $this->abrirSs($operador, ['titulo' => 'Pendente na fila']);
         $ss = $this->abrirSs($operador, ['titulo' => 'Atendida pelo mecânico']);
         $this->abrirSs($operador, ['titulo' => 'Chamado de TI', 'area_executante_id' => $this->ti->id, 'maquina_id' => '', 'centro_custo' => '2002']);
-        $this->actingAs($mecanico)->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
+        $this->actingAs($mecanico)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
         $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
-        $this->actingAs($operador)->post("/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'Alguma previsão?'])->assertRedirect();
+        $this->actingAs($operador)->post("/oee/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'Alguma previsão?'])->assertRedirect();
 
         // Mantenedor: painel da Manutenção, com a fila, a OS dele e a mensagem sem resposta.
-        $this->actingAs($mecanico)->get('/ordens-de-servico/painel')->assertOk()
+        $this->actingAs($mecanico)->get('/oee/ordens-de-servico/painel')->assertOk()
             ->assertSee('Painel — Manutenção')->assertSee('Pendente na fila')->assertSee('Alguma previsão?')->assertSee('Mecanico')
             ->assertDontSee('Chamado de TI')->assertDontSee('área padrão');
         // Respondida pelo mecânico: sai da lista.
-        $this->post("/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'Amanhã cedo.'])->assertRedirect();
-        $this->get('/ordens-de-servico/painel')->assertDontSee('Alguma previsão?');
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/interacoes", ['texto' => 'Amanhã cedo.'])->assertRedirect();
+        $this->get('/oee/ordens-de-servico/painel')->assertDontSee('Alguma previsão?');
 
         // Quem tem as duas áreas escolhe e grava a área padrão.
-        $this->actingAs($adm)->get('/ordens-de-servico/painel')->assertOk()->assertSee('Painel — Manutenção')->assertSee('Usar Manutenção como área padrão');
-        $this->post('/ordens-de-servico/painel/area-padrao', ['unidade' => 'tecnologia'])->assertRedirect();
-        $r = $this->get('/ordens-de-servico/painel')->assertOk()->assertSee('Painel — Tecnologia')->assertSee('Chamado de TI');
+        $this->actingAs($adm)->get('/oee/ordens-de-servico/painel')->assertOk()->assertSee('Painel — Manutenção')->assertSee('Usar Manutenção como área padrão');
+        $this->post('/oee/ordens-de-servico/painel/area-padrao', ['unidade' => 'tecnologia'])->assertRedirect();
+        $r = $this->get('/oee/ordens-de-servico/painel')->assertOk()->assertSee('Painel — Tecnologia')->assertSee('Chamado de TI');
         // (o sino do topo lista as SS que ele pode atender de todas as áreas; o PAINEL da Tecnologia não mostra a da Manutenção)
         $this->assertStringNotContainsString('Pendente na fila', Str::after($r->getContent(), '<main'));
-        $this->get('/ordens-de-servico/painel?unidade=manutencao')->assertOk()->assertSee('Pendente na fila');
+        $this->get('/oee/ordens-de-servico/painel?unidade=manutencao')->assertOk()->assertSee('Pendente na fila');
 
         // Solicitante sem perfil de gestão não vê o painel.
-        $this->actingAs($operador)->get('/ordens-de-servico/painel')->assertForbidden();
+        $this->actingAs($operador)->get('/oee/ordens-de-servico/painel')->assertForbidden();
         $this->assertNotNull($pendente->id);
     }
 
@@ -506,36 +506,36 @@ class OrdensServicoTest extends TestCase
         $ss = $this->abrirSs($operador);
 
         // O aprovador vê os campos editáveis no detalhe; "só salvar" mantém a SS pendente.
-        $this->actingAs($adm)->get("/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('Revise a solicitação')->assertSee('name="titulo"', false);
+        $this->actingAs($adm)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('Revise a solicitação')->assertSee('name="titulo"', false);
         $campos = ['titulo' => 'Vazamento no cilindro principal', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
             'maquina_id' => $this->injetora->id, 'prioridade' => 'alta', 'descricao' => 'Vazamento forte de óleo'];
-        $this->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $campos + ['acao' => 'salvar'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $campos + ['acao' => 'salvar'])->assertRedirect();
         $this->assertSame('pendente', $ss->fresh()->status);
         $this->assertSame('alta', $ss->fresh()->prioridade);
         // Aprovar com novas alterações: a OS nasce com os dados revisados.
-        $this->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", ['titulo' => 'Título final'] + $campos + ['acao' => 'aprovar', 'mantenedores' => [$m->id]])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", ['titulo' => 'Título final'] + $campos + ['acao' => 'aprovar', 'mantenedores' => [$m->id]])->assertRedirect();
         $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
         $this->assertSame('Título final', $os->titulo);
         $this->assertSame('alta', $os->prioridade);
         $this->assertTrue($ss->historico()->where('acao', 'alterada')->exists());
 
         // OS emitida: sem edição; só máquina parada, horas, mantenedores e mensagens enquanto aberta.
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertDontSee('/editar"', false);
-        $this->actingAs($mecanico)->post("/ordens-de-servico/ordens/{$os->id}/maquina-parada", ['maquina_parada' => 0])->assertRedirect();
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertDontSee('/editar"', false);
+        $this->actingAs($mecanico)->post("/oee/ordens-de-servico/ordens/{$os->id}/maquina-parada", ['maquina_parada' => 0])->assertRedirect();
         $this->assertFalse($os->fresh()->maquina_parada);
 
         // Encerrar apontamento sem concluir mantém a OS aberta; com "Concluir a OS também", conclui.
-        $this->post("/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertRedirect();
         $ap = ApontamentoHoras::where('ordem_servico_id', $os->id)->whereNull('fim')->firstOrFail();
-        $this->post("/ordens-de-servico/apontamentos/{$ap->id}/encerrar", ['descricao' => 'Desmontado o cilindro'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/apontamentos/{$ap->id}/encerrar", ['descricao' => 'Desmontado o cilindro'])->assertRedirect();
         $this->assertSame('em_execucao', $os->fresh()->status);
-        $this->post("/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertRedirect();
         $ap2 = ApontamentoHoras::where('ordem_servico_id', $os->id)->whereNull('fim')->firstOrFail();
-        $this->post("/ordens-de-servico/apontamentos/{$ap2->id}/encerrar", ['descricao' => 'Trocadas as vedações e testado', 'concluir_os' => '1'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/apontamentos/{$ap2->id}/encerrar", ['descricao' => 'Trocadas as vedações e testado', 'concluir_os' => '1'])->assertRedirect();
         $this->assertSame('concluida', $os->fresh()->status);
         $this->assertSame('Trocadas as vedações e testado', $os->fresh()->solucao);
         // Concluída: nem máquina parada muda mais.
-        $this->post("/ordens-de-servico/ordens/{$os->id}/maquina-parada", ['maquina_parada' => 1])->assertSessionHasErrors('os');
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/maquina-parada", ['maquina_parada' => 1])->assertSessionHasErrors('os');
     }
 
     public function test_area_ferramentaria_com_os_mesmos_perfis(): void
@@ -547,18 +547,18 @@ class OrdensServicoTest extends TestCase
         $mantProd = $this->usuario(['mantenedor_producao'], 'mp@empresa.com');
 
         // Solicitante de Ferramentaria só abre para as áreas da Ferramentaria.
-        $this->actingAs($solicitante)->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Moldes')->assertDontSee('Mecânica');
+        $this->actingAs($solicitante)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Moldes')->assertDontSee('Mecânica');
         $ss = $this->abrirSs($solicitante, ['area_executante_id' => $ferr->id, 'titulo' => 'Molde 12 com rebarba', 'maquina_id' => '', 'centro_custo' => '1001']);
         $this->assertSame('ferramentaria', $ss->unidade);
         // Mantenedor de Ferramentaria vê; o de Produção não; o admin de Ferramentaria aprova.
-        $this->actingAs($mantenedor)->get("/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk();
-        $this->actingAs($mantProd)->get("/ordens-de-servico/solicitacoes/{$ss->id}")->assertNotFound();
-        $this->actingAs($admF)->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
+        $this->actingAs($mantenedor)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk();
+        $this->actingAs($mantProd)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertNotFound();
+        $this->actingAs($admF)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
         $this->assertSame('ferramentaria', OrdemServico::where('solicitacao_id', $ss->id)->value('unidade'));
         // Admin de Ferramentaria cadastra só na Ferramentaria e vê o painel dela.
         $this->assertSame(['ferramentaria'], $admF->unidadesParaCadastro());
-        $this->get('/ordens-de-servico/painel')->assertOk()->assertSee('Painel — Ferramentaria');
-        $this->get('/admin/maquinas')->assertOk();
+        $this->get('/oee/ordens-de-servico/painel')->assertOk()->assertSee('Painel — Ferramentaria');
+        $this->get('/oee/admin/maquinas')->assertOk();
     }
 
     public function test_na_abertura_so_as_maquinas_da_area_executante(): void
@@ -572,22 +572,22 @@ class OrdensServicoTest extends TestCase
 
         // A tela leva a unidade de cada máquina e de cada área (o filtro é feito ao escolher a unidade) e só lista as
         // unidades em que a pessoa é solicitante.
-        $this->actingAs($ambos2)->get('/ordens-de-servico/solicitacoes/nova')->assertOk()
+        $this->actingAs($ambos2)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()
             ->assertSee('data-unidade="tecnologia"', false)->assertSee('SRV-01')->assertSee('name="unidade"', false)
             ->assertSee('<option value="manutencao"', false)->assertSee('<option value="tecnologia"', false)->assertDontSee('<option value="ferramentaria"', false);
         // Área de outra unidade é recusada.
-        $this->post('/ordens-de-servico/solicitacoes', ['unidade' => 'tecnologia', 'titulo' => 'x', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
+        $this->post('/oee/ordens-de-servico/solicitacoes', ['unidade' => 'tecnologia', 'titulo' => 'x', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
             'prioridade' => 'baixa', 'descricao' => 'x', 'centro_custo' => '1001'])->assertSessionHasErrors('area_executante_id');
         // Unidade que a pessoa não solicita é recusada.
-        $this->actingAs($soManutencao)->post('/ordens-de-servico/solicitacoes', ['unidade' => 'tecnologia', 'titulo' => 'x', 'tipo' => 'corretiva',
+        $this->actingAs($soManutencao)->post('/oee/ordens-de-servico/solicitacoes', ['unidade' => 'tecnologia', 'titulo' => 'x', 'tipo' => 'corretiva',
             'area_executante_id' => $this->ti->id, 'prioridade' => 'baixa', 'descricao' => 'x', 'centro_custo' => '1001'])->assertSessionHasErrors('unidade');
         $this->actingAs($ambos2);
         // Máquina de outra área é recusada; a de "Todas" vale para qualquer área.
-        $this->post('/ordens-de-servico/solicitacoes', ['titulo' => 'x', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
+        $this->post('/oee/ordens-de-servico/solicitacoes', ['titulo' => 'x', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
             'maquina_id' => $servidor->id, 'prioridade' => 'baixa', 'descricao' => 'x'])->assertSessionHasErrors('maquina_id');
         $this->abrirSs($ambos2, ['area_executante_id' => $this->ti->id, 'maquina_id' => $ambos->id]);
         // Quem só solicita para a Manutenção nem recebe as máquinas da Tecnologia.
-        $this->actingAs($soManutencao)->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('INJ-01')->assertDontSee('SRV-01');
+        $this->actingAs($soManutencao)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('INJ-01')->assertDontSee('SRV-01');
     }
 
     public function test_rejeicao_volta_ao_solicitante_com_motivo(): void
@@ -596,11 +596,11 @@ class OrdensServicoTest extends TestCase
         $lider = $this->usuario(['admin_producao'], 'lider@empresa.com');
         $ss = $this->abrirSs($operador);
 
-        $this->actingAs($lider)->post("/ordens-de-servico/solicitacoes/{$ss->id}/rejeitar", [])->assertSessionHasErrors('motivo_rejeicao');
-        $this->post("/ordens-de-servico/solicitacoes/{$ss->id}/rejeitar", ['motivo_rejeicao' => 'Já existe a SS 12'])->assertRedirect();
+        $this->actingAs($lider)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/rejeitar", [])->assertSessionHasErrors('motivo_rejeicao');
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/rejeitar", ['motivo_rejeicao' => 'Já existe a SS 12'])->assertRedirect();
         $this->assertSame('rejeitada', $ss->fresh()->status);
         $this->assertSame(0, OrdemServico::count());
-        $this->actingAs($operador)->get("/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('Já existe a SS 12');
+        $this->actingAs($operador)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('Já existe a SS 12');
     }
 
     public function test_quem_ve_cada_solicitacao(): void
@@ -621,7 +621,7 @@ class OrdensServicoTest extends TestCase
         $ssTi = $this->abrirSs($operador, ['area_executante_id' => $this->ti->id, 'maquina_id' => '', 'titulo' => 'Computador não liga']);
         $this->assertSame('tecnologia', $ssTi->unidade);
 
-        $ver = fn (Usuario $u, SolicitacaoServico $ss) => $this->actingAs($u)->get("/ordens-de-servico/solicitacoes/{$ss->id}")->status();
+        $ver = fn (Usuario $u, SolicitacaoServico $ss) => $this->actingAs($u)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->status();
         // Autor e colega do mesmo centro de custo veem; outro centro de custo não.
         $this->assertSame(200, $ver($operador, $ssMec));
         $this->assertSame(200, $ver($colega, $ssMec));
@@ -642,16 +642,16 @@ class OrdensServicoTest extends TestCase
     {
         // Administrador abre SS para a área dele sem precisar do perfil Solicitante (Produção: só Manutenção).
         $adm = $this->usuario(['admin_producao'], 'adm-sem@empresa.com');
-        $this->actingAs($adm)->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Mecânica')->assertDontSee('Suporte de TI');
-        $this->post('/ordens-de-servico/solicitacoes', ['titulo' => 'PC', 'tipo' => 'corretiva', 'area_executante_id' => $this->ti->id,
+        $this->actingAs($adm)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Mecânica')->assertDontSee('Suporte de TI');
+        $this->post('/oee/ordens-de-servico/solicitacoes', ['titulo' => 'PC', 'tipo' => 'corretiva', 'area_executante_id' => $this->ti->id,
             'prioridade' => 'baixa', 'descricao' => 'x', 'centro_custo' => '2002'])->assertSessionHasErrors('area_executante_id');
         $this->assertNotNull($this->abrirSs($adm)->id);
 
         $soManutencao = $this->usuario(['solicitante_manutencao'], 'sm@empresa.com');
         // Não é solicitante de Tecnologia: não abre para a área de TI.
-        $this->actingAs($soManutencao)->post('/ordens-de-servico/solicitacoes', ['titulo' => 'PC', 'tipo' => 'corretiva', 'area_executante_id' => $this->ti->id,
+        $this->actingAs($soManutencao)->post('/oee/ordens-de-servico/solicitacoes', ['titulo' => 'PC', 'tipo' => 'corretiva', 'area_executante_id' => $this->ti->id,
             'prioridade' => 'baixa', 'descricao' => 'x', 'centro_custo' => '2002'])->assertSessionHasErrors('area_executante_id');
-        $this->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Mecânica')->assertDontSee('Suporte de TI');
+        $this->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Mecânica')->assertDontSee('Suporte de TI');
 
         // Máquina com CC: vale o da máquina, mesmo que venha outro.
         $ss = $this->abrirSs($soManutencao, ['centro_custo' => '2002']);
@@ -659,9 +659,9 @@ class OrdensServicoTest extends TestCase
 
         // Sem máquina e sem CC no cadastro do usuário: obrigatório escolher, e da lista.
         $base = ['titulo' => 'Porta', 'tipo' => 'servico_geral', 'area_executante_id' => $this->mecanica->id, 'prioridade' => 'baixa', 'descricao' => 'Porta emperrada'];
-        $this->post('/ordens-de-servico/solicitacoes', $base)->assertSessionHasErrors('centro_custo');
-        $this->post('/ordens-de-servico/solicitacoes', $base + ['centro_custo' => '9999'])->assertSessionHasErrors('centro_custo');
-        $this->post('/ordens-de-servico/solicitacoes', $base + ['centro_custo' => '2002'])->assertRedirect();
+        $this->post('/oee/ordens-de-servico/solicitacoes', $base)->assertSessionHasErrors('centro_custo');
+        $this->post('/oee/ordens-de-servico/solicitacoes', $base + ['centro_custo' => '9999'])->assertSessionHasErrors('centro_custo');
+        $this->post('/oee/ordens-de-servico/solicitacoes', $base + ['centro_custo' => '2002'])->assertRedirect();
         $this->assertSame('2002', SolicitacaoServico::latest('id')->value('centro_custo'));
     }
 
@@ -674,23 +674,23 @@ class OrdensServicoTest extends TestCase
 
         // Mantenedor não cancela a SS de outro.
         $ss = $this->abrirSs($operador);
-        $this->actingAs($mecanico)->post("/ordens-de-servico/solicitacoes/{$ss->id}/cancelar")->assertForbidden();
+        $this->actingAs($mecanico)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/cancelar")->assertForbidden();
         // Mas cancela a que ele mesmo abriu.
         $propria = $this->abrirSs($mecanico);
-        $this->post("/ordens-de-servico/solicitacoes/{$propria->id}/cancelar")->assertRedirect();
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$propria->id}/cancelar")->assertRedirect();
         $this->assertSame('cancelada', $propria->fresh()->status);
 
         // OS: mantenedor aprova e executa, mas não cancela nem reabre; o administrador da área sim.
-        $this->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
         $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
-        $this->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'cancelar', 'observacao' => 'não precisa'])->assertForbidden();
-        $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertDontSee('Cancelar OS');
-        $this->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'concluir'])->assertRedirect();
-        $this->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'reabrir'])->assertForbidden();
-        $this->actingAs($adminProd)->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'reabrir'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'cancelar', 'observacao' => 'não precisa'])->assertForbidden();
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertDontSee('Cancelar OS');
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'concluir'])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'reabrir'])->assertForbidden();
+        $this->actingAs($adminProd)->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'reabrir'])->assertRedirect();
         $this->assertSame('em_execucao', $os->fresh()->status);
         // O autor da solicitação também pode cancelar.
-        $this->actingAs($operador)->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'cancelar', 'observacao' => 'resolvido sozinho'])->assertRedirect();
+        $this->actingAs($operador)->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'cancelar', 'observacao' => 'resolvido sozinho'])->assertRedirect();
         $this->assertSame('cancelada', $os->fresh()->status);
     }
 
@@ -718,12 +718,12 @@ class OrdensServicoTest extends TestCase
             'area_executante_id' => $this->mecanica->id, 'prioridade' => 'baixa', 'periodicidade' => 'meses', 'meses' => [1],
             'dia_mes' => 10, 'antecedencia_dias' => 7, 'ativo' => '1', 'responsaveis' => [$responsavel->id], 'itens' => [['descricao' => 'Verificar']]];
 
-        $this->actingAs($admin)->get('/ordens-de-servico/preventivas/nova')->assertOk()->assertSee('Prensa Protheus (inativa)')->assertDontSee('Bancada do portal');
-        $this->post('/ordens-de-servico/preventivas', $campos('PREV-LIB', $protheus->id))->assertSessionHasNoErrors();
-        $this->post('/ordens-de-servico/preventivas', $campos('PREV-POR', $doPortal->id))->assertSessionHasErrors('maquina_id');
+        $this->actingAs($admin)->get('/oee/ordens-de-servico/preventivas/nova')->assertOk()->assertSee('Prensa Protheus (inativa)')->assertDontSee('Bancada do portal');
+        $this->post('/oee/ordens-de-servico/preventivas', $campos('PREV-LIB', $protheus->id))->assertSessionHasNoErrors();
+        $this->post('/oee/ordens-de-servico/preventivas', $campos('PREV-POR', $doPortal->id))->assertSessionHasErrors('maquina_id');
         $protheus->forceFill(['liberado_ss' => false])->save();
-        $this->get('/ordens-de-servico/preventivas/nova')->assertOk()->assertDontSee('Prensa Protheus');
-        $this->post('/ordens-de-servico/preventivas', $campos('PREV-NAO', $protheus->id))->assertSessionHasErrors('maquina_id');
+        $this->get('/oee/ordens-de-servico/preventivas/nova')->assertOk()->assertDontSee('Prensa Protheus');
+        $this->post('/oee/ordens-de-servico/preventivas', $campos('PREV-NAO', $protheus->id))->assertSessionHasErrors('maquina_id');
     }
 
     public function test_preventiva_sem_maquina_com_dois_responsaveis_e_centro_de_custo_gera_os_com_todos(): void
@@ -742,22 +742,22 @@ class OrdensServicoTest extends TestCase
             'dia_mes' => 10, 'antecedencia_dias' => 7, 'ativo' => '1', 'itens' => [['descricao' => 'Verificar calhas']]];
 
         // A tela leva cada mantenedor com as áreas que atende (o JS mostra só os da área escolhida) e o centro de custo.
-        $this->actingAs($admin)->get('/ordens-de-servico/preventivas/nova')->assertOk()
+        $this->actingAs($admin)->get('/oee/ordens-de-servico/preventivas/nova')->assertOk()
             ->assertSee('name="responsaveis[]"', false)->assertSee('data-areas="'.$this->mecanica->id.'"', false)
             ->assertSee('name="centro_custo"', false)->assertDontSee('Dario Inativo');
         // Sem máquina: centro de custo obrigatório.
-        $this->post('/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$ana->id, $bruno->id]])->assertSessionHasErrors('centro_custo');
+        $this->post('/oee/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$ana->id, $bruno->id]])->assertSessionHasErrors('centro_custo');
         // Mantenedor de outra área ou inativo: recusado.
-        $this->post('/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$ana->id, $carla->id], 'centro_custo' => '2002'])->assertSessionHasErrors('responsaveis');
-        $this->post('/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$inativo->id], 'centro_custo' => '2002'])->assertSessionHasErrors('responsaveis');
-        $this->post('/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$ana->id, $bruno->id], 'centro_custo' => '9999'])->assertSessionHasErrors('centro_custo');
+        $this->post('/oee/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$ana->id, $carla->id], 'centro_custo' => '2002'])->assertSessionHasErrors('responsaveis');
+        $this->post('/oee/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$inativo->id], 'centro_custo' => '2002'])->assertSessionHasErrors('responsaveis');
+        $this->post('/oee/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$ana->id, $bruno->id], 'centro_custo' => '9999'])->assertSessionHasErrors('centro_custo');
 
-        $this->post('/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$ana->id, $bruno->id], 'centro_custo' => '2002'])->assertSessionHasNoErrors();
+        $this->post('/oee/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$ana->id, $bruno->id], 'centro_custo' => '2002'])->assertSessionHasNoErrors();
         $plano = PlanoPreventiva::where('codigo', 'PREV-GERAL')->firstOrFail();
         $this->assertSame([$ana->id, $bruno->id], $plano->idsResponsaveis());
         $this->assertSame($ana->id, (int) $plano->responsavel_id); // o principal
         $this->assertSame('2002', $plano->centro_custo);
-        $this->get('/ordens-de-servico/preventivas')->assertOk()->assertSee('Ana Eletricista, Bruno Mecânico');
+        $this->get('/oee/ordens-de-servico/preventivas')->assertOk()->assertSee('Ana Eletricista, Bruno Mecânico');
 
         // A OS gerada leva os dois responsáveis e o centro de custo da preventiva.
         $plano->forceFill(['proxima_em' => '2026-11-10'])->save();
@@ -768,7 +768,7 @@ class OrdensServicoTest extends TestCase
         $this->assertEqualsCanonicalizing([$ana->id, $bruno->id], $os->mantenedores()->pluck('os_mantenedores.id')->map(fn ($i) => (int) $i)->all());
 
         // Com máquina: o centro de custo é SEMPRE o dela (o enviado é ignorado).
-        $this->put("/ordens-de-servico/preventivas/{$plano->id}", array_merge($campos, ['maquina_id' => $this->injetora->id,
+        $this->put("/oee/ordens-de-servico/preventivas/{$plano->id}", array_merge($campos, ['maquina_id' => $this->injetora->id,
             'responsaveis' => [$bruno->id], 'centro_custo' => '2002']))->assertSessionHasNoErrors();
         $plano->refresh();
         $this->assertSame('1001', $plano->centro_custo);
@@ -776,7 +776,7 @@ class OrdensServicoTest extends TestCase
         $this->assertSame($bruno->id, (int) $plano->responsavel_id);
         // Lista com 3 ou mais: "Nome +N" e todos no title.
         $plano->definirResponsaveis([$ana->id, $bruno->id, $inativo->id]);
-        $this->get('/ordens-de-servico/preventivas')->assertOk()->assertSee('Ana Eletricista +2')
+        $this->get('/oee/ordens-de-servico/preventivas')->assertOk()->assertSee('Ana Eletricista +2')
             ->assertSee('title="Ana Eletricista, Bruno Mecânico, Dario Inativo"', false);
     }
 
@@ -800,7 +800,7 @@ class OrdensServicoTest extends TestCase
         $programada = $os($soJunho, '2026-12-28', 'aberta');
         $os($soJunho, '2026-12-29', 'cancelada');
 
-        $resposta = $this->actingAs($admin)->get('/ordens-de-servico/preventivas?ano=2026');
+        $resposta = $this->actingAs($admin)->get('/oee/ordens-de-servico/preventivas?ano=2026');
         $resposta->assertOk()->assertSee('Mês')->assertSee('OS de preventiva');
         // Contadores: 2 em aberto (hoje + em execução), 1 atrasada, 1 programada no mês atual (a cancelada fica de fora).
         $this->assertSame(['aberta' => 2, 'atrasada' => 1, 'programada_mes' => 1], array_intersect_key($resposta->viewData('contadores'), array_flip(['aberta', 'atrasada', 'programada_mes'])));
@@ -809,19 +809,19 @@ class OrdensServicoTest extends TestCase
             collect($resposta->viewData('ordensPreventiva')->items())->pluck('id')->map(fn ($i) => (int) $i)->all());
 
         // Filtros da lista: situação, período e responsável juntos.
-        $ids = fn (string $q) => collect($this->get('/ordens-de-servico/preventivas?'.$q)->assertOk()->viewData('ordensPreventiva')->items())->pluck('id')->map(fn ($i) => (int) $i)->all();
+        $ids = fn (string $q) => collect($this->get('/oee/ordens-de-servico/preventivas?'.$q)->assertOk()->viewData('ordensPreventiva')->items())->pluck('id')->map(fn ($i) => (int) $i)->all();
         $this->assertSame([$atrasada->id], $ids('sit=atrasada'));
         $this->assertSame([$programada->id], $ids('sit=programada&de=2026-12-01&ate=2026-12-31'));
         $this->assertSame([$emExecucao->id], $ids('resp='.$bruno->id));
         $this->assertSame([$emAberto->id], $ids('sit=aberta&ate=2026-12-15'));
 
         // Filtro de mês da tabela PAMP: preventivas com programação OU OS naquele mês; a coluna fica destacada.
-        $planosDe = fn (int $mes) => $this->get("/ordens-de-servico/preventivas?ano=2026&mes={$mes}")->viewData('planos')->pluck('codigo')->all();
+        $planosDe = fn (int $mes) => $this->get("/oee/ordens-de-servico/preventivas?ano=2026&mes={$mes}")->viewData('planos')->pluck('codigo')->all();
         $this->assertSame(['PREV-MAR'], $planosDe(3));
         $this->assertSame(['PREV-JUN'], $planosDe(6));
         $this->assertSame(['PREV-JUN', 'PREV-MAR'], $planosDe(12)); // as duas têm OS em dezembro
         $this->assertSame([], $planosDe(8));
-        $this->get('/ordens-de-servico/preventivas?ano=2026&mes=3')->assertSee('mes-destaque', false);
+        $this->get('/oee/ordens-de-servico/preventivas?ano=2026&mes=3')->assertSee('mes-destaque', false);
     }
 
     public function test_sugestoes_do_titulo_por_unidade_maquina_e_local(): void
@@ -829,8 +829,8 @@ class OrdensServicoTest extends TestCase
         $admin = $this->usuario(['admin_producao', 'admin_tecnologia'], 'adm-sug@empresa.com');
         $sala = LocalManutencao::create(['unidade' => 'manutencao', 'codigo' => 'SALA-1', 'nome' => 'Sala de reunião']);
         $servidor = Maquina::forceCreate(['codigo' => 'SRV-1', 'nome' => 'Servidor', 'ativo' => true, 'unidade' => 'tecnologia']);
-        $this->actingAs($admin)->get('/ordens-de-servico/cadastros/sugestoes')->assertOk()->assertSee('name="maquina_id"', false)->assertSee('name="local_id"', false);
-        $nova = fn (array $c) => $this->post('/ordens-de-servico/cadastros/sugestoes', $c + ['ativo' => '1']);
+        $this->actingAs($admin)->get('/oee/ordens-de-servico/cadastros/sugestoes')->assertOk()->assertSee('name="maquina_id"', false)->assertSee('name="local_id"', false);
+        $nova = fn (array $c) => $this->post('/oee/ordens-de-servico/cadastros/sugestoes', $c + ['ativo' => '1']);
         $nova(['unidade' => 'manutencao', 'texto' => 'Vazamento de óleo'])->assertSessionHasNoErrors();
         $nova(['unidade' => 'tecnologia', 'texto' => 'Computador inoperante'])->assertSessionHasNoErrors();
         $nova(['unidade' => 'ambos', 'texto' => 'Limpeza geral'])->assertSessionHasNoErrors();
@@ -851,7 +851,7 @@ class OrdensServicoTest extends TestCase
         $this->assertSame(['Piso quebrado', 'Limpeza geral', 'Vazamento de óleo'], $escolher('manutencao', null, $sala->id));
 
         // A Nova SS leva os dados para o filtro no navegador (os botões só aparecem depois da unidade).
-        $this->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('id="ss-sugestoes-dados"', false)
+        $this->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('id="ss-sugestoes-dados"', false)
             ->assertSee('"maquina_id":'.$this->injetora->id, false)->assertDontSee('data-sugestao="Computador', false);
     }
 
@@ -873,7 +873,7 @@ class OrdensServicoTest extends TestCase
         $b1 = $ss($beto, $this->mecanica, 'baixa', 'pendente', '2026-12-05');
         $b2 = $ss($beto, $eletrica, 'media', 'pendente', '2026-11-20'); // antiga: conta como Baixa
 
-        $ids = fn (string $q) => collect($this->actingAs($adm)->get('/ordens-de-servico/solicitacoes?status=&'.$q)->assertOk()->viewData('solicitacoes')->items())
+        $ids = fn (string $q) => collect($this->actingAs($adm)->get('/oee/ordens-de-servico/solicitacoes?status=&'.$q)->assertOk()->viewData('solicitacoes')->items())
             ->pluck('id')->map(fn ($i) => (int) $i)->sort()->values()->all();
         $this->assertSame([$a1->id, $a2->id], $ids('prioridade=alta'));
         $this->assertSame([$b1->id, $b2->id], $ids('prioridade=baixa'));
@@ -881,7 +881,7 @@ class OrdensServicoTest extends TestCase
         $this->assertSame([$a2->id, $b2->id], $ids('area='.$eletrica->id));
         $this->assertSame([$b1->id, $b2->id], $ids('solicitante='.$beto->id));
         // Juntos, e os contadores dos chips acompanham os filtros.
-        $resposta = $this->get('/ordens-de-servico/solicitacoes?status=pendente&prioridade=baixa&de=2026-12-01');
+        $resposta = $this->get('/oee/ordens-de-servico/solicitacoes?status=pendente&prioridade=baixa&de=2026-12-01');
         $this->assertSame([$b1->id], collect($resposta->viewData('solicitacoes')->items())->pluck('id')->map(fn ($i) => (int) $i)->all());
         $this->assertSame(['pendente' => 1], $resposta->viewData('totais')->map(fn ($n) => (int) $n)->all());
         // Os filtros ficam nos links dos chips e das abas.
@@ -911,9 +911,9 @@ class OrdensServicoTest extends TestCase
             'itens' => [['descricao' => 'Verificar nível de óleo'], ['descricao' => 'Lubrificar guias'], ['descricao' => '']],
         ];
         // Responsável é obrigatório na abertura da preventiva.
-        $this->actingAs($admin)->post('/ordens-de-servico/preventivas', $campos)->assertSessionHasErrors('responsaveis');
+        $this->actingAs($admin)->post('/oee/ordens-de-servico/preventivas', $campos)->assertSessionHasErrors('responsaveis');
         // A tela recebe o erro por campo (o componentes.js mostra o aviso embaixo do "Responsável").
-        $this->post('/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$responsavel->id]])->assertRedirect('/ordens-de-servico/preventivas');
+        $this->post('/oee/ordens-de-servico/preventivas', $campos + ['responsaveis' => [$responsavel->id]])->assertRedirect('/oee/ordens-de-servico/preventivas');
         $plano = PlanoPreventiva::where('codigo', 'PREV-INJ')->firstOrFail();
         $this->assertSame(2, $plano->itens()->count());
         $this->assertSame($responsavel->id, (int) $plano->responsavel_id);
@@ -924,15 +924,15 @@ class OrdensServicoTest extends TestCase
         $this->assertCount(1, $criadas);
         $this->assertSame(2, $criadas[0]->checklist()->count());
         // Checklist sem o limite antigo de 5 campos: tela com lista dinâmica e a OS leva TODOS os itens.
-        $this->get('/ordens-de-servico/preventivas/nova')->assertOk()->assertSee('+ Adicionar item')->assertSee('data-checklist-remover', false);
-        $this->get("/ordens-de-servico/preventivas/{$plano->id}/editar")->assertOk()->assertSee('Lubrificar guias')
+        $this->get('/oee/ordens-de-servico/preventivas/nova')->assertOk()->assertSee('+ Adicionar item')->assertSee('data-checklist-remover', false);
+        $this->get("/oee/ordens-de-servico/preventivas/{$plano->id}/editar")->assertOk()->assertSee('Lubrificar guias')
             ->assertSee('name="itens[0][id]"', false)->assertDontSee('name="itens[2][descricao]"', false);
         $muitos = array_map(fn ($n) => ['descricao' => "Item $n"], range(1, 12));
-        $this->post('/ordens-de-servico/preventivas', array_merge($campos, ['codigo' => 'prev-12', 'descricao' => 'Checklist longo', 'responsaveis' => [$responsavel->id],
+        $this->post('/oee/ordens-de-servico/preventivas', array_merge($campos, ['codigo' => 'prev-12', 'descricao' => 'Checklist longo', 'responsaveis' => [$responsavel->id],
             'itens' => [...$muitos, ['descricao' => '   ']]]))->assertSessionHasNoErrors();
         $plano12 = PlanoPreventiva::where('codigo', 'PREV-12')->firstOrFail();
         $this->assertSame(12, $plano12->itens()->count());
-        $this->post('/ordens-de-servico/preventivas', array_merge($campos, ['codigo' => 'prev-51', 'descricao' => 'Checklist longo', 'responsaveis' => [$responsavel->id],
+        $this->post('/oee/ordens-de-servico/preventivas', array_merge($campos, ['codigo' => 'prev-51', 'descricao' => 'Checklist longo', 'responsaveis' => [$responsavel->id],
             'itens' => array_map(fn ($n) => ['descricao' => "Item $n"], range(1, 51))]))->assertSessionHasErrors('itens');
         $plano12->forceFill(['proxima_em' => '2026-11-10'])->save();
         $os12 = collect($gerador->gerar(CarbonImmutable::parse('2026-11-05', config('oee.fuso_exibicao'))))
@@ -941,7 +941,7 @@ class OrdensServicoTest extends TestCase
         $this->assertSame('Item 12', $os12->checklist()->orderByDesc('ordem')->value('descricao'));
         // Editar: o X de um item gravado manda o id com a descrição vazia = desativa (o histórico fica).
         $primeiro = $plano12->itens()->orderBy('ordem')->first();
-        $this->put("/ordens-de-servico/preventivas/{$plano12->id}", array_merge($campos, ['codigo' => 'prev-12', 'descricao' => 'Checklist longo', 'responsaveis' => [$responsavel->id],
+        $this->put("/oee/ordens-de-servico/preventivas/{$plano12->id}", array_merge($campos, ['codigo' => 'prev-12', 'descricao' => 'Checklist longo', 'responsaveis' => [$responsavel->id],
             'itens' => [['id' => $primeiro->id, 'descricao' => '']]]))->assertSessionHasNoErrors();
         $this->assertFalse((bool) $primeiro->fresh()->ativo);
         $plano12->update(['ativo' => false]);
@@ -963,24 +963,24 @@ class OrdensServicoTest extends TestCase
         $this->assertTrue($trava->get());
         $this->assertFalse(Cache::lock('os-gerar-preventivas', 600)->get()); // ocupada
         $trava->release();
-        $this->post('/ordens-de-servico/preventivas/gerar')->assertRedirect();
+        $this->post('/oee/ordens-de-servico/preventivas/gerar')->assertRedirect();
         $this->assertSame(1, OrdemServico::where('plano_preventiva_id', $plano->id)->whereDate('prevista_para', '2026-11-10')->count());
 
-        $this->get('/ordens-de-servico/preventivas')->assertOk()->assertSee('PREV-INJ')->assertSee('Excluir');
+        $this->get('/oee/ordens-de-servico/preventivas')->assertOk()->assertSee('PREV-INJ')->assertSee('Excluir');
 
         // Excluir: some da lista, não gera mais OS nem se edita; nada é apagado e a OS já gerada continua.
         // (o "Gerar OS agora" acima usa a data de HOJE: quantas OS já existem depende do dia em que o teste roda)
         $osAntes = OrdemServico::where('plano_preventiva_id', $plano->id)->count();
-        $this->delete("/ordens-de-servico/preventivas/{$plano->id}")->assertRedirect('/ordens-de-servico/preventivas');
+        $this->delete("/oee/ordens-de-servico/preventivas/{$plano->id}")->assertRedirect('/oee/ordens-de-servico/preventivas');
         $plano->refresh();
         $this->assertTrue($plano->excluida());
         $this->assertFalse($plano->ativo);
         $this->assertSame($admin->id, (int) $plano->excluido_por_id);
-        $this->get('/ordens-de-servico/preventivas')->assertOk()->assertSee('Preventiva PREV-INJ excluída');
+        $this->get('/oee/ordens-de-servico/preventivas')->assertOk()->assertSee('Preventiva PREV-INJ excluída');
         // Some da tabela PAMP; as OS já geradas por ela continuam na lista "OS de preventiva".
-        $this->assertNotContains('PREV-INJ', $this->get('/ordens-de-servico/preventivas')->viewData('planos')->pluck('codigo')->all());
-        $this->get("/ordens-de-servico/preventivas/{$plano->id}/editar")->assertNotFound();
-        $this->delete("/ordens-de-servico/preventivas/{$plano->id}")->assertNotFound();
+        $this->assertNotContains('PREV-INJ', $this->get('/oee/ordens-de-servico/preventivas')->viewData('planos')->pluck('codigo')->all());
+        $this->get("/oee/ordens-de-servico/preventivas/{$plano->id}/editar")->assertNotFound();
+        $this->delete("/oee/ordens-de-servico/preventivas/{$plano->id}")->assertNotFound();
         $plano->forceFill(['ativo' => true])->save(); // mesmo reativada por engano, a excluída não gera
         $this->assertCount(0, $gerador->gerar(CarbonImmutable::parse('2026-12-05', config('oee.fuso_exibicao'))));
         $this->assertCount(0, $gerador->gerar());
@@ -991,34 +991,34 @@ class OrdensServicoTest extends TestCase
     {
         $admin = $this->usuario(['admin_producao', 'solicitante_manutencao'], 'adm@empresa.com');
         $this->actingAs($admin);
-        foreach (['/ordens-de-servico/ordens', '/ordens-de-servico/materiais', '/ordens-de-servico/relatorios/horas', '/ordens-de-servico/relatorios/setores',
-            '/ordens-de-servico/cadastros/areas', '/ordens-de-servico/cadastros/mantenedores', '/ordens-de-servico/cadastros/mantenedores/novo',
-            '/ordens-de-servico/cadastros/sugestoes', '/ordens-de-servico/cadastros/equipamentos', '/ordens-de-servico/cadastros/equipamentos/novo', '/ordens-de-servico/solicitacoes/nova', '/ordens-de-servico/preventivas/nova'] as $url) {
+        foreach (['/oee/ordens-de-servico/ordens', '/oee/ordens-de-servico/materiais', '/oee/ordens-de-servico/relatorios/horas', '/oee/ordens-de-servico/relatorios/setores',
+            '/oee/ordens-de-servico/cadastros/areas', '/oee/ordens-de-servico/cadastros/mantenedores', '/oee/ordens-de-servico/cadastros/mantenedores/novo',
+            '/oee/ordens-de-servico/cadastros/sugestoes', '/oee/ordens-de-servico/cadastros/equipamentos', '/oee/ordens-de-servico/cadastros/equipamentos/novo', '/oee/ordens-de-servico/solicitacoes/nova', '/oee/ordens-de-servico/preventivas/nova'] as $url) {
             $this->get($url)->assertOk();
         }
-        $this->get('/ordens-de-servico/relatorios/horas?formato=csv')->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+        $this->get('/oee/ordens-de-servico/relatorios/horas?formato=csv')->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
         // Mantenedor vem do cadastro de usuários (nome, foto, e-mail) e atende várias áreas.
         $maria = $this->usuario(['mantenedor_producao'], 'maria@empresa.com');
-        $this->actingAs($admin)->post('/ordens-de-servico/cadastros/mantenedores', ['unidade' => 'manutencao', 'jornada_inicio' => '06:00',
+        $this->actingAs($admin)->post('/oee/ordens-de-servico/cadastros/mantenedores', ['unidade' => 'manutencao', 'jornada_inicio' => '06:00',
             'jornada_fim' => '14:00', 'intervalo_min' => 60, 'dias' => [1, 2, 3, 4, 5], 'ativo' => '1'])->assertSessionHasErrors(['usuario_id', 'areas']);
-        $this->post('/ordens-de-servico/cadastros/mantenedores', ['unidade' => 'manutencao', 'usuario_id' => $maria->id, 'jornada_inicio' => '06:00',
+        $this->post('/oee/ordens-de-servico/cadastros/mantenedores', ['unidade' => 'manutencao', 'usuario_id' => $maria->id, 'jornada_inicio' => '06:00',
             'jornada_fim' => '14:00', 'intervalo_min' => 60, 'dias' => [1, 2, 3, 4, 5], 'areas' => [$this->mecanica->id, $this->ti->id], 'ativo' => '1', 'calendario_id' => $this->jornada()['calendario_id']])->assertRedirect();
         $m = Mantenedor::where('usuario_id', $maria->id)->firstOrFail();
         $this->assertSame('Maria', $m->nome);
         $this->assertSame('12345', $m->dias_semana);
         $this->assertSame(2, $m->areas()->count());
         $this->assertSame($this->mecanica->id, $m->area_executante_id);
-        $this->get('/ordens-de-servico/cadastros/mantenedores')->assertOk()->assertSee('maria@empresa.com')->assertSee('Suporte de TI');
+        $this->get('/oee/ordens-de-servico/cadastros/mantenedores')->assertOk()->assertSee('maria@empresa.com')->assertSee('Suporte de TI');
 
         // Operador sem o perfil Solicitante não vê o menu de SS; com ele, vê e abre, mas não relatórios nem cadastros.
         $this->actingAs($this->usuario(['operador'], 'op@empresa.com'));
-        $this->get('/integra')->assertDontSee('Solicitações (SS)');
-        $this->get('/ordens-de-servico/solicitacoes/nova')->assertForbidden();
+        $this->get('/oee/integra')->assertDontSee('Solicitações (SS)');
+        $this->get('/oee/ordens-de-servico/solicitacoes/nova')->assertForbidden();
         $this->actingAs($this->usuario(['operador', 'solicitante_manutencao'], 'op2@empresa.com'));
-        $this->get('/integra')->assertSee('Solicitações (SS)');
-        $this->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Título resumido');
-        $this->get('/ordens-de-servico/relatorios/horas')->assertForbidden();
-        $this->get('/ordens-de-servico/cadastros/areas')->assertForbidden();
+        $this->get('/oee/integra')->assertSee('Solicitações (SS)');
+        $this->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Título resumido');
+        $this->get('/oee/ordens-de-servico/relatorios/horas')->assertForbidden();
+        $this->get('/oee/ordens-de-servico/cadastros/areas')->assertForbidden();
     }
 
     public function test_lista_de_os_so_das_unidades_do_login_com_filtro_de_unidade_e_data(): void
@@ -1030,28 +1030,28 @@ class OrdensServicoTest extends TestCase
 
         // Só Tecnologia (até administradora): não vê a OS da Manutenção, nem pela URL, e não tem o filtro de unidade.
         $rafa = $this->usuario(['solicitante_tecnologia', 'mantenedor_tecnologia', 'admin_tecnologia'], 'rafaela@empresa.com');
-        $this->actingAs($rafa)->get('/ordens-de-servico/ordens')->assertOk()->assertSee('Servidor lento')->assertDontSee('Prensa travada')
+        $this->actingAs($rafa)->get('/oee/ordens-de-servico/ordens')->assertOk()->assertSee('Servidor lento')->assertDontSee('Prensa travada')
             ->assertDontSee('aria-label="Unidade"', false);
-        $this->get("/ordens-de-servico/ordens/{$manut->id}")->assertNotFound();
-        $this->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertDontSee($this->mecanica->nome);
+        $this->get("/oee/ordens-de-servico/ordens/{$manut->id}")->assertNotFound();
+        $this->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertDontSee($this->mecanica->nome);
 
         // Duas unidades: filtra por unidade e pela data de emissão.
         $adm = $this->usuario(['admin_producao', 'admin_tecnologia'], 'adm@empresa.com');
-        $this->actingAs($adm)->get('/ordens-de-servico/ordens')->assertSee('Servidor lento')->assertSee('Prensa travada')->assertSee('aria-label="Unidade"', false);
-        $this->get('/ordens-de-servico/ordens?unidade=manutencao')->assertSee('Prensa travada')->assertDontSee('Servidor lento');
-        $this->get('/ordens-de-servico/ordens?unidade=ferramentaria')->assertSee('Prensa travada')->assertSee('Servidor lento'); // fora do login = ignorado
+        $this->actingAs($adm)->get('/oee/ordens-de-servico/ordens')->assertSee('Servidor lento')->assertSee('Prensa travada')->assertSee('aria-label="Unidade"', false);
+        $this->get('/oee/ordens-de-servico/ordens?unidade=manutencao')->assertSee('Prensa travada')->assertDontSee('Servidor lento');
+        $this->get('/oee/ordens-de-servico/ordens?unidade=ferramentaria')->assertSee('Prensa travada')->assertSee('Servidor lento'); // fora do login = ignorado
         $hoje = now(config('oee.fuso_exibicao'))->format('Y-m-d');
-        $this->get('/ordens-de-servico/ordens?de='.$hoje)->assertSee('Prensa travada')->assertDontSee('Servidor lento');
-        $this->get('/ordens-de-servico/ordens?ate='.now(config('oee.fuso_exibicao'))->subDays(5)->format('Y-m-d'))->assertSee('Servidor lento')->assertDontSee('Prensa travada');
+        $this->get('/oee/ordens-de-servico/ordens?de='.$hoje)->assertSee('Prensa travada')->assertDontSee('Servidor lento');
+        $this->get('/oee/ordens-de-servico/ordens?ate='.now(config('oee.fuso_exibicao'))->subDays(5)->format('Y-m-d'))->assertSee('Servidor lento')->assertDontSee('Prensa travada');
     }
 
     public function test_prioridades_so_alta_e_baixa_e_antigas_ainda_aparecem(): void
     {
         $sol = $this->usuario(['solicitante_manutencao'], 'sol@empresa.com');
-        $this->actingAs($sol)->get('/ordens-de-servico/solicitacoes/nova')->assertOk()
+        $this->actingAs($sol)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()
             ->assertSee('<option value="alta"', false)->assertSee('<option value="baixa"', false)
             ->assertDontSee('<option value="media"', false)->assertDontSee('<option value="urgente"', false);
-        $this->post('/ordens-de-servico/solicitacoes', ['unidade' => 'manutencao', 'titulo' => 'x', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
+        $this->post('/oee/ordens-de-servico/solicitacoes', ['unidade' => 'manutencao', 'titulo' => 'x', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
             'prioridade' => 'urgente', 'descricao' => 'x', 'centro_custo' => '1001'])->assertSessionHasErrors('prioridade');
 
         // Gravada antes com a prioridade antiga: continua aparecendo.
@@ -1076,22 +1076,22 @@ class OrdensServicoTest extends TestCase
         }
 
         $adm = $this->usuario(['admin_producao', 'admin_tecnologia'], 'adm@empresa.com');
-        $this->actingAs($adm)->get('/ordens-de-servico/relatorios/setores?mes='.now()->format('Y-m'))->assertOk()
+        $this->actingAs($adm)->get('/oee/ordens-de-servico/relatorios/setores?mes='.now()->format('Y-m'))->assertOk()
             ->assertSee('Resumo por unidade')->assertSee('id="unidade-manutencao"', false)->assertSee('id="unidade-tecnologia"', false)
             ->assertSeeInOrder(['Subtotal Manutenção', '1:30', 'Subtotal Tecnologia', '0:45']);
         // Só Tecnologia: não vê a seção da Manutenção.
-        $this->actingAs($this->usuario(['admin_tecnologia'], 'rafa@empresa.com'))->get('/ordens-de-servico/relatorios/setores?mes='.now()->format('Y-m'))
+        $this->actingAs($this->usuario(['admin_tecnologia'], 'rafa@empresa.com'))->get('/oee/ordens-de-servico/relatorios/setores?mes='.now()->format('Y-m'))
             ->assertOk()->assertSee('id="unidade-tecnologia"', false)->assertDontSee('id="unidade-manutencao"', false);
 
         // Impressão: justificativa em linha própria abaixo do setor ("—" sem texto) e cabeçalho só do papel.
         JustificativaSetor::create(['unidade' => 'manutencao', 'centro_custo' => '110101',
             'competencia' => now()->format('Y-m-01'), 'texto' => 'Parada longa da prensa']);
-        $this->actingAs($adm)->get('/ordens-de-servico/relatorios/setores?mes='.now()->format('Y-m'))
+        $this->actingAs($adm)->get('/oee/ordens-de-servico/relatorios/setores?mes='.now()->format('Y-m'))
             ->assertSee('Exportar planilha')->assertSee('class="impressao-cabecalho so-impressao"', false)
             ->assertSee('<strong>Justificativa:</strong> Parada longa da prensa', false)->assertSee('<strong>Justificativa:</strong> —', false);
 
         // Planilha: aba de resumo, uma por unidade e "Apontado x disponível"; números iguais aos da tela.
-        $resposta = $this->get('/ordens-de-servico/relatorios/setores/planilha?mes='.now()->format('Y-m'));
+        $resposta = $this->get('/oee/ordens-de-servico/relatorios/setores/planilha?mes='.now()->format('Y-m'));
         $resposta->assertOk()->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         $arquivo = $resposta->baseResponse->getFile()->getPathname();
         $zip = new \ZipArchive;
@@ -1108,7 +1108,7 @@ class OrdensServicoTest extends TestCase
         $this->assertStringContainsString('Total apontado', $zip->getFromName('xl/worksheets/sheet4.xml'));
         $zip->close();
         // Quem só vê Tecnologia não recebe a aba da Manutenção.
-        $soTi = $this->actingAs($this->usuario(['admin_tecnologia'], 'rafa2@empresa.com'))->get('/ordens-de-servico/relatorios/setores/planilha?mes='.now()->format('Y-m'));
+        $soTi = $this->actingAs($this->usuario(['admin_tecnologia'], 'rafa2@empresa.com'))->get('/oee/ordens-de-servico/relatorios/setores/planilha?mes='.now()->format('Y-m'));
         $zip->open($soTi->baseResponse->getFile()->getPathname());
         $this->assertStringNotContainsString('name="Manutenção"', $zip->getFromName('xl/workbook.xml'));
         $zip->close();
@@ -1134,11 +1134,11 @@ class OrdensServicoTest extends TestCase
         // Sem centro de custo: só os seus.
         $this->assertSame([$daBia->id], $ids($bia));
 
-        $this->actingAs($ana)->get('/ordens-de-servico/solicitacoes')->assertOk()->assertSee('Chamado do CC 1001')
+        $this->actingAs($ana)->get('/oee/ordens-de-servico/solicitacoes')->assertOk()->assertSee('Chamado do CC 1001')
             ->assertDontSee('Chamado de outro CC')->assertDontSee('Chamado do CC na Tecnologia');
-        $this->get("/ordens-de-servico/solicitacoes/{$outroCc->id}")->assertNotFound();
-        $this->get("/ordens-de-servico/solicitacoes/{$outraUnidade->id}")->assertNotFound();
-        $this->actingAs($bia)->get("/ordens-de-servico/solicitacoes/{$doCc->id}")->assertNotFound();
+        $this->get("/oee/ordens-de-servico/solicitacoes/{$outroCc->id}")->assertNotFound();
+        $this->get("/oee/ordens-de-servico/solicitacoes/{$outraUnidade->id}")->assertNotFound();
+        $this->actingAs($bia)->get("/oee/ordens-de-servico/solicitacoes/{$doCc->id}")->assertNotFound();
     }
 
     public function test_relatorio_de_horas_filtra_unidade_e_area_executante_e_mostra_a_area(): void
@@ -1153,7 +1153,7 @@ class OrdensServicoTest extends TestCase
             ApontamentoHoras::create(['ordem_servico_id' => $os->id, 'mantenedor_id' => $mant[$os->unidade]->id, 'inicio' => $inicio, 'fim' => $inicio->copy()->addHour(),
                 'minutos_normais' => 60, 'minutos_extras' => 0]);
         }
-        $url = '/ordens-de-servico/relatorios/horas';
+        $url = '/oee/ordens-de-servico/relatorios/horas';
         $this->actingAs($this->usuario(['admin_producao', 'admin_tecnologia'], 'adm-h@empresa.com'));
         $this->get($url)->assertOk()->assertSee('Área executante')->assertSee('name="unidade"', false)
             ->assertSee($manut->numeroFormatado())->assertSee($ti->numeroFormatado())->assertSee('Mecânica')->assertSee('Suporte de TI');
@@ -1201,11 +1201,11 @@ class OrdensServicoTest extends TestCase
         $this->assertEquals(150, $dados['tempoReparoMin']);
         $this->assertSame(now(config('oee.fuso_exibicao'))->startOfMonth()->format('Y-m-d'), $dados['periodoDe']->format('Y-m-d')); // padrão: mês atual
 
-        $this->actingAs($adm)->get('/ordens-de-servico/painel?unidade=manutencao')->assertOk()
+        $this->actingAs($adm)->get('/oee/ordens-de-servico/painel?unidade=manutencao')->assertOk()
             ->assertSee('Tempo médio de reparo')->assertSee('2 h 30 min')->assertSee('Ferramentaria')->assertSee('name="de"', false);
         // Período sem a OS: sem tempos.
-        $this->get('/ordens-de-servico/painel?unidade=manutencao&de=2020-01-01&ate=2020-01-31')->assertOk()->assertDontSee('2 h 30 min');
-        $this->get('/ordens-de-servico/painel?unidade=ferramentaria')->assertOk()->assertSee('Painel — Ferramentaria');
+        $this->get('/oee/ordens-de-servico/painel?unidade=manutencao&de=2020-01-01&ate=2020-01-31')->assertOk()->assertDontSee('2 h 30 min');
+        $this->get('/oee/ordens-de-servico/painel?unidade=ferramentaria')->assertOk()->assertSee('Painel — Ferramentaria');
     }
 
     public function test_painel_por_solicitante_e_area_conta_todas_as_os_do_periodo(): void
@@ -1223,18 +1223,18 @@ class OrdensServicoTest extends TestCase
         $this->assertSame(3, $linha['total']); // a de 2 anos atrás fica fora do período
         $this->assertSame([1, 1, 1], [$linha['porStatus']['aberta'], $linha['porStatus']['concluida'], $linha['porStatus']['cancelada']]);
         $this->assertSame(3, $dados['porArea']['Mecânica']);
-        $this->actingAs($adm)->get('/ordens-de-servico/painel?unidade=manutencao')->assertOk()->assertSee('OS por solicitante')->assertSee('concluída');
+        $this->actingAs($adm)->get('/oee/ordens-de-servico/painel?unidade=manutencao')->assertOk()->assertSee('OS por solicitante')->assertSee('concluída');
     }
 
     public function test_metas_da_area_tempos_por_area_e_mes_e_area_obrigatoria_na_conclusao(): void
     {
         $adm = $this->usuario(['admin_producao'], 'adm-metas@empresa.com');
-        $this->actingAs($adm)->put("/ordens-de-servico/cadastros/areas/{$this->mecanica->id}", ['unidade' => 'manutencao', 'codigo' => 'MEC', 'nome' => 'Mecânica',
+        $this->actingAs($adm)->put("/oee/ordens-de-servico/cadastros/areas/{$this->mecanica->id}", ['unidade' => 'manutencao', 'codigo' => 'MEC', 'nome' => 'Mecânica',
             'ativo' => 1, 'meta_atendimento' => '0:20', 'meta_reparo' => '17:01'])->assertSessionHasNoErrors();
         $this->assertSame([20, 1021], [$this->mecanica->fresh()->meta_atendimento_min, $this->mecanica->fresh()->meta_reparo_min]);
-        $this->put("/ordens-de-servico/cadastros/areas/{$this->mecanica->id}", ['unidade' => 'manutencao', 'codigo' => 'MEC', 'nome' => 'Mecânica',
+        $this->put("/oee/ordens-de-servico/cadastros/areas/{$this->mecanica->id}", ['unidade' => 'manutencao', 'codigo' => 'MEC', 'nome' => 'Mecânica',
             'ativo' => 1, 'meta_atendimento' => '1h30'])->assertSessionHasErrors('meta_atendimento');
-        $this->get('/ordens-de-servico/cadastros/areas')->assertSee('value="17:01"', false);
+        $this->get('/oee/ordens-de-servico/cadastros/areas')->assertSee('value="17:01"', false);
 
         // OS concluída: atendimento 30 min (acima da meta de 20) e reparo 2 h 30 (dentro).
         $m = Mantenedor::create(['nome' => 'Mecânico']);
@@ -1245,7 +1245,7 @@ class OrdensServicoTest extends TestCase
         ApontamentoHoras::create(['ordem_servico_id' => $os->id, 'mantenedor_id' => $m->id,
             'inicio' => $mesPassado->copy()->addMinutes(30), 'fim' => $mesPassado->copy()->addHours(3), 'minutos_normais' => 150, 'minutos_extras' => 0]);
         $de = now(config('oee.fuso_exibicao'))->subMonthNoOverflow()->startOfMonth()->format('Y-m-d');
-        $pagina = $this->get("/ordens-de-servico/painel?unidade=manutencao&de={$de}")->assertOk()
+        $pagina = $this->get("/oee/ordens-de-servico/painel?unidade=manutencao&de={$de}")->assertOk()
             ->assertSee('Tempos de atendimento e reparo')->assertSee('Por área executante acionada')->assertSee('acima da meta')
             ->assertSee('Tempos mês a mês × meta')->assertSee('class="grafico-tempos"', false)->getContent();
         $this->assertStringContainsString('Mecânica', substr($pagina, strpos($pagina, 'Por área executante acionada')));
@@ -1265,14 +1265,14 @@ class OrdensServicoTest extends TestCase
         $this->assertSame([90.0, 90.0, 60], [(float) $porNome['Ajudante']['atendimento'], (float) $porNome['Ajudante']['reparo'], $porNome['Ajudante']['minutos']]);
         $this->assertSame(0, $porNome['Ajudante']['dentro_atendimento']); // 90 min > meta de 20
         // Só o mês atual: sem o gráfico mês a mês.
-        $this->get('/ordens-de-servico/painel?unidade=manutencao')->assertOk()->assertDontSee('Tempos mês a mês × meta');
+        $this->get('/oee/ordens-de-servico/painel?unidade=manutencao')->assertOk()->assertDontSee('Tempos mês a mês × meta');
 
         // Concluir pela tela pede a área executante (vem a da OS; aceita só da mesma unidade).
         $aberta = OrdemServico::create(['unidade' => 'manutencao', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
             'prioridade' => 'baixa', 'descricao' => 'y', 'solicitante_id' => $adm->id, 'status' => 'em_execucao']);
-        $this->get("/ordens-de-servico/ordens/{$aberta->id}")->assertSee('Área executante que atendeu');
-        $this->post("/ordens-de-servico/ordens/{$aberta->id}/acao", ['acao' => 'concluir', 'area_executante_id' => $this->ti->id])->assertSessionHasErrors('area_executante_id');
-        $this->post("/ordens-de-servico/ordens/{$aberta->id}/acao", ['acao' => 'concluir', 'area_executante_id' => $this->mecanica->id])->assertSessionHasNoErrors();
+        $this->get("/oee/ordens-de-servico/ordens/{$aberta->id}")->assertSee('Área executante que atendeu');
+        $this->post("/oee/ordens-de-servico/ordens/{$aberta->id}/acao", ['acao' => 'concluir', 'area_executante_id' => $this->ti->id])->assertSessionHasErrors('area_executante_id');
+        $this->post("/oee/ordens-de-servico/ordens/{$aberta->id}/acao", ['acao' => 'concluir', 'area_executante_id' => $this->mecanica->id])->assertSessionHasNoErrors();
         $this->assertSame('concluida', $aberta->fresh()->status);
     }
 
@@ -1287,13 +1287,13 @@ class OrdensServicoTest extends TestCase
 
         // 1) Cancelar a OS com o cronômetro rodando encerra o apontamento (o mantenedor não fica preso).
         $os = $nova();
-        $this->actingAs($adm)->post("/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertSessionHasNoErrors();
-        $this->post("/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'cancelar', 'observacao' => 'Aberta por engano'])->assertSessionHasNoErrors();
+        $this->actingAs($adm)->post("/oee/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar")->assertSessionHasNoErrors();
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/acao", ['acao' => 'cancelar', 'observacao' => 'Aberta por engano'])->assertSessionHasNoErrors();
         $this->assertSame(0, ApontamentoHoras::whereNull('fim')->count());
 
         // 2) Minutos à mão: normais + extras têm de somar a duração (não dá para inflar as extras).
         $os2 = $nova();
-        $lanca = fn ($normais, $extras) => $this->post("/ordens-de-servico/ordens/{$os2->id}/apontamentos", ['mantenedor_id' => $meu->id,
+        $lanca = fn ($normais, $extras) => $this->post("/oee/ordens-de-servico/ordens/{$os2->id}/apontamentos", ['mantenedor_id' => $meu->id,
             'inicio' => '2026-11-05T08:00', 'fim' => '2026-11-05T09:00', 'minutos_normais' => $normais, 'minutos_extras' => $extras]);
         $lanca(0, 5000)->assertSessionHasErrors('minutos_extras');
         $lanca(45, 15)->assertSessionHasNoErrors();
@@ -1301,16 +1301,16 @@ class OrdensServicoTest extends TestCase
 
         // 3) Concluir exige o checklist respondido.
         ChecklistOs::create(['ordem_servico_id' => $os2->id, 'ordem' => 1, 'descricao' => 'Verificar vazamento']);
-        $this->post("/ordens-de-servico/ordens/{$os2->id}/acao", ['acao' => 'concluir'])->assertSessionHasErrors('checklist');
+        $this->post("/oee/ordens-de-servico/ordens/{$os2->id}/acao", ['acao' => 'concluir'])->assertSessionHasErrors('checklist');
 
         // 4) Material: quem só enxerga a OS (o solicitante) não muda status nem custo.
         $material = MaterialOs::create(['ordem_servico_id' => $os2->id, 'descricao' => 'Rolamento', 'quantidade' => 1, 'um' => 'UN', 'status' => 'requisitado']);
-        $this->actingAs($solicitante)->put("/ordens-de-servico/materiais/{$material->id}", ['status' => 'entregue', 'custo_unitario' => 0])->assertForbidden();
+        $this->actingAs($solicitante)->put("/oee/ordens-de-servico/materiais/{$material->id}", ['status' => 'entregue', 'custo_unitario' => 0])->assertForbidden();
         $this->assertSame('requisitado', $material->fresh()->status);
 
         // 5) SS já aprovada não se edita mais.
         $ss = SolicitacaoServico::create(['unidade' => 'manutencao', 'solicitante_id' => $solicitante->id, 'titulo' => 't', 'tipo' => 'corretiva',
             'area_executante_id' => $this->mecanica->id, 'prioridade' => 'alta', 'descricao' => 'x', 'status' => 'aprovada']);
-        $this->actingAs($adm)->get("/ordens-de-servico/solicitacoes/{$ss->id}/editar")->assertStatus(422);
+        $this->actingAs($adm)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}/editar")->assertStatus(422);
     }
 }

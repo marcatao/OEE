@@ -36,7 +36,7 @@ class SolicitacaoMaterialTest extends TestCase
 
     private function pedir(Usuario $u): SolicitacaoMaterial
     {
-        $this->actingAs($u)->post('/ordens-de-servico/solicitacoes-de-material', ['itens' => [
+        $this->actingAs($u)->post('/oee/ordens-de-servico/solicitacoes-de-material', ['itens' => [
             ['produto_codigo' => 'MP0001', 'centro_custo' => '1001', 'quantidade' => 4, 'prioridade' => 'MP', 'observacao' => 'Motor da injetora 12'],
             ['produto_codigo' => 'MP0002', 'centro_custo' => '2002', 'quantidade' => 2.5, 'prioridade' => 'NO'],
             ['produto_codigo' => '', 'centro_custo' => '', 'quantidade' => ''], // linha vazia é ignorada
@@ -50,7 +50,7 @@ class SolicitacaoMaterialTest extends TestCase
         $mecanico = $this->usuario(['mantenedor_producao'], 'mecanico@empresa.com');
         $adm = $this->usuario(['admin_producao'], 'adm@empresa.com');
 
-        $this->actingAs($mecanico)->get('/ordens-de-servico/solicitacoes-de-material/nova')->assertOk()->assertSee('Adicionar item');
+        $this->actingAs($mecanico)->get('/oee/ordens-de-servico/solicitacoes-de-material/nova')->assertOk()->assertSee('Adicionar item');
         $sm = $this->pedir($mecanico);
         $this->assertSame('manutencao', $sm->unidade);
         $this->assertSame($mecanico->id, $sm->solicitante_id);
@@ -61,12 +61,12 @@ class SolicitacaoMaterialTest extends TestCase
         // O mantenedor não analisa.
         $item1 = $sm->itens()->where('produto_codigo', 'MP0001')->first();
         $item2 = $sm->itens()->where('produto_codigo', 'MP0002')->first();
-        $this->post("/ordens-de-servico/solicitacoes-de-material/{$sm->id}/analisar", ['acao' => 'aprovar', 'item' => $item1->id])->assertForbidden();
-        $this->get("/ordens-de-servico/solicitacoes-de-material/{$sm->id}")->assertOk()->assertDontSee('name="acao" value="aprovar"', false);
+        $this->post("/oee/ordens-de-servico/solicitacoes-de-material/{$sm->id}/analisar", ['acao' => 'aprovar', 'item' => $item1->id])->assertForbidden();
+        $this->get("/oee/ordens-de-servico/solicitacoes-de-material/{$sm->id}")->assertOk()->assertDontSee('name="acao" value="aprovar"', false);
 
         // Administrador aprova 3 de 4 (quantidade alterada) e reprova o outro com motivo.
-        $this->actingAs($adm)->get("/ordens-de-servico/solicitacoes-de-material/{$sm->id}")->assertOk()->assertSee('name="acao" value="aprovar"', false);
-        $this->post("/ordens-de-servico/solicitacoes-de-material/{$sm->id}/analisar", ['acao' => 'aprovar', 'item' => $item1->id, 'quantidade' => [$item1->id => 3]])->assertRedirect();
+        $this->actingAs($adm)->get("/oee/ordens-de-servico/solicitacoes-de-material/{$sm->id}")->assertOk()->assertSee('name="acao" value="aprovar"', false);
+        $this->post("/oee/ordens-de-servico/solicitacoes-de-material/{$sm->id}/analisar", ['acao' => 'aprovar', 'item' => $item1->id, 'quantidade' => [$item1->id => 3]])->assertRedirect();
         $item1->refresh();
         $this->assertSame('aprovado', $item1->status);
         $this->assertEquals(3, (float) $item1->quantidade_aprovada);
@@ -74,15 +74,15 @@ class SolicitacaoMaterialTest extends TestCase
         $this->assertNotNull($item1->aprovado_em);
         $this->assertSame('em_analise', $sm->fresh()->status);
 
-        $this->post("/ordens-de-servico/solicitacoes-de-material/{$sm->id}/analisar", ['acao' => 'reprovar', 'item' => $item2->id])->assertSessionHasErrors("motivo.{$item2->id}");
-        $this->post("/ordens-de-servico/solicitacoes-de-material/{$sm->id}/analisar", ['acao' => 'reprovar', 'item' => $item2->id, 'motivo' => [$item2->id => 'Tem no estoque da manutenção']])->assertRedirect();
+        $this->post("/oee/ordens-de-servico/solicitacoes-de-material/{$sm->id}/analisar", ['acao' => 'reprovar', 'item' => $item2->id])->assertSessionHasErrors("motivo.{$item2->id}");
+        $this->post("/oee/ordens-de-servico/solicitacoes-de-material/{$sm->id}/analisar", ['acao' => 'reprovar', 'item' => $item2->id, 'motivo' => [$item2->id => 'Tem no estoque da manutenção']])->assertRedirect();
         $this->assertSame('reprovado', $item2->fresh()->status);
         $this->assertSame('analisada', $sm->fresh()->status);
         // Item já analisado não volta a ser analisado.
-        $this->post("/ordens-de-servico/solicitacoes-de-material/{$sm->id}/analisar", ['acao' => 'aprovar', 'item' => $item2->id])->assertSessionHasErrors('item');
+        $this->post("/oee/ordens-de-servico/solicitacoes-de-material/{$sm->id}/analisar", ['acao' => 'aprovar', 'item' => $item2->id])->assertSessionHasErrors('item');
 
         // O solicitante vê o resultado.
-        $this->actingAs($mecanico)->get("/ordens-de-servico/solicitacoes-de-material/{$sm->id}")->assertOk()->assertSee('Máquina parada')->assertSee('Aprovado')->assertSee('<strong>3</strong> PC', false)->assertSee('Tem no estoque da manutenção');
+        $this->actingAs($mecanico)->get("/oee/ordens-de-servico/solicitacoes-de-material/{$sm->id}")->assertOk()->assertSee('Máquina parada')->assertSee('Aprovado')->assertSee('<strong>3</strong> PC', false)->assertSee('Tem no estoque da manutenção');
     }
 
     public function test_aprovar_todos_validacoes_e_quem_ve(): void
@@ -94,39 +94,39 @@ class SolicitacaoMaterialTest extends TestCase
         $operador = $this->usuario(['operador', 'solicitante_manutencao'], 'op@empresa.com');
 
         // Produto bloqueado, inexistente e CC fora da lista são recusados.
-        $this->actingAs($mecanico)->post('/ordens-de-servico/solicitacoes-de-material', ['itens' => [
+        $this->actingAs($mecanico)->post('/oee/ordens-de-servico/solicitacoes-de-material', ['itens' => [
             ['produto_codigo' => 'MP0003', 'centro_custo' => '9999', 'quantidade' => 1, 'prioridade' => 'IP'],
         ]])->assertSessionHasErrors(['itens.0.produto_codigo', 'itens.0.centro_custo']);
         // As prioridades antigas (alta/média/baixa) não são mais aceitas: só os códigos da lista.
-        $this->post('/ordens-de-servico/solicitacoes-de-material', ['itens' => [
+        $this->post('/oee/ordens-de-servico/solicitacoes-de-material', ['itens' => [
             ['produto_codigo' => 'MP0001', 'centro_custo' => '1001', 'quantidade' => 1, 'prioridade' => 'alta'],
         ]])->assertSessionHasErrors('itens.0.prioridade');
-        $this->post('/ordens-de-servico/solicitacoes-de-material', ['itens' => []])->assertSessionHasErrors('itens');
+        $this->post('/oee/ordens-de-servico/solicitacoes-de-material', ['itens' => []])->assertSessionHasErrors('itens');
 
         $sm = $this->pedir($mecanico);
         // Outro mantenedor não vê; o admin de Produção vê (área dele); o admin de Tecnologia NÃO (só a Tecnologia); operador não entra.
-        $this->actingAs($outro)->get("/ordens-de-servico/solicitacoes-de-material/{$sm->id}")->assertNotFound();
-        $this->actingAs($operador)->get('/ordens-de-servico/solicitacoes-de-material')->assertForbidden();
-        $this->actingAs($admProd)->get('/ordens-de-servico/solicitacoes-de-material')->assertOk()->assertSee($sm->numeroFormatado());
+        $this->actingAs($outro)->get("/oee/ordens-de-servico/solicitacoes-de-material/{$sm->id}")->assertNotFound();
+        $this->actingAs($operador)->get('/oee/ordens-de-servico/solicitacoes-de-material')->assertForbidden();
+        $this->actingAs($admProd)->get('/oee/ordens-de-servico/solicitacoes-de-material')->assertOk()->assertSee($sm->numeroFormatado());
 
-        $this->actingAs($admTi)->get("/ordens-de-servico/solicitacoes-de-material/{$sm->id}")->assertNotFound();
+        $this->actingAs($admTi)->get("/oee/ordens-de-servico/solicitacoes-de-material/{$sm->id}")->assertNotFound();
 
         // Aprovar todos com as quantidades da tela.
-        $this->actingAs($admProd)->post("/ordens-de-servico/solicitacoes-de-material/{$sm->id}/analisar", ['acao' => 'aprovar_todos'])->assertRedirect();
+        $this->actingAs($admProd)->post("/oee/ordens-de-servico/solicitacoes-de-material/{$sm->id}/analisar", ['acao' => 'aprovar_todos'])->assertRedirect();
         $this->assertSame(2, $sm->itens()->where('status', 'aprovado')->count());
         $this->assertSame('analisada', $sm->fresh()->status);
         // Já analisada: não cancela mais.
-        $this->actingAs($mecanico)->post("/ordens-de-servico/solicitacoes-de-material/{$sm->id}/cancelar")->assertForbidden();
+        $this->actingAs($mecanico)->post("/oee/ordens-de-servico/solicitacoes-de-material/{$sm->id}/cancelar")->assertForbidden();
     }
 
     public function test_busca_de_produtos_por_codigo_ou_descricao(): void
     {
         $this->actingAs($this->usuario(['mantenedor_producao'], 'mecanico@empresa.com'));
-        $this->getJson('/ordens-de-servico/solicitacoes-de-material/produtos?q=r')->assertOk()->assertExactJson([]);
-        $this->getJson('/ordens-de-servico/solicitacoes-de-material/produtos?q=MP0002')->assertOk()->assertJsonCount(1)->assertJsonFragment(['valor' => 'MP0002']);
+        $this->getJson('/oee/ordens-de-servico/solicitacoes-de-material/produtos?q=r')->assertOk()->assertExactJson([]);
+        $this->getJson('/oee/ordens-de-servico/solicitacoes-de-material/produtos?q=MP0002')->assertOk()->assertJsonCount(1)->assertJsonFragment(['valor' => 'MP0002']);
         // Todas as palavras da descrição; bloqueado não aparece.
-        $resultado = $this->getJson('/ordens-de-servico/solicitacoes-de-material/produtos?q=rolamento 6204')->assertOk()->json();
+        $resultado = $this->getJson('/oee/ordens-de-servico/solicitacoes-de-material/produtos?q=rolamento 6204')->assertOk()->json();
         $this->assertSame(['MP0001'], array_column($resultado, 'valor'));
-        $this->getJson('/ordens-de-servico/solicitacoes-de-material/produtos?q=rolamento')->assertOk()->assertJsonCount(1);
+        $this->getJson('/oee/ordens-de-servico/solicitacoes-de-material/produtos?q=rolamento')->assertOk()->assertJsonCount(1);
     }
 }

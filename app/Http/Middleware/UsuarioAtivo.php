@@ -19,7 +19,7 @@ class UsuarioAtivo
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect('/')->with('erro', 'Seu acesso ao portal está desativado.');
+            return redirect()->route('inicio')->with('erro', 'Seu acesso ao portal está desativado.');
         }
 
         return $next($request);

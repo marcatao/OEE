@@ -50,32 +50,32 @@ class UnidadesTest extends TestCase
     public function test_cada_perfil_ve_as_maquinas_da_sua_unidade(): void
     {
         $this->actingAs($this->usuario(['admin_producao'], 'prod@empresa.com'));
-        $this->get('/admin/maquinas')->assertOk()->assertSee('INJ-01')->assertSee('NOB-01')->assertDontSee('SRV-01');
-        $this->get('/admin/maquinas/'.Maquina::withoutGlobalScopes()->where('codigo', 'SRV-01')->value('id').'/editar')->assertNotFound();
+        $this->get('/oee/admin/maquinas')->assertOk()->assertSee('INJ-01')->assertSee('NOB-01')->assertDontSee('SRV-01');
+        $this->get('/oee/admin/maquinas/'.Maquina::withoutGlobalScopes()->where('codigo', 'SRV-01')->value('id').'/editar')->assertNotFound();
 
         $this->actingAs($this->usuario(['mantenedor_tecnologia'], 'ti@empresa.com'));
-        $this->get('/producao/dashboard')->assertOk()->assertSee('Servidor 01')->assertSee('Nobreak 01')->assertDontSee('Injetora 01');
+        $this->get('/oee/producao/dashboard')->assertOk()->assertSee('Servidor 01')->assertSee('Nobreak 01')->assertDontSee('Injetora 01');
 
         // Administrador de Tecnologia só vê a Tecnologia (e "Todas"); com os três perfis de administrador, tudo.
         $this->actingAs($this->usuario(['admin_tecnologia'], 'adm-ti@empresa.com'));
-        $this->get('/admin/maquinas')->assertOk()->assertDontSee('INJ-01')->assertSee('SRV-01')->assertSee('NOB-01');
+        $this->get('/oee/admin/maquinas')->assertOk()->assertDontSee('INJ-01')->assertSee('SRV-01')->assertSee('NOB-01');
         $this->actingAs($this->usuario(['admin_producao', 'admin_tecnologia', 'admin_ferramentaria'], 'tres@empresa.com'));
-        $this->get('/admin/maquinas')->assertOk()->assertSee('INJ-01')->assertSee('SRV-01')->assertSee('NOB-01');
+        $this->get('/oee/admin/maquinas')->assertOk()->assertSee('INJ-01')->assertSee('SRV-01')->assertSee('NOB-01');
     }
 
     public function test_filtro_de_unidade_no_cadastro_de_maquinas(): void
     {
         // Quem enxerga as três áreas filtra por qualquer uma; "Todas" (ambos) aparece junto da área filtrada.
         $this->actingAs($this->usuario(['admin_producao', 'admin_tecnologia', 'admin_ferramentaria'], 'adm-ti@empresa.com'));
-        $this->get('/admin/maquinas')->assertOk()->assertSee('<select name="unidade">', false)
+        $this->get('/oee/admin/maquinas')->assertOk()->assertSee('<select name="unidade">', false)
             ->assertSee('<option value="ferramentaria"', false);
-        $this->get('/admin/maquinas?unidade=tecnologia')->assertOk()->assertSee('SRV-01')->assertSee('NOB-01')->assertDontSee('INJ-01');
-        $this->get('/admin/maquinas?unidade=manutencao')->assertOk()->assertSee('INJ-01')->assertDontSee('SRV-01');
+        $this->get('/oee/admin/maquinas?unidade=tecnologia')->assertOk()->assertSee('SRV-01')->assertSee('NOB-01')->assertDontSee('INJ-01');
+        $this->get('/oee/admin/maquinas?unidade=manutencao')->assertOk()->assertSee('INJ-01')->assertDontSee('SRV-01');
 
         // Quem só tem uma área não vê o filtro, e um valor de outra área na URL é ignorado.
         $this->actingAs($this->usuario(['admin_producao'], 'prod@empresa.com'));
-        $this->get('/admin/maquinas')->assertOk()->assertDontSee('<select name="unidade">', false);
-        $this->get('/admin/maquinas?unidade=tecnologia')->assertOk()->assertSee('INJ-01')->assertDontSee('SRV-01');
+        $this->get('/oee/admin/maquinas')->assertOk()->assertDontSee('<select name="unidade">', false);
+        $this->get('/oee/admin/maquinas?unidade=tecnologia')->assertOk()->assertSee('INJ-01')->assertDontSee('SRV-01');
     }
 
     public function test_opcoes_de_unidade_no_cadastro(): void
@@ -88,25 +88,25 @@ class UnidadesTest extends TestCase
 
         // Só produção: Manutenção.
         $this->actingAs($this->usuario(['admin_producao'], 'prod@empresa.com'));
-        $this->get('/admin/maquinas/nova')->assertOk()->assertSee('<option value="manutencao"', false)
+        $this->get('/oee/admin/maquinas/nova')->assertOk()->assertSee('<option value="manutencao"', false)
             ->assertDontSee('<option value="tecnologia"', false)->assertDontSee('<option value="ambos"', false);
-        $this->post('/admin/maquinas', $dados('M-1', 'tecnologia'))->assertSessionHasErrors('unidade');
+        $this->post('/oee/admin/maquinas', $dados('M-1', 'tecnologia'))->assertSessionHasErrors('unidade');
 
         // Só tecnologia: Tecnologia.
         $this->actingAs($this->usuario(['admin_tecnologia'], 'ti@empresa.com'));
-        $this->post('/admin/maquinas', $dados('M-2', 'manutencao'))->assertSessionHasErrors('unidade');
-        $this->post('/admin/maquinas', $dados('M-3', 'tecnologia'))->assertSessionHasNoErrors();
+        $this->post('/oee/admin/maquinas', $dados('M-2', 'manutencao'))->assertSessionHasErrors('unidade');
+        $this->post('/oee/admin/maquinas', $dados('M-3', 'tecnologia'))->assertSessionHasNoErrors();
 
         // Os dois: Ambos também.
         $this->actingAs($this->usuario(['admin_producao', 'admin_tecnologia'], 'tudo@empresa.com'));
-        $this->get('/admin/maquinas/nova')->assertSee('<option value="ambos"', false);
-        $this->post('/admin/maquinas', $dados('M-4', 'ambos'))->assertSessionHasNoErrors();
+        $this->get('/oee/admin/maquinas/nova')->assertSee('<option value="ambos"', false);
+        $this->post('/oee/admin/maquinas', $dados('M-4', 'ambos'))->assertSessionHasNoErrors();
         $this->assertSame(['M-3' => 'tecnologia', 'M-4' => 'ambos'],
             Maquina::whereIn('codigo', ['M-3', 'M-4'])->orderBy('codigo')->pluck('unidade', 'codigo')->all());
 
         // Editar sem mandar a unidade mantém a atual.
         $m = Maquina::where('codigo', 'M-4')->sole();
-        $this->put("/admin/maquinas/{$m->id}", ['codigo' => 'M-4', 'nome' => 'Outro nome', 'linha_id' => $this->linha->id, 'ativo' => '0'])
+        $this->put("/oee/admin/maquinas/{$m->id}", ['codigo' => 'M-4', 'nome' => 'Outro nome', 'linha_id' => $this->linha->id, 'ativo' => '0'])
             ->assertSessionHasNoErrors();
         $this->assertSame(['Outro nome', 'ambos'], [$m->fresh()->nome, $m->fresh()->unidade]);
     }
@@ -123,8 +123,8 @@ class UnidadesTest extends TestCase
 
     public function test_ferramentaria_aparece_em_todos_os_cadastros_e_no_painel(): void
     {
-        $telas = ['/admin/maquinas/nova', '/admin/plantas-e-linhas', '/ordens-de-servico/cadastros/mantenedores/novo',
-            '/ordens-de-servico/cadastros/areas'];
+        $telas = ['/oee/admin/maquinas/nova', '/oee/admin/plantas-e-linhas', '/oee/ordens-de-servico/cadastros/mantenedores/novo',
+            '/oee/ordens-de-servico/cadastros/areas'];
 
         // Quem administra as três áreas escolhe qualquer uma (e "Todas") em cada cadastro e tem o painel das três.
         $this->actingAs($this->usuario(['admin_producao', 'admin_tecnologia', 'admin_ferramentaria'], 'tres@empresa.com'));
@@ -133,7 +133,7 @@ class UnidadesTest extends TestCase
                 $this->get($tela)->assertOk()->assertSee('<option value="'.$valor.'"', false);
             }
         }
-        $this->get('/ordens-de-servico/painel?unidade=ferramentaria')->assertOk()->assertSee('Ferramentaria');
+        $this->get('/oee/ordens-de-servico/painel?unidade=ferramentaria')->assertOk()->assertSee('Ferramentaria');
 
         // Só Ferramentaria: só ela nos cadastros.
         $this->actingAs($this->usuario(['admin_ferramentaria'], 'ferr@empresa.com'));

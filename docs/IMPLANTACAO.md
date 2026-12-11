@@ -36,13 +36,14 @@ apaga o que já foi copiado: **troque os segredos**.
    | --- | --- |
    | `APP_ENV` | `production` |
    | `APP_DEBUG` | `false` |
-   | `APP_URL` | `https://www.alumbra.com.br/oee` |
+   | `APP_URL` | `https://www.alumbra.com.br` (raiz: o portal fica em `/oee` pelas rotas) |
+   | `ENTRA_REDIRECT_URI` | `https://www.alumbra.com.br/oee/auth/callback` |
    | `LOG_LEVEL` | `warning` |
    | `ENTRA_CLIENT_SECRET` | o segredo NOVO (passo 1) |
    | `DB_USERNAME` / `DB_PASSWORD` | `oee_app` e a senha dele (não o `sa`) |
    | `CACHE_STORE` | `file` (alivia o SQL Server) |
    | `SESSION_SECURE_COOKIE` | `true` (ou deixar vazio: segue o https do `APP_URL`) |
-   | `SESSION_PATH` | `/oee` (ou deixar vazio: segue o `APP_URL`) |
+   | `SESSION_PATH` | `/oee` (ou deixar vazio: padrão `/oee`) |
    | `SESSION_COOKIE` | `oee-alumbra-sessao` (nome próprio, não colide com o outro site do servidor) |
    | `IOT_TOKEN` | token do Integrador MQTT, **32+ caracteres** (gerar: `php -r "echo bin2hex(random_bytes(32));"`) |
    | `ANTHROPIC_API_KEY` | chave do assistente "Pergunte para Alumbra" (se for usar) |

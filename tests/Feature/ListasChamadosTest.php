@@ -50,7 +50,7 @@ class ListasChamadosTest extends TestCase
             'status' => 'aberta', 'titulo' => 'Servidor lento', 'descricao' => 'z']);
 
         $adm = $this->usuario(['admin_producao', 'admin_tecnologia'], 'adm@empresa.com');
-        $html = $this->actingAs($adm)->get('/ordens-de-servico/ordens')->assertOk();
+        $html = $this->actingAs($adm)->get('/oee/ordens-de-servico/ordens')->assertOk();
         // Sem Tipo e Horas; situação abreviada; linha clicável; solicitante com setor e cartão; tempo relativo.
         $html->assertDontSee('<th>Tipo</th>', false)->assertDontSee('>Horas<', false)
             ->assertSee('Ag. avaliação')->assertSee('data-href="'.route('os.ordens.show', $alta).'"', false)
@@ -58,19 +58,19 @@ class ListasChamadosTest extends TestCase
             ->assertSee('há 3 d')->assertSeeInOrder(['Bomba vazando', 'Aperto de parafuso']); // fila: alta primeiro
 
         // Ordenar pelos títulos.
-        $this->get('/ordens-de-servico/ordens?ordenar=titulo&direcao=asc')->assertSeeInOrder(['Aperto de parafuso', 'Bomba vazando', 'Servidor lento']);
-        $this->get('/ordens-de-servico/ordens?ordenar=titulo&direcao=desc')->assertSeeInOrder(['Servidor lento', 'Bomba vazando', 'Aperto de parafuso']);
-        $this->get('/ordens-de-servico/ordens?ordenar=emitida&direcao=asc')->assertSeeInOrder(['Aperto de parafuso', 'Bomba vazando']);
+        $this->get('/oee/ordens-de-servico/ordens?ordenar=titulo&direcao=asc')->assertSeeInOrder(['Aperto de parafuso', 'Bomba vazando', 'Servidor lento']);
+        $this->get('/oee/ordens-de-servico/ordens?ordenar=titulo&direcao=desc')->assertSeeInOrder(['Servidor lento', 'Bomba vazando', 'Aperto de parafuso']);
+        $this->get('/oee/ordens-de-servico/ordens?ordenar=emitida&direcao=asc')->assertSeeInOrder(['Aperto de parafuso', 'Bomba vazando']);
         foreach (['numero', 'solicitante', 'maquina', 'area', 'prioridade', 'situacao', 'xyz'] as $col) {
-            $this->get("/ordens-de-servico/ordens?ordenar={$col}&direcao=desc")->assertOk();
+            $this->get("/oee/ordens-de-servico/ordens?ordenar={$col}&direcao=desc")->assertOk();
         }
 
         // Unidade padrão: grava e passa a abrir nela; "todas" volta a mostrar tudo.
-        $this->get('/ordens-de-servico/ordens')->assertSee('Servidor lento');
-        $this->post('/ordens-de-servico/ordens/unidade-padrao', ['unidade' => 'tecnologia'])->assertRedirect();
-        $this->get('/ordens-de-servico/ordens')->assertSee('Servidor lento')->assertDontSee('Bomba vazando')->assertSee('(padrão)');
-        $this->get('/ordens-de-servico/ordens?unidade=todas')->assertSee('Bomba vazando')->assertSee('Usar Todas como padrão');
-        $this->post('/ordens-de-servico/ordens/unidade-padrao', ['unidade' => 'ferramentaria'])->assertSessionHasErrors('unidade'); // não é dele
+        $this->get('/oee/ordens-de-servico/ordens')->assertSee('Servidor lento');
+        $this->post('/oee/ordens-de-servico/ordens/unidade-padrao', ['unidade' => 'tecnologia'])->assertRedirect();
+        $this->get('/oee/ordens-de-servico/ordens')->assertSee('Servidor lento')->assertDontSee('Bomba vazando')->assertSee('(padrão)');
+        $this->get('/oee/ordens-de-servico/ordens?unidade=todas')->assertSee('Bomba vazando')->assertSee('Usar Todas como padrão');
+        $this->post('/oee/ordens-de-servico/ordens/unidade-padrao', ['unidade' => 'ferramentaria'])->assertSessionHasErrors('unidade'); // não é dele
     }
 
     public function test_lista_de_ss_em_painel(): void
@@ -81,14 +81,14 @@ class ListasChamadosTest extends TestCase
         $s2 = SolicitacaoServico::create($base + ['unidade' => 'tecnologia', 'area_executante_id' => $this->ti->id, 'titulo' => 'Impressora']);
 
         $adm = $this->usuario(['admin_producao', 'admin_tecnologia'], 'adm@empresa.com');
-        $this->actingAs($adm)->get('/ordens-de-servico/solicitacoes')->assertOk()->assertSee('Ag. análise')
+        $this->actingAs($adm)->get('/oee/ordens-de-servico/solicitacoes')->assertOk()->assertSee('Ag. análise')
             ->assertSee('data-href="'.route('os.solicitacoes.show', $s1).'"', false)->assertSee('popovertarget="ss-sol-'.$s1->id.'"', false)
             ->assertSee('Ar não gela')->assertSee('Impressora');
         $linha = fn ($ss) => 'popovertarget="ss-sol-'.$ss->id.'"'; // o sino do topo também lista as SS pendentes
-        $this->get('/ordens-de-servico/solicitacoes?ordenar=titulo&direcao=asc')->assertSeeInOrder([$linha($s1), $linha($s2)], false);
-        $this->get('/ordens-de-servico/solicitacoes?ordenar=titulo&direcao=desc')->assertSeeInOrder([$linha($s2), $linha($s1)], false);
-        $this->get('/ordens-de-servico/solicitacoes?busca=impress')->assertSee($linha($s2), false)->assertDontSee($linha($s1), false);
-        $this->post('/ordens-de-servico/solicitacoes/unidade-padrao', ['unidade' => 'manutencao'])->assertRedirect();
-        $this->get('/ordens-de-servico/solicitacoes')->assertSee($linha($s1), false)->assertDontSee($linha($s2), false);
+        $this->get('/oee/ordens-de-servico/solicitacoes?ordenar=titulo&direcao=asc')->assertSeeInOrder([$linha($s1), $linha($s2)], false);
+        $this->get('/oee/ordens-de-servico/solicitacoes?ordenar=titulo&direcao=desc')->assertSeeInOrder([$linha($s2), $linha($s1)], false);
+        $this->get('/oee/ordens-de-servico/solicitacoes?busca=impress')->assertSee($linha($s2), false)->assertDontSee($linha($s1), false);
+        $this->post('/oee/ordens-de-servico/solicitacoes/unidade-padrao', ['unidade' => 'manutencao'])->assertRedirect();
+        $this->get('/oee/ordens-de-servico/solicitacoes')->assertSee($linha($s1), false)->assertDontSee($linha($s2), false);
     }
 }

@@ -1,0 +1,84 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * Site público da Alumbra na raiz (routes/site.php): livre, sem login; o portal fica em /oee.
+ */
+class SitePublicoTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_todas_as_paginas_do_site_abrem_sem_login(): void
+    {
+        $paginas = json_decode((string) file_get_contents(resource_path('site/_paginas.json')), true);
+        $this->assertNotEmpty($paginas);
+
+        foreach ($paginas as $pagina) {
+            $url = '/'.($pagina === '' ? '' : $pagina.'/');
+            $this->get($url)->assertOk()->assertHeader('Content-Type', 'text/html; charset=UTF-8')
+                ->assertDontSee('/sitealumbra/sitenovo/', false);
+        }
+    }
+
+    public function test_pagina_inicial_e_produto(): void
+    {
+        $this->get('/')->assertOk()->assertSee('Alumbra')->assertSee('/css/site.css', false)
+            ->assertSee('<link rel="canonical" href="https://www.alumbra.com.br/">', false);
+        $this->get('/produtos/bliss-pro/')->assertOk()->assertSee('Bliss');
+        $this->get('/produtos/bliss-pro')->assertOk(); // sem a barra no final também
+        $this->get('/representantes/sp/')->assertOk();
+        $this->assertFileExists(public_path('css/site.css'));
+        $this->assertFileExists(public_path('js/04-extras.js'));
+    }
+
+    public function test_indexavel_tira_o_noindex_e_abre_o_robots(): void
+    {
+        config(['site.indexavel' => true]);
+        $this->get('/')->assertDontSee('noindex', false)->assertHeaderMissing('X-Robots-Tag');
+        $this->get('/robots.txt')->assertOk()->assertSee('Disallow: /oee/')->assertSee('sitemap.xml');
+
+        config(['site.indexavel' => false]);
+        $this->get('/')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->get('/robots.txt')->assertSee("Disallow: /\n", false);
+    }
+
+    public function test_pagina_que_nao_existe_e_404_do_site(): void
+    {
+        $this->get('/nao-existe/')->assertNotFound()->assertSee('/produtos/', false);
+        $this->get('/produtos/../.env')->assertNotFound();
+    }
+
+    public function test_enderecos_antigos_redirecionam_com_301(): void
+    {
+        $this->get('/sitealumbra/produtos.php?ID=99')->assertStatus(301)->assertRedirect(url('/produtos/bliss-pro/'));
+        $this->get('/sitealumbra/trabalheConosco.php')->assertStatus(301)->assertRedirect(url('/trabalhe-conosco/'));
+        $this->get('/web2/docs/CATALOGOGERAL/CAT%202023.pdf')->assertStatus(301)
+            ->assertRedirect(url('/arquivos/catalogos/catalogo-geral.pdf'));
+    }
+
+    public function test_spam_de_apostas_responde_410(): void
+    {
+        $this->get('/?www.alumbra.com.br/Android?edu=bet-09')->assertStatus(410);
+        $this->get('/android/qualquer')->assertStatus(410);
+        $this->get('/produtos/?q=cassino-online')->assertStatus(410);
+    }
+
+    public function test_cabecalhos_do_site(): void
+    {
+        $r = $this->get('/');
+        $this->assertStringContainsString('challenges.cloudflare.com', (string) $r->headers->get('Content-Security-Policy'));
+        $this->assertSame('camera=(), microphone=(), geolocation=()', $r->headers->get('Permissions-Policy'));
+        $r->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+    }
+
+    public function test_portal_continua_em_oee_e_pede_login(): void
+    {
+        $this->get('/oee/perfil')->assertRedirect(route('login'));
+        $this->getJson('/oee/api/app/eu')->assertUnauthorized();
+        $this->get('/perfil')->assertNotFound(); // fora do /oee não existe mais
+    }
+}

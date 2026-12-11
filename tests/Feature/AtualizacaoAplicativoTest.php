@@ -96,7 +96,7 @@ class AtualizacaoAplicativoTest extends TestCase
         $this->actingAs($this->adminTecnologia())->post(route('admin.aplicativo.store'), ['apk' => $this->upload()]);
         auth()->logout();
         $token = $this->tokenApp();
-        $api = fn (string $url) => $this->getJson('/api/app/'.$url, ['Authorization' => 'Bearer '.$token]);
+        $api = fn (string $url) => $this->getJson('/oee/api/app/'.$url, ['Authorization' => 'Bearer '.$token]);
 
         $api('versao?instalado=21')->assertOk()->assertJsonPath('atual.codigo', 22)->assertJsonPath('atual.nome', '0.12.5')
             ->assertJsonPath('tem_nova', true)->assertJsonPath('obrigatoria', false);
@@ -116,7 +116,7 @@ class AtualizacaoAplicativoTest extends TestCase
         $api('versao/apk')->assertNotFound();
 
         // Sem token, nada.
-        $this->getJson('/api/app/versao')->assertUnauthorized();
+        $this->getJson('/oee/api/app/versao')->assertUnauthorized();
     }
 
     public function test_excluir_so_versao_desativada_apaga_o_arquivo_e_mantem_o_historico(): void

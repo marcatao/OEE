@@ -143,8 +143,8 @@ return [
     |
     */
 
-    // Sem SESSION_PATH: a subpasta do APP_URL (ex.: /oee), para o cookie não ir a outros sites do mesmo servidor.
-    'path' => env('SESSION_PATH', rtrim((string) parse_url((string) env('APP_URL', ''), PHP_URL_PATH), '/') ?: '/'),
+    // O portal fica em /oee (a raiz é o site público): o cookie da sessão vale só para /oee, não vai para o site.
+    'path' => env('SESSION_PATH', '/oee'),
 
     /*
     |--------------------------------------------------------------------------

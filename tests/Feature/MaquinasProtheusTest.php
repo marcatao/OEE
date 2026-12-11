@@ -101,8 +101,8 @@ class MaquinasProtheusTest extends TestCase
         $this->assertFalse($m->ativo);
         $this->assertNotNull($m->excluida_protheus_em);
 
-        $this->actingAs($this->admin)->get("/admin/maquinas/{$m->id}/editar")->assertOk()->assertSee('excluída no Protheus');
-        $this->put("/admin/maquinas/{$m->id}", ['linha_id' => $this->linha->id, 'ativo' => '1'])->assertSessionHasErrors('ativo');
+        $this->actingAs($this->admin)->get("/oee/admin/maquinas/{$m->id}/editar")->assertOk()->assertSee('excluída no Protheus');
+        $this->put("/oee/admin/maquinas/{$m->id}", ['linha_id' => $this->linha->id, 'ativo' => '1'])->assertSessionHasErrors('ativo');
         $this->assertFalse($m->fresh()->ativo);
 
         // Sincronizar de novo não conta a exclusão outra vez.
@@ -147,34 +147,34 @@ class MaquinasProtheusTest extends TestCase
         $this->sincronizar();
         $m = Maquina::where('codigo', 'INJ01')->sole();
 
-        $this->actingAs($this->admin)->get('/admin/maquinas')->assertOk()
+        $this->actingAs($this->admin)->get('/oee/admin/maquinas')->assertOk()
             ->assertSee('2 máquinas do Protheus aguardam')->assertSee('Aguardando cadastro')->assertSee('Completar');
-        $this->get("/admin/maquinas/{$m->id}/editar")->assertOk()->assertSee('Máquina vinda do Protheus');
+        $this->get("/oee/admin/maquinas/{$m->id}/editar")->assertOk()->assertSee('Máquina vinda do Protheus');
 
         // Ativar sem linha: não deixa.
-        $this->put("/admin/maquinas/{$m->id}", ['ativo' => '1'])->assertSessionHasErrors(['linha_id' => 'Para ativar a máquina, escolha a linha.']);
+        $this->put("/oee/admin/maquinas/{$m->id}", ['ativo' => '1'])->assertSessionHasErrors(['linha_id' => 'Para ativar a máquina, escolha a linha.']);
 
         // Completa (com um canal IoT) e ativa; tentativa de mudar código/nome/centro de custo é ignorada.
         $iot = DispositivoIot::create(['codigo' => 'S1', 'nome' => 'Sensor 1', 'tipo' => 'sensor', 'protocolo' => 'mqtt', 'ativo' => true]);
-        $this->put("/admin/maquinas/{$m->id}", [
+        $this->put("/oee/admin/maquinas/{$m->id}", [
             'linha_id' => $this->linha->id, 'ciclo_ideal_s' => '15', 'ativo' => '1',
             'iot1_dispositivo_id' => $iot->id, 'iot1_canal' => 'chd1_value', 'iot1_tipo' => 'producao', ...$this->jornada(),
             'codigo' => 'OUTRO', 'nome' => 'Outro nome', 'centro_custo' => '999',
-        ])->assertSessionDoesntHaveErrors()->assertRedirect('/admin/maquinas');
+        ])->assertSessionDoesntHaveErrors()->assertRedirect('/oee/admin/maquinas');
 
         $m->refresh();
         $this->assertSame([true, $this->linha->id, 15.0, 'INJ01', 'INJETORA 01', '110101'],
             [$m->ativo, $m->linha_id, $m->ciclo_ideal_s, $m->codigo, $m->nome, $m->centro_custo]);
         $this->assertFalse($m->aguardandoCadastro());
 
-        $this->get('/admin/maquinas?situacao=aguardando')->assertSee('<code>INJ02</code>', false)->assertDontSee('<code>INJ01</code>', false); // código vira link para a edição
+        $this->get('/oee/admin/maquinas?situacao=aguardando')->assertSee('<code>INJ02</code>', false)->assertDontSee('<code>INJ01</code>', false); // código vira link para a edição
     }
 
     public function test_maquina_manual_sem_linha_so_pode_ficar_inativa(): void
     {
-        $this->actingAs($this->admin)->post('/admin/maquinas', ['codigo' => 'M1', 'nome' => 'Manual', 'ativo' => '1'])
+        $this->actingAs($this->admin)->post('/oee/admin/maquinas', ['codigo' => 'M1', 'nome' => 'Manual', 'ativo' => '1'])
             ->assertSessionHasErrors('linha_id');
-        $this->post('/admin/maquinas', ['codigo' => 'M1', 'nome' => 'Manual', 'ativo' => '0'])->assertSessionDoesntHaveErrors();
+        $this->post('/oee/admin/maquinas', ['codigo' => 'M1', 'nome' => 'Manual', 'ativo' => '0'])->assertSessionDoesntHaveErrors();
         $this->assertFalse(Maquina::where('codigo', 'M1')->sole()->doProtheus());
     }
 
@@ -182,7 +182,7 @@ class MaquinasProtheusTest extends TestCase
     {
         config(['database.connections.protheus.database' => 'Compras']);
 
-        $this->actingAs($this->admin)->get('/admin/banco')->assertOk()
+        $this->actingAs($this->admin)->get('/oee/admin/banco')->assertOk()
             ->assertSee('Máquinas')->assertSee('Compras.SHB')->assertSee('origem-mista', false);
     }
 }

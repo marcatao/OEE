@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>@yield('titulo', 'Início') · {{ config('oee.nome') }}</title>
-  <link rel="icon" type="image/svg+xml" href="{{ asset('img/alumbra-icone.svg') }}">
-  <link rel="stylesheet" href="{{ asset('css/portal.css') }}?v={{ @filemtime(public_path('css/portal.css')) }}">
+  <link rel="icon" type="image/svg+xml" href="{{ asset('oee/img/alumbra-icone.svg') }}">
+  <link rel="stylesheet" href="{{ asset('oee/css/portal.css') }}?v={{ @filemtime(public_path('css/portal.css')) }}">
   {{-- Componentes das telas (lista com busca, escolha de vários): public/js/componentes.js --}}
-  <script src="{{ asset('js/componentes.js') }}?v={{ @filemtime(public_path('js/componentes.js')) }}" defer></script>
+  <script src="{{ asset('oee/js/componentes.js') }}?v={{ @filemtime(public_path('js/componentes.js')) }}" defer></script>
   {{-- Aplica o menu recolhido antes de desenhar a página (sem "piscar") --}}
   <script>try { if (localStorage.getItem('oee-menu') === 'recolhido') document.documentElement.classList.add('menu-recolhido'); } catch (e) {}</script>
   {{-- Tema escolhido pelo usuário (claro/escuro), antes de desenhar a página; sem escolha segue o sistema --}}
@@ -21,7 +21,7 @@
   <div class="estrutura">
     <aside class="menu-lateral" aria-label="Menu do sistema">
       <a class="menu-marca" href="{{ route('inicio') }}" title="{{ config('oee.nome') }}">
-        <img src="{{ asset('img/alumbra-icone.svg') }}" alt="">
+        <img src="{{ asset('oee/img/alumbra-icone.svg') }}" alt="">
         <span><strong>{{ config('oee.sigla') }}</strong><small>Alumbra</small></span>
       </a>
       <nav>

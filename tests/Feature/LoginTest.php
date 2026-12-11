@@ -29,7 +29,7 @@ class LoginTest extends TestCase
         parent::setUp();
         config([
             'services.azure.tenant' => self::TENANT,
-            'services.azure.redirect' => url('/auth/callback'), // mesmo endereço das requisições de teste
+            'services.azure.redirect' => url('/oee/auth/callback'), // mesmo endereço das requisições de teste
             'oee.admins' => ['marcato@alumbra.com.br'],
         ]);
     }
@@ -49,7 +49,7 @@ class LoginTest extends TestCase
             $this->get($destino); // guarda a página pedida ("intended")
         }
 
-        return $this->get('/auth/callback?code=c&state=s');
+        return $this->get('/oee/auth/callback?code=c&state=s');
     }
 
     public function test_locatario_que_nao_e_guid_recusa_todo_login(): void
@@ -61,20 +61,20 @@ class LoginTest extends TestCase
 
     public function test_respostas_trazem_cabecalhos_de_seguranca(): void
     {
-        $this->get('/')->assertOk()->assertHeader('X-Frame-Options', 'SAMEORIGIN')->assertHeader('X-Content-Type-Options', 'nosniff')
+        $this->get('/oee/')->assertOk()->assertHeader('X-Frame-Options', 'SAMEORIGIN')->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-        $this->assertStringContainsString("frame-ancestors 'self'", $this->get('/')->headers->get('Content-Security-Policy'));
+        $this->assertStringContainsString("frame-ancestors 'self'", $this->get('/oee/')->headers->get('Content-Security-Policy'));
         $this->get('https://localhost/')->assertHeader('Strict-Transport-Security');
     }
 
     public function test_inicio_publico_com_o_nome_do_portal(): void
     {
-        $this->get('/')->assertOk()->assertSee('Entrar com Microsoft')->assertSee('OEE Alumbra');
+        $this->get('/oee/')->assertOk()->assertSee('Entrar com Microsoft')->assertSee('OEE Alumbra');
     }
 
     public function test_calculadora_exige_login(): void
     {
-        $this->get('/calculadora')->assertRedirect('/auth/login');
+        $this->get('/oee/calculadora')->assertRedirect('/oee/auth/login');
     }
 
     public function test_login_redireciona_para_o_entra_id(): void
@@ -82,13 +82,13 @@ class LoginTest extends TestCase
         $this->mock(EntraId::class, fn (MockInterface $m) => $m->shouldReceive('redirecionarParaLogin')
             ->andReturn(redirect()->away('https://login.microsoftonline.com/x/oauth2/v2.0/authorize')));
 
-        $this->get('/auth/login')->assertRedirect('https://login.microsoftonline.com/x/oauth2/v2.0/authorize');
+        $this->get('/oee/auth/login')->assertRedirect('https://login.microsoftonline.com/x/oauth2/v2.0/authorize');
     }
 
     public function test_primeiro_login_cadastra_usuario_sem_acesso(): void
     {
-        $this->entrar(destino: '/calculadora')->assertRedirect('/calculadora');
-        $this->get('/calculadora')->assertRedirect('/aguardando-liberacao');
+        $this->entrar(destino: '/oee/calculadora')->assertRedirect('/oee/calculadora');
+        $this->get('/oee/calculadora')->assertRedirect('/oee/aguardando-liberacao');
 
         $this->assertAuthenticated();
         $u = Usuario::sole();
@@ -101,10 +101,10 @@ class LoginTest extends TestCase
 
     public function test_admin_nasce_admin_e_usa_a_calculadora(): void
     {
-        $this->entrar(['email' => 'marcato@alumbra.com.br', 'oid' => 'oid-marcato'], '/calculadora')->assertRedirect('/calculadora');
+        $this->entrar(['email' => 'marcato@alumbra.com.br', 'oid' => 'oid-marcato'], '/oee/calculadora')->assertRedirect('/oee/calculadora');
         $this->assertSame('admin', Usuario::sole()->perfil);
 
-        $this->post('/calculadora', [
+        $this->post('/oee/calculadora', [
             'tempo_planejado' => 480, 'paradas' => 47, 'ciclo_ideal' => 1, 'total_produzido' => 19271, 'pecas_boas' => 18848,
         ])->assertSee('65,4%');
     }
@@ -112,7 +112,7 @@ class LoginTest extends TestCase
     public function test_segundo_login_atualiza_nome_sem_duplicar(): void
     {
         $this->entrar();
-        $this->post('/auth/logout');
+        $this->post('/oee/auth/logout');
         $this->entrar(['nome' => 'Fulano de Tal']);
 
         $this->assertSame('Fulano de Tal', Usuario::sole()->nome);
@@ -126,7 +126,7 @@ class LoginTest extends TestCase
 
         // se outro admin mudar o perfil, o próximo login não "promove" de novo
         Usuario::sole()->update(['perfil' => 'operador']);
-        $this->post('/auth/logout');
+        $this->post('/oee/auth/logout');
         $this->entrar(['email' => 'marcato@alumbra.com.br', 'oid' => 'oid-marcato']);
         $this->assertSame('operador', Usuario::sole()->perfil);
     }
@@ -140,11 +140,11 @@ class LoginTest extends TestCase
     public function test_usuario_desativado_perde_a_sessao_e_nao_entra(): void
     {
         $this->entrar();
-        $this->get('/perfil')->assertOk();
+        $this->get('/oee/perfil')->assertOk();
 
         Usuario::sole()->update(['ativo' => false]);
         Auth::forgetGuards(); // como numa requisição nova: o usuário é relido do banco
-        $this->get('/perfil')->assertRedirect('/');
+        $this->get('/oee/perfil')->assertRedirect('/oee/');
         $this->assertGuest();
 
         $this->entrar()->assertForbidden();
@@ -163,36 +163,36 @@ class LoginTest extends TestCase
     {
         $this->mock(EntraId::class, fn (MockInterface $m) => $m->shouldReceive('usuarioAutenticado')->andThrow(new RuntimeException('state inválido')));
 
-        $this->get('/auth/callback?code=c&state=x')->assertStatus(401);
+        $this->get('/oee/auth/callback?code=c&state=x')->assertStatus(401);
         $this->assertGuest();
         $this->assertSame('falha ao validar o retorno do Entra ID', RegistroLogin::sole()->motivo);
     }
 
     public function test_erro_devolvido_pelo_entra_id_e_registrado(): void
     {
-        $this->get('/auth/callback?error=access_denied&error_description=Usuario+cancelou')->assertStatus(401)->assertSee('Usuario cancelou');
+        $this->get('/oee/auth/callback?error=access_denied&error_description=Usuario+cancelou')->assertStatus(401)->assertSee('Usuario cancelou');
         $this->assertSame('Entra ID: access_denied', RegistroLogin::sole()->motivo);
     }
 
     public function test_logout_vai_para_o_logout_do_entra_id(): void
     {
         $this->entrar();
-        $this->post('/auth/logout')->assertRedirectContains('login.microsoftonline.com/'.self::TENANT.'/oauth2/v2.0/logout');
+        $this->post('/oee/auth/logout')->assertRedirectContains('login.microsoftonline.com/'.self::TENANT.'/oauth2/v2.0/logout');
         $this->assertGuest();
     }
 
     public function test_login_aberto_por_outro_endereco_vai_primeiro_para_o_endereco_do_retorno(): void
     {
-        config(['services.azure.redirect' => 'http://localhost:8000/auth/callback']);
+        config(['services.azure.redirect' => 'http://localhost:8000/oee/auth/callback']);
 
-        $this->get('http://127.0.0.1:8000/auth/login')->assertRedirect('http://localhost:8000/auth/login?redirecionado=1');
+        $this->get('http://127.0.0.1:8000/oee/auth/login')->assertRedirect('http://localhost:8000/oee/auth/login?redirecionado=1');
     }
 
     public function test_state_invalido_explica_o_que_fazer(): void
     {
         $this->mock(EntraId::class, fn (MockInterface $m) => $m->shouldReceive('usuarioAutenticado')->andThrow(new InvalidStateException));
 
-        $this->get('/auth/callback?code=c&state=x')->assertStatus(401)->assertSee('A sessão do login se perdeu');
+        $this->get('/oee/auth/callback?code=c&state=x')->assertStatus(401)->assertSee('A sessão do login se perdeu');
         $this->assertSame('sessão do login perdida (state inválido)', RegistroLogin::sole()->motivo);
     }
 
@@ -202,7 +202,7 @@ class LoginTest extends TestCase
         $erro = new ClientException('401', new GuzzleRequest('POST', 'https://login.microsoftonline.com/x/oauth2/v2.0/token'), new GuzzleResponse(401, [], $corpo));
         $this->mock(EntraId::class, fn (MockInterface $m) => $m->shouldReceive('usuarioAutenticado')->andThrow($erro));
 
-        $this->get('/auth/callback?code=c&state=s')->assertStatus(401)
+        $this->get('/oee/auth/callback?code=c&state=s')->assertStatus(401)
             ->assertSee('AADSTS7000215')->assertSee('use o &quot;Valor&quot; do segredo', false);
         $this->assertSame('Entra ID: AADSTS7000215', RegistroLogin::sole()->motivo);
     }
@@ -212,25 +212,25 @@ class LoginTest extends TestCase
         $erro = new ConnectException('cURL error 60: SSL certificate problem: unable to get local issuer certificate', new GuzzleRequest('POST', 'https://login.microsoftonline.com'));
         $this->mock(EntraId::class, fn (MockInterface $m) => $m->shouldReceive('usuarioAutenticado')->andThrow($erro));
 
-        $this->get('/auth/callback?code=c&state=s')->assertStatus(401)->assertSee('cURL error 60');
+        $this->get('/oee/auth/callback?code=c&state=s')->assertStatus(401)->assertSee('cURL error 60');
         $this->assertSame('falha de certificado SSL ao falar com a Microsoft', RegistroLogin::sole()->motivo);
     }
 
     public function test_acesso_de_outra_maquina_com_portal_configurado_em_localhost_explica_o_que_fazer(): void
     {
-        config(['services.azure.redirect' => 'http://localhost:8000/auth/callback']);
+        config(['services.azure.redirect' => 'http://localhost:8000/oee/auth/callback']);
 
-        $this->get('http://192.168.0.50:8000/auth/login')->assertStatus(500)
+        $this->get('http://192.168.0.50:8000/oee/auth/login')->assertStatus(500)
             ->assertSee('configurado para funcionar só no próprio servidor')->assertSee('Acessar de outras máquinas');
     }
 
     public function test_em_producao_nao_redireciona_para_o_endereco_configurado(): void
     {
         // Atrás de proxy o nome que chega ao servidor pode ser outro: segue direto para a Microsoft.
-        config(['services.azure.redirect' => 'https://oee.alumbra.local/auth/callback', 'services.azure.tenant' => self::TENANT]);
+        config(['services.azure.redirect' => 'https://oee.alumbra.local/oee/auth/callback', 'services.azure.tenant' => self::TENANT]);
 
-        $destino = $this->get('http://192.168.0.50:8000/auth/login')->assertRedirect()->headers->get('Location');
+        $destino = $this->get('http://192.168.0.50:8000/oee/auth/login')->assertRedirect()->headers->get('Location');
         $this->assertStringStartsWith('https://login.microsoftonline.com/', $destino);
-        $this->assertStringContainsString(urlencode('https://oee.alumbra.local/auth/callback'), $destino);
+        $this->assertStringContainsString(urlencode('https://oee.alumbra.local/oee/auth/callback'), $destino);
     }
 }

@@ -39,7 +39,7 @@ class RegistrarAcessoPagina
         return config('oee.acessos_paginas.registrar', true)
             && $request->isMethod('GET')
             && $request->user() !== null
-            && ! $request->is('api/*')
+            && ! $request->is('oee/api/*')
             && ! $request->ajax()
             && ! $request->expectsJson()
             && ! $request->boolean('parcial')

@@ -371,31 +371,40 @@ periodicidade por tabela, deixe-a vazia para não sincronizar em dobro.
 Para acrescentar outra tabela do Protheus no futuro: crie um importador em `app/Services` que implemente
 `App\Services\Protheus\ImportadorProtheus` e registre em `config/protheus.php`.
 
-## Publicação no servidor (IIS, em https://www.alumbra.com.br/oee/)
+## Publicação no servidor (IIS: site público na raiz, portal em https://www.alumbra.com.br/oee/)
 
-O portal roda como **aplicação do IIS na subpasta `/oee`** do site, com PHP 8.3 próprio (`C:\OEE\php8.3`).
+O projeto atende o site INTEIRO `https://www.alumbra.com.br`: a raiz é o **site público da Alumbra** (sem login) e o
+**portal** fica em `/oee` (rotas com o prefixo `oee`; API do app e do integrador em `/oee/api/...`). PHP 8.3 próprio
+(`C:\OEE\php8.3`).
 
-1. **IIS**: no site que atende `www.alumbra.com.br` (com o certificado HTTPS), **Adicionar Aplicativo** com alias
-   `oee` e caminho físico `C:\OEE\public`. O `public/web.config` já traz a reescrita para o `index.php` (relativa à
-   aplicação) e o handler do PHP 8.3; o `php-cgi.exe` precisa estar liberado em **Configurações do FastCGI** do
-   servidor. A conta do pool de aplicativos precisa poder **gravar** em `C:\OEE\storage` e
-   `C:\OEE\bootstrap\cache`.
+1. **IIS**: o site `www.alumbra.com.br` (com o certificado HTTPS, bindings `www.alumbra.com.br` e `alumbra.com.br`)
+   aponta o **caminho físico** para `C:\OEE\public`. **Remova a aplicação antiga `/oee`** (agora tudo é uma
+   aplicação só, na raiz). O `public/web.config` traz a reescrita para o `index.php`, o handler do PHP 8.3, os tipos
+   `.webp`/`.woff2` e o `alumbra.com.br` → `www`. Crie o **diretório virtual** `arquivos` → pasta dos PDFs do site
+   (ex.: `D:\Alumbra\arquivos`, catálogos e manuais). O `php-cgi.exe` precisa estar liberado em **Configurações do
+   FastCGI**. A conta do pool precisa **gravar** em `C:\OEE\storage` e `C:\OEE\bootstrap\cache`.
 2. **`.env`** do servidor:
 
    ```
    APP_ENV=production
    APP_DEBUG=false
-   APP_URL=https://www.alumbra.com.br/oee
-   ENTRA_REDIRECT_URI="${APP_URL}/auth/callback"
+   APP_URL=https://www.alumbra.com.br
+   ENTRA_REDIRECT_URI=https://www.alumbra.com.br/oee/auth/callback
+   SESSION_PATH=/oee
    SESSION_SECURE_COOKIE=true
+   SITE_INDEXAVEL=true
    ```
 
-   Com subpasta no `APP_URL`, todos os links, o retorno do login e a volta da saída usam esse endereço.
-3. **Entra ID** (registro do aplicativo › **Autenticação** › plataforma **Web**), URIs de redirecionamento:
+   `APP_URL` é a RAIZ (sem `/oee`): o `/oee` vem das rotas. Com `APP_URL` em https, todos os links, o retorno do
+   login e a volta da saída usam esse endereço.
+3. **Entra ID** (registro do aplicativo › **Autenticação** › plataforma **Web**) — os mesmos endereços de antes:
    - `https://www.alumbra.com.br/oee/auth/callback` (retorno do login — obrigatória);
-   - `https://www.alumbra.com.br/oee/` (para onde a Microsoft volta depois de **Sair**).
-4. No servidor: `php artisan config:clear` (ou `php artisan config:cache`), `php artisan migrate --force` e reinicie o
+   - `https://www.alumbra.com.br/oee/` (para onde a Microsoft volta depois de **Sair**);
+   - `https://www.alumbra.com.br/oee/admin/teams/retorno` (conta remetente do Teams).
+4. No servidor: `php artisan config:cache`, `php artisan route:cache`, `php artisan migrate --force` e reinicie o
    pool de aplicativos.
+5. App Android (`https://www.alumbra.com.br/oee`) e Integrador MQTT (`portal_url = "https://www.alumbra.com.br/oee"`)
+   continuam com o mesmo endereço.
 
 ## Acessar de outras máquinas
 

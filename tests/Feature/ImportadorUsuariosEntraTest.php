@@ -40,7 +40,7 @@ class ImportadorUsuariosEntraTest extends TestCase
         $adm = Usuario::create(['entra_oid' => 'adm', 'nome' => 'TI', 'email' => 'ti@empresa.com', 'perfil' => 'admin']);
         $this->falsoGraph();
 
-        $this->actingAs($adm)->post('/cadastros/logins/usuarios/importar-entra')->assertSessionHas('ok');
+        $this->actingAs($adm)->post('/oee/cadastros/logins/usuarios/importar-entra')->assertSessionHas('ok');
 
         $ana = Usuario::where('entra_oid', 'aaa-1')->first();
         $this->assertNotNull($ana);
@@ -61,12 +61,12 @@ class ImportadorUsuariosEntraTest extends TestCase
     {
         $op = Usuario::create(['entra_oid' => 'op', 'nome' => 'Op', 'email' => 'op@empresa.com']);
         $op->definirPerfis(['admin_producao']);
-        $this->actingAs($op->fresh())->post('/cadastros/logins/usuarios/importar-entra')->assertForbidden();
+        $this->actingAs($op->fresh())->post('/oee/cadastros/logins/usuarios/importar-entra')->assertForbidden();
 
         $adm = Usuario::create(['entra_oid' => 'adm', 'nome' => 'TI', 'email' => 'ti@empresa.com', 'perfil' => 'admin']);
         config(['services.azure.tenant' => 't', 'services.azure.client_id' => 'c', 'services.azure.client_secret' => 's']);
         Http::fake(['login.microsoftonline.com/*' => Http::response(['access_token' => 'x']), 'graph.microsoft.com/*' => Http::response([], 403)]);
-        $this->actingAs($adm)->post('/cadastros/logins/usuarios/importar-entra')->assertSessionHas('erro', fn ($m) => str_contains($m, 'User.Read.All'));
+        $this->actingAs($adm)->post('/oee/cadastros/logins/usuarios/importar-entra')->assertSessionHas('erro', fn ($m) => str_contains($m, 'User.Read.All'));
         $this->assertSame(2, Usuario::count());
     }
 }

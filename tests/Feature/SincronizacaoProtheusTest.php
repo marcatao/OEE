@@ -83,8 +83,8 @@ class SincronizacaoProtheusTest extends TestCase
     {
         $admin = $this->admin();
 
-        $this->actingAs($admin)->post('/admin/banco/sincronizar')
-            ->assertRedirect('/admin/banco')
+        $this->actingAs($admin)->post('/oee/admin/banco/sincronizar')
+            ->assertRedirect('/oee/admin/banco')
             ->assertSessionHas('ok', fn ($m) => str_contains($m, '3 lidos no Protheus, 2 novos'));
 
         $this->assertSame(['1001', '1002'], CentroCusto::orderBy('ctt_custo')->pluck('ctt_custo')->all());
@@ -126,13 +126,13 @@ class SincronizacaoProtheusTest extends TestCase
     {
         Schema::connection('protheus')->drop('CTT');
 
-        $this->actingAs($this->admin())->post('/admin/banco/sincronizar')
+        $this->actingAs($this->admin())->post('/oee/admin/banco/sincronizar')
             ->assertSessionHas('erro', fn ($m) => str_contains($m, 'Centros de custo: falhou'));
 
         $s = Sincronizacao::where('chave', 'centros_custo')->sole();
         $this->assertSame('erro', $s->situacao);
         $this->assertNotEmpty($s->mensagem);
-        $this->get('/admin/banco')->assertOk()->assertSee('Erro');
+        $this->get('/oee/admin/banco')->assertOk()->assertSee('Erro');
     }
 
     public function test_tela_junta_portal_e_protheus_e_mostra_a_duracao_da_ultima(): void
@@ -141,7 +141,7 @@ class SincronizacaoProtheusTest extends TestCase
         Sincronizacao::create(['chave' => 'centros_custo', 'origem' => 'CTT', 'disparo' => 'manual', 'iniciado_em' => $inicio,
             'terminado_em' => $inicio->copy()->addSeconds(192), 'situacao' => 'sucesso', 'lidos' => 1200, 'novos' => 3, 'atualizados' => 7]);
 
-        $this->actingAs($this->admin())->get('/admin/banco')->assertOk()
+        $this->actingAs($this->admin())->get('/oee/admin/banco')->assertOk()
             ->assertSee('class="tabela tabela-sinc"', false)
             ->assertSeeInOrder(['Portal', 'Centros de custo', 'Protheus', 'CTT'])
             ->assertSee('Duração: <strong>3 min 12 s</strong>', false)
@@ -189,7 +189,7 @@ class SincronizacaoProtheusTest extends TestCase
         config(['database.connections.protheus.database' => 'Compras']);
         app(SincronizadorProtheus::class)->sincronizar('centros_custo', 'comando');
 
-        $this->actingAs($this->admin())->get('/admin/banco')->assertOk()
+        $this->actingAs($this->admin())->get('/oee/admin/banco')->assertOk()
             ->assertSee('Integração com o Protheus')
             ->assertSee('Sincronizar com o Protheus')
             ->assertSee('Compras.CTT')
@@ -201,7 +201,7 @@ class SincronizacaoProtheusTest extends TestCase
 
     public function test_tela_mostra_se_a_sincronizacao_e_por_php_ou_procedure(): void
     {
-        $this->actingAs($this->admin())->get('/admin/banco')->assertOk()
+        $this->actingAs($this->admin())->get('/oee/admin/banco')->assertOk()
             ->assertSee('<th>Sincronização</th>', false)
             ->assertSee('PHP')
             // Ordens de produção estão configuradas para a procedure, mas no SQLite dos testes vale o PHP.
@@ -235,12 +235,12 @@ class SincronizacaoProtheusTest extends TestCase
         $this->app->instance(SincronizadorProtheus::class, $falso);
         $admin = $this->admin();
 
-        $this->actingAs($admin)->get('/admin/banco')->assertOk()->assertSee('dbo.sp_sincronizar_ordens_producao');
+        $this->actingAs($admin)->get('/oee/admin/banco')->assertOk()->assertSee('dbo.sp_sincronizar_ordens_producao');
 
         // 1ª etapa só abre a execução; a 2ª chama a procedure (uma vez, sem parâmetros) e termina.
-        $r = $this->postJson('/admin/banco/sincronizar/etapa', ['tabela' => 'ordens_producao'])->assertOk()->assertJson(['terminou' => false]);
+        $r = $this->postJson('/oee/admin/banco/sincronizar/etapa', ['tabela' => 'ordens_producao'])->assertOk()->assertJson(['terminou' => false]);
         $this->assertSame([], $falso->chamadas);
-        $this->postJson('/admin/banco/sincronizar/etapa', ['tabela' => 'ordens_producao', 'id' => $r->json('id')])->assertOk()
+        $this->postJson('/oee/admin/banco/sincronizar/etapa', ['tabela' => 'ordens_producao', 'id' => $r->json('id')])->assertOk()
             ->assertJson(['terminou' => true, 'situacao' => 'sucesso', 'lidos' => 1500, 'novos' => 10, 'atualizados' => 25, 'excluidos' => 2]);
         $this->assertSame(['dbo.sp_sincronizar_ordens_producao'], $falso->chamadas);
         $registro = Sincronizacao::find($r->json('id'));
@@ -363,15 +363,15 @@ class SincronizacaoProtheusTest extends TestCase
     public function test_sincroniza_so_a_tabela_escolhida_e_rejeita_tabela_desconhecida(): void
     {
         $admin = $this->admin();
-        $this->actingAs($admin)->post('/admin/banco/sincronizar', ['tabela' => 'centros_custo'])->assertSessionHas('ok');
-        $this->actingAs($admin)->post('/admin/banco/sincronizar', ['tabela' => 'usuarios'])->assertSessionHasErrors('tabela');
+        $this->actingAs($admin)->post('/oee/admin/banco/sincronizar', ['tabela' => 'centros_custo'])->assertSessionHas('ok');
+        $this->actingAs($admin)->post('/oee/admin/banco/sincronizar', ['tabela' => 'usuarios'])->assertSessionHasErrors('tabela');
         $this->assertSame(1, Sincronizacao::count());
     }
 
     public function test_so_admin_sincroniza(): void
     {
         $op = Usuario::create(['entra_oid' => 'oid-op', 'nome' => 'Op', 'email' => 'op@empresa.com', 'perfil' => 'operador']);
-        $this->actingAs($op)->post('/admin/banco/sincronizar')->assertForbidden();
+        $this->actingAs($op)->post('/oee/admin/banco/sincronizar')->assertForbidden();
         $this->assertSame(0, Sincronizacao::count());
     }
 
