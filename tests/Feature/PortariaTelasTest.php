@@ -179,7 +179,7 @@ class PortariaTelasTest extends TestCase
             ->assertSessionHasErrors('veiculo_gestor_id');
     }
 
-    public function test_notas_motorista_chave_da_nfe_saida_e_exclusao_so_do_admin_de_ti(): void
+    public function test_notas_so_pela_chave_fornecedor_pelo_cnpj_visita_do_motorista_e_exclusao_so_do_admin_de_ti(): void
     {
         $this->actingAs($this->porteiro);
         $this->post(route('portaria.notas.motoristas'), ['rg' => '28.158.038-8', 'nome' => 'Leandro Teles', 'veiculo' => 'Strada', 'placa' => 'ELG0545'])->assertRedirect();
@@ -187,55 +187,99 @@ class PortariaTelasTest extends TestCase
         $this->post(route('portaria.notas.motoristas.veiculos', $motorista->id), ['veiculo' => 'Carreta', 'placa' => 'EFW3692/DPC9444'])->assertRedirect();
         $veiculo = $motorista->veiculosAtivos()->where('veiculo', 'CARRETA')->firstOrFail();
 
-        $chave = $this->chave('12345678000195', 4321);
-        $this->post(route('portaria.notas.entrada'), ['motorista_id' => $motorista->id, 'veiculo_id' => $veiculo->id,
-            'notas' => [['chave' => substr($chave, 0, 43).'0', 'fornecedor' => 'X']]])->assertSessionHasErrors('notas.0.chave');
-        $this->post(route('portaria.notas.entrada'), ['motorista_id' => $motorista->id, 'veiculo_id' => $veiculo->id, 'responsavel' => 'Almoxarifado',
-            'notas' => [['chave' => $chave, 'fornecedor' => 'Yantai Red'], ['numero' => '777', 'fornecedor' => 'Fidelity', 'devolvido' => '1']]])->assertRedirect();
+        // Fornecedor já usado numa nota antiga: o nome vem pelo CNPJ.
+        NotaFiscalPortaria::create(['NR_NF' => 1, 'FORNECEDOR' => 'FIDELITY', 'CNPJ' => '11.222.333/0001-81', 'RG_MOTO' => 'X',
+            'DATA_IN' => now()->subYear(), 'DATA_OUT' => now()->subYear(), 'STATUS' => 1]);
+        $novo = $this->chave('12345678000195', 4321);
+        $antigo = $this->chave('11222333000181', 777);
 
-        $notas = NotaFiscalPortaria::orderBy('ID')->get();
+        $this->getJson(route('portaria.notas.chave', ['chave' => $novo]))->assertOk()
+            ->assertJson(['valida' => true, 'numero' => 4321, 'cnpj' => '12345678000195', 'fornecedor' => null, 'registrada' => false]);
+        $this->getJson(route('portaria.notas.chave', ['chave' => $antigo]))->assertJson(['fornecedor' => 'FIDELITY']);
+        $this->getJson(route('portaria.notas.chave', ['chave' => substr($novo, 0, 43).'0']))->assertJson(['valida' => false]);
+
+        $base = ['motorista_id' => $motorista->id, 'veiculo_id' => $veiculo->id, 'responsavel_id' => $this->funcionario->id];
+        // Chave obrigatória e válida; fornecedor novo exige o nome; responsável pela visita obrigatório.
+        $this->post(route('portaria.notas.entrada'), $base + ['notas' => [['chave' => substr($novo, 0, 43).'0']]])->assertSessionHasErrors('notas.0.chave');
+        $this->post(route('portaria.notas.entrada'), $base + ['notas' => [['fornecedor' => 'Sem chave']]])->assertSessionHasErrors('notas.0.chave');
+        $this->post(route('portaria.notas.entrada'), $base + ['notas' => [['chave' => $novo]]])->assertSessionHasErrors('notas.0.fornecedor');
+        $this->post(route('portaria.notas.entrada'), ['responsavel_id' => null] + $base + ['notas' => [['chave' => $novo, 'fornecedor' => 'Yantai Red']]])
+            ->assertSessionHasErrors('responsavel_id');
+        $this->assertSame(1, NotaFiscalPortaria::count());
+
+        $this->post(route('portaria.notas.entrada'), $base + ['notas' => [
+            ['chave' => $novo, 'fornecedor' => 'Yantai Red'],
+            ['chave' => $antigo, 'fornecedor' => 'Nome digitado não vale', 'devolvido' => '1'],
+        ]])->assertRedirect()->assertSessionHasNoErrors();
+
+        $notas = NotaFiscalPortaria::where('RG_MOTO', '28.158.038-8')->orderBy('ID')->get();
         $this->assertCount(2, $notas);
         $this->assertSame(4321, (int) $notas[0]->NR_NF);
         $this->assertSame('12345678000195', $notas[0]->CNPJ);
+        $this->assertSame('YANTAI RED', $notas[0]->FORNECEDOR);
+        $this->assertSame('FIDELITY', $notas[1]->FORNECEDOR);
+        $this->assertSame('JAIR NUNES DA CRUZ', mb_strtoupper($notas[0]->RESPONSAVEL));
         $this->assertSame('CARRETA', $notas[0]->VEICULO);
         $this->assertSame('EFW3692/DPC9444', $notas[0]->PLACA_VEICULO);
         $this->assertSame('S', trim($notas[1]->MATERIAL_DEVOLVIDO));
         $this->assertSame($notas[0]->DATA_IN, $notas[1]->DATA_IN);
+        // Os dois fornecedores ficam cadastrados: a próxima leitura já traz o nome.
+        $this->assertSame(2, DB::table('portaria_fornecedores')->count());
+        $this->getJson(route('portaria.notas.chave', ['chave' => $novo]))->assertJson(['fornecedor' => 'YANTAI RED', 'registrada' => true]);
+
+        // O motorista entrou como visita (motivo Entrega, empresa = fornecedor da 1ª nota, responsável escolhido).
+        $visita = Visita::where('STATUS', 0)->firstOrFail();
+        $this->assertSame('LEANDRO TELES', mb_strtoupper(Visitante::find($visita->ID_VISITANTE)->NOME));
+        $this->assertSame('YANTAI RED', EmpresaVisitante::find($visita->ID_EMPRESA)->NOME);
+        $this->assertSame((int) $this->funcionario->id, (int) $visita->ID_RESPONSAVEL);
+        $this->assertSame('Entrega', $visita->MOTIVO);
 
         // A mesma chave não entra de novo; o motorista não entra de novo antes da saída.
-        $this->post(route('portaria.notas.entrada'), ['motorista_id' => $motorista->id, 'veiculo_id' => $veiculo->id,
-            'notas' => [['chave' => $chave, 'fornecedor' => 'Yantai Red']]])->assertSessionHasErrors('notas.0.chave');
-        $this->post(route('portaria.notas.entrada'), ['motorista_id' => $motorista->id, 'veiculo_id' => $veiculo->id,
-            'notas' => [['numero' => '888', 'fornecedor' => 'Outro']]])->assertSessionHasErrors('motorista_id');
-        $this->get(route('portaria.notas'))->assertOk()->assertSee('Motoristas na empresa')->assertSee('Liberar saída do motorista')->assertSee('LEANDRO TELES')->assertDontSee('Aguardando saída');
+        $this->post(route('portaria.notas.entrada'), $base + ['notas' => [['chave' => $novo]]])->assertSessionHasErrors('notas.0.chave');
+        $this->post(route('portaria.notas.entrada'), $base + ['notas' => [['chave' => $this->chave('12345678000195', 999)]]])->assertSessionHasErrors('motorista_id');
+        $this->get(route('portaria.notas'))->assertOk()->assertSee('Fluxo do dia')->assertSee('Registrar saída')->assertSee('LEANDRO TELES')
+            ->assertDontSee('Motoristas na empresa');
+        $this->get(route('portaria.notas', ['motorista' => $motorista->id]))->assertOk()->assertSee('Responsável pela visita')->assertSee('data-url-chave', false);
 
-        $this->post(route('portaria.notas.saida', $notas[0]->ID))->assertRedirect();
-        $this->assertSame([1, 1], NotaFiscalPortaria::orderBy('ID')->pluck('STATUS')->map(fn ($s) => (int) $s)->all());
+        // Saída pela visita (como qualquer visita) fecha as notas da entrada.
+        $this->post(route('portaria.visitas.saida', $visita->ID))->assertRedirect();
+        $this->assertSame([1, 1], $notas->map(fn ($n) => (int) $n->fresh()->STATUS)->all());
+
+        // Nova entrada; agora a saída pelo fluxo do dia fecha também a visita.
+        $this->post(route('portaria.notas.entrada'), $base + ['notas' => [['chave' => $this->chave('12345678000195', 999)]]])->assertSessionHasNoErrors();
+        $terceira = NotaFiscalPortaria::where('NR_NF', 999)->firstOrFail();
+        $this->post(route('portaria.notas.saida', $terceira->ID))->assertRedirect();
+        $this->assertSame(0, Visita::where('STATUS', 0)->count());
+        $this->assertSame(1, (int) $terceira->fresh()->STATUS);
 
         $this->post(route('portaria.notas.excluir', $notas[1]->ID), ['motivo' => 'teste'])->assertForbidden();
         $admin = $this->usuario('Admin TI', ['admin_tecnologia', 'portaria']);
         $this->actingAs($admin)->post(route('portaria.notas.excluir', $notas[1]->ID), ['motivo' => ''])->assertSessionHasErrors('motivo');
         $this->post(route('portaria.notas.excluir', $notas[1]->ID), ['motivo' => 'Nota lançada em dobro'])->assertRedirect();
         $this->assertSame(9, (int) $notas[1]->fresh()->STATUS);
-        $this->assertSame(2, NotaFiscalPortaria::count()); // nada apagado
+        $this->assertSame(4, NotaFiscalPortaria::count()); // nada apagado
     }
 
-    public function test_motoristas_na_empresa_agrupados_e_com_carregar_mais(): void
+    public function test_fluxo_do_dia_so_de_hoje_agrupado_e_com_carregar_mais(): void
     {
         $this->actingAs($this->porteiro);
+        $agora = now();
         for ($i = 1; $i <= 25; $i++) {
             foreach ([1, 2] as $nf) {
                 NotaFiscalPortaria::create(['NR_NF' => $i * 10 + $nf, 'FORNECEDOR' => 'F', 'RG_MOTO' => 'RG'.$i, 'NOME_MOTORISTA' => 'MOTORISTA '.$i,
-                    'VEICULO' => 'STRADA', 'PLACA_VEICULO' => 'ABC1234', 'DATA_IN' => now()->subMinutes(100 - $i), 'STATUS' => 0]);
+                    'VEICULO' => 'STRADA', 'PLACA_VEICULO' => 'ABC1234', 'DATA_IN' => $agora, 'STATUS' => 0]);
             }
         }
+        NotaFiscalPortaria::create(['NR_NF' => 5, 'FORNECEDOR' => 'F', 'RG_MOTO' => 'ONTEM', 'NOME_MOTORISTA' => 'MOTORISTA DE ONTEM',
+            'DATA_IN' => now()->subDays(2), 'STATUS' => 0]);
 
-        $tela = $this->get(route('portaria.notas'))->assertOk()->assertSee('Cadastrar novo motorista')
-            ->assertSee('25 motoristas na empresa')->assertSee('mostrando 20')->assertSee('2 notas')->assertSee('Carregar mais');
-        $this->assertSame(20, substr_count($tela->getContent(), 'Liberar saída do motorista</button>'));
+        $tela = $this->get(route('portaria.notas'))->assertOk()->assertSee('Cadastrar novo motorista')->assertSee('Fluxo do dia')
+            ->assertSee('2 notas')->assertSee('Carregar mais')->assertDontSee('MOTORISTA DE ONTEM');
+        $this->assertSame(20, substr_count($tela->getContent(), 'Registrar saída</button>'));
 
         $tudo = $this->get(route('portaria.notas', ['parcial' => 1, 'limite' => 40]))->assertOk()->assertDontSee('Carregar mais');
-        $this->assertSame(25, substr_count($tudo->getContent(), 'Liberar saída do motorista</button>'));
+        $this->assertSame(25, substr_count($tudo->getContent(), 'Registrar saída</button>'));
+        $this->assertStringContainsString('<strong>50</strong> notas', $tudo->getContent());
     }
 
     public function test_relatorios_por_permissao_com_csv_e_menu(): void

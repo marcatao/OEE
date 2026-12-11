@@ -1719,7 +1719,9 @@ a.kpi-link:hover { border-color:var(--primaria); }
 .portaria-empresa > summary { cursor:pointer; color:var(--primaria); font-weight:600; }
 .portaria-notas-grupo > summary { cursor:pointer; color:var(--primaria); font-weight:600; white-space:nowrap; }
 .portaria-notas-grupo ul { margin:.35rem 0 0; padding-left:1.1rem; }
-.portaria-total-pendentes { margin:0 0 .5rem; font-size:.9rem; }
+.portaria-resumo-fluxo { display:flex; flex-wrap:wrap; gap:.4rem 1.5rem; margin:0 0 .75rem; color:var(--suave); }
+.portaria-resumo-fluxo strong { color:var(--texto); font-size:1.15rem; }
+.portaria-notas-grupo + form, td > .etiqueta + form { margin-top:.35rem; }
 .portaria-mais { justify-content:center; margin-top:.75rem; }
 .portaria-cadastro-topo { margin-top:1rem; }
 .portaria-cadastro-topo > summary { cursor:pointer; color:var(--primaria); }

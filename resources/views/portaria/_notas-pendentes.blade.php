@@ -1,16 +1,20 @@
-{{-- Motoristas na empresa: uma linha por entrada (motorista + horário), notas recolhidas e no máximo $limite linhas
-     ("Carregar mais" traz outras $porVez). --}}
-@if ($pendentes->isEmpty())
-  <p class="suave">Nenhum motorista na empresa.</p>
+{{-- Fluxo do dia (só hoje): resumo + uma linha por entrada (motorista + horário), notas recolhidas e no máximo $limite
+     linhas ("Carregar mais" traz outras $porVez). A saída também pode ser dada em Visitas (a visita do motorista). --}}
+<div class="portaria-resumo-fluxo">
+  <span><strong>{{ $resumo['entradas'] }}</strong> {{ $resumo['entradas'] === 1 ? 'entrada' : 'entradas' }}</span>
+  <span><strong>{{ $resumo['notas'] }}</strong> {{ $resumo['notas'] === 1 ? 'nota' : 'notas' }}</span>
+  <span><strong>{{ $resumo['na_empresa'] }}</strong> na empresa agora</span>
+</div>
+@if ($entradas->isEmpty())
+  <p class="suave">Nenhuma entrada de nota fiscal hoje.</p>
 @else
-  <p class="suave portaria-total-pendentes">{{ $totalGrupos }} {{ $totalGrupos === 1 ? 'motorista' : 'motoristas' }} na empresa
-    @if ($totalGrupos > $pendentes->count()) · mostrando {{ $pendentes->count() }}@endif</p>
-  <div class="rolagem" tabindex="0" role="region" aria-label="Motoristas na empresa">
+  <div class="rolagem" tabindex="0" role="region" aria-label="Fluxo do dia">
   <table class="tabela">
-    <thead><tr><th>Motorista</th><th>Veículo</th><th>Notas de entrada</th><th>Chegou</th><th>Tempo na empresa</th><th></th></tr></thead>
+    <thead><tr><th>Motorista</th><th>Veículo</th><th>Notas</th><th>Responsável</th><th>Entrada</th><th>Saída</th></tr></thead>
     <tbody>
-    @foreach ($pendentes as $grupo)
+    @foreach ($entradas as $grupo)
       @php($n = $grupo->first())
+      @php($naEmpresa = $grupo->contains(fn ($x) => (int) $x->STATUS === 0))
       <tr>
         <td>@if (trim((string) $n->NOME_MOTORISTA) !== '')<strong>{{ $n->NOME_MOTORISTA }}</strong>@else<span class="suave">Motorista não informado</span>@endif
           @if (trim((string) $n->RG_MOTO) !== '')<br><small class="suave">RG {{ $n->RG_MOTO }}</small>@endif</td>
@@ -20,25 +24,31 @@
             <summary>{{ $grupo->count() }} {{ $grupo->count() === 1 ? 'nota' : 'notas' }}</summary>
             <ul>
             @foreach ($grupo as $nota)
-              <li>NF {{ $nota->NR_NF !== null ? (int) $nota->NR_NF : '—' }}@if (trim((string) $nota->FORNECEDOR) !== '') — {{ $nota->FORNECEDOR }}@endif</li>
+              <li>NF {{ $nota->NR_NF !== null ? (int) $nota->NR_NF : '—' }}@if (trim((string) $nota->FORNECEDOR) !== '') — {{ $nota->FORNECEDOR }}@endif
+                @if (trim((string) $nota->MATERIAL_DEVOLVIDO) === 'S') <small class="suave">(devolução)</small>@endif</li>
             @endforeach
             </ul>
           </details>
         </td>
+        <td>{{ $n->RESPONSAVEL ?: '-' }}</td>
         <td>@dataHora($n->DATA_IN)</td>
-        <td>{{ \App\Services\Portaria\OperacaoPortaria::duracao($n->DATA_IN) }}</td>
         <td>
-          <form method="post" action="{{ route('portaria.notas.saida', $n->ID) }}" onsubmit="return confirm(@js('Liberar a saída de '.($n->NOME_MOTORISTA ?: 'motorista não informado').' ('.$n->VEICULO.' '.$n->PLACA_VEICULO.') pelo portão agora?'))">
-            @csrf
-            <button class="botao pequeno" type="submit">Liberar saída do motorista</button>
-          </form>
+          @if ($naEmpresa)
+            <span class="etiqueta sinc-sucesso">Na empresa há {{ \App\Services\Portaria\OperacaoPortaria::duracao($n->DATA_IN) }}</span>
+            <form method="post" action="{{ route('portaria.notas.saida', $n->ID) }}" onsubmit="return confirm(@js('Registrar a saída de '.($n->NOME_MOTORISTA ?: 'motorista não informado').' ('.$n->VEICULO.' '.$n->PLACA_VEICULO.') agora?'))">
+              @csrf
+              <button class="botao pequeno" type="submit">Registrar saída</button>
+            </form>
+          @else
+            @dataHora($grupo->max('DATA_OUT'))
+          @endif
         </td>
       </tr>
     @endforeach
     </tbody>
   </table>
   </div>
-  @if ($totalGrupos > $pendentes->count())
+  @if ($resumo['entradas'] > $entradas->count())
     <div class="acoes portaria-mais">
       <button class="botao secundario" type="button" data-mais-notas="{{ route('portaria.notas', ['parcial' => 1, 'limite' => $limite + $porVez]) }}">Carregar mais</button>
     </div>

@@ -3,6 +3,7 @@
 namespace App\Services\Portaria;
 
 use App\Models\Portaria\EmpresaVisitante;
+use App\Models\Portaria\FornecedorPortaria;
 use App\Models\Portaria\Motorista;
 use App\Models\Portaria\MovimentoGestor;
 use App\Models\Portaria\NotaFiscalPortaria;
@@ -15,7 +16,6 @@ use App\Models\Usuario;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -200,6 +200,11 @@ class OperacaoPortaria
             }
             $visita->update(['DT_OUT' => now(), 'STATUS' => 1, 'RESPONSAVEL' => $por->id, 'DT_ULT_ALTERACAO' => now()]);
             $this->evento('PORT003', (int) $visita->ID, 'saida', $por);
+            // Motorista das notas fiscais: a saída da visita também dá a saída das notas ligadas a ela.
+            $ids = DB::table('portaria_nota_visitas')->where('visita_id', (int) $visita->ID)->pluck('nota_id')->map(fn ($id) => (int) $id)->all();
+            if ($ids !== []) {
+                $this->fecharNotas(NotaFiscalPortaria::whereIntegerInRaw('ID', $ids)->where('STATUS', 0)->lockForUpdate()->get(), $por);
+            }
 
             return $visita;
         });
@@ -497,15 +502,53 @@ class OperacaoPortaria
         return ['cnpj' => substr($chave, 6, 14), 'numero' => (int) substr($chave, 25, 9)];
     }
 
-    /** Fornecedores já digitados nas notas (lista de sugestões; não há vínculo com o cadastro do Protheus). */
-    public function fornecedores(): array
+    /**
+     * Fornecedor do CNPJ (só dígitos): o do cadastro da Portaria ou, se ainda não está lá, o nome mais recente das
+     * notas antigas com esse CNPJ. Null = fornecedor novo (a entrada exige o cadastro do nome).
+     *
+     * @return array{nome: string, cadastrado: bool}|null
+     */
+    public function fornecedorDoCnpj(string $cnpj): ?array
     {
-        return Cache::remember('portaria.fornecedores', 600, fn () => NotaFiscalPortaria::query()
-            ->whereNotNull('FORNECEDOR')->where('FORNECEDOR', '<>', '')->distinct()->orderBy('FORNECEDOR')
-            ->pluck('FORNECEDOR')->map(fn ($f) => trim($f))->unique()->values()->all());
+        $cnpj = preg_replace('/\D/', '', $cnpj);
+        if (strlen($cnpj) !== 14) {
+            return null;
+        }
+        if ($nome = FornecedorPortaria::where('cnpj', $cnpj)->value('nome')) {
+            return ['nome' => $nome, 'cadastrado' => true];
+        }
+        $formatado = substr($cnpj, 0, 2).'.'.substr($cnpj, 2, 3).'.'.substr($cnpj, 5, 3).'/'.substr($cnpj, 8, 4).'-'.substr($cnpj, 12, 2);
+        $nome = NotaFiscalPortaria::query()->whereIn('CNPJ', [$cnpj, $formatado])->whereNotNull('FORNECEDOR')->where('FORNECEDOR', '<>', '')
+            ->orderByDesc('ID')->value('FORNECEDOR');
+        $nome = $nome !== null ? mb_strtoupper(trim($nome)) : '';
+
+        return $nome !== '' ? ['nome' => mb_substr($nome, 0, self::TAMANHO), 'cadastrado' => false] : null;
     }
 
-    /** Entrada do motorista com uma ou mais notas (uma linha da PORT007 por nota, como no sistema antigo). */
+    /**
+     * Leitura da chave da NF-e na tela (antes de gravar): número e CNPJ tirados da chave, nome do fornecedor (ou null =
+     * cadastrar) e se a nota já foi registrada.
+     */
+    public function consultarChave(string $chave): array
+    {
+        $chave = preg_replace('/\D/', '', $chave);
+        if (! self::chaveValida($chave)) {
+            return ['valida' => false, 'erro' => 'Chave da NF-e inválida (44 dígitos, confira a leitura).'];
+        }
+        $dados = self::dadosDaChave($chave);
+        $registrada = NotaFiscalPortaria::where('CHAVE_NFE', $chave)->where('STATUS', '<>', 9)->exists();
+
+        return ['valida' => true, 'numero' => $dados['numero'], 'cnpj' => $dados['cnpj'],
+            'fornecedor' => $this->fornecedorDoCnpj($dados['cnpj'])['nome'] ?? null,
+            'registrada' => $registrada, 'erro' => $registrada ? 'Esta nota já foi registrada.' : null];
+    }
+
+    /**
+     * Entrada do motorista com uma ou mais notas (uma linha da PORT007 por nota, como no sistema antigo). Pedido do
+     * usuário em 11/12/2026: cada nota vem SÓ da chave da NF-e (número e CNPJ tirados dela; fornecedor pelo CNPJ e, se
+     * não existir, o nome informado vira o cadastro); responsável pela visita obrigatório; o motorista também entra como
+     * VISITA (PORT003, motivo "Entrega", empresa = fornecedor da 1ª nota) e a saída é dada como a de qualquer visita.
+     */
     public function entradaNotas(array $dados, Usuario $por): array
     {
         $motorista = isset($dados['motorista_id']) ? Motorista::where('ativo', true)->find((int) $dados['motorista_id']) : null;
@@ -516,44 +559,47 @@ class OperacaoPortaria
         } elseif (! $veiculo) {
             $erros['veiculo_id'] = 'Escolha o veículo do motorista.';
         }
-        $responsavel = trim((string) ($dados['responsavel'] ?? ''));
-        if (mb_strlen($responsavel) > self::TAMANHO) {
-            $erros['responsavel'] = 'O responsável tem no máximo '.self::TAMANHO.' caracteres.';
+        try {
+            $responsavel = $this->pessoa($dados['responsavel_id'] ?? null, 'responsavel_id', 'responsável pela visita');
+        } catch (ValidationException $e) {
+            $erros += $e->errors();
+            $responsavel = null;
         }
 
         $notas = [];
         $chaves = [];
         foreach (array_values($dados['notas'] ?? []) as $i => $n) {
             $chave = preg_replace('/\D/', '', (string) ($n['chave'] ?? ''));
-            $numero = preg_replace('/\D/', '', (string) ($n['numero'] ?? ''));
-            $fornecedor = mb_strtoupper(preg_replace('/\s+/', ' ', trim((string) ($n['fornecedor'] ?? ''))));
-            $cnpj = preg_replace('/\D/', '', (string) ($n['cnpj'] ?? ''));
-            if ($chave === '' && $numero === '' && $fornecedor === '') {
+            $nomeInformado = mb_strtoupper(preg_replace('/\s+/', ' ', trim((string) ($n['fornecedor'] ?? ''))));
+            if ($chave === '' && $nomeInformado === '') {
                 continue; // linha vazia
             }
-            if ($chave !== '') {
-                if (! self::chaveValida($chave)) {
-                    $erros["notas.{$i}.chave"] = 'Chave da NF-e inválida (44 dígitos, confira a leitura).';
-                } elseif (isset($chaves[$chave]) || NotaFiscalPortaria::where('CHAVE_NFE', $chave)->where('STATUS', '<>', 9)->exists()) {
-                    $erros["notas.{$i}.chave"] = 'Esta nota já foi registrada.';
-                } else {
-                    $daChave = self::dadosDaChave($chave);
-                    $numero = $numero !== '' ? $numero : (string) $daChave['numero'];
-                    $cnpj = $cnpj !== '' ? $cnpj : $daChave['cnpj'];
+            if (! self::chaveValida($chave)) {
+                $erros["notas.{$i}.chave"] = 'Leia ou digite a chave da NF-e (44 dígitos, confira a leitura).';
+
+                continue;
+            }
+            if (isset($chaves[$chave]) || NotaFiscalPortaria::where('CHAVE_NFE', $chave)->where('STATUS', '<>', 9)->exists()) {
+                $erros["notas.{$i}.chave"] = 'Esta nota já foi registrada.';
+
+                continue;
+            }
+            $chaves[$chave] = true;
+            $daChave = self::dadosDaChave($chave);
+            $fornecedor = $this->fornecedorDoCnpj($daChave['cnpj']);
+            if (! $fornecedor) {
+                if ($nomeInformado === '' || mb_strlen($nomeInformado) > self::TAMANHO) {
+                    $erros["notas.{$i}.fornecedor"] = 'Fornecedor não cadastrado: informe o nome (até '.self::TAMANHO.' caracteres).';
+
+                    continue;
                 }
-                $chaves[$chave] = true;
+                $fornecedor = ['nome' => $nomeInformado, 'cadastrado' => false, 'novo' => true];
             }
-            if ($numero === '' || strlen($numero) > 10) {
-                $erros["notas.{$i}.numero"] = 'Informe o número da nota (só números).';
-            }
-            if ($fornecedor === '' || mb_strlen($fornecedor) > self::TAMANHO) {
-                $erros["notas.{$i}.fornecedor"] = 'Informe o fornecedor (até '.self::TAMANHO.' caracteres).';
-            }
-            $notas[] = ['chave' => $chave ?: null, 'numero' => (int) $numero, 'fornecedor' => $fornecedor, 'cnpj' => $cnpj ?: null,
+            $notas[] = ['chave' => $chave, 'numero' => $daChave['numero'], 'cnpj' => $daChave['cnpj'], 'fornecedor' => $fornecedor,
                 'devolvido' => ! empty($n['devolvido'])];
         }
-        if ($notas === [] && ! isset($erros['motorista_id'])) {
-            $erros['notas'] = 'Informe pelo menos uma nota fiscal.';
+        if ($notas === [] && ! $erros) {
+            $erros['notas'] = 'Leia a chave de pelo menos uma nota fiscal.';
         }
         if ($erros) {
             throw ValidationException::withMessages($erros);
@@ -561,26 +607,72 @@ class OperacaoPortaria
 
         return DB::transaction(function () use ($motorista, $veiculo, $responsavel, $notas, $por) {
             Motorista::whereKey($motorista->id)->lockForUpdate()->first();
-            if (NotaFiscalPortaria::where('RG_MOTO', $motorista->rg)->where('STATUS', 0)->exists()) {
-                throw ValidationException::withMessages(['motorista_id' => "{$motorista->nome} ainda está na empresa (entrada anterior sem saída): libere a saída do motorista em Motoristas na empresa antes."]);
+            if ($this->notasAbertasDoMotorista($motorista->rg)->exists()) {
+                throw ValidationException::withMessages(['motorista_id' => "{$motorista->nome} ainda está na empresa (entrada anterior sem saída): registre a saída antes."]);
+            }
+            $visitante = $this->visitanteDoMotorista($motorista, $notas[0]['fornecedor']['nome'], $por);
+            if ($aberta = $this->visitaAberta((int) $visitante->ID)) {
+                throw ValidationException::withMessages(['motorista_id' => "{$motorista->nome} já está na empresa como visita desde ".$this->hora($aberta->DT_IN).': registre a saída em Visitas antes.']);
             }
             $agora = now();
+            $visita = Visita::create(['ID_VISITANTE' => (int) $visitante->ID, 'ID_EMPRESA' => (int) $this->empresaDoNome($notas[0]['fornecedor']['nome'], $por)->ID,
+                'ID_RESPONSAVEL' => $responsavel->id, 'DT_IN' => $agora, 'DT_OUT' => null, 'STATUS' => 0, 'RESPONSAVEL' => $por->id,
+                'DT_ULT_ALTERACAO' => $agora, 'MOTIVO' => 'Entrega']);
+            $this->evento('PORT003', (int) $visita->ID, 'entrada', $por, "{$motorista->nome} (notas fiscais) → {$responsavel->nome}");
+
             $gravadas = [];
             foreach ($notas as $n) {
+                if (! $n['fornecedor']['cadastrado']) {
+                    FornecedorPortaria::firstOrCreate(['cnpj' => $n['cnpj']],
+                        ['nome' => $n['fornecedor']['nome'], 'origem' => empty($n['fornecedor']['novo']) ? 'historico' : 'portal']);
+                }
                 $nota = NotaFiscalPortaria::create(['DATA_IN' => $agora, 'USER_IN' => $por->id, 'DATA_OUT' => null, 'USER_ALT' => null,
                     'RG_MOTO' => $motorista->rg, 'NOME_MOTORISTA' => $motorista->nome, 'VEICULO' => $veiculo->veiculo, 'PLACA_VEICULO' => $veiculo->placa,
-                    'FORNECEDOR' => $n['fornecedor'], 'RESPONSAVEL' => $responsavel ?: null, 'NR_NF' => $n['numero'], 'CHAVE_NFE' => $n['chave'],
-                    'MATERIAL_DEVOLVIDO' => $n['devolvido'] ? 'S' : 'N', 'STATUS' => 0, 'CNPJ' => $n['cnpj'], 'CD_FORNECEDOR' => null]);
-                $this->evento('PORT007', (int) $nota->ID, 'entrada', $por, "NF {$n['numero']} {$n['fornecedor']}");
+                    'FORNECEDOR' => $n['fornecedor']['nome'], 'RESPONSAVEL' => mb_substr((string) $responsavel->nome, 0, self::TAMANHO),
+                    'NR_NF' => $n['numero'], 'CHAVE_NFE' => $n['chave'], 'MATERIAL_DEVOLVIDO' => $n['devolvido'] ? 'S' : 'N', 'STATUS' => 0,
+                    'CNPJ' => $n['cnpj'], 'CD_FORNECEDOR' => null]);
+                DB::table('portaria_nota_visitas')->insert(['nota_id' => (int) $nota->ID, 'visita_id' => (int) $visita->ID, 'criado_em' => $agora]);
+                $this->evento('PORT007', (int) $nota->ID, 'entrada', $por, "NF {$n['numero']} {$n['fornecedor']['nome']}");
                 $gravadas[] = $nota;
             }
-            Cache::forget('portaria.fornecedores');
 
             return $gravadas;
         });
     }
 
-    /** Saída do motorista: todas as notas da mesma entrada (mesmo RG e mesmo horário) que ainda estão na empresa. */
+    /** Notas ainda na empresa do motorista (RG), das últimas 24 h: as abertas mais antigas do histórico não travam. */
+    private function notasAbertasDoMotorista(string $rg)
+    {
+        return NotaFiscalPortaria::where('RG_MOTO', $rg)->where('STATUS', 0)->where('DATA_IN', '>=', now()->subDay());
+    }
+
+    /** Visitante (PORT001) do motorista pelo RG; sem cadastro, cria com o nome do motorista e a empresa = fornecedor. */
+    private function visitanteDoMotorista(Motorista $motorista, string $fornecedor, Usuario $por): Visitante
+    {
+        if ($visitante = $this->visitantePorRg($motorista->rg)) {
+            return $visitante;
+        }
+        $visitante = Visitante::create(['RG' => $motorista->rg, 'NOME' => mb_substr($motorista->nome, 0, self::TAMANHO),
+            'ID_EMPRESA' => (int) $this->empresaDoNome($fornecedor, $por)->ID, 'FOTO' => null, 'TELEFONE' => $motorista->telefone ?: null,
+            'EMAIL' => null, 'RESP' => $por->id, 'DT_ULT_ATUIALIZAO' => now()]);
+        $this->evento('PORT001', (int) $visitante->ID, 'cadastro', $por, "{$motorista->nome} (motorista das notas fiscais)");
+
+        return $visitante;
+    }
+
+    /** Empresa (PORT002) pelo nome; cria se ainda não existe. */
+    private function empresaDoNome(string $nome, Usuario $por): EmpresaVisitante
+    {
+        $nome = mb_substr(mb_strtoupper(preg_replace('/\s+/', ' ', trim($nome))), 0, self::TAMANHO);
+        $coluna = DB::getQueryGrammar()->wrap('NOME');
+
+        return EmpresaVisitante::whereRaw("UPPER(RTRIM({$coluna})) = ?", [$nome])->first() ?? $this->cadastrarEmpresa($nome, $por);
+    }
+
+    /**
+     * Saída do motorista: todas as notas da mesma entrada (mesmo RG e mesmo horário) que ainda estão na empresa e a
+     * visita ligada a elas (regra única com a saída da visita).
+     */
     public function saidaNotas(NotaFiscalPortaria $nota, Usuario $por): int
     {
         return DB::transaction(function () use ($nota, $por) {
@@ -588,13 +680,24 @@ class OperacaoPortaria
             if ($notas->isEmpty()) {
                 throw ValidationException::withMessages(['nota' => 'A saída deste motorista já foi liberada.']);
             }
-            foreach ($notas as $n) {
-                $n->update(['DATA_OUT' => now(), 'USER_ALT' => $por->id, 'STATUS' => 1]);
-                $this->evento('PORT007', (int) $n->ID, 'saida', $por);
+            $this->fecharNotas($notas, $por);
+            $visitas = DB::table('portaria_nota_visitas')->whereIntegerInRaw('nota_id', $notas->map(fn ($n) => (int) $n->ID)->all())
+                ->distinct()->pluck('visita_id')->map(fn ($id) => (int) $id)->all();
+            foreach (Visita::whereIntegerInRaw('ID', $visitas)->where('STATUS', 0)->lockForUpdate()->get() as $visita) {
+                $visita->update(['DT_OUT' => now(), 'STATUS' => 1, 'RESPONSAVEL' => $por->id, 'DT_ULT_ALTERACAO' => now()]);
+                $this->evento('PORT003', (int) $visita->ID, 'saida', $por, 'Saída pelas notas fiscais');
             }
 
             return $notas->count();
         });
+    }
+
+    private function fecharNotas($notas, Usuario $por): void
+    {
+        foreach ($notas as $n) {
+            $n->update(['DATA_OUT' => now(), 'USER_ALT' => $por->id, 'STATUS' => 1]);
+            $this->evento('PORT007', (int) $n->ID, 'saida', $por);
+        }
     }
 
     /** Excluir nota (só o Administrador de Tecnologia): STATUS 9, nada é apagado. */

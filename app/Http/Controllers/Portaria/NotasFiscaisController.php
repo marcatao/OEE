@@ -7,6 +7,7 @@ use App\Models\Portaria\Motorista;
 use App\Models\Portaria\NotaFiscalPortaria;
 use App\Services\Portaria\CadastroMotoristas;
 use App\Services\Portaria\OperacaoPortaria;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -14,20 +15,16 @@ use Illuminate\View\View;
 /** Portaria › Notas fiscais: motorista (cadastro da Portaria, com os veículos dele), notas da entrada e saída. */
 class NotasFiscaisController extends Controller
 {
-    /** Motoristas na empresa mostrados por vez ("Carregar mais" traz outros tantos). */
+    /** Entradas do fluxo de hoje mostradas por vez ("Carregar mais" traz outras tantas). */
     public const POR_VEZ = 20;
 
+    /**
+     * Tela da entrada de NF (pedido do usuário em 11/12/2026): busca e escolha do motorista, leitura das chaves e, embaixo,
+     * só o resumo do FLUXO DE HOJE (entradas do dia local, uma linha por entrada com as notas recolhidas).
+     */
     public function index(Request $request, OperacaoPortaria $operacao, CadastroMotoristas $motoristas): View
     {
-        $limite = min(500, max(self::POR_VEZ, (int) $request->query('limite', self::POR_VEZ)));
-        // Só as chaves das notas em aberto (leve); as notas inteiras só dos grupos que aparecem na tela.
-        $grupos = NotaFiscalPortaria::where('STATUS', 0)->orderBy('DATA_IN')->orderBy('ID')->get(['ID', 'RG_MOTO', 'DATA_IN'])
-            ->groupBy(fn ($n) => $n->RG_MOTO.'|'.$n->DATA_IN);
-        $totalGrupos = $grupos->count();
-        $ids = $grupos->take($limite)->flatten()->map(fn ($n) => (int) $n->ID)->all();
-        $pendentes = $ids === [] ? collect() : NotaFiscalPortaria::whereIntegerInRaw('ID', $ids)->orderBy('DATA_IN')->orderBy('ID')->get()
-            ->groupBy(fn ($n) => $n->RG_MOTO.'|'.$n->DATA_IN);
-        $dados = compact('pendentes', 'totalGrupos', 'limite') + ['porVez' => self::POR_VEZ];
+        $dados = $this->fluxoDeHoje($request);
         if ($request->boolean('parcial')) {
             return view('portaria._notas-pendentes', $dados);
         }
@@ -37,9 +34,42 @@ class NotasFiscaisController extends Controller
             'busca' => $busca,
             'resultados' => $busca !== '' ? $motoristas->buscar($busca) : collect(),
             'motorista' => $request->filled('motorista') ? Motorista::with('veiculosAtivos')->where('ativo', true)->find((int) $request->query('motorista')) : null,
-            'fornecedores' => $operacao->fornecedores(),
+            'pessoas' => OperacaoPortaria::pessoas()->get(['id', 'nome', 'setor']),
             'cadastrar' => $request->boolean('cadastrar'),
         ]);
+    }
+
+    /** Leitura da chave na tela (JSON): número, CNPJ, fornecedor (null = cadastrar) e se a nota já foi registrada. */
+    public function chave(Request $request, OperacaoPortaria $operacao): JsonResponse
+    {
+        return response()->json($operacao->consultarChave((string) $request->query('chave', '')));
+    }
+
+    private function fluxoDeHoje(Request $request): array
+    {
+        $fuso = config('oee.fuso_exibicao');
+        $inicio = now($fuso)->startOfDay()->utc();
+        $fim = now($fuso)->endOfDay()->utc();
+        $limite = min(500, max(self::POR_VEZ, (int) $request->query('limite', self::POR_VEZ)));
+        // Só as chaves das notas do dia (leve); as notas inteiras só das entradas que aparecem na tela.
+        $leves = NotaFiscalPortaria::where('STATUS', '<>', 9)->whereBetween('DATA_IN', [$inicio, $fim])
+            ->orderByDesc('DATA_IN')->orderBy('ID')->get(['ID', 'RG_MOTO', 'DATA_IN', 'STATUS']);
+        $grupos = $leves->groupBy(fn ($n) => $n->RG_MOTO.'|'.$n->DATA_IN);
+        $ids = $grupos->take($limite)->flatten()->map(fn ($n) => (int) $n->ID)->all();
+        $entradas = $ids === [] ? collect() : NotaFiscalPortaria::whereIntegerInRaw('ID', $ids)->orderByDesc('DATA_IN')->orderBy('ID')->get()
+            ->groupBy(fn ($n) => $n->RG_MOTO.'|'.$n->DATA_IN);
+
+        return [
+            'entradas' => $entradas,
+            'resumo' => [
+                'entradas' => $grupos->count(),
+                'notas' => $leves->count(),
+                'na_empresa' => $grupos->filter(fn ($g) => $g->contains(fn ($n) => (int) $n->STATUS === 0))->count(),
+            ],
+            'hoje' => now($fuso),
+            'limite' => $limite,
+            'porVez' => self::POR_VEZ,
+        ];
     }
 
     public function cadastrarMotorista(Request $request, CadastroMotoristas $motoristas): RedirectResponse
@@ -63,9 +93,9 @@ class NotasFiscaisController extends Controller
 
     public function entrada(Request $request, OperacaoPortaria $operacao): RedirectResponse
     {
-        $notas = $operacao->entradaNotas($request->only(['motorista_id', 'veiculo_id', 'responsavel', 'notas']), $request->user());
+        $notas = $operacao->entradaNotas($request->only(['motorista_id', 'veiculo_id', 'responsavel_id', 'notas']), $request->user());
 
-        return redirect()->route('portaria.notas')->with('ok', 'Entrada registrada com '.count($notas).' '.(count($notas) === 1 ? 'nota' : 'notas').'.');
+        return redirect()->route('portaria.notas')->with('ok', 'Entrada registrada com '.count($notas).' '.(count($notas) === 1 ? 'nota' : 'notas').'. O motorista também está em Visitas › Na empresa agora: a saída é registrada lá ou no Fluxo do dia.');
     }
 
     public function saida(Request $request, NotaFiscalPortaria $nota, OperacaoPortaria $operacao): RedirectResponse

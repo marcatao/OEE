@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **126** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **128** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1310,6 +1310,16 @@ erDiagram
         nvarchar(45) ip
         datetime em
     }
+    portaria_fornecedores {
+        bigint id PK
+        nvarchar(14) cnpj UK
+        nvarchar(50) nome
+        nvarchar(20) origem
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
     portaria_gestor_veiculos {
         bigint id PK
         bigint usuario_id FK
@@ -1358,6 +1368,12 @@ erDiagram
         bigint criado_por_id FK
         datetime atualizado_em
         bigint atualizado_por_id FK
+    }
+    portaria_nota_visitas {
+        bigint id PK
+        int nota_id UK
+        int visita_id
+        datetime criado_em
     }
     produtos {
         bigint id PK
@@ -2129,10 +2145,12 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`plantas`](#plantas) | Sistema | `id` | 9 | 2 |
 | [`portaria_de_para_usuarios`](#portaria_de_para_usuarios) | Sistema | `id` | 8 | 3 |
 | [`portaria_eventos`](#portaria_eventos) | Sistema | `id` | 8 | 1 |
+| [`portaria_fornecedores`](#portaria_fornecedores) | Sistema | `id` | 8 | 2 |
 | [`portaria_gestor_veiculos`](#portaria_gestor_veiculos) | Sistema | `id` | 11 | 3 |
 | [`portaria_importacoes`](#portaria_importacoes) | Sistema | `id` | 9 | 1 |
 | [`portaria_motorista_veiculos`](#portaria_motorista_veiculos) | Sistema | `id` | 10 | 3 |
 | [`portaria_motoristas`](#portaria_motoristas) | Sistema | `id` | 11 | 2 |
+| [`portaria_nota_visitas`](#portaria_nota_visitas) | Sistema | `id` | 4 | 0 |
 | [`produtos`](#produtos) | Sistema | `id` | 8 | 2 |
 | [`produtos_protheus`](#produtos_protheus) | Protheus | `id` | 13 | 0 |
 | [`registros_login`](#registros_login) | Sistema | `id` | 8 | 1 |
@@ -4215,6 +4233,23 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `portaria_eventos_tabela_registro_id_index` (tabela, registro_id) · `portaria_eventos_em_index` (em)
 
+### portaria_fornecedores
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `cnpj` | `nvarchar(14)` | não |  |  |
+| `nome` | `nvarchar(50)` | não |  |  |
+| `origem` | `nvarchar(20)` | não | `'portal'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `portaria_fornecedores_cnpj_unique` único (cnpj)
+
 ### portaria_gestor_veiculos
 
 **Origem:** Sistema OEE · **Chave primária:** `id`
@@ -4291,6 +4326,19 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 **Índices:** `portaria_motoristas_rg_normalizado_unique` único (rg_normalizado) · `portaria_motoristas_nome_index` (nome)
+
+### portaria_nota_visitas
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `nota_id` | `int` | não |  |  |
+| `visita_id` | `int` | não |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+
+**Índices:** `portaria_nota_visitas_nota_id_unique` único (nota_id) · `portaria_nota_visitas_visita_id_index` (visita_id)
 
 ### produtos
 
