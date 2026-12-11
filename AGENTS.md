@@ -613,7 +613,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   **Regras das telas novas (aceitas pelo usuário em 30/11/2026):** movimento só com TODOS os cadastros escolhidos do
   sistema (visita = visitante + empresa + funcionário visitado + motivo existentes; nada digitado solto) e sem duplicar
   (visitante pelo RG/nome, empresa pelo nome, visitante ou veículo ou gestor já "na empresa"/"fora" não entra de novo);
-  cadastro de visitante exige nome e documento e avisa o que já existe; campos no tamanho do banco (50). Melhorias
+  cadastro de visitante exige nome e documento e avisa o que já existe; campos no tamanho do banco (50). **Entrada de NF** (11/12/2026, como o sistema antigo): escolhido o motorista, cada nota vem SÓ da chave da NF-e (editáveis só a chave e o "Responsável pela visita" = usuário, obrigatório; número e CNPJ da chave; fornecedor pelo CNPJ em `portaria_fornecedores`, ou o nome mais recente das notas antigas, e CNPJ novo exige o nome = cadastro; `OperacaoPortaria::consultarChave`, rota `portaria.notas.chave`, JSON); o motorista também vira VISITA (PORT003, motivo Entrega, empresa = fornecedor da 1ª nota; `portaria_nota_visitas`): a saída da visita fecha as notas e a saída no fluxo fecha a visita; notas abertas há mais de 24 h não travam nova entrada. Busca do motorista AO DIGITAR (rota `portaria.notas.motoristas.buscar`, HTML parcial, lista com rolagem, clique na linha escolhe; quem ainda está na empresa aparece sem poder ser escolhido, `OperacaoPortaria::motoristasNaEmpresa`); motorista escolhido = topo compacto e Fluxo do dia recolhido (foco na NF), botão travado ao enviar e chaves conferidas de novo na transação. Embaixo só o "Fluxo do dia" (entradas de HOJE, resumo, notas recolhidas, 20 por vez com "Carregar mais", `NotasFiscaisController::POR_VEZ`); Frotas: cadastro do veículo recolhido no topo, sem foto. Melhorias
   aceitas: busca única (RG, nome, empresa), "Na empresa agora" com tempo e atualização a cada minuto, foto pela webcam
   do navegador (reduzida), Frotas em cartões por veículo (**Frota** — regras do usuário em 30/11/2026: mesmo padrão
   do sistema antigo, só veículos da frota `PORT004`, em dois quadros "Veículos da frota na empresa" e "Veículos da
@@ -649,15 +649,23 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   autor vê. **Importação do histórico** (fase 2, feita; Segurança › Importar Integra, `perfil:admin_tecnologia`, rotas
   `admin.integra.*`, `Admin\ImportacaoIntegraController`, tela `admin.integra-importacao`): regra única
   `App\Services\Integra\ImportadorIntegra`, no MESMO molde do `ImportadorPortaria` (etapas JSON, trava
-  `integra-importar`, conexão `intranet` só leitura, `config('integra.tabelas')` na ordem REP002 → REP001 → REP001_ →
-  REP003–REP005 + etapas `publicos` e `imagens`): mantém o ID (IDENTITY_INSERT), nunca duplica (REP001_ por ID_POST +
+  `integra-importar`, conexão `intranet` só leitura, `config('integra.tabelas')` na ordem REP002 → REP001 → REP001_ +
+  etapas `publicos` e `imagens`; pedido do usuário em 11/12/2026: só a postagem — quem publicou, texto/imagens e data —,
+  o assunto e os grupos; curtidas, comentários e visualizações da Intranet (REP003–REP005) NÃO são importados nem entram
+  na planilha de usuários): mantém o ID (IDENTITY_INSERT), nunca duplica (REP001_ por ID_POST +
   ID_GRUPO), pessoas pelo De-Para da Portaria (vazio = recusa começar; sem De-Para = nulo; importar de novo completa só
   as vazias), datas locais → UTC, HTML e STATUS como vieram (rascunhos também), `integra_postagens` com `origem`
   intranet. Público = grupos da REP001_ + do texto `REP001.ID_GRUPO` pelo De-Para dos grupos (`prepararGruposDePara`:
   grupos usados entram com o nome da PRT016, o 33 = Todos, os outros ligados ao grupo do portal de MESMO nome; a tela
-  troca por grupo/Todos/Nenhum); sem De-Para = só moderadores; importar de novo só ACRESCENTA público. Imagens citadas
+  troca por grupo/Todos/Nenhum); postagem sem NENHUM grupo com De-Para = SÓ moderadores (nem o autor vê:
+  `AcessoIntegra::visiveis`). Imagens citadas
   (`…/intranet4/images/arquivo` ou `images/arquivo`, só o nome, sem "..") copiadas de `integra.pasta_imagens_origem`
   (o usuário do IIS precisa ler a pasta) para o disco `integra/intranet/`, uma vez por arquivo; a que falta só conta.
+  Imagens COLADAS no texto (`data:image;base64`, só nas postagens NOVAS no portal) viram arquivo e o texto passa a citar
+  `images/embutida-HASH.ext` (a exibição troca pela copiada). Toda imagem importada passa pela regra única
+  `App\Services\Integra\CompactacaoImagem` (compactação máxima sem perda visível): lado maior até
+  `integra.imagem_lado_max`, WebP qualidade `webp_qualidade_foto` (JPEG) ou sem perdas/`webp_qualidade_grafico`
+  (PNG/GIF/BMP), EXIF girado, original quando já é menor, GIF animado como veio; o resumo mostra MB antes × depois.
   **Mural** (fase 3, feita; menu "Integra" logo abaixo de Início, rotas `integra.*` com `permissao:integra`,
   `IntegraController`, telas `integra/*`, JS `public/js/integra.js`, CSS `.integra-*`): regra única
   `App\Services\Integra\MuralIntegra` sobre o `AcessoIntegra::noMural` (publicadas, fora do agendamento, do público):
@@ -715,7 +723,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `REP001_` na Intranet é VIEW sobre o texto `REP001.ID_GRUPO`. Imagens em DUAS pastas (`integra.pastas_imagens_origem`:
   `INTRANET4\public\images` e `INTRANET\INTEGRA\VIEWS\images`; `HtmlPostagem::nomeImagemIntranet` aceita
   `…/intranet4/images/`, `…/INTEGRA/VIEWS/images/` e `images/`); só copia arquivo que é imagem de verdade
-  (`getimagesize`). Link recusado pela limpeza vira só o conteúdo (sem `<a>` vazio; a imagem abre em tela cheia).
+  (`getimagesize`). Link recusado pela limpeza vira só o conteúdo (sem `<a>` vazio; a imagem fica fixa, sem clique, pedido do usuário em 11/12/2026).
   **Conferir quem vê o quê** (`admin.integra.visibilidade`, `DeParaIntegra::compararVisibilidade`): para uma pessoa,
   as postagens publicadas que ela vê HOJE na Intranet (mesma regra: autor, `ID_GRUPO = '33'` ou membro pela PRT017 de
   um grupo da REP001_) × as do portal (`noMural`, só as vindas da Intranet), com o motivo de cada diferença. Roteiro de
@@ -784,6 +792,17 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   do portal; a muro do Protheus não muda) + os arquivos dos anexos; desvincula apontamentos reais e movimentações de
   estoque (saldo não muda). SS de TI cuja OS é de outra unidade fica. Cadastros nunca. Exceção autorizada à regra de
   dados intocáveis: só roda à mão, nunca em migração.
+- **Painel de TI para a TV** (Tecnologia › Painel de TI (TV), pedido do usuário em 11/12/2026, TV de 55"): rota
+  `painel-ti` (`/oee/tecnologia/painel`, `permissao:painel_ti`; `Tecnologia\PainelTiController`), regra única
+  `App\Services\Tecnologia\PainelTi` (`podeVer`: a permissão E enxergar a Tecnologia — o `*` de administrador de outra
+  área não basta; o Administrador de TI tem pelo perfil, os demais por grupo ou direto, para a aba Tecnologia continuar
+  só dele por padrão). Tela INTEIRA sem menu (`tecnologia.painel.index`, sempre escura, variáveis `--tv-*` e classes
+  `.tv-*` do portal.css, tamanho em `em` pela largura da tela): indicadores (fila, em andamento, abertas hoje × ontem,
+  concluídas, tempos médios do mês pela conta do Painel de OS, satisfação do mês), SS pendentes em destaque (alta pulsa,
+  "nova" < 15 min, barra de espera × meta de atendimento da área), OS abertas (quem está com o cronômetro aberto
+  primeiro), gráfico de 14 dias e dispositivos IoT com a situação do sinal e as máquinas/canais ligados — TODOS os
+  dispositivos ativos de qualquer unidade (a infraestrutura IoT é da TI). Atualiza só a área de dados a cada 30 s
+  (`?parcial=1` = `_conteudo`), recarrega a cada 6 h, relógio no navegador, rola sozinha as listas que não cabem.
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no
   `.env`). Só responde sobre o portal e só com os dados do usuário logado: as consultas ficam em

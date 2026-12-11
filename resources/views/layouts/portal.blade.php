@@ -193,12 +193,19 @@
 
         {{-- Aba Tecnologia: só o Administrador de Tecnologia (pedido do usuário em 03/12/2026). Quem recebeu equipamento
              abre "Meus equipamentos" pelo Meu perfil, pelo aviso de termo no topo e pelo sino. --}}
-        @if ($u->ehAdminTecnologia())
-          @php($temMeusEquipamentos = rescue(fn () => \App\Services\InventarioTi\TermosResponsabilidade::temEquipamentos($u), false, false))
-          <div class="menu-bloco" data-bloco="tecnologia" @if (request()->routeIs(['inventario-ti.*', 'estoque.*'])) data-modulo-atual @endif>
+        {{-- O Painel de TI (TV, 11/12/2026) também aparece para quem o recebeu por grupo ou direto e enxerga a Tecnologia. --}}
+        @php($verPainelTi = \App\Services\Tecnologia\PainelTi::podeVer($u))
+        @if ($u->ehAdminTecnologia() || $verPainelTi)
+          @php($temMeusEquipamentos = $u->ehAdminTecnologia() && rescue(fn () => \App\Services\InventarioTi\TermosResponsabilidade::temEquipamentos($u), false, false))
+          <div class="menu-bloco" data-bloco="tecnologia" @if (request()->routeIs(['inventario-ti.*', 'estoque.*', 'painel-ti'])) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Tecnologia'])
             <div class="menu-itens">
-              @include('layouts.partials.menu-link', ['rota' => 'inventario-ti.index', 'rotulo' => 'Inventário de TI', 'icone' => 'caixa', 'ativo' => ['inventario-ti.index', 'inventario-ti.show', 'inventario-ti.create', 'inventario-ti.edit', 'inventario-ti.tipos', 'inventario-ti.descricoes']])
+              @if ($verPainelTi)
+                @include('layouts.partials.menu-link', ['rota' => 'painel-ti', 'rotulo' => 'Painel de TI (TV)', 'icone' => 'painel', 'ativo' => ['painel-ti']])
+              @endif
+              @if ($u->pode('inventario_ti'))
+                @include('layouts.partials.menu-link', ['rota' => 'inventario-ti.index', 'rotulo' => 'Inventário de TI', 'icone' => 'caixa', 'ativo' => ['inventario-ti.index', 'inventario-ti.show', 'inventario-ti.create', 'inventario-ti.edit', 'inventario-ti.tipos', 'inventario-ti.descricoes']])
+              @endif
               @if ($u->pode('estoque'))
                 @include('layouts.partials.menu-link', ['rota' => 'estoque.index', 'rotulo' => 'Estoque', 'icone' => 'movimento', 'ativo' => ['estoque.*']])
               @endif

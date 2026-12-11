@@ -95,6 +95,7 @@ return [
         'integra_moderar' => 'Integra: moderar (editar, excluir e fixar qualquer postagem, excluir comentários, tags, De-Para dos grupos)',
         // Tecnologia
         'inventario_ti' => 'Inventário de TI (equipamentos, licenças e linhas; consulta — os administradores da unidade cadastram)',
+        'painel_ti' => 'Painel de TI para a TV (SS abertas, OS em andamento, indicadores e dispositivos IoT da Tecnologia)',
         'estoque' => 'Estoque de consumíveis (toner, cabos…; consulta e histórico — os administradores da unidade cadastram e movimentam)',
         // Segurança › controle de acessos (dados PESSOAIS: veja 'permissoes_restritas'). O Administrador de Tecnologia
         // sempre vê; os outros só com a permissão marcada num grupo ou direto no usuário.

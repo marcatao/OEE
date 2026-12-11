@@ -792,6 +792,17 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   do portal; a muro do Protheus não muda) + os arquivos dos anexos; desvincula apontamentos reais e movimentações de
   estoque (saldo não muda). SS de TI cuja OS é de outra unidade fica. Cadastros nunca. Exceção autorizada à regra de
   dados intocáveis: só roda à mão, nunca em migração.
+- **Painel de TI para a TV** (Tecnologia › Painel de TI (TV), pedido do usuário em 11/12/2026, TV de 55"): rota
+  `painel-ti` (`/oee/tecnologia/painel`, `permissao:painel_ti`; `Tecnologia\PainelTiController`), regra única
+  `App\Services\Tecnologia\PainelTi` (`podeVer`: a permissão E enxergar a Tecnologia — o `*` de administrador de outra
+  área não basta; o Administrador de TI tem pelo perfil, os demais por grupo ou direto, para a aba Tecnologia continuar
+  só dele por padrão). Tela INTEIRA sem menu (`tecnologia.painel.index`, sempre escura, variáveis `--tv-*` e classes
+  `.tv-*` do portal.css, tamanho em `em` pela largura da tela): indicadores (fila, em andamento, abertas hoje × ontem,
+  concluídas, tempos médios do mês pela conta do Painel de OS, satisfação do mês), SS pendentes em destaque (alta pulsa,
+  "nova" < 15 min, barra de espera × meta de atendimento da área), OS abertas (quem está com o cronômetro aberto
+  primeiro), gráfico de 14 dias e dispositivos IoT com a situação do sinal e as máquinas/canais ligados — TODOS os
+  dispositivos ativos de qualquer unidade (a infraestrutura IoT é da TI). Atualiza só a área de dados a cada 30 s
+  (`?parcial=1` = `_conteudo`), recarrega a cada 6 h, relógio no navegador, rola sozinha as listas que não cabem.
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no
   `.env`). Só responde sobre o portal e só com os dados do usuário logado: as consultas ficam em

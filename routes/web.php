@@ -67,6 +67,7 @@ use App\Http\Controllers\ProducaoPorHoraController;
 use App\Http\Controllers\PublicacaoIntegraController;
 use App\Http\Controllers\RoteiroOperacaoController;
 use App\Http\Controllers\Tecnologia\EstoqueController;
+use App\Http\Controllers\Tecnologia\PainelTiController;
 use App\Http\Controllers\TimelineController;
 use Illuminate\Support\Facades\Route;
 
@@ -436,6 +437,8 @@ Route::middleware('auth')->group(function () {
     // recebe o equipamento pode não ter perfil; o termo só abre para o responsável ou quem vê o inventário da unidade).
     // Tecnologia › Estoque (10/12/2026): estoque simples de consumíveis, com histórico de movimentações. A quantidade
     // só muda pela regra única App\Services\Estoque\MovimentacaoEstoque (o controlador confere a unidade do produto).
+    // Tecnologia › Painel de TI (11/12/2026): tela cheia para a TV da TI (SS abertas, OS em andamento, indicadores e IoT).
+    Route::get('tecnologia/painel', PainelTiController::class)->middleware('permissao:painel_ti')->name('painel-ti');
     Route::middleware('permissao:estoque')->prefix('tecnologia/estoque')->name('estoque.')->group(function () {
         Route::get('/', [EstoqueController::class, 'index'])->name('index');
         Route::middleware('perfil:admin_producao,admin_tecnologia,admin_ferramentaria')->group(function () {
