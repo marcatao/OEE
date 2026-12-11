@@ -65,12 +65,13 @@ class PerdasOrdemProducao
         if ($quantidade > 9_999_999 || ($peso ?? 0) > 99_999_999) {
             throw ValidationException::withMessages(['quantidade' => 'Quantidade ou peso grande demais: confira o valor digitado.']);
         }
-        // Máquina obrigatória (24/11/2026): a qualidade do OEE desconta a perda da máquina em que ela aconteceu.
-        if (empty($dados['maquina_id']) || ! Maquina::withoutGlobalScopes()->whereKey((int) $dados['maquina_id'])->exists()) {
+        // Máquina obrigatória (24/11/2026): a qualidade do OEE desconta a perda da máquina em que ela aconteceu. Só
+        // máquina que o usuário enxerga (escopo de unidade): portal e app pela mesma regra.
+        if (empty($dados['maquina_id']) || ! Maquina::whereKey((int) $dados['maquina_id'])->exists()) {
             throw ValidationException::withMessages(['maquina_id' => 'Escolha a máquina em que a perda aconteceu.']);
         }
         if ($origem === 'aplicativo') {
-            $turno = app(TurnoDaMaquina::class)->turnoEm(Maquina::withoutGlobalScopes()->find((int) $dados['maquina_id']), CarbonImmutable::now());
+            $turno = app(TurnoDaMaquina::class)->turnoEm(Maquina::find((int) $dados['maquina_id']), CarbonImmutable::now());
         } else {
             $turno = (int) ($dados['turno'] ?? 0);
             if ($turno < 1 || $turno > JornadaSemanal::MAX_TURNOS) {
@@ -112,6 +113,8 @@ class PerdasOrdemProducao
     /** Exclui (marca como excluída por quem e quando) e desconta do total da OP. */
     public function excluir(PerdaOp $perda, Usuario $usuario): void
     {
+        // Só perda de máquina que o usuário enxerga (escopo de unidade; sem isso, um id qualquer excluía a de outra área).
+        abort_if($perda->maquina_id && ! Maquina::whereKey((int) $perda->maquina_id)->exists(), 404);
         if ($perda->excluida()) {
             throw ValidationException::withMessages(['perda' => 'Esta perda já foi excluída.']);
         }

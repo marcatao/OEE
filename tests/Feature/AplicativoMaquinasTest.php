@@ -10,6 +10,7 @@ use App\Models\Manutencao\AreaExecutante;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Maquina;
 use App\Models\OrdemProducao;
+use App\Models\PerdaOp;
 use App\Models\Planta;
 use App\Models\ProdutoProtheus;
 use App\Models\RoteiroOperacao;
@@ -462,6 +463,19 @@ class AplicativoMaquinasTest extends TestCase
         $this->api('GET', "apontamentos/{$deOutra->id}")->assertNotFound();
         $this->api('POST', "apontamentos/{$deOutra->id}/op", ['numero' => '00020001001'])->assertNotFound();
         $this->assertNull($deOutra->fresh()->ordem_producao_id);
+    }
+
+    /** Segurança (11/12/2026): perda só em máquina que o operador enxerga (antes o app aceitava qualquer id). */
+    public function test_perda_so_em_maquina_da_unidade_do_operador(): void
+    {
+        $outra = Maquina::withoutGlobalScopes()->create(['codigo' => 'TI-01', 'nome' => 'Máquina da TI', 'unidade' => 'tecnologia',
+            'linha_id' => $this->maquina->linha_id, 'ativo' => false]);
+        $this->api('POST', "ops/{$this->op1->id}/perdas", ['defeito' => 'rebarba', 'quantidade' => 5, 'maquina_id' => $outra->id])
+            ->assertStatus(422)->assertJsonValidationErrors('maquina_id');
+        $alheia = PerdaOp::create(['ordem_producao_id' => $this->op1->id, 'maquina_id' => $outra->id, 'dia' => '2026-11-20',
+            'quantidade' => 3, 'origem' => 'portal']);
+        $this->api('DELETE', "perdas/{$alheia->id}")->assertNotFound();
+        $this->assertNull($alheia->fresh()->excluido_em);
     }
 
     public function test_perdas_da_op_pelo_aplicativo_com_a_calculadora_do_pu(): void

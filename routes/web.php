@@ -81,7 +81,7 @@ Route::controller(AutenticacaoController::class)->prefix('auth')->middleware('th
 });
 
 // Login do aplicativo Android pelo portal (o celular abre no navegador; ver LoginAplicativoController).
-Route::get('app/entrar', [LoginAplicativoController::class, 'entrar'])->name('app.entrar');
+Route::get('app/entrar', [LoginAplicativoController::class, 'entrar'])->middleware('throttle:30,1')->name('app.entrar');
 Route::get('app/entrar/concluir', [LoginAplicativoController::class, 'concluir'])->middleware('auth')->name('app.entrar.concluir');
 
 Route::middleware('auth')->group(function () {
