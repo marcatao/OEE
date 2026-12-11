@@ -21,6 +21,15 @@ class SiteController extends Controller
         abort_unless($caminho === '' || preg_match('~^[a-z0-9-]+(/[a-z0-9-]+)*$~', $caminho), 404);
 
         $arquivo = $this->arquivo($caminho === '' ? 'index.html' : $caminho.'/index.html');
+
+        // Endereço único para o Google: sem a barra no final vai com 301 para o endereço com barra (o da canônica).
+        if ($arquivo !== null && $caminho !== '' && ! str_ends_with($request->getPathInfo(), '/')) {
+            $consulta = (string) $request->server('QUERY_STRING', '');
+
+            // url() tira a barra do fim: monta a partir da raiz.
+            return redirect()->to(rtrim(url('/'), '/').'/'.$caminho.'/'.($consulta !== '' ? '?'.$consulta : ''), 301);
+        }
+
         if ($arquivo === null) {
             return $this->naoEncontrada();
         }

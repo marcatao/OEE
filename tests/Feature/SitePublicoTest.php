@@ -12,6 +12,19 @@ class SitePublicoTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** O cliente de teste do Laravel tira a barra do fim; o site depende dela (como o navegador manda): mantém. */
+    protected function prepareUrlForRequest($uri)
+    {
+        $url = parent::prepareUrlForRequest($uri);
+        $caminho = (string) parse_url((string) $uri, PHP_URL_PATH);
+        if (strlen($caminho) > 1 && str_ends_with($caminho, '/')) {
+            [$endereco, $consulta] = array_pad(explode('?', $url, 2), 2, null);
+            $url = rtrim($endereco, '/').'/'.($consulta !== null ? '?'.$consulta : '');
+        }
+
+        return $url;
+    }
+
     public function test_todas_as_paginas_do_site_abrem_sem_login(): void
     {
         $paginas = json_decode((string) file_get_contents(resource_path('site/_paginas.json')), true);
@@ -29,7 +42,10 @@ class SitePublicoTest extends TestCase
         $this->get('/')->assertOk()->assertSee('Alumbra')->assertSee('/css/site.css', false)
             ->assertSee('<link rel="canonical" href="https://www.alumbra.com.br/">', false);
         $this->get('/produtos/bliss-pro/')->assertOk()->assertSee('Bliss');
-        $this->get('/produtos/bliss-pro')->assertOk(); // sem a barra no final também
+        // Sem a barra no final: 301 para o endereço da canônica (um endereço só para o Google), mantendo a consulta.
+        $this->get('/produtos/bliss-pro')->assertStatus(301)->assertRedirect(url('/').'/produtos/bliss-pro/');
+        $this->get('/empresa?utm_source=x')->assertStatus(301)->assertRedirect(url('/').'/empresa/?utm_source=x');
+        $this->get('/produtos/nao-existe')->assertNotFound();
         $this->get('/representantes/sp/')->assertOk();
         $this->assertFileExists(public_path('css/site.css'));
         $this->assertFileExists(public_path('js/04-extras.js'));
