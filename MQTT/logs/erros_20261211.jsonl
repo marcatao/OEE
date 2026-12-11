@@ -1,0 +1,1 @@
+{"quando": "2026-12-11T00:44:06", "categoria": "mqtt", "mensagem": "Conexão com o broker 192.168.100.162:1883 perdida", "topico": null, "detalhe": "Motivo: conexão de rede interrompida (broker fechou ou rede caiu); última mensagem recebida em 2026-12-11T00:43:38.", "payload": null}
