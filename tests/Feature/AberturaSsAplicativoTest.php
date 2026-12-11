@@ -172,8 +172,12 @@ class AberturaSsAplicativoTest extends TestCase
         $outra = $this->usuario(['solicitante_tecnologia'], 'outra@alumbra.com.br');
         $this->actingAs($outra)->get(route('os.solicitacoes.anexo', $a1->id))->assertNotFound();
 
+        // "Avaliar SS" no app: a revisão traz as fotos e vídeos da SS (pedido de 10/12/2026: o app dizia "sem fotos").
+        $adm = $this->usuario(['admin_producao', 'mantenedor_producao'], 'adm@alumbra.com.br');
+        $rev = $this->api($adm, 'GET', "solicitacoes/{$ss->id}/revisao")->assertOk();
+        $this->assertSame(['image/jpeg', 'video/mp4'], collect($rev->json('anexos'))->pluck('mime')->all());
+
         // Aprovada: os anexos viram uma interação da OS (mesmos arquivos) e entram no histórico.
-        $adm = $this->usuario(['admin_producao'], 'adm@alumbra.com.br');
         $this->actingAs($adm)->post("/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", [])->assertRedirect();
         $os = $ss->fresh()->ordemServico;
         $interacao = InteracaoOs::where('ordem_servico_id', $os->id)->firstOrFail();
@@ -182,6 +186,31 @@ class AberturaSsAplicativoTest extends TestCase
         $this->assertTrue(HistoricoOs::where('ordem_servico_id', $os->id)->where('acao', 'anexos')->exists());
         $this->get("/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('Fotos e vídeos enviados na abertura');
         $this->get(route('os.interacoes.anexo', AnexoInteracaoOs::where('interacao_id', $interacao->id)->value('id')))->assertOk();
+
+        // App 0.25.0: "Ver imagens (2)" na OS, a galeria e o arquivo pela API (só quem vê a OS).
+        $this->api($this->joao, 'GET', "ordens/{$os->id}")->assertOk()->assertJsonPath('imagens', 2);
+        $galeria = $this->api($this->joao, 'GET', "ordens/{$os->id}/imagens")->assertOk()->json('anexos');
+        $this->assertSame([true, false], array_column($galeria, 'imagem'));
+        $this->api($this->joao, 'GET', "interacoes/anexos/{$galeria[0]['id']}")->assertOk();
+        $this->api($outra, 'GET', "ordens/{$os->id}/imagens")->assertForbidden();
+
+        // "Ver chat": a mesma conversa do portal (mensagens e histórico) e enviar mensagem com foto pelo app.
+        $conversa = $this->api($this->joao, 'GET', "ordens/{$os->id}/conversa")->assertOk();
+        $this->assertTrue($conversa->json('pode_escrever'));
+        $this->assertContains('evento', array_column($conversa->json('itens'), 'tipo'));
+        $this->assertSame(2, count(collect($conversa->json('itens'))->firstWhere('tipo', 'mensagem')['anexos']));
+        $foto = UploadedFile::fake()->image('peca.jpg', 40, 40);
+        $depois = $this->api($this->joao, 'POST', "ordens/{$os->id}/conversa", ['texto' => 'Peça trocada, segue foto.', 'anexos' => [$foto]])->assertOk();
+        $ultima = collect($depois->json('itens'))->where('tipo', 'mensagem')->last();
+        $this->assertSame(['Peça trocada, segue foto.', true, 1], [$ultima['texto'], $ultima['minha'], count($ultima['anexos'])]);
+        $this->api($this->joao, 'POST', "ordens/{$os->id}/conversa", [])->assertStatus(422); // nem texto nem foto
+        // A mensagem do app aparece no portal.
+        $this->actingAs($adm)->get("/ordens-de-servico/ordens/{$os->id}")->assertSee('Peça trocada, segue foto.');
+        $this->api($this->joao, 'GET', "ordens/{$os->id}")->assertJsonPath('imagens', 3);
+
+        // Diagnóstico (só leitura) da SS no servidor.
+        $this->artisan('os:anexos-ss', ['numero' => (string) $ss->id])->expectsOutputToContain('Pela relação $ss->anexos: 2 anexo(s).')
+            ->expectsOutputToContain('Nada foi alterado.')->assertSuccessful();
     }
 
     public function test_regras_da_abertura_pelo_app(): void

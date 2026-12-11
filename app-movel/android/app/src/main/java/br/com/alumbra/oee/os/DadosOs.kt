@@ -107,6 +107,29 @@ data class OsApp(
     val apontarComo: List<ComoNaOs> = emptyList(),
     val podeLancarHoras: Boolean = false,
     val estoque: EstoqueOs? = null,
+    /** Fotos e vídeos da OS ("Ver imagens (N)"; 0.25.0+). */
+    val imagens: Int = 0,
+)
+
+/** "Ver chat" da OS: mensagens e histórico em ordem (a mesma conversa do portal). */
+data class ConversaOs(val podeEscrever: Boolean, val maxAnexos: Int, val maxBytes: Long, val itens: List<ItemConversa>)
+
+/** [tipo] = "mensagem" (texto e anexos) ou "evento" (histórico: [acao], [status] e observação em [texto]). */
+data class ItemConversa(
+    val id: Int, val tipo: String, val autor: String, val minha: Boolean, val quando: String?, val texto: String?,
+    val acao: String? = null, val status: String? = null, val anexos: List<AnexoRemoto> = emptyList(),
+)
+
+/** Anexo de mensagem da OS (baixado por os/interacoes/anexos/{id}). */
+fun anexoInteracaoDe(j: JSONObject) = AnexoRemoto(j.optInt("id"), j.optString("nome"), j.optString("mime"), j.optBoolean("video"),
+    j.optString("tamanho_texto"))
+
+fun conversaDe(j: JSONObject) = ConversaOs(
+    j.optBoolean("pode_escrever"), j.optInt("max_anexos", 5), j.optLong("max_bytes", 20L * 1024 * 1024),
+    j.optJSONArray("itens").lista {
+        ItemConversa(it.optInt("id"), it.optString("tipo"), it.optString("autor"), it.optBoolean("minha"), it.texto("quando"), it.texto("texto"),
+            it.texto("acao"), it.texto("status"), it.optJSONArray("anexos").lista(::anexoInteracaoDe))
+    },
 )
 
 /** Opção do "Apontar como" da OS: o próprio ([eu]) ou outro mantenedor da área. */
@@ -225,6 +248,7 @@ fun osDe(j: JSONObject) = OsApp(
     mantenedoresDisponiveis = j.optJSONArray("mantenedores_disponiveis").lista { MantenedorOs(it.optInt("id"), it.optString("nome")) },
     impedimentosConcluir = j.optJSONArray("impedimentos_concluir")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
     emitidaEm = j.texto("emitida_em"),
+    imagens = j.optInt("imagens"),
     nomesMantenedores = j.optJSONArray("mantenedores_nomes")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
     apontarComo = j.optJSONArray("apontar_como").lista { ComoNaOs(it.optInt("id"), it.optString("nome"), it.optBoolean("eu")) },
     podeLancarHoras = j.optBoolean("pode_lancar_horas"),

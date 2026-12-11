@@ -208,7 +208,7 @@ class OrdemServicoController extends Controller
             'assinatura' => $os->status === 'encerrada' ? $os->assinaturaDaAvaliacao() : null,
             'editavel' => $os->estaAberta(),
             // Interações (mensagens e anexos) e histórico juntos, em ordem cronológica, como uma conversa só.
-            'conversa' => $this->conversa($os->interacoes()->with(['usuario', 'anexos'])->orderBy('id')->get(), $historico),
+            'conversa' => self::conversa($os->interacoes()->with(['usuario', 'anexos'])->orderBy('id')->get(), $historico),
             'limiteAnexoKb' => InteracaoController::limiteKb(),
             // Compras no Protheus (pedido/solicitação pela tabela muro): fora da tela da OS por enquanto (04/12/2026).
             'comprasProtheus' => (bool) config('oee.os_compras_protheus', false),
@@ -393,7 +393,8 @@ class OrdemServicoController extends Controller
      * Mensagens e eventos do histórico numa lista só, do mais antigo para o mais novo (no mesmo instante, o evento
      * vem antes da mensagem). @return Collection<int, array{tipo: string, item: mixed}>
      */
-    private function conversa(Collection $interacoes, Collection $historico): Collection
+    /** Mensagens e histórico da OS em ordem (a mesma conversa no portal e no app). */
+    public static function conversa(Collection $interacoes, Collection $historico): Collection
     {
         return $interacoes->map(fn ($m) => ['tipo' => 'mensagem', 'item' => $m])
             ->concat($historico->map(fn ($h) => ['tipo' => 'evento', 'item' => $h]))

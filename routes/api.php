@@ -67,6 +67,11 @@ Route::prefix('app')->name('api.app.')->group(function () {
                 Route::get('ordens/{ordem}', [OsApp::class, 'show'])->whereNumber('ordem')->name('show');
                 // Foto ou vídeo da abertura da SS (o controlador confere se o usuário vê a SS).
                 Route::get('solicitacoes/anexos/{anexo}', [OsApp::class, 'anexo'])->whereNumber('anexo')->name('solicitacoes.anexo');
+                // app 0.25.0+: "Ver imagens" e "Ver chat" da OS (as mesmas regras do portal: só quem vê a OS).
+                Route::get('ordens/{ordem}/imagens', [OsApp::class, 'galeria'])->whereNumber('ordem')->name('galeria');
+                Route::get('ordens/{ordem}/conversa', [OsApp::class, 'conversa'])->whereNumber('ordem')->name('conversa');
+                Route::post('ordens/{ordem}/conversa', [OsApp::class, 'enviarMensagem'])->whereNumber('ordem')->name('conversa.enviar');
+                Route::get('interacoes/anexos/{anexo}', [OsApp::class, 'anexoInteracao'])->whereNumber('anexo')->name('interacoes.anexo');
             });
             Route::middleware('permissao:os_aprovar')->group(function () {
                 // "Avaliar SS" (app 0.18.0+): revisão com os campos do portal, aprovar gerando a OS ou rejeitar.

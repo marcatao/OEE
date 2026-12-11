@@ -770,6 +770,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `EstadoAbrirSs::avisoMaquina`); na lista ela vem `fixa` (portal `data-fixa`, app `RecursoForm.fixa`); trocar para OUTRA
   máquina de outra unidade continua recusado. Revisão no app: `aviso_maquina` e mantenedores com `areas`. SS automática
   = unidade/área da LEGENDA ("Abre SS"), máquina e CC do apontamento. `os:maquinas-perdidas` só LISTA as que perderam.
+  **Lista de SS** (bloco 11): filtros de/até, prioridade (antigas: urgente = Alta, média = Baixa), área e solicitante na
+  consulta-base (os chips contam com eles). **App: fotos e chat da OS** (bloco 12): `GET os/ordens/{id}/imagens`
+  (anexos de imagem/vídeo das interações, inclusive os da SS), `GET|POST os/ordens/{id}/conversa` (a MESMA conversa do
+  portal, `OrdemServicoController::conversa`; envio = regra única `InteracaoController::registrar`),
+  `GET os/interacoes/anexos/{id}`; detalhe da OS com `imagens`. App: `GaleriaTelaCheia` (pager, zoom), `TelaImagensOs`,
+  `TelaChatOs`. `os:anexos-ss {numero}` = diagnóstico só leitura dos anexos de uma SS/OS no servidor.
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no
   `.env`). Só responde sobre o portal e só com os dados do usuário logado: as consultas ficam em

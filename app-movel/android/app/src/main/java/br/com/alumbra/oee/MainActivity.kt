@@ -95,6 +95,8 @@ class MainActivity : ComponentActivity() {
         data class Consumo(val maquinaId: Int, val maquinaNome: String) : Tela
         data object Os : Tela
         data class OsDetalhe(val id: Int) : Tela
+        /** "Ver chat" da OS: interações e histórico (0.25.0+). */
+        data class OsChat(val id: Int, val numero: String?) : Tela
         data object AbrirSs : Tela
         data class Avaliacao(val id: Int) : Tela
         /** "Avaliar SS": aprovar gerando a OS ou cancelar (pela lista ou pelo alerta "Visualizar"). */
@@ -107,6 +109,7 @@ class MainActivity : ComponentActivity() {
         is Tela.Apontamento -> Tela.Maquina(maquinaId, maquinaNome)
         is Tela.Perdas -> Tela.Maquina(maquinaId, maquinaNome)
         is Tela.Consumo -> Tela.Maquina(maquinaId, maquinaNome)
+        is Tela.OsChat -> Tela.OsDetalhe(id)
         is Tela.OsDetalhe, Tela.AbrirSs, is Tela.Avaliacao, is Tela.AvaliarSs -> Tela.Os
         else -> Tela.Principal
     }
@@ -309,6 +312,14 @@ class MainActivity : ComponentActivity() {
                 aoVoltar = { tela = Tela.Os },
                 aoIniciou = { atualizarResumo++ },
                 aoAvaliar = { tela = Tela.Avaliacao(it) },
+                aoVerChat = { numero -> tela = Tela.OsChat(atual.id, numero) },
+                aoPerderAcesso = ::perderAcesso,
+            )
+            is Tela.OsChat -> br.com.alumbra.oee.os.TelaChatOs(
+                repositorio = repositorioOs,
+                osId = atual.id,
+                numero = atual.numero,
+                aoVoltar = { tela = Tela.OsDetalhe(atual.id) },
                 aoPerderAcesso = ::perderAcesso,
             )
             Tela.AbrirSs -> TelaAbrirSs(

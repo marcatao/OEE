@@ -272,12 +272,13 @@ fun ConteudoAvaliarSs(
             }
         },
     )
-    aberto?.let { a -> VisualizadorAnexo(a, imagemDe, baixarVideo) { aberto = null } }
+    // Tela cheia com as outras fotos/vídeos da SS (deslizar para o lado; foto com zoom).
+    aberto?.let { a -> GaleriaTelaCheia(r.anexos, r.anexos.indexOf(a).coerceAtLeast(0), imagemDe, baixarVideo) { aberto = null } }
 }
 
 /** Miniatura de uma foto (baixada do portal) ou ficha de vídeo. */
 @Composable
-private fun MiniaturaRemota(a: AnexoRemoto, imagemDe: suspend (Int) -> ByteArray?, aoTocar: () -> Unit) {
+internal fun MiniaturaRemota(a: AnexoRemoto, imagemDe: suspend (Int) -> ByteArray?, aoTocar: () -> Unit) {
     val imagem by produceState<Bitmap?>(null, a.id) {
         if (!a.video) value = imagemDe(a.id)?.let { b -> withContext(Dispatchers.Default) { reduzida(b, 256) } }
     }
@@ -301,62 +302,4 @@ private fun MiniaturaRemota(a: AnexoRemoto, imagemDe: suspend (Int) -> ByteArray
                 .background(MaterialTheme.colorScheme.scrim.copy(alpha = .6f)).padding(horizontal = 4.dp),
         )
     }
-}
-
-/** Foto ou vídeo em tela cheia (o vídeo é baixado para o cache do app e toca com os controles do Android). */
-@Composable
-private fun VisualizadorAnexo(a: AnexoRemoto, imagemDe: suspend (Int) -> ByteArray?, baixarVideo: suspend (AnexoRemoto, File) -> Unit, aoFechar: () -> Unit) {
-    val ctx = LocalContext.current
-    var erro by remember(a.id) { mutableStateOf<String?>(null) }
-    val imagem by produceState<Bitmap?>(null, a.id) {
-        if (!a.video) value = imagemDe(a.id)?.let { b -> withContext(Dispatchers.Default) { reduzida(b, 2048) } } ?: run { erro = "Não foi possível abrir a foto."; null }
-    }
-    val video by produceState<File?>(null, a.id) {
-        if (a.video) {
-            val destino = File(File(ctx.cacheDir, "ss-anexos").apply { mkdirs() }, "${a.id}.${a.nome.substringAfterLast('.', "mp4")}")
-            value = try {
-                baixarVideo(a, destino)
-                destino
-            } catch (e: ErroApi) {
-                erro = e.message
-                null
-            }
-        }
-    }
-    Dialog(onDismissRequest = aoFechar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            when {
-                erro != null -> Aviso(erro!!, Situacao.ERRO, Modifier.align(Alignment.Center).padding(16.dp))
-                imagem != null -> Image(imagem!!.asImageBitmap(), a.nome, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                video != null -> AndroidView(
-                    factory = { c ->
-                        VideoView(c).apply {
-                            setMediaController(MediaController(c).also { it.setAnchorView(this) })
-                            setVideoPath(video!!.absolutePath)
-                            setOnPreparedListener { start() }
-                        }
-                    },
-                    modifier = Modifier.align(Alignment.Center).fillMaxWidth().heightIn(min = 200.dp),
-                )
-                else -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator()
-                    Spacer(Modifier.height(10.dp))
-                    Text(if (a.video) "Baixando o vídeo…" else "Abrindo a foto…", color = Color.White)
-                }
-            }
-            Row(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(a.nome, color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.width(220.dp))
-                IconButton(onClick = aoFechar) { Icon(Icons.Filled.Close, "Fechar", tint = Color.White) }
-            }
-        }
-    }
-}
-
-/** Decodifica a imagem já reduzida (lado maior até [lado] px), para não estourar a memória com fotos grandes. */
-private fun reduzida(bytes: ByteArray, lado: Int): Bitmap? {
-    val limites = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, limites)
-    var amostra = 1
-    while (maxOf(limites.outWidth, limites.outHeight) / (amostra * 2) >= lado) amostra *= 2
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = amostra })
 }

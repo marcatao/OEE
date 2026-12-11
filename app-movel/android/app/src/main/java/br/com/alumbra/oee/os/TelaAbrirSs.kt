@@ -15,6 +15,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -209,7 +210,7 @@ fun TelaAbrirSs(repositorio: RepositorioOs, aoVoltar: () -> Unit, aoEnviada: (St
 }
 
 /** A câmera só precisa de permissão se ela estiver declarada no app (alguma biblioteca pode declará-la). */
-private fun precisaPermissaoCamera(ctx: Context): Boolean {
+internal fun precisaPermissaoCamera(ctx: Context): Boolean {
     val declarada = runCatching {
         ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions
             ?.contains(Manifest.permission.CAMERA) == true
@@ -491,11 +492,14 @@ private fun Alerta(titulo: String, texto: String, ligado: Boolean, aoMudar: (Boo
 }
 
 @Composable
-private fun BotaoMidia(texto: String, modifier: Modifier, habilitado: Boolean, aoTocar: () -> Unit) {
-    OutlinedButton(aoTocar, modifier.height(52.dp), enabled = habilitado, shape = MaterialTheme.shapes.medium) {
-        Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(texto)
+internal fun BotaoMidia(texto: String, modifier: Modifier, habilitado: Boolean, aoTocar: () -> Unit) {
+    // Ícone em cima e o texto numa linha só (antes quebrava no meio: "Fo / to"), com pouco recuo para caber em telas estreitas.
+    OutlinedButton(aoTocar, modifier.heightIn(min = 60.dp), enabled = habilitado, shape = MaterialTheme.shapes.medium,
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
+            Text(texto, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 

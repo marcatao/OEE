@@ -3,13 +3,16 @@
 namespace App\Services\Aplicativo;
 
 use App\Http\Controllers\Manutencao\InteracaoController;
+use App\Http\Controllers\Manutencao\OrdemServicoController;
 use App\Http\Controllers\Manutencao\SolicitacaoController;
 use App\Models\ApontamentoEstado;
 use App\Models\CentroCusto;
 use App\Models\Estoque\ItemEstoqueOs;
+use App\Models\Manutencao\AnexoInteracaoOs;
 use App\Models\Manutencao\ApontamentoHoras;
 use App\Models\Manutencao\AssinaturaOs;
 use App\Models\Manutencao\ChecklistOs;
+use App\Models\Manutencao\InteracaoOs;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\SolicitacaoServico;
@@ -478,7 +481,76 @@ class OrdensServicoAplicativo
             'pode_lancar_horas' => $aberta && AcessoOs::podeAprovar($u, $os),
             // Quadro "Estoque" (app 0.25.0+): regra única EstoqueOrdemServico, a mesma do portal.
             'estoque' => $this->estoqueDaOs($u, $os),
+            // "Ver imagens (N)" (app 0.25.0+): fotos e vídeos da OS (os da SS, levados na aprovação, e os anexados depois).
+            'imagens' => count($this->anexosDaOs($os)),
         ];
+    }
+
+    /**
+     * Galeria da OS: fotos e vídeos de todas as interações (inclusive os da abertura da SS, que viram interação na
+     * aprovação). O app baixa cada um por os/interacoes/anexos/{id} (a mesma regra do portal: só quem vê a OS).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function anexosDaOs(OrdemServico $os): array
+    {
+        return AnexoInteracaoOs::whereIn('interacao_id', InteracaoOs::where('ordem_servico_id', $os->id)->select('id'))
+            ->orderBy('id')->get()
+            ->filter(fn ($a) => $a->ehImagem() || str_starts_with((string) $a->mime, 'video/'))
+            ->map(fn ($a) => $this->anexoApp($a))->values()->all();
+    }
+
+    public function galeria(Usuario $u, int $osId): array
+    {
+        return ['anexos' => $this->anexosDaOs($this->buscarOs($u, $osId))];
+    }
+
+    /**
+     * "Ver chat" (app 0.25.0+): as mensagens e o histórico da OS em ordem — a MESMA conversa da tela da OS no portal
+     * (OrdemServicoController::conversa) —, com os anexos de cada mensagem e se dá para escrever (OS aberta).
+     */
+    public function conversa(Usuario $u, int $osId): array
+    {
+        $os = $this->buscarOs($u, $osId);
+        $fuso = HorarioApontamento::fuso();
+        $historico = $os->historicoCompleto()->with('usuario')->get();
+        $linhas = OrdemServicoController::conversa($os->interacoes()->with(['usuario', 'anexos'])->orderBy('id')->get(), $historico);
+
+        return [
+            'pode_escrever' => $os->estaAberta(),
+            'max_anexos' => InteracaoController::MAX_ARQUIVOS,
+            'max_bytes' => InteracaoController::limiteKb() * 1024,
+            'itens' => $linhas->map(function ($l) use ($u, $fuso) {
+                $i = $l['item'];
+                $base = ['id' => (int) $i->id, 'autor' => $i->usuario?->nome ?? 'Sistema', 'autor_id' => $i->usuario_id ? (int) $i->usuario_id : null,
+                    'minha' => $i->usuario_id !== null && (int) $i->usuario_id === (int) $u->id, 'quando' => $this->hora($i->criado_em, $fuso)];
+                if ($l['tipo'] === 'mensagem') {
+                    return $base + ['tipo' => 'mensagem', 'texto' => $i->texto,
+                        'anexos' => $i->anexos->map(fn ($a) => $this->anexoApp($a))->values()->all()];
+                }
+
+                return $base + ['tipo' => 'evento', 'acao' => $i->rotuloAcao(), 'status' => $i->mudancaStatus() ?: null, 'texto' => $i->observacao];
+            })->values()->all(),
+        ];
+    }
+
+    /** Envia a mensagem (texto e/ou fotos) pelo app — a regra única do portal (InteracaoController::registrar). */
+    public function enviarMensagem(Request $request, int $osId): array
+    {
+        InteracaoController::registrar($request, $this->buscarOs($request->user(), $osId));
+
+        return $this->conversa($request->user(), $osId);
+    }
+
+    private function anexoApp(AnexoInteracaoOs $a): array
+    {
+        return ['id' => (int) $a->id, 'nome' => $a->nome, 'mime' => $a->mime, 'video' => str_starts_with((string) $a->mime, 'video/'),
+            'imagem' => $a->ehImagem(), 'tamanho' => (int) $a->tamanho, 'tamanho_texto' => $this->tamanhoTexto((int) $a->tamanho)];
+    }
+
+    private function tamanhoTexto(int $b): string
+    {
+        return $b >= 1048576 ? number_format($b / 1048576, 1, ',', '.').' MB' : max(1, (int) round($b / 1024)).' KB';
     }
 
     /** @return list<array{id: int, nome: string, eu: bool}> o próprio primeiro; outros só para quem aprova OS da área */

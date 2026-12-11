@@ -68,6 +68,28 @@ class RepositorioOs(private val token: () -> String?) {
 
     private val anexos = java.util.concurrent.ConcurrentHashMap<Int, ByteArray>()
 
+    /** "Ver imagens": fotos e vídeos da OS (os da SS e os anexados depois). */
+    suspend fun galeria(osId: Int): List<AnexoRemoto> =
+        ApiPortal.get("os/ordens/$osId/imagens", token()).optJSONArray("anexos").lista(::anexoInteracaoDe)
+
+    /** Foto de uma mensagem da OS (bytes; guardada na memória enquanto o app está aberto). */
+    suspend fun imagemInteracao(anexoId: Int): ByteArray? =
+        anexosOs[anexoId] ?: ApiPortal.bytes("os/interacoes/anexos/$anexoId", token())?.also { anexosOs[anexoId] = it }
+
+    private val anexosOs = java.util.concurrent.ConcurrentHashMap<Int, ByteArray>()
+
+    suspend fun baixarInteracao(anexoId: Int, destino: java.io.File) {
+        if (!destino.exists() || destino.length() == 0L) ApiPortal.baixar("os/interacoes/anexos/$anexoId", token(), destino)
+    }
+
+    /** "Ver chat": mensagens e histórico da OS. */
+    suspend fun conversa(osId: Int): ConversaOs = conversaDe(ApiPortal.get("os/ordens/$osId/conversa", token()))
+
+    /** Envia mensagem (texto e/ou fotos/vídeos) na conversa da OS; devolve a conversa atualizada. */
+    suspend fun enviarMensagem(osId: Int, texto: String, anexos: List<AnexoSs>, aoProgresso: (Long, Long) -> Unit = { _, _ -> }): ConversaOs =
+        conversaDe(ApiPortal.postMultipart("os/ordens/$osId/conversa", token(), mapOf("texto" to texto),
+            anexos.map { br.com.alumbra.oee.api.ArquivoEnvio("anexos[]", it.arquivo, it.nome, it.mime) }, aoProgresso))
+
     /** Vídeo da SS baixado para [destino] (para tocar no celular). */
     suspend fun baixarAnexo(anexoId: Int, destino: java.io.File) {
         if (!destino.exists() || destino.length() == 0L) ApiPortal.baixar("os/solicitacoes/anexos/$anexoId", token(), destino)

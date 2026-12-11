@@ -55,12 +55,14 @@ fun TelaDetalheOs(
     aoVoltar: () -> Unit,
     aoIniciou: () -> Unit,
     aoAvaliar: (Int) -> Unit,
+    aoVerChat: (numero: String?) -> Unit = {},
     aoPerderAcesso: (String) -> Unit,
 ) {
     var os by remember { mutableStateOf<OsApp?>(null) }
     var erro by remember { mutableStateOf<String?>(null) }
     var ocupado by remember { mutableStateOf(false) }
     var acaoConfirmar by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var verImagens by remember { mutableStateOf(false) }
     val escopo = rememberCoroutineScope()
 
     fun executar(bloco: suspend () -> OsApp, depois: (OsApp) -> Unit = {}) {
@@ -114,6 +116,14 @@ fun TelaDetalheOs(
                 if (!d.solucao.isNullOrBlank()) Info("Solução", d.solucao)
             }
 
+            // "Ver imagens (N)" (fotos e vídeos da SS e os anexados depois) e "Ver chat" (interações e histórico, como no portal).
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { verImagens = true }, enabled = d.imagens > 0, modifier = Modifier.weight(1f).height(50.dp),
+                    shape = MaterialTheme.shapes.medium) { Text(if (d.imagens > 0) "Ver imagens (${d.imagens})" else "Sem imagens", maxLines = 1) }
+                OutlinedButton(onClick = { aoVerChat(d.numero) }, modifier = Modifier.weight(1f).height(50.dp),
+                    shape = MaterialTheme.shapes.medium) { Text("Ver chat", maxLines = 1) }
+            }
+
             val aberta = d.status in listOf("aberta", "em_execucao", "aguardando_material", "aguard_solicitante")
             // Quadros na ordem do portal (10/12/2026): Apontamento de horas e Estoque, depois as ações.
             TituloSecao("Apontamento de horas")
@@ -156,6 +166,11 @@ fun TelaDetalheOs(
 
 
         }
+    }
+
+    if (verImagens) {
+        TelaImagensOs("Imagens da OS ${os?.numero.orEmpty()}", { repositorio.galeria(osId) }, { id -> repositorio.imagemInteracao(id) },
+            { a, destino -> repositorio.baixarInteracao(a.id, destino) }) { verImagens = false }
     }
 
     acaoConfirmar?.let { (acao, rotulo) ->

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Aplicativo;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Manutencao\InteracaoController;
 use App\Http\Controllers\Manutencao\SolicitacaoController;
 use App\Models\Manutencao\ChecklistOs;
 use App\Models\Manutencao\OrdemServico;
@@ -181,6 +182,30 @@ class OrdensServicoAplicativoController extends Controller
         $this->os->lancarHoras($request->user(), $ordem, $dados);
 
         return $this->show($request, $ordem);
+    }
+
+    /** "Ver imagens (N)": fotos e vídeos da OS (app 0.25.0+). */
+    public function galeria(Request $request, int $ordem): JsonResponse
+    {
+        return response()->json($this->os->galeria($request->user(), $ordem));
+    }
+
+    /** "Ver chat": mensagens e histórico da OS, como no portal (app 0.25.0+). */
+    public function conversa(Request $request, int $ordem): JsonResponse
+    {
+        return response()->json($this->os->conversa($request->user(), $ordem));
+    }
+
+    /** Envia mensagem (texto e/ou fotos, multipart `anexos[]`) na conversa da OS; devolve a conversa atualizada. */
+    public function enviarMensagem(Request $request, int $ordem): JsonResponse
+    {
+        return response()->json($this->os->enviarMensagem($request, $ordem));
+    }
+
+    /** Arquivo de uma mensagem da OS (a mesma regra do portal: só quem vê a OS). */
+    public function anexoInteracao(Request $request, int $anexo): Response
+    {
+        return app(InteracaoController::class)->anexo($request, $anexo);
     }
 
     public function show(Request $request, int $ordem): JsonResponse

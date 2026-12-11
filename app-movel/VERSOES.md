@@ -17,6 +17,13 @@
   injetora da Manutenção) fica na lista e selecionada, com o centro de custo dela, e um aviso ("A máquina é da unidade
   Manutenção; a SS será atendida por TECNOLOGIA.") — não dá mais o erro "Esta máquina não é da área executante
   escolhida". "Quem vai atender" mostra só os mantenedores da área escolhida.
+- **Avaliar SS — fotos e vídeos**: as miniaturas ficam logo abaixo da descrição; tocar abre em **tela cheia** (foto com
+  zoom de dois dedos e toque duplo para voltar; vídeo com o player), deslizando para o lado para a próxima.
+- **OS — Ver imagens (N)**: abre as fotos e vídeos da OS (os da SS e os anexados depois); sem nenhum, o botão fica
+  "Sem imagens". **Ver chat**: "Interações e histórico" como no portal (mensagens e histórico em ordem, com nome, data
+  e anexos) e campo para escrever e anexar foto/vídeo (câmera ou galeria); o que é enviado aparece no portal.
+- **Abrir SS — botões de anexo**: "+ Foto", "+ Vídeo" e "+ Galeria" com o ícone em cima e o texto numa linha só (antes a
+  palavra quebrava no meio em telas estreitas).
 
 ## 0.24.0 (build 43)
 

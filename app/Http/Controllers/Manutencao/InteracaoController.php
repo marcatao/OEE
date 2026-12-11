@@ -44,6 +44,18 @@ class InteracaoController extends Controller
     public function store(Request $request, int $ordem): RedirectResponse
     {
         $os = AcessoOs::filtrar(OrdemServico::query(), $request->user())->findOrFail($ordem);
+        $retomou = self::registrar($request, $os);
+
+        return redirect()->to(route('os.ordens.show', $os).'#interacoes')
+            ->with('ok', $retomou ? 'Comentário enviado. A OS voltou para "Em execução" e a manutenção foi avisada.' : 'Comentário enviado.');
+    }
+
+    /**
+     * Grava a mensagem (texto e/ou anexos) na conversa da OS — regra ÚNICA do portal e do app ("Ver chat", 0.25.0+).
+     * Devolve se a OS voltou sozinha para "Em execução" (o solicitante respondeu).
+     */
+    public static function registrar(Request $request, OrdemServico $os): bool
+    {
         AcessoOs::exigirAberta($os);
         $limite = self::limiteKb();
         $dados = $request->validate([
@@ -89,10 +101,7 @@ class InteracaoController extends Controller
         }
 
         // OS "Aguardando solicitante" e quem escreveu é o solicitante: volta sozinha para "Em execução" (09/12/2026).
-        $retomou = app(FluxoOrdemServico::class)->respostaDoSolicitante($os, $request->user());
-
-        return redirect()->to(route('os.ordens.show', $os).'#interacoes')
-            ->with('ok', $retomou ? 'Comentário enviado. A OS voltou para "Em execução" e a manutenção foi avisada.' : 'Comentário enviado.');
+        return app(FluxoOrdemServico::class)->respostaDoSolicitante($os, $request->user());
     }
 
     /** Entrega o anexo (imagem e PDF abrem no navegador; o resto baixa) só para quem vê a OS. */

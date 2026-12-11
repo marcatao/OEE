@@ -6,6 +6,7 @@ import app.cash.paparazzi.Paparazzi
 import br.com.alumbra.oee.os.AlertaNovaSs
 import br.com.alumbra.oee.os.ApontamentoOs
 import br.com.alumbra.oee.os.ApontarComo
+import br.com.alumbra.oee.os.BotaoMidia
 import br.com.alumbra.oee.os.CabecalhoFila
 import br.com.alumbra.oee.os.CartaoApontamentoHoras
 import br.com.alumbra.oee.os.CartaoEstoqueOs
@@ -22,6 +23,7 @@ import br.com.alumbra.oee.os.OsApp
 import br.com.alumbra.oee.os.SsApp
 import br.com.alumbra.oee.os.TelaApontamentoTravado
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.Test
@@ -111,6 +113,20 @@ class CapturasOsTest {
                 CartaoApontamentoHoras(d, aberta = true, temApontamentoRodando = false, ocupado = false, comoInicial = 2,
                     aoIniciar = {}, aoEncerrarDeOutro = { _, _ -> }, aoLancar = { _, _, _, _ -> })
                 CartaoEstoqueOs(estoque, ocupado = false, aoIncluir = { _, _ -> }, aoRemover = {})
+            }
+        }
+    }
+
+    @Test
+    fun botoes_de_midia_em_tela_estreita() = paparazzi.snapshot {
+        TemaOee(escuro = true) {
+            androidx.compose.foundation.layout.Row(
+                androidx.compose.ui.Modifier.width(300.dp).padding(8.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            ) {
+                BotaoMidia("Foto", androidx.compose.ui.Modifier.weight(1f), true) {}
+                BotaoMidia("Vídeo", androidx.compose.ui.Modifier.weight(1f), true) {}
+                BotaoMidia("Galeria", androidx.compose.ui.Modifier.weight(1f), true) {}
             }
         }
     }
