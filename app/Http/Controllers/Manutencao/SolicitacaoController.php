@@ -22,6 +22,7 @@ use App\Services\Manutencao\SolicitantesUnidade;
 use App\Support\AcessoOs;
 use App\Support\UnidadePadraoTela;
 use App\Support\Unidades;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -51,8 +52,19 @@ class SolicitacaoController extends Controller
         $busca = trim((string) $request->input('busca', ''));
         $ordenar = in_array($request->query('ordenar'), OrdemServicoController::ORDENAVEIS, true) ? (string) $request->query('ordenar') : '';
         $direcao = $request->query('direcao') === 'desc' ? 'desc' : 'asc';
+        // Filtros (10/12/2026): aberta de/até, prioridade, área executante e solicitante — juntos com as abas, os chips e a
+        // busca, na URL; entram na consulta-base, então os contadores dos chips acompanham.
+        $f = $this->filtrosLista($request);
+        $fuso = config('oee.fuso_exibicao');
         $base = fn () => AcessoOs::filtrar(SolicitacaoServico::query(), $u)
             ->when($unidade !== UnidadePadraoTela::TODAS, fn ($q) => $q->where('solicitacoes_servico.unidade', $unidade))
+            ->when($f['de'], fn ($q, $d) => $q->where('solicitacoes_servico.criado_em', '>=', CarbonImmutable::parse($d, $fuso)->startOfDay()->utc()))
+            ->when($f['ate'], fn ($q, $d) => $q->where('solicitacoes_servico.criado_em', '<', CarbonImmutable::parse($d, $fuso)->addDay()->startOfDay()->utc()))
+            // Alta = alta + "urgente" (antiga); Baixa = baixa + "média" (antiga): a mesma conversão de prioridadeAtual().
+            ->when($f['prioridade'] === 'alta', fn ($q) => $q->whereIn('solicitacoes_servico.prioridade', SolicitacaoServico::PRIORIDADES_ALTAS))
+            ->when($f['prioridade'] === 'baixa', fn ($q) => $q->whereNotIn('solicitacoes_servico.prioridade', SolicitacaoServico::PRIORIDADES_ALTAS))
+            ->when($f['area'], fn ($q, $a) => $q->where('solicitacoes_servico.area_executante_id', $a))
+            ->when($f['solicitante'], fn ($q, $s) => $q->where('solicitacoes_servico.solicitante_id', $s))
             ->when($request->boolean('minhas'), fn ($q) => $q->where('solicitante_id', $u->id))
             ->when($busca !== '', function ($q) use ($busca) {
                 $numero = (int) preg_replace('/\D/', '', $busca);
@@ -80,7 +92,24 @@ class SolicitacaoController extends Controller
             'busca' => $busca,
             'ordenar' => $ordenar,
             'direcao' => $direcao,
+            'filtros' => $f,
+            'areasFiltro' => AcessoOs::areas(),
+            // Solicitantes das SS que a pessoa vê (sem os filtros de solicitante), para a lista com busca.
+            'solicitantesFiltro' => Usuario::whereIn('id', AcessoOs::filtrar(SolicitacaoServico::query(), $u)->select('solicitante_id'))
+                ->orderBy('nome')->get(['id', 'nome']),
         ]);
+    }
+
+    /** @return array{de: ?string, ate: ?string, prioridade: string, area: ?int, solicitante: ?int} */
+    private function filtrosLista(Request $request): array
+    {
+        $data = fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && strtotime($v) ? $v : null;
+
+        return [
+            'de' => $data($request->query('de')), 'ate' => $data($request->query('ate')),
+            'prioridade' => in_array($request->query('prioridade'), array_keys(SolicitacaoServico::PRIORIDADES), true) ? (string) $request->query('prioridade') : '',
+            'area' => $request->integer('area') ?: null, 'solicitante' => $request->integer('solicitante') ?: null,
+        ];
     }
 
     /** Tela da unidade padrão da lista de SS (filtros_usuarios). */

@@ -19,9 +19,10 @@
   <p class="suave">Aprovada, a SS vira uma ordem de serviço (OS) com os mesmos dados; rejeitada, o motivo aparece para o solicitante.</p>
 
   @include('manutencao._abas-unidade', ['unidades' => $unidades, 'atual' => $unidade, 'padrao' => $unidadePadrao,
-    'rota' => 'os.solicitacoes.index', 'rotaPadrao' => 'os.solicitacoes.padrao', 'manter' => ['status' => $status]])
+    'rota' => 'os.solicitacoes.index', 'rotaPadrao' => 'os.solicitacoes.padrao', 'manter' => array_filter(['status' => $status] + $filtros)])
 
-  @php($manter = array_filter(['unidade' => $unidade, 'busca' => $busca, 'ordenar' => $ordenar, 'direcao' => $ordenar ? $direcao : null]))
+  @php($manter = array_filter(['unidade' => $unidade, 'busca' => $busca, 'ordenar' => $ordenar, 'direcao' => $ordenar ? $direcao : null] + $filtros))
+  @php($temFiltro = $busca !== '' || array_filter($filtros))
   <div class="os-totais">
     <a href="{{ route('os.solicitacoes.index', ['status' => ''] + $manter) }}" @class(['ativo' => $status === ''])>Todas <strong>{{ $totais->sum() }}</strong></a>
     @foreach (SolicitacaoServico::STATUS as $chave => $rotulo)
@@ -36,9 +37,27 @@
     <input type="hidden" name="ordenar" value="{{ $ordenar }}">
     <input type="hidden" name="direcao" value="{{ $direcao }}">
     <label class="filtro-busca">Buscar <input type="search" name="busca" value="{{ $busca }}" placeholder="Nº da SS, título ou descrição"></label>
+    {{-- Filtros (10/12/2026): funcionam junto com as abas, os chips e a busca; os contadores dos chips acompanham. --}}
+    <label>Aberta de <input type="date" name="de" value="{{ $filtros['de'] }}"></label>
+    <label>até <input type="date" name="ate" value="{{ $filtros['ate'] }}"></label>
+    <label>Prioridade
+      <select name="prioridade">
+        <option value="">Todas</option>
+        @foreach (SolicitacaoServico::PRIORIDADES as $v => $r)<option value="{{ $v }}" @selected($filtros['prioridade'] === $v)>{{ $r }}</option>@endforeach
+      </select></label>
+    <label>Área executante
+      <select name="area" data-busca="Buscar área…">
+        <option value="">Todas</option>
+        @foreach ($areasFiltro as $a)<option value="{{ $a->id }}" @selected((int) $filtros['area'] === (int) $a->id)>{{ $a->nome }}</option>@endforeach
+      </select></label>
+    <label>Solicitante
+      <select name="solicitante" data-busca="Buscar solicitante…">
+        <option value="">Todos</option>
+        @foreach ($solicitantesFiltro as $p)<option value="{{ $p->id }}" @selected((int) $filtros['solicitante'] === (int) $p->id)>{{ $p->nome }}</option>@endforeach
+      </select></label>
     <div class="acoes">
-      <button class="botao secundario" type="submit">Buscar</button>
-      @if ($busca !== '')<a class="botao secundario" href="{{ route('os.solicitacoes.index', ['unidade' => $unidade, 'status' => $status]) }}">Limpar</a>@endif
+      <button class="botao secundario" type="submit">Filtrar</button>
+      @if ($temFiltro)<a class="botao secundario" href="{{ route('os.solicitacoes.index', ['unidade' => $unidade, 'status' => $status]) }}">Limpar</a>@endif
     </div>
   </form>
 

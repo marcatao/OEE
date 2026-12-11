@@ -855,6 +855,39 @@ class OrdensServicoTest extends TestCase
             ->assertSee('"maquina_id":'.$this->injetora->id, false)->assertDontSee('data-sugestao="Computador', false);
     }
 
+    public function test_lista_de_ss_filtra_por_periodo_prioridade_area_e_solicitante(): void
+    {
+        $adm = $this->usuario(['admin_producao'], 'adm-lista-ss@empresa.com');
+        $ana = $this->usuario(['solicitante_manutencao'], 'ana-lista@empresa.com');
+        $beto = $this->usuario(['solicitante_manutencao'], 'beto-lista@empresa.com');
+        $eletrica = AreaExecutante::create(['codigo' => 'ELE', 'nome' => 'Elétrica', 'unidade' => 'manutencao']);
+        $ss = function (Usuario $quem, AreaExecutante $area, string $prioridade, string $status, string $aberta) {
+            $s = SolicitacaoServico::create(['unidade' => 'manutencao', 'solicitante_id' => $quem->id, 'titulo' => "SS {$prioridade} {$aberta}",
+                'tipo' => 'corretiva', 'area_executante_id' => $area->id, 'prioridade' => $prioridade, 'descricao' => 'x', 'status' => $status]);
+            $s->forceFill(['criado_em' => CarbonImmutable::parse($aberta.' 12:00', config('oee.fuso_exibicao'))->utc()])->save();
+
+            return $s;
+        };
+        $a1 = $ss($ana, $this->mecanica, 'alta', 'pendente', '2026-12-01');
+        $a2 = $ss($ana, $eletrica, 'urgente', 'aprovada', '2026-12-05'); // prioridade antiga: conta como Alta
+        $b1 = $ss($beto, $this->mecanica, 'baixa', 'pendente', '2026-12-05');
+        $b2 = $ss($beto, $eletrica, 'media', 'pendente', '2026-11-20'); // antiga: conta como Baixa
+
+        $ids = fn (string $q) => collect($this->actingAs($adm)->get('/ordens-de-servico/solicitacoes?status=&'.$q)->assertOk()->viewData('solicitacoes')->items())
+            ->pluck('id')->map(fn ($i) => (int) $i)->sort()->values()->all();
+        $this->assertSame([$a1->id, $a2->id], $ids('prioridade=alta'));
+        $this->assertSame([$b1->id, $b2->id], $ids('prioridade=baixa'));
+        $this->assertSame([$a1->id, $a2->id, $b1->id], $ids('de=2026-12-01&ate=2026-12-05'));
+        $this->assertSame([$a2->id, $b2->id], $ids('area='.$eletrica->id));
+        $this->assertSame([$b1->id, $b2->id], $ids('solicitante='.$beto->id));
+        // Juntos, e os contadores dos chips acompanham os filtros.
+        $resposta = $this->get('/ordens-de-servico/solicitacoes?status=pendente&prioridade=baixa&de=2026-12-01');
+        $this->assertSame([$b1->id], collect($resposta->viewData('solicitacoes')->items())->pluck('id')->map(fn ($i) => (int) $i)->all());
+        $this->assertSame(['pendente' => 1], $resposta->viewData('totais')->map(fn ($n) => (int) $n)->all());
+        // Os filtros ficam nos links dos chips e das abas.
+        $resposta->assertSee('prioridade=baixa', false)->assertSee('de=2026-12-01', false)->assertSee('name="solicitante"', false);
+    }
+
     public function test_preventiva_antiga_so_com_responsavel_id_continua_gerando_com_ele(): void
     {
         $antigo = Mantenedor::create(['nome' => 'Responsável antigo']);
