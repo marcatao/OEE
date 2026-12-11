@@ -247,4 +247,38 @@ class AberturaSsAplicativoTest extends TestCase
         // A edição não mostra o campo de anexos.
         $this->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}/editar")->assertOk()->assertDontSee('Fotos e vídeos (opcional)');
     }
+
+    public function test_so_quem_tem_mantenedor_ativo_na_unidade_troca_o_solicitante_no_portal_e_no_app(): void
+    {
+        // Paulo: perfil de mantenedor (entra no app) e solicitante da Manutenção, mas SEM cadastro de mantenedor;
+        // Rita: cadastro de mantenedora só na Tecnologia (solicita nas duas).
+        $paulo = $this->usuario(['mantenedor_producao', 'solicitante_manutencao'], 'paulo@alumbra.com.br', '1001');
+        $rita = $this->usuario(['mantenedor_tecnologia', 'solicitante_manutencao', 'solicitante_tecnologia'], 'rita@alumbra.com.br', '1001');
+        Mantenedor::create(['nome' => 'Rita', 'usuario_id' => $rita->id, 'unidade' => 'tecnologia'] + $this->jornadaGravada());
+
+        $this->assertSame(['manutencao'], SolicitantesUnidade::unidadesQueTrocam($this->joao));
+        $this->assertSame([], SolicitantesUnidade::unidadesQueTrocam($paulo));
+        $this->assertSame(['tecnologia'], SolicitantesUnidade::unidadesQueTrocam($rita));
+
+        // App: o formulário diz onde pode trocar; a busca e a gravação conferem.
+        $this->api($this->joao, 'GET', 'formulario')->assertOk()->assertJsonPath('unidades_trocar_solicitante', ['manutencao']);
+        $this->api($paulo, 'GET', 'formulario')->assertOk()->assertJsonPath('unidades_trocar_solicitante', []);
+        $this->api($paulo, 'GET', 'solicitantes?unidade=manutencao')->assertStatus(422);
+        $this->api($paulo, 'POST', 'solicitacoes', $this->ss(['solicitante_id' => $this->ana->id]))->assertStatus(422)->assertJsonValidationErrors('solicitante_id');
+        $this->api($rita, 'POST', 'solicitacoes', $this->ss(['solicitante_id' => $this->ana->id]))->assertStatus(422)->assertJsonValidationErrors('solicitante_id');
+        $this->api($paulo, 'POST', 'solicitacoes', $this->ss())->assertOk(); // em nome dele mesmo continua normal
+
+        // Portal: o campo só vem para quem troca, com os Solicitantes da unidade.
+        app('auth')->forgetGuards();
+        $this->actingAs($this->joao)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()
+            ->assertSee('id="ss-solicitante"', false)->assertSee('data-unidades="manutencao" data-cc="3003"', false);
+        $this->post('/oee/ordens-de-servico/solicitacoes', $this->ss(['solicitante_id' => $this->ana->id]))->assertSessionHasNoErrors();
+        $this->assertSame((int) $this->ana->id, (int) SolicitacaoServico::latest('id')->value('solicitante_id'));
+        $this->actingAs($paulo)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertDontSee('id="ss-solicitante"', false);
+        $this->post('/oee/ordens-de-servico/solicitacoes', $this->ss(['solicitante_id' => $this->ana->id]))->assertSessionHasErrors('solicitante_id');
+
+        // Mantenedor desativado perde a troca.
+        Mantenedor::where('usuario_id', $this->joao->id)->update(['ativo' => false]);
+        $this->assertSame([], SolicitantesUnidade::unidadesQueTrocam($this->joao));
+    }
 }

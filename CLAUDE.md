@@ -454,7 +454,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`?ativo=`); listas em `AcessoOs::ativosManutencao()`; exibição no `manutencao._maquina` (`$ativoManutencao`).
   **Abertura da SS = regra ÚNICA** `SolicitacaoController::abrir($request, $origem)` (portal `store` e API do app): campo
   opcional `solicitante_id` (abrir em nome de outra pessoa — usuário ATIVO que é Solicitante da unidade,
-  `App\Services\Manutencao\SolicitantesUnidade::podeSer`; quem está logado também precisa ser Solicitante dela; o CC
+  `App\Services\Manutencao\SolicitantesUnidade::podeSer`; quem está logado também precisa ser Solicitante dela e, desde
+  11/12/2026, ter cadastro de MANTENEDOR ATIVO na unidade — `SolicitantesUnidade::unidadesQueTrocam|podeTrocar`, regra
+  única: campo "Solicitante" do portal só nessas unidades, `unidades_trocar_solicitante` no formulário do app 0.26.0+; o CC
   padrão passa a ser o do solicitante; histórico "Aberta por X em nome de Y") e `anexos[]` = **fotos e vídeos**
   (pedido do usuário em 03/12/2026; `App\Services\Manutencao\AnexosSolicitacao`: só imagem/vídeo, até `MAX_ARQUIVOS`,
   limite de upload do servidor; foto recompactada no servidor com GD — JPEG, lado maior `LADO_MAX`; tabela `ss_anexos`,

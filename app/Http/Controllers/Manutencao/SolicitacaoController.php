@@ -462,9 +462,33 @@ class SolicitacaoController extends Controller
             'areas' => $areas,
             'centros' => AcessoOs::centrosCusto(),
             'ccUsuario' => AcessoOs::centroCustoDo($autor),
+            // Abrir em nome de outra pessoa (só na abertura): unidades em que o login pode trocar o solicitante e, de
+            // cada uma, os usuários que podem ser solicitantes dela.
+            'trocaSolicitante' => $ss->exists ? [] : $this->solicitantesPorUnidade($u),
             // Com unidade, máquina e local de cada uma: a tela filtra (SugestaoDescricao::escolher, a mesma regra do app).
             'sugestoes' => SugestaoDescricao::paraTela(),
         ];
+    }
+
+    /**
+     * Pessoas que podem ser o solicitante, nas unidades em que quem está logado troca o solicitante: id → nome, setor,
+     * centro de custo e as unidades em que cada uma é Solicitante.
+     *
+     * @return array<int, array{nome: string, detalhe: string, cc: string, unidades: list<string>}>
+     */
+    private function solicitantesPorUnidade(Usuario $u): array
+    {
+        $pessoas = [];
+        foreach (SolicitantesUnidade::unidadesQueTrocam($u) as $unidade) {
+            foreach (app(SolicitantesUnidade::class)->buscar($unidade, '', 5000) as $p) {
+                $pessoas[(int) $p->id] ??= ['nome' => $p->nome, 'detalhe' => (string) ($p->setor ?: $p->departamento ?: $p->email),
+                    'cc' => (string) AcessoOs::centroCustoDo($p), 'unidades' => []];
+                $pessoas[(int) $p->id]['unidades'][] = $unidade;
+            }
+        }
+        uasort($pessoas, fn ($a, $b) => strcasecmp($a['nome'], $b['nome']));
+
+        return $pessoas;
     }
 
     private function salvar(Request $request, SolicitacaoServico $ss): void
@@ -634,7 +658,13 @@ class SolicitacaoController extends Controller
         if (! $ehAprovadorEditando && ! in_array($dados['unidade'], AcessoOs::unidadesSolicitante($request->user()), true)) {
             throw ValidationException::withMessages(['area_executante_id' => 'Você não é solicitante de '.(config('oee.unidades')[$dados['unidade']] ?? $dados['unidade']).'.']);
         }
-        // Abertura em nome de outra pessoa: ela também tem de ser Solicitante (ativa) da unidade escolhida.
+        // Abertura em nome de outra pessoa: só quem tem cadastro de mantenedor ATIVO na unidade escolhida troca o
+        // solicitante, e a pessoa escolhida também tem de ser Solicitante (ativa) dela.
+        if (! $ss->exists && $ss->solicitante && (int) $ss->solicitante_id !== (int) $request->user()->id
+            && ! SolicitantesUnidade::podeTrocar($request->user(), $dados['unidade'])) {
+            throw ValidationException::withMessages(['solicitante_id' => 'Só quem tem cadastro de mantenedor ativo em '
+                .(config('oee.unidades')[$dados['unidade']] ?? $dados['unidade']).' pode abrir a SS em nome de outra pessoa.']);
+        }
         if (! $ss->exists && $ss->solicitante && (int) $ss->solicitante_id !== (int) $request->user()->id
             && ! SolicitantesUnidade::podeSer($ss->solicitante, $dados['unidade'])) {
             throw ValidationException::withMessages(['solicitante_id' => $ss->solicitante->nome.' não é solicitante de '

@@ -1,8 +1,10 @@
 {{-- Campos da SS (abertura, edição e revisão do aprovador no detalhe), em etapas: para quem → onde → o que → detalhes.
-     Variáveis: $ss, $unidadesSs, $maquinas, $ferramentas, $itensTi, $ativos, $componentes, $locais, $areas, $centros, $ccUsuario, $sugestoes. Precisa estar dentro de um <form>. --}}
+     Variáveis: $ss, $unidadesSs, $maquinas, $ferramentas, $itensTi, $ativos, $componentes, $locais, $areas, $centros, $ccUsuario, $sugestoes, $trocaSolicitante (opcional). Precisa estar dentro de um <form>. --}}
 @use('App\Models\Manutencao\SolicitacaoServico')
 @php($unidadeAtual = (string) old('unidade', $ss->unidade ?: (count($unidadesSs) === 1 ? $unidadesSs[0] : '')))
 @php($ferramentas ??= collect())
+@php($trocaSolicitante ??= [])
+@php($unidadesTroca = array_values(array_unique(array_merge(...array_values(array_map(fn ($p) => $p['unidades'], $trocaSolicitante)) ?: [[]]))))
 @php($itensTi ??= collect())
 @php($ativos ??= collect())
 {{-- A SS revisada que já tinha um ativo (mesmo desativado depois) continua com ele na lista. --}}
@@ -39,6 +41,19 @@
           </select>
           <small id="ss-area-info" class="suave"></small>
         </label>
+        @if ($trocaSolicitante)
+          {{-- Abrir em nome de outra pessoa: só nas unidades em que o login tem cadastro de mantenedor ativo. --}}
+          <label class="largo-2" id="ss-solicitante-campo" data-unidades="{{ implode(',', $unidadesTroca) }}" hidden>Solicitante
+            <select name="solicitante_id" id="ss-solicitante" data-busca="Buscar solicitante por nome…">
+              <option value="" data-cc="{{ $ccUsuario }}">Eu mesmo — {{ auth()->user()->nome }}</option>
+              @foreach ($trocaSolicitante as $id => $p)
+                @continue($id === (int) auth()->id())
+                <option value="{{ $id }}" data-unidades="{{ implode(',', $p['unidades']) }}" data-cc="{{ $p['cc'] }}" @selected((int) old('solicitante_id') === $id)>{{ $p['nome'] }}{{ $p['detalhe'] !== '' ? ' — '.$p['detalhe'] : '' }}</option>
+              @endforeach
+            </select>
+            <small class="suave">Abrir em nome de outra pessoa (solicitantes ativos desta unidade).</small>
+          </label>
+        @endif
       </div>
     </fieldset>
 
@@ -185,7 +200,7 @@
       } else {
         if (cc.disabled || !inicio) cc.value = temOpcao(ccUsuario) ? ccUsuario : (inicio ? cc.value : '');
         cc.disabled = false; cc.required = true;
-        info.textContent = cc.value && cc.value === ccUsuario ? 'Centro de custo do seu cadastro.' : (cc.value ? '' : 'Obrigatório: busque pelo código ou nome.');
+        info.textContent = cc.value && cc.value === ccUsuario ? 'Centro de custo do cadastro do solicitante.' : (cc.value ? '' : 'Obrigatório: busque pelo código ou nome.');
       }
       cc.dispatchEvent(new Event('change'));
     }
@@ -283,7 +298,28 @@
     }
     unidade.addEventListener('change', function () { aplicarUnidade(false); aplicarRecurso(false); aplicarLocais(false); });
     maquina.addEventListener('change', function () { aplicarMaquina(false); });
-    cc.addEventListener('change', function () { if (!cc.disabled && cc.value) info.textContent = cc.value === ccUsuario ? 'Centro de custo do seu cadastro.' : ''; });
+    cc.addEventListener('change', function () { if (!cc.disabled && cc.value) info.textContent = cc.value === ccUsuario ? 'Centro de custo do cadastro do solicitante.' : ''; });
+    // Solicitante (abrir em nome de outra pessoa): o campo só aparece nas unidades em que o login pode trocar; a lista
+    // mostra só quem é Solicitante da unidade escolhida; o CC sugerido passa a ser o do solicitante.
+    var campoSol = document.getElementById('ss-solicitante-campo'), sol = document.getElementById('ss-solicitante');
+    if (campoSol && sol) {
+      var pessoas = Array.prototype.slice.call(sol.options).filter(function (o) { return o.value !== ''; });
+      var aplicarSolicitante = function (inicio) {
+        var un = unidade.value, atual = sol.value;
+        var pode = un && campoSol.dataset.unidades.split(',').indexOf(un) >= 0;
+        campoSol.hidden = !pode;
+        pessoas.forEach(function (o) { if (o.parentNode) o.remove(); });
+        if (pode) pessoas.filter(function (o) { return o.dataset.unidades.split(',').indexOf(un) >= 0; }).forEach(function (o) { sol.add(o); });
+        sol.value = Array.prototype.some.call(sol.options, function (o) { return o.value === atual; }) ? atual : '';
+        if (!inicio || sol.value !== '') sol.dispatchEvent(new Event('change'));
+      };
+      sol.addEventListener('change', function () {
+        ccUsuario = (sol.selectedOptions[0] && sol.selectedOptions[0].dataset.cc) || '';
+        aplicarMaquina(false);
+      });
+      unidade.addEventListener('change', function () { aplicarSolicitante(false); });
+      aplicarSolicitante(true);
+    }
     aplicarUnidade(true);
     aplicarRecurso(true);
     aplicarLocais(true);

@@ -324,8 +324,10 @@ class OrdensServicoAplicativo
             'centro_custo_usuario' => $ccUsuario ?? AcessoOs::centroCustoDo($u),
             // Lista para escolher o centro de custo quando não há máquina (ou a máquina não tem CC), como no portal.
             'centros_custo' => AcessoOs::centrosCusto()->map(fn ($c) => ['codigo' => $c->codigo(), 'descricao' => $c->descricao()])->values()->all(),
-            // Solicitante padrão = quem está logado (o app permite trocar por outro Solicitante da unidade).
+            // Solicitante padrão = quem está logado. Trocar por outro Solicitante da unidade: só nas unidades em que o
+            // login tem cadastro de mantenedor ativo (SolicitantesUnidade::unidadesQueTrocam; app 0.26.0+).
             'solicitante' => $this->pessoa($u),
+            'unidades_trocar_solicitante' => SolicitantesUnidade::unidadesQueTrocam($u),
             'anexos' => [
                 'max_arquivos' => AnexosSolicitacao::MAX_ARQUIVOS,
                 // O envio inteiro (todos os arquivos juntos) cabe no limite de upload do servidor (com folga para os campos).
@@ -341,8 +343,8 @@ class OrdensServicoAplicativo
      */
     public function solicitantes(Usuario $u, string $unidade, string $termo): array
     {
-        if (! in_array($unidade, AcessoOs::unidadesSolicitante($u), true)) {
-            throw ValidationException::withMessages(['unidade' => 'Você não é solicitante desta unidade.']);
+        if (! SolicitantesUnidade::podeTrocar($u, $unidade)) {
+            throw ValidationException::withMessages(['unidade' => 'Só quem tem cadastro de mantenedor ativo nesta unidade troca o solicitante.']);
         }
 
         return app(SolicitantesUnidade::class)->buscar($unidade, $termo)->map(fn ($p) => $this->pessoa($p))->values()->all();

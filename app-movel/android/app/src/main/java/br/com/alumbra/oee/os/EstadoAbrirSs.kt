@@ -14,7 +14,8 @@ import androidx.compose.runtime.setValue
  * - componente ("submáquina"): só com a máquina (com ou sem ela escolhida), todos os da unidade;
  * - local (sala, banheiro…): em todas as unidades, sozinho ou junto do recurso; padrão "Sem local específico";
  * - centro de custo: o da máquina (travado); sem máquina, o escolhido; sugestão = o do ativo/item, senão o do solicitante;
- * - solicitante: quem está logado, ou outro Solicitante da unidade (o portal confere);
+ * - solicitante: quem está logado, ou outro Solicitante da unidade — trocar só nas unidades em que o login tem cadastro
+ *   de mantenedor ativo ([podeTrocarSolicitante]; o portal confere); trocar para uma unidade sem isso volta para ele;
  * - título, tipo, prioridade, máquina parada, risco à integridade, descrição e fotos/vídeos.
  */
 /** Nomes das unidades (para o aviso quando a unidade não está entre as do usuário). */
@@ -37,6 +38,8 @@ class EstadoAbrirSs(val form: FormularioSs) {
         private set
     var solicitante by mutableStateOf(form.solicitante)
         private set
+    /** Revisão ("Avaliar SS"): o solicitante é o da SS e não volta para quem está logado. */
+    private var revisao = false
     var centroCusto by mutableStateOf<String?>(null)
         private set
     private var ccEscolhidoAMao = false
@@ -59,6 +62,10 @@ class EstadoAbrirSs(val form: FormularioSs) {
         escolherUnidade(unidade)
     }
 
+    /** Pode abrir em nome de outra pessoa na unidade escolhida? (a mesma regra do portal) */
+    val podeTrocarSolicitante: Boolean
+        get() = unidade != null && (form.unidadesTrocarSolicitante?.contains(unidade) ?: true)
+
     val areas: List<AreaForm> get() = form.areasDa(unidade)
     val tiposRecurso: List<TipoRecurso> get() = form.tiposDeRecurso(unidade)
     val itensRecurso: List<RecursoForm> get() = form.itensDe(tipoRecurso, unidade)
@@ -79,6 +86,7 @@ class EstadoAbrirSs(val form: FormularioSs) {
         recurso = recurso?.takeIf { r -> itensRecurso.any { it.id == r.id } }
         componente = componente?.takeIf { c -> componentes.any { it.id == c.id } }
         local = local?.takeIf { l -> locais.any { it.id == l.id } }
+        if (!revisao && !podeTrocarSolicitante && solicitante?.id != form.solicitante?.id) solicitante = form.solicitante
         sugerirCc()
     }
 
@@ -133,6 +141,7 @@ class EstadoAbrirSs(val form: FormularioSs) {
      * (não é trocado pela sugestão); recurso que não está na lista do aprovador entra com o texto da SS.
      */
     fun carregar(c: CamposSs, textoRecurso: String? = null) {
+        revisao = true
         solicitante = c.solicitante ?: solicitante
         escolherUnidade(c.unidade?.takeIf { u -> form.unidades.any { it.valor == u } } ?: unidade)
         area = areas.firstOrNull { it.id == c.areaId } ?: form.areas.firstOrNull { it.id == c.areaId } ?: area

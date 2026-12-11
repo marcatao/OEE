@@ -1,5 +1,11 @@
 # Versões do aplicativo
 
+## 0.26.0 (build 45)
+
+- MUDANÇA — Abrir SS: o **Solicitante** só pode ser trocado (abrir em nome de outra pessoa) por quem tem **cadastro de
+  mantenedor ativo** na unidade escolhida. Nas outras unidades o campo fica travado com o seu nome e, ao trocar para uma
+  delas, volta para você. A lista continua sendo a dos Solicitantes ativos da unidade. É a mesma regra do portal.
+
 ## 0.25.0 (build 44)
 
 - NOVO — OS: quadro Estoque (incluir produto com baixa na hora; remover devolve) e Apontamento de horas com "Apontar

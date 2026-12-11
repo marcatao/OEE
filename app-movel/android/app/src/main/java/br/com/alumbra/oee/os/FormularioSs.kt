@@ -31,6 +31,11 @@ data class FormularioSs(
     val centrosCusto: List<Opcao> = emptyList(),
     val centroCustoUsuario: String? = null,
     val solicitante: PessoaApp? = null,
+    /**
+     * 0.26.0+: unidades em que quem está logado pode trocar o solicitante (cadastro de mantenedor ativo nelas). null =
+     * portal antigo, que não manda a lista (vale a regra antiga: troca em todas).
+     */
+    val unidadesTrocarSolicitante: List<String>? = null,
     val maxAnexos: Int = 8,
     val maxBytesAnexos: Long = 20L * 1024 * 1024,
 ) {
@@ -139,6 +144,7 @@ fun formularioDe(j: JSONObject): FormularioSs {
         centrosCusto = j.optJSONArray("centros_custo").lista { Opcao(it.optString("codigo"), "${it.optString("codigo")} — ${it.optString("descricao")}") },
         centroCustoUsuario = j.texto("centro_custo_usuario"),
         solicitante = j.optJSONObject("solicitante")?.let(::pessoaDe),
+        unidadesTrocarSolicitante = j.optJSONArray("unidades_trocar_solicitante")?.let { a -> List(a.length()) { a.getString(it) } },
         maxAnexos = j.optJSONObject("anexos")?.optInt("max_arquivos", 8) ?: 8,
         maxBytesAnexos = j.optJSONObject("anexos")?.optLong("max_bytes_total", 20L * 1024 * 1024) ?: (20L * 1024 * 1024),
     )

@@ -258,9 +258,11 @@ fun ConteudoAbrirSs(
 
         Etapa(1, "Quem pede e para quem") {
             val s = e.solicitante
+            // Trocar o solicitante: só nas unidades em que o login tem cadastro de mantenedor ativo (regra do portal).
+            val trava = solicitanteFixo || !e.podeTrocarSolicitante
             CampoEscolha(
-                "Solicitante", s?.nome, { if (!solicitanteFixo) aberto = "solicitante" }, obrigatorio = true, erro = faltas["solicitante"],
-                travado = solicitanteFixo,
+                "Solicitante", s?.nome, { if (!trava) aberto = "solicitante" }, obrigatorio = true, erro = faltas["solicitante"],
+                travado = trava,
                 detalhe = listOfNotNull(s?.setor, if (s?.id == f.solicitante?.id) "você" else null).joinToString(" · ").ifBlank { null },
                 inicio = s?.let { { Avatar(it, fotoDe, 40.dp) } },
             )

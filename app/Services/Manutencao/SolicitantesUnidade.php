@@ -2,8 +2,10 @@
 
 namespace App\Services\Manutencao;
 
+use App\Models\Manutencao\Mantenedor;
 use App\Models\Usuario;
 use App\Support\AcessoOs;
+use App\Support\Unidades;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -52,6 +54,29 @@ final class SolicitantesUnidade
         }
 
         return $consulta->orderBy('nome')->limit($limite)->get();
+    }
+
+    /**
+     * Unidades em que quem está logado pode TROCAR o solicitante da SS (abrir em nome de outra pessoa; pedido do usuário
+     * em 11/12/2026): as do cadastro de MANTENEDOR ATIVO ligado ao login ("Todas" = todas), só entre as em que ele é
+     * Solicitante. Regra única do portal e do app.
+     *
+     * @return list<string>
+     */
+    public static function unidadesQueTrocam(Usuario $u): array
+    {
+        $doMantenedor = Mantenedor::withoutGlobalScopes()->where('usuario_id', $u->id)->where('ativo', true)->pluck('unidade')->all();
+        if ($doMantenedor === []) {
+            return [];
+        }
+        $unidades = in_array('ambos', $doMantenedor, true) ? Unidades::areas() : $doMantenedor;
+
+        return array_values(array_intersect(AcessoOs::unidadesSolicitante($u), $unidades));
+    }
+
+    public static function podeTrocar(Usuario $u, string $unidade): bool
+    {
+        return in_array($unidade, self::unidadesQueTrocam($u), true);
     }
 
     /** O usuário pode ser o solicitante de uma SS nesta unidade? (a regra exata, para conferir na gravação) */
