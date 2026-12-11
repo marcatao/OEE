@@ -80,7 +80,6 @@
     @include('integra._lista')
   </div>
 
-  @include('integra._imagem')
 </section>
 <script src="{{ asset('js/integra.js') }}?v={{ @filemtime(public_path('js/integra.js')) }}" defer></script>
 @endsection

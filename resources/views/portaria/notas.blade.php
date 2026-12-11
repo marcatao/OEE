@@ -7,7 +7,7 @@
   <p class="trilha">Portaria</p>
   <div class="titulo-com-acao">
     <h1>Notas fiscais</h1>
-    <a class="botao secundario" href="{{ route('portaria.notas', ['cadastrar' => 1]) }}">@include('layouts.partials.icone', ['nome' => 'mais']) <span>Cadastrar motorista novo</span></a>
+    <a class="botao secundario" href="{{ route('portaria.notas', ['cadastrar' => 1]) }}">@include('layouts.partials.icone', ['nome' => 'mais']) <span>Cadastrar novo motorista</span></a>
   </div>
   <p class="suave">Todas as notas são de <strong>entrada</strong>. Selecione o motorista (pelo RG, nome ou placa) e o veículo dele, informe as notas e registre a entrada. Quando o veículo sair pelo portão, libere a saída do motorista em <strong>Motoristas na empresa</strong>.
     Com o leitor de código de barras, leia a chave do DANFE: o número da nota e o CNPJ vêm sozinhos.</p>
@@ -21,7 +21,7 @@
   @if ($busca !== '')
     @if ($resultados->isEmpty())
       <p class="texto-alerta">Nenhum motorista encontrado para "{{ $busca }}".
-        <a href="{{ route('portaria.notas', ['cadastrar' => 1]) }}">Cadastrar motorista novo</a>.</p>
+        <a href="{{ route('portaria.notas', ['cadastrar' => 1]) }}">Cadastrar novo motorista</a>.</p>
     @else
       <div class="rolagem" tabindex="0" role="region" aria-label="Motoristas encontrados">
       <table class="tabela">
@@ -129,6 +129,26 @@
     @include('portaria._notas-pendentes')
   </div>
 </section>
+
+<script>
+// "Carregar mais" dos motoristas na empresa: troca a lista e a atualização de cada minuto passa a trazer o mesmo tanto.
+(function () {
+  var area = document.querySelector('[data-atualizar-parcial]');
+  if (!area || !window.fetch) return;
+  area.addEventListener('click', async function (e) {
+    var botao = e.target.closest('[data-mais-notas]');
+    if (!botao) return;
+    botao.disabled = true; botao.textContent = 'Carregando…';
+    try {
+      var r = await fetch(botao.dataset.maisNotas, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+      if (!r.ok) throw new Error();
+      area.dataset.atualizarParcial = botao.dataset.maisNotas;
+      area.innerHTML = await r.text();
+      if (window.OeeValidacao) window.OeeValidacao.prepararFormularios(area);
+    } catch (erro) { botao.disabled = false; botao.textContent = 'Carregar mais'; }
+  });
+})();
+</script>
 
 <script>
 (function () {

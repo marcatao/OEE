@@ -1,6 +1,6 @@
 /*
- * Integra (mural da empresa): curtir, comentar, excluir comentário, "Carregar mais", visualizações e imagem em tela
- * cheia, sem recarregar a página. As regras ficam no servidor (App\Services\Integra\MuralIntegra); aqui só a tela.
+ * Integra (mural da empresa): curtir, comentar, excluir comentário, "Carregar mais", visualizações, sem recarregar
+ * a página (a imagem da postagem fica fixa, sem clique). As regras ficam no servidor (App\Services\Integra\MuralIntegra); aqui só a tela.
  */
 (function () {
   'use strict';
@@ -67,7 +67,7 @@
     if (total) total.textContent = numero(dados.total);
   }
 
-  // Cliques: curtir, comentários, excluir comentário, carregar mais, imagem em tela cheia.
+  // Cliques: curtir, comentários, excluir comentário, carregar mais.
   raiz.addEventListener('click', function (ev) {
     var curtir = ev.target.closest('[data-curtir]');
     if (curtir) {
@@ -105,15 +105,6 @@
         if (primeiro) primeiro.setAttribute('tabindex', '-1'), primeiro.focus({ preventScroll: true });
       }).catch(function (e) { mais.disabled = false; mais.textContent = 'Carregar mais'; avisar(mais.parentNode, e.message); });
       return;
-    }
-    var imagem = ev.target.closest('.integra-texto img');
-    if (imagem && !imagem.closest('a')) {
-      var dialogo = raiz.querySelector('[data-imagem-cheia]');
-      if (!dialogo || !dialogo.showModal) return;
-      var img = dialogo.querySelector('img');
-      img.src = imagem.currentSrc || imagem.src;
-      img.alt = imagem.alt || '';
-      dialogo.showModal();
     }
   });
 

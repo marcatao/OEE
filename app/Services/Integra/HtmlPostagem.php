@@ -121,7 +121,7 @@ class HtmlPostagem
             }
             if ($tag === 'a' && ! $this->ajustarLink($filho)) {
                 // Link recusado (javascript:, link para a imagem da Intranet…): fica só o conteúdo, sem o <a> vazio
-                // (a imagem que estava dentro volta a abrir em tela cheia).
+                // (a imagem que estava dentro fica sem link).
                 $this->limparFilhos($filho, $imagens);
                 while ($filho->firstChild) {
                     $no->insertBefore($filho->firstChild, $filho);

@@ -613,7 +613,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   **Regras das telas novas (aceitas pelo usuário em 30/11/2026):** movimento só com TODOS os cadastros escolhidos do
   sistema (visita = visitante + empresa + funcionário visitado + motivo existentes; nada digitado solto) e sem duplicar
   (visitante pelo RG/nome, empresa pelo nome, visitante ou veículo ou gestor já "na empresa"/"fora" não entra de novo);
-  cadastro de visitante exige nome e documento e avisa o que já existe; campos no tamanho do banco (50). Melhorias
+  cadastro de visitante exige nome e documento e avisa o que já existe; campos no tamanho do banco (50). Notas fiscais (11/12/2026): "Motoristas na empresa" com as notas recolhidas por entrada e 20 por vez ("Carregar mais", `NotasFiscaisController::POR_VEZ`); Frotas: cadastro do veículo recolhido no topo, sem foto. Melhorias
   aceitas: busca única (RG, nome, empresa), "Na empresa agora" com tempo e atualização a cada minuto, foto pela webcam
   do navegador (reduzida), Frotas em cartões por veículo (**Frota** — regras do usuário em 30/11/2026: mesmo padrão
   do sistema antigo, só veículos da frota `PORT004`, em dois quadros "Veículos da frota na empresa" e "Veículos da
@@ -723,7 +723,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `REP001_` na Intranet é VIEW sobre o texto `REP001.ID_GRUPO`. Imagens em DUAS pastas (`integra.pastas_imagens_origem`:
   `INTRANET4\public\images` e `INTRANET\INTEGRA\VIEWS\images`; `HtmlPostagem::nomeImagemIntranet` aceita
   `…/intranet4/images/`, `…/INTEGRA/VIEWS/images/` e `images/`); só copia arquivo que é imagem de verdade
-  (`getimagesize`). Link recusado pela limpeza vira só o conteúdo (sem `<a>` vazio; a imagem abre em tela cheia).
+  (`getimagesize`). Link recusado pela limpeza vira só o conteúdo (sem `<a>` vazio; a imagem fica fixa, sem clique, pedido do usuário em 11/12/2026).
   **Conferir quem vê o quê** (`admin.integra.visibilidade`, `DeParaIntegra::compararVisibilidade`): para uma pessoa,
   as postagens publicadas que ela vê HOJE na Intranet (mesma regra: autor, `ID_GRUPO = '33'` ou membro pela PRT017 de
   um grupo da REP001_) × as do portal (`noMural`, só as vindas da Intranet), com o motivo de cada diferença. Roteiro de

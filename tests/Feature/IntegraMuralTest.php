@@ -182,7 +182,7 @@ class IntegraMuralTest extends TestCase
         $this->assertStringContainsString('<a href="https://alumbra.com.br" target="_blank" rel="noopener noreferrer">bom</a>', $html);
         $this->assertStringContainsString('src="'.route('integra.imagem', $img->id).'"', $html);
         $this->assertStringContainsString('mau', $html, 'Link recusado vira só o texto.');
-        $this->assertStringNotContainsString('<a>', $html, 'Nenhum <a> vazio sobra (a imagem abre em tela cheia).');
+        $this->assertStringNotContainsString('<a>', $html, 'Nenhum <a> vazio sobra (a imagem fica sem link).');
         $this->assertMatchesRegularExpression('~<img src="[^"]+/integra/imagens/'.$img->id.'"~', $html);
         $this->assertDoesNotMatchRegularExpression('~<a[^>]*>\s*<img~', $html, 'A imagem da Intranet não fica presa num link.');
 

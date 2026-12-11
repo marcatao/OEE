@@ -220,6 +220,24 @@ class PortariaTelasTest extends TestCase
         $this->assertSame(2, NotaFiscalPortaria::count()); // nada apagado
     }
 
+    public function test_motoristas_na_empresa_agrupados_e_com_carregar_mais(): void
+    {
+        $this->actingAs($this->porteiro);
+        for ($i = 1; $i <= 25; $i++) {
+            foreach ([1, 2] as $nf) {
+                NotaFiscalPortaria::create(['NR_NF' => $i * 10 + $nf, 'FORNECEDOR' => 'F', 'RG_MOTO' => 'RG'.$i, 'NOME_MOTORISTA' => 'MOTORISTA '.$i,
+                    'VEICULO' => 'STRADA', 'PLACA_VEICULO' => 'ABC1234', 'DATA_IN' => now()->subMinutes(100 - $i), 'STATUS' => 0]);
+            }
+        }
+
+        $tela = $this->get(route('portaria.notas'))->assertOk()->assertSee('Cadastrar novo motorista')
+            ->assertSee('25 motoristas na empresa')->assertSee('mostrando 20')->assertSee('2 notas')->assertSee('Carregar mais');
+        $this->assertSame(20, substr_count($tela->getContent(), 'Liberar saída do motorista</button>'));
+
+        $tudo = $this->get(route('portaria.notas', ['parcial' => 1, 'limite' => 40]))->assertOk()->assertDontSee('Carregar mais');
+        $this->assertSame(25, substr_count($tudo->getContent(), 'Liberar saída do motorista</button>'));
+    }
+
     public function test_relatorios_por_permissao_com_csv_e_menu(): void
     {
         $visitante = Visitante::create(['NOME' => 'MARIA', 'RG' => '1', 'ID_EMPRESA' => null]);

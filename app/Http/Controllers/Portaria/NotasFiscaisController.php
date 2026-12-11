@@ -14,17 +14,26 @@ use Illuminate\View\View;
 /** Portaria › Notas fiscais: motorista (cadastro da Portaria, com os veículos dele), notas da entrada e saída. */
 class NotasFiscaisController extends Controller
 {
+    /** Motoristas na empresa mostrados por vez ("Carregar mais" traz outros tantos). */
+    public const POR_VEZ = 20;
+
     public function index(Request $request, OperacaoPortaria $operacao, CadastroMotoristas $motoristas): View
     {
-        $pendentes = NotaFiscalPortaria::where('STATUS', 0)->orderBy('DATA_IN')->orderBy('ID')->get()
+        $limite = min(500, max(self::POR_VEZ, (int) $request->query('limite', self::POR_VEZ)));
+        // Só as chaves das notas em aberto (leve); as notas inteiras só dos grupos que aparecem na tela.
+        $grupos = NotaFiscalPortaria::where('STATUS', 0)->orderBy('DATA_IN')->orderBy('ID')->get(['ID', 'RG_MOTO', 'DATA_IN'])
             ->groupBy(fn ($n) => $n->RG_MOTO.'|'.$n->DATA_IN);
+        $totalGrupos = $grupos->count();
+        $ids = $grupos->take($limite)->flatten()->map(fn ($n) => (int) $n->ID)->all();
+        $pendentes = $ids === [] ? collect() : NotaFiscalPortaria::whereIntegerInRaw('ID', $ids)->orderBy('DATA_IN')->orderBy('ID')->get()
+            ->groupBy(fn ($n) => $n->RG_MOTO.'|'.$n->DATA_IN);
+        $dados = compact('pendentes', 'totalGrupos', 'limite') + ['porVez' => self::POR_VEZ];
         if ($request->boolean('parcial')) {
-            return view('portaria._notas-pendentes', compact('pendentes'));
+            return view('portaria._notas-pendentes', $dados);
         }
         $busca = trim((string) $request->query('busca', ''));
 
-        return view('portaria.notas', [
-            'pendentes' => $pendentes,
+        return view('portaria.notas', $dados + [
             'busca' => $busca,
             'resultados' => $busca !== '' ? $motoristas->buscar($busca) : collect(),
             'motorista' => $request->filled('motorista') ? Motorista::with('veiculosAtivos')->where('ativo', true)->find((int) $request->query('motorista')) : null,

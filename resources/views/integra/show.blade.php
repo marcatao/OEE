@@ -13,7 +13,6 @@
   <div class="integra-feed">
     @include('integra._postagem', ['post' => $post, 'aberta' => true, 'comentarios' => $comentarios])
   </div>
-  @include('integra._imagem')
 </section>
 <script src="{{ asset('js/integra.js') }}?v={{ @filemtime(public_path('js/integra.js')) }}" defer></script>
 @endsection
