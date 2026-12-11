@@ -595,8 +595,7 @@ class OperacaoPortaria
                 }
                 $fornecedor = ['nome' => $nomeInformado, 'cadastrado' => false, 'novo' => true];
             }
-            $notas[] = ['chave' => $chave, 'numero' => $daChave['numero'], 'cnpj' => $daChave['cnpj'], 'fornecedor' => $fornecedor,
-                'devolvido' => ! empty($n['devolvido'])];
+            $notas[] = ['chave' => $chave, 'numero' => $daChave['numero'], 'cnpj' => $daChave['cnpj'], 'fornecedor' => $fornecedor];
         }
         if ($notas === [] && ! $erros) {
             $erros['notas'] = 'Leia a chave de pelo menos uma nota fiscal.';
@@ -629,7 +628,7 @@ class OperacaoPortaria
                 $nota = NotaFiscalPortaria::create(['DATA_IN' => $agora, 'USER_IN' => $por->id, 'DATA_OUT' => null, 'USER_ALT' => null,
                     'RG_MOTO' => $motorista->rg, 'NOME_MOTORISTA' => $motorista->nome, 'VEICULO' => $veiculo->veiculo, 'PLACA_VEICULO' => $veiculo->placa,
                     'FORNECEDOR' => $n['fornecedor']['nome'], 'RESPONSAVEL' => mb_substr((string) $responsavel->nome, 0, self::TAMANHO),
-                    'NR_NF' => $n['numero'], 'CHAVE_NFE' => $n['chave'], 'MATERIAL_DEVOLVIDO' => $n['devolvido'] ? 'S' : 'N', 'STATUS' => 0,
+                    'NR_NF' => $n['numero'], 'CHAVE_NFE' => $n['chave'], 'MATERIAL_DEVOLVIDO' => 'N', 'STATUS' => 0,
                     'CNPJ' => $n['cnpj'], 'CD_FORNECEDOR' => null]);
                 DB::table('portaria_nota_visitas')->insert(['nota_id' => (int) $nota->ID, 'visita_id' => (int) $visita->ID, 'criado_em' => $agora]);
                 $this->evento('PORT007', (int) $nota->ID, 'entrada', $por, "NF {$n['numero']} {$n['fornecedor']['nome']}");

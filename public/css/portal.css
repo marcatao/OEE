@@ -1734,7 +1734,14 @@ a.kpi-link:hover { border-color:var(--primaria); }
 .portaria-veiculo details form { display:flex; gap:.75rem; align-items:end; flex-wrap:wrap; margin-top:.6rem; }
 .portaria-veiculo details label { display:flex; flex-direction:column; gap:.3rem; flex:1 1 14rem; }
 .placa { font-family:ui-monospace, Consolas, monospace; font-weight:700; letter-spacing:.04em; border:1px solid var(--borda-forte); border-radius:4px; padding:0 .3rem; white-space:nowrap; }
-.portaria-notas input { width:100%; min-width:7rem; }
+.portaria-notas td { vertical-align:top; }
+.portaria-notas input { width:100%; min-width:7rem; box-sizing:border-box; height:2.6rem; margin:0; padding:.4rem .6rem; border:1px solid var(--borda-campo); border-radius:8px; font:inherit; background:var(--cartao); color:var(--texto); }
+.portaria-notas input[readonly] { background:var(--fundo); color:var(--texto); }
+.portaria-nota-tirar { width:1%; }
+.portaria-tirar-nota { display:inline-flex; align-items:center; gap:.35rem; height:2.6rem; padding:0 .8rem; border:1px solid var(--erro); border-radius:8px; background:var(--erro-suave); color:var(--erro); font:inherit; font-weight:600; cursor:pointer; white-space:nowrap; }
+.portaria-tirar-nota:hover { background:var(--erro); color:var(--cartao); }
+.portaria-tirar-nota:focus-visible { outline:2px solid var(--erro); outline-offset:2px; }
+.portaria-tirar-nota .icone { width:1.1rem; height:1.1rem; }
 .portaria-notas td:first-child input { min-width:20rem; font-family:ui-monospace, Consolas, monospace; }
 .aviso-chave { display:block; font-size:.78rem; color:var(--suave); min-height:1em; }
 .aviso-chave.erro { color:var(--erro); }

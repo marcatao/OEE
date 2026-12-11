@@ -26,13 +26,12 @@
     @else
       <div class="rolagem" tabindex="0" role="region" aria-label="Motoristas encontrados">
       <table class="tabela">
-        <thead><tr><th>Motorista</th><th>RG</th><th>Veículos</th><th></th></tr></thead>
+        <thead><tr><th>Motorista</th><th>RG</th><th></th></tr></thead>
         <tbody>
         @foreach ($resultados as $m)
           <tr>
             <td><strong>{{ $m->nome }}</strong></td>
             <td>{{ $m->rg }}</td>
-            <td>@foreach ($m->veiculosAtivos as $v){{ $v->veiculo }} <span class="placa">{{ $v->placa }}</span>@if (! $loop->last)<br>@endif @endforeach</td>
             <td><a class="botao pequeno" href="{{ route('portaria.notas', ['motorista' => $m->id]) }}">Escolher</a></td>
           </tr>
         @endforeach
@@ -78,7 +77,7 @@
         <select name="veiculo_id" required data-rotulo="Veículo">
           @if ($motorista->veiculosAtivos->count() !== 1)<option value="">Escolha o veículo…</option>@endif
           @foreach ($motorista->veiculosAtivos as $v)
-            <option value="{{ $v->id }}" @selected((int) old('veiculo_id') === (int) $v->id)>{{ $v->veiculo }} — {{ $v->placa }}</option>
+            <option value="{{ $v->id }}" @selected($motorista->veiculosAtivos->count() === 1 || (int) old('veiculo_id') === (int) $v->id)>{{ $v->veiculo }} — {{ $v->placa }}</option>
           @endforeach
         </select></label>
       <label>Responsável pela visita
@@ -93,7 +92,7 @@
     <h3>Notas</h3>
     <div class="rolagem" tabindex="0" role="region" aria-label="Notas da entrada">
     <table class="tabela portaria-notas">
-      <thead><tr><th>Chave da NF-e <small class="suave">(leitor ou digitada)</small></th><th>Nº da nota</th><th>CNPJ</th><th>Fornecedor</th><th>Devolução</th><th></th></tr></thead>
+      <thead><tr><th>Chave da NF-e <small class="suave">(leitor ou digitada)</small></th><th>Nº da nota</th><th>CNPJ</th><th>Fornecedor</th><th><span class="visualmente-oculto">Tirar</span></th></tr></thead>
       <tbody data-linhas>
       @foreach (old('notas', [[]]) as $i => $n)
         <tr data-linha>
@@ -105,8 +104,7 @@
           <td><input name="notas[{{ $i }}][fornecedor]" value="{{ $n['fornecedor'] ?? '' }}" data-fornecedor readonly tabindex="-1" maxlength="50"
               data-rotulo="Fornecedor" aria-label="Fornecedor" placeholder="da chave">
             <small class="aviso-chave" data-aviso-fornecedor></small></td>
-          <td><label class="opcao"><input type="checkbox" name="notas[{{ $i }}][devolvido]" value="1" @checked(! empty($n['devolvido']))> <span>Material devolvido</span></label></td>
-          <td><button class="botao perigo pequeno" type="button" data-remover-linha aria-label="Tirar esta nota">✕</button></td>
+          <td class="portaria-nota-tirar"><button class="portaria-tirar-nota" type="button" data-remover-linha title="Tirar esta nota" aria-label="Tirar esta nota">@include('layouts.partials.icone', ['nome' => 'lixeira']) <span>Tirar</span></button></td>
         </tr>
       @endforeach
       </tbody>
@@ -236,7 +234,7 @@
     var nova = linhas[linhas.length - 1].cloneNode(true), i = Date.now();
     nova.querySelectorAll('input').forEach(function (campo) {
       if (campo.name) campo.name = campo.name.replace(/notas\[[^\]]+\]/, 'notas[' + i + ']');
-      if (campo.type === 'checkbox') campo.checked = false; else campo.value = '';
+      campo.value = '';
       campo.removeAttribute('autofocus');
       campo.setCustomValidity && campo.setCustomValidity('');
       delete campo.dataset.lida;

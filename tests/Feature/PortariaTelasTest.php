@@ -209,7 +209,7 @@ class PortariaTelasTest extends TestCase
 
         $this->post(route('portaria.notas.entrada'), $base + ['notas' => [
             ['chave' => $novo, 'fornecedor' => 'Yantai Red'],
-            ['chave' => $antigo, 'fornecedor' => 'Nome digitado não vale', 'devolvido' => '1'],
+            ['chave' => $antigo, 'fornecedor' => 'Nome digitado não vale'],
         ]])->assertRedirect()->assertSessionHasNoErrors();
 
         $notas = NotaFiscalPortaria::where('RG_MOTO', '28.158.038-8')->orderBy('ID')->get();
@@ -221,7 +221,7 @@ class PortariaTelasTest extends TestCase
         $this->assertSame('JAIR NUNES DA CRUZ', mb_strtoupper($notas[0]->RESPONSAVEL));
         $this->assertSame('CARRETA', $notas[0]->VEICULO);
         $this->assertSame('EFW3692/DPC9444', $notas[0]->PLACA_VEICULO);
-        $this->assertSame('S', trim($notas[1]->MATERIAL_DEVOLVIDO));
+        $this->assertSame('N', trim($notas[1]->MATERIAL_DEVOLVIDO));
         $this->assertSame($notas[0]->DATA_IN, $notas[1]->DATA_IN);
         // Os dois fornecedores ficam cadastrados: a próxima leitura já traz o nome.
         $this->assertSame(2, DB::table('portaria_fornecedores')->count());
@@ -239,7 +239,8 @@ class PortariaTelasTest extends TestCase
         $this->post(route('portaria.notas.entrada'), $base + ['notas' => [['chave' => $this->chave('12345678000195', 999)]]])->assertSessionHasErrors('motorista_id');
         $this->get(route('portaria.notas'))->assertOk()->assertSee('Fluxo do dia')->assertSee('Registrar saída')->assertSee('LEANDRO TELES')
             ->assertDontSee('Motoristas na empresa');
-        $this->get(route('portaria.notas', ['motorista' => $motorista->id]))->assertOk()->assertSee('Responsável pela visita')->assertSee('data-url-chave', false);
+        $this->get(route('portaria.notas', ['motorista' => $motorista->id]))->assertOk()->assertSee('Responsável pela visita')->assertSee('data-url-chave', false)->assertDontSee('Material devolvido');
+        $this->get(route('portaria.notas', ['busca' => 'Leandro']))->assertOk()->assertSee('LEANDRO TELES')->assertDontSee('<th>Veículos</th>', false);
 
         // Saída pela visita (como qualquer visita) fecha as notas da entrada.
         $this->post(route('portaria.visitas.saida', $visita->ID))->assertRedirect();
