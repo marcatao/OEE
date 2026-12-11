@@ -95,6 +95,7 @@ return [
         'integra_moderar' => 'Integra: moderar (editar, excluir e fixar qualquer postagem, excluir comentários, tags, De-Para dos grupos)',
         // Tecnologia
         'inventario_ti' => 'Inventário de TI (equipamentos, licenças e linhas; consulta — os administradores da unidade cadastram)',
+        'estoque' => 'Estoque de consumíveis (toner, cabos…; consulta e histórico — os administradores da unidade cadastram e movimentam)',
         // Segurança › controle de acessos (dados PESSOAIS: veja 'permissoes_restritas'). O Administrador de Tecnologia
         // sempre vê; os outros só com a permissão marcada num grupo ou direto no usuário.
         'seguranca_painel' => 'Segurança: painel de logins (entradas, usuários ativos, sem uso, páginas mais abertas)',
@@ -126,6 +127,8 @@ return [
         'faturamento_pedidos' => 'faturamento', 'faturamento_etapas' => 'faturamento',
         // Aba Tecnologia (Inventário de TI): só o Administrador de Tecnologia.
         'inventario_ti' => 'admin_tecnologia',
+        // Tecnologia › Estoque (10/12/2026): na mesma aba, com a mesma regra.
+        'estoque' => 'admin_tecnologia',
     ],
 
     // Prioridades da solicitação de material (código => descrição), na ordem da lista. "nivel" pinta a prioridade na tela:

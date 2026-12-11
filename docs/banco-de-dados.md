@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **123** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **125** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -365,6 +365,33 @@ erDiagram
         nchar(1) d_e_l_e_t_
         int r_e_c_n_o_ UK
         datetime sincronizado_em
+    }
+    estoque_movimentacoes {
+        bigint id PK
+        bigint produto_id FK
+        nvarchar(20) tipo
+        int quantidade
+        int saldo
+        decimal(14, valor_unitario
+        bigint ordem_servico_id FK
+        nvarchar(500) observacao
+        bigint usuario_id FK
+        datetime criado_em
+    }
+    estoque_produtos {
+        bigint id PK
+        nvarchar(20) unidade
+        nvarchar(200) descricao
+        nvarchar(100) marca
+        int quantidade
+        decimal(14, valor_unitario
+        nvarchar(20) centro_custo
+        nvarchar(500) observacao
+        bit ativo
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
     }
     estruturas_produto {
         bigint id PK
@@ -1771,6 +1798,9 @@ erDiagram
     consumos_materiais ||--o{ consumos_materiais_itens : "consumo_material_id"
     maquinas |o--o{ dispositivos_iot : "maquina_id"
     plantas ||--o{ edificacoes : "planta_id"
+    estoque_produtos ||--o{ estoque_movimentacoes : "produto_id"
+    ordens_servico |o--o{ estoque_movimentacoes : "ordem_servico_id"
+    usuarios |o--o{ estoque_movimentacoes : "usuario_id"
     usuarios ||--o{ filtros_usuarios : "usuario_id"
     grupos ||--o{ grupo_permissoes : "grupo_id"
     grupos ||--o{ grupo_usuario : "grupo_id"
@@ -2007,6 +2037,8 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`dispositivos_iot`](#dispositivos_iot) | Sistema | `id` | 17 | 3 |
 | [`edificacoes`](#edificacoes) | Sistema | `id` | 10 | 3 |
 | [`empenhos_op`](#empenhos_op) | Protheus | `id` | 15 | 0 |
+| [`estoque_movimentacoes`](#estoque_movimentacoes) | Sistema | `id` | 10 | 3 |
+| [`estoque_produtos`](#estoque_produtos) | Sistema | `id` | 13 | 2 |
 | [`estruturas_produto`](#estruturas_produto) | Protheus | `id` | 15 | 0 |
 | [`failed_jobs`](#failed_jobs) | Infra | `id` | 7 | 0 |
 | [`faltas_produto`](#faltas_produto) | Protheus | `id` | 20 | 0 |
@@ -2677,6 +2709,51 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `sincronizado_em` | `datetime` | sim |  |  |
 
 **Índices:** `empenhos_op_r_e_c_n_o__unique` único (r_e_c_n_o_) · `empenhos_op_op_numero_d4_filial_index` (op_numero, d4_filial) · `empenhos_op_d4_cod_index` (d4_cod)
+
+### estoque_movimentacoes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `produto_id` | `bigint` | não |  | FK → `estoque_produtos.id` |
+| `tipo` | `nvarchar(20)` | não |  |  |
+| `quantidade` | `int` | não |  |  |
+| `saldo` | `int` | não |  |  |
+| `valor_unitario` | `decimal(14,` | sim |  |  |
+| `ordem_servico_id` | `bigint` | sim |  | FK → `ordens_servico.id` |
+| `observacao` | `nvarchar(500)` | sim |  |  |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `criado_em` | `datetime` | não |  |  |
+
+**Índices:** `estoque_movimentacoes_produto_id_id_index` (produto_id, id) · `estoque_movimentacoes_ordem_servico_id_index` (ordem_servico_id)
+
+**Regras (CHECK, só no SQL Server):** `ck_estoque_movimentacoes_tipo`: `tipo IN ('entrada', 'ajuste', 'saida_os', 'devolucao')`
+
+### estoque_produtos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `unidade` | `nvarchar(20)` | não | `'tecnologia'` |  |
+| `descricao` | `nvarchar(200)` | não |  |  |
+| `marca` | `nvarchar(100)` | sim |  |  |
+| `quantidade` | `int` | não | `'0'` |  |
+| `valor_unitario` | `decimal(14,` | sim |  |  |
+| `centro_custo` | `nvarchar(20)` | sim |  |  |
+| `observacao` | `nvarchar(500)` | sim |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `estoque_produtos_ativo_descricao_index` (ativo, descricao) · `estoque_produtos_unidade_index` (unidade)
+
+**Regras (CHECK, só no SQL Server):** `ck_estoque_produtos_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria', 'ambos')` · `ck_estoque_produtos_quantidade`: `quantidade >= 0`
 
 ### estruturas_produto
 

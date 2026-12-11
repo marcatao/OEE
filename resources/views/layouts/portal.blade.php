@@ -195,10 +195,13 @@
              abre "Meus equipamentos" pelo Meu perfil, pelo aviso de termo no topo e pelo sino. --}}
         @if ($u->ehAdminTecnologia())
           @php($temMeusEquipamentos = rescue(fn () => \App\Services\InventarioTi\TermosResponsabilidade::temEquipamentos($u), false, false))
-          <div class="menu-bloco" data-bloco="tecnologia" @if (request()->routeIs(['inventario-ti.*'])) data-modulo-atual @endif>
+          <div class="menu-bloco" data-bloco="tecnologia" @if (request()->routeIs(['inventario-ti.*', 'estoque.*'])) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Tecnologia'])
             <div class="menu-itens">
               @include('layouts.partials.menu-link', ['rota' => 'inventario-ti.index', 'rotulo' => 'Inventário de TI', 'icone' => 'caixa', 'ativo' => ['inventario-ti.index', 'inventario-ti.show', 'inventario-ti.create', 'inventario-ti.edit', 'inventario-ti.tipos', 'inventario-ti.descricoes']])
+              @if ($u->pode('estoque'))
+                @include('layouts.partials.menu-link', ['rota' => 'estoque.index', 'rotulo' => 'Estoque', 'icone' => 'movimento', 'ativo' => ['estoque.*']])
+              @endif
               @if ($temMeusEquipamentos)
                 @include('layouts.partials.menu-link', ['rota' => 'inventario-ti.meus', 'rotulo' => 'Meus equipamentos', 'icone' => 'celular', 'ativo' => ['inventario-ti.meus', 'inventario-ti.termos.*']])
               @endif

@@ -740,6 +740,19 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   vazia e contada, postagens em lotes de 20 (blocos de 5).
   Fase seguinte: 5 assistente/app. HTML das postagens SEMPRE
   sanitizado na exibição; sem e-mail automático (só o sino; e-mail opcional por postagem, `avisar_email`).
+- **Pedido de 10/12/2026 (blocos 1–12, feitos um por vez)**: **Preventivas** com VÁRIOS responsáveis
+  (`os_plano_preventiva_responsaveis`, `PlanoPreventiva::responsaveis|definirResponsaveis`; `responsavel_id` = o
+  principal; só mantenedores ativos da área, `AcessoOs::mantenedorAtendeArea`) e `centro_custo` (com máquina = o dela;
+  sem máquina obrigatório); a OS gerada leva todos e o CC. Lista: filtro Mês, contadores e seção "OS de preventiva" —
+  situações pela regra única `App\Services\Manutencao\SituacaoPreventiva` (feita, atrasada, programada = gerada antes e
+  não começou, em aberto). **Apontar horas** (portal e "Minhas OS" do app): "Apontar como" e filtros pela regra única
+  `App\Services\Manutencao\FilaApontamento` (quem aprova OS aponta pelos mantenedores das mesmas áreas; "lançado por" =
+  quem está logado). **Horas por setor**: impressão (`.relatorio-setores` no `@media print`) e planilha
+  `App\Support\PlanilhaXlsx` (.xlsx pelo ZipArchive, sem pacote novo). **Tecnologia › Estoque** (permissão `estoque`,
+  só com o perfil `admin_tecnologia`): consumíveis em `estoque_produtos` (TemUnidade, padrão Tecnologia) e histórico em
+  `estoque_movimentacoes` (entrada, ajuste, saída por OS, devolução; saldo depois, OS, usuário) — a quantidade só muda
+  pela regra única `App\Services\Estoque\MovimentacaoEstoque` (trava o produto, nunca negativa); separado de Materiais e
+  do Inventário de TI.
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no
   `.env`). Só responde sobre o portal e só com os dados do usuário logado: as consultas ficam em

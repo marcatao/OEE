@@ -65,6 +65,7 @@ use App\Http\Controllers\Portaria\VisitasController as PortariaVisitasController
 use App\Http\Controllers\ProducaoPorHoraController;
 use App\Http\Controllers\PublicacaoIntegraController;
 use App\Http\Controllers\RoteiroOperacaoController;
+use App\Http\Controllers\Tecnologia\EstoqueController;
 use App\Http\Controllers\TimelineController;
 use Illuminate\Support\Facades\Route;
 
@@ -427,6 +428,18 @@ Route::middleware('auth')->group(function () {
     // Tecnologia › Inventário de TI: consulta com a permissão; cadastro e movimentação só pelo administrador da unidade
     // do item (o controlador confere a unidade). "Meus equipamentos" e o termo de responsabilidade: só login (quem
     // recebe o equipamento pode não ter perfil; o termo só abre para o responsável ou quem vê o inventário da unidade).
+    // Tecnologia › Estoque (10/12/2026): estoque simples de consumíveis, com histórico de movimentações. A quantidade
+    // só muda pela regra única App\Services\Estoque\MovimentacaoEstoque (o controlador confere a unidade do produto).
+    Route::middleware('permissao:estoque')->prefix('tecnologia/estoque')->name('estoque.')->group(function () {
+        Route::get('/', [EstoqueController::class, 'index'])->name('index');
+        Route::middleware('perfil:admin_producao,admin_tecnologia,admin_ferramentaria')->group(function () {
+            Route::get('novo', [EstoqueController::class, 'form'])->name('create');
+            Route::post('/', [EstoqueController::class, 'salvar'])->name('store');
+            Route::get('{produto}', [EstoqueController::class, 'form'])->whereNumber('produto')->name('edit');
+            Route::put('{produto}', [EstoqueController::class, 'salvar'])->whereNumber('produto')->name('update');
+            Route::post('{produto}/movimentar', [EstoqueController::class, 'movimentar'])->whereNumber('produto')->name('movimentar');
+        });
+    });
     Route::middleware('permissao:inventario_ti')->prefix('tecnologia/inventario')->name('inventario-ti.')->group(function () {
         Route::get('/', [InventarioTiController::class, 'index'])->name('index');
         Route::middleware('perfil:admin_producao,admin_tecnologia,admin_ferramentaria')->group(function () {

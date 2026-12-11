@@ -2060,3 +2060,19 @@ circle.ind-cor-outras { stroke:var(--suave); } i.ind-cor-outras { background:var
 .op-cor-1 { background:var(--grafico-1); } .op-cor-2 { background:var(--grafico-2); } .op-cor-3 { background:var(--grafico-3); }
 .op-cor-4 { background:var(--grafico-4); } .op-cor-5 { background:var(--grafico-5); } .op-cor-6 { background:var(--grafico-6); }
 .op-marca { display:inline-block; width:.75rem; height:.75rem; border-radius:.2rem; vertical-align:-.05rem; margin-right:.3rem; border:1px solid var(--borda); }
+
+/* ---------- Tecnologia › Estoque (consumíveis; estoque/*.blade.php) ---------- */
+.estoque-zerado td { background:var(--erro-suave); }
+.estoque-qtd-zero { display:inline-block; min-width:1.8rem; text-align:center; padding:.05rem .45rem; border-radius:999px; font-weight:700; color:var(--erro); border:1px solid var(--erro); }
+.estoque-aba-zerados strong { color:var(--erro); }
+.estoque-saldo { font-size:1.6rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--primaria); }
+.estoque-saldo small { font-size:.85rem; font-weight:500; color:var(--suave); }
+.estoque-saldo-zero { color:var(--erro); }
+.estoque-campos { border:0; padding:0; margin:0; min-width:0; display:flex; flex-direction:column; gap:1.25rem; }
+.estoque-delta { font-weight:700; font-variant-numeric:tabular-nums; }
+.estoque-delta.entrada { color:var(--ok); }
+.estoque-delta.saida { color:var(--erro); }
+.estoque-mov-entrada, .estoque-mov-devolucao { color:var(--ok); }
+.estoque-mov-saida_os { color:var(--erro); }
+.estoque-mov-ajuste { color:var(--alerta); }
+.estoque-lista td:first-child, .estoque-lista td:nth-child(5) { white-space:normal; min-width:12rem; }
