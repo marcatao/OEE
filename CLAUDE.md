@@ -892,6 +892,11 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   retorno não for `/oee/auth/callback`). Endereços públicos do portal, do app (`/oee/api/app`), do integrador
   (`/oee/api/iot`) e do Entra ID NÃO mudaram. Testes chamam o portal com `/oee/...` (`EnderecoPublicoTest`,
   `SitePublicoTest`). Rota nova do portal: em `routes/web.php` (o prefixo é automático); do site: `routes/site.php`.
+  **Atualizar o site** (11/12/2026): mudou no Site-Novo → `scripts/windows/copiar-site-novo.ps1` (troca
+  `/sitealumbra/sitenovo/` por `/`, páginas em `resources/site`, estáticos e `sitemap.xml` em `public/`, nunca apaga) +
+  commit e push aqui; o `Atualizar-OEE-Remoto.ps1` do servidor leva junto pelo `git pull` (arquivo do site alterado
+  direto no servidor é copiado para `C:\OEE-backups\site` e volta ao do git antes do pull). Nunca edite o site só no
+  servidor.
 - Nunca deixe em `public/` arquivos de diagnóstico como `phpinfo()`: o portal é público.
 - A pasta `php8.3/` (PHP do servidor, php.ini e DLLs do SQL Server) fica versionada de propósito, para a equipe
   compartilhar a configuração do PHP. Nunca coloque segredos nela.
