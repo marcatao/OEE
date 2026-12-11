@@ -45,6 +45,9 @@ class AppServiceProvider extends ServiceProvider
     public static function aplicarEnderecoPublico(): void
     {
         $url = rtrim((string) config('app.url'), '/');
+        // APP_URL antigo (".../oee", do tempo da subpasta do IIS): o /oee agora vem das rotas; sem tirar daqui, os
+        // links sairiam "/oee/oee/...".
+        $url = (string) preg_replace('~/oee$~i', '', $url);
         $temSubpasta = trim((string) parse_url($url, PHP_URL_PATH), '/') !== '';
         if (! str_starts_with($url, 'https://') && ! $temSubpasta) {
             return;

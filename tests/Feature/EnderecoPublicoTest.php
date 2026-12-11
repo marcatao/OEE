@@ -53,6 +53,15 @@ class EnderecoPublicoTest extends TestCase
         $this->assertFileExists(public_path('oee/js/componentes.js'));
     }
 
+    public function test_app_url_antigo_com_oee_nao_duplica_o_oee(): void
+    {
+        config(['app.url' => self::PORTAL]);
+        AppServiceProvider::aplicarEnderecoPublico();
+
+        $this->assertSame(self::PORTAL.'/integra', route('integra.index'));
+        $this->assertSame(self::PORTAL.'/css/portal.css', asset('oee/css/portal.css'));
+    }
+
     public function test_em_desenvolvimento_nada_e_forcado(): void
     {
         URL::forceRootUrl(null);
