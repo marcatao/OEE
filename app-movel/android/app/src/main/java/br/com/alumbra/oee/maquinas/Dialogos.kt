@@ -117,7 +117,10 @@ internal fun CabecalhoDialogo(titulo: String, detalhe: String?, situacao: Situac
     }
 }
 
-/** Parada 98 (sem motivo): obriga escolher uma legenda do tipo parada para AQUELE apontamento. */
+/**
+ * Parada 98 (sem motivo): obriga escolher uma legenda do tipo parada para AQUELE apontamento. Com [buscarOperadores]
+ * (portal com operador responsável), mostra o campo opcional do operador: vazio = regra automática (sem `operador_id`).
+ */
 @Composable
 fun DialogoMotivo(
     apontamento: ApontamentoApp,
@@ -125,11 +128,27 @@ fun DialogoMotivo(
     pendentes: Int,
     ocupado: Boolean,
     erro: String?,
-    aoConfirmar: (Int) -> Unit,
+    buscarOperadores: BuscarOperadores? = null,
+    /** Operador responsável da máquina agora (etiqueta "atual" na lista). */
+    operadorAtualId: Int? = null,
+    aoConfirmar: (legendaId: Int, operadorId: Int?) -> Unit,
 ) {
     var escolhida by remember(apontamento.id) { mutableStateOf<Int?>(null) }
-    JanelaMaquina(obrigatorio = true, aoFechar = {}) {
+    var operador by remember(apontamento.id) { mutableStateOf<OperadorApp?>(null) }
+    var escolhendoOperador by remember(apontamento.id) { mutableStateOf(false) }
+    // Obrigatória; na lista de operadores, voltar (ou tocar fora) só volta para a escolha do motivo.
+    JanelaMaquina(obrigatorio = !escolhendoOperador, aoFechar = { escolhendoOperador = false }) {
         Column {
+            if (escolhendoOperador && buscarOperadores != null) {
+                SeletorOperadorOpcional(
+                    buscar = buscarOperadores,
+                    escolhido = operador,
+                    atualId = operadorAtualId,
+                    aoEscolher = { operador = it; escolhendoOperador = false },
+                    aoVoltar = { escolhendoOperador = false },
+                )
+                return@Column
+            }
             CabecalhoDialogo(
                 titulo = "Máquina parada sem motivo",
                 detalhe = "Desde ${apontamento.dia ?: ""} ${apontamento.inicio ?: ""}" +
@@ -144,7 +163,7 @@ fun DialogoMotivo(
                 modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 8.dp),
             )
             LazyColumn(
-                Modifier.heightIn(max = 360.dp),
+                Modifier.weight(1f, fill = false).heightIn(max = 360.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -176,13 +195,22 @@ fun DialogoMotivo(
                 Aviso("Nenhuma legenda de parada cadastrada no portal.", Situacao.ALERTA, Modifier.padding(horizontal = 14.dp))
             }
             Column(Modifier.padding(14.dp)) {
+                if (buscarOperadores != null) {
+                    CampoOperadorOpcional(
+                        escolhido = operador,
+                        habilitado = !ocupado,
+                        aoEscolher = { escolhendoOperador = true },
+                        aoLimpar = { operador = null },
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
                 if (erro != null) {
                     Aviso(erro, Situacao.ERRO)
                     Spacer(Modifier.height(10.dp))
                 }
                 BotaoPrincipal(
                     texto = "Confirmar motivo",
-                    aoTocar = { escolhida?.let(aoConfirmar) },
+                    aoTocar = { escolhida?.let { aoConfirmar(it, operador?.id) } },
                     habilitado = escolhida != null,
                     carregando = ocupado,
                 )
@@ -191,7 +219,10 @@ fun DialogoMotivo(
     }
 }
 
-/** Escolher a OP da máquina: busca pelo número/produto ou leitura do código de barras. */
+/**
+ * Escolher a OP da máquina: busca pelo número/produto ou leitura do código de barras. Com [buscarOperadores], mostra
+ * o campo opcional "Operador responsável" (vazio = regra automática; o app só manda `operador_id` se escolhido).
+ */
 @Composable
 fun DialogoOp(
     repositorio: RepositorioMaquinas,
@@ -199,13 +230,18 @@ fun DialogoOp(
     opAtual: String?,
     ocupado: Boolean,
     erro: String?,
-    aoConfirmar: (numero: String, modo: String) -> Unit,
+    aoConfirmar: (numero: String, modo: String, operadorId: Int?) -> Unit,
     aoFechar: () -> Unit,
     /** Título/detalhe próprios (ex.: alterar a OP de um apontamento). */
     titulo: String? = null,
     detalheTitulo: String? = null,
     /** false = confirma direto, sem perguntar "apontamento atual × novo" (OP de um apontamento já lançado). */
     perguntarModo: Boolean = true,
+    buscarOperadores: BuscarOperadores? = null,
+    /** Operador com a etiqueta "atual" na lista (responsável da máquina ou o do apontamento). */
+    operadorAtualId: Int? = null,
+    /** Linha de informação abaixo do campo do operador (ex.: o operador que o apontamento já tem). */
+    informacaoOperador: String? = null,
 ) {
     val contexto = LocalContext.current
     // Troca (não obrigatória): depois de escolher a OP, pergunta se troca no apontamento atual ou num novo.
@@ -215,6 +251,8 @@ fun DialogoOp(
     var erroBusca by remember { mutableStateOf<String?>(null) }
     var escolhida by remember { mutableStateOf<String?>(null) }
     var buscar by remember { mutableIntStateOf(0) }
+    var operador by remember { mutableStateOf<OperadorApp?>(null) }
+    var escolhendoOperador by remember { mutableStateOf(false) }
 
     LaunchedEffect(busca, buscar) {
         delay(400) // espera parar de digitar
@@ -226,8 +264,22 @@ fun DialogoOp(
         }
     }
 
-    JanelaMaquina(obrigatorio = obrigatorio, aoFechar = aoFechar) {
+    // Na lista de operadores, voltar (ou tocar fora) só volta para a escolha da OP.
+    JanelaMaquina(
+        obrigatorio = obrigatorio && !escolhendoOperador,
+        aoFechar = { if (escolhendoOperador) escolhendoOperador = false else aoFechar() },
+    ) {
         Column {
+            if (escolhendoOperador && buscarOperadores != null) {
+                SeletorOperadorOpcional(
+                    buscar = buscarOperadores,
+                    escolhido = operador,
+                    atualId = operadorAtualId,
+                    aoEscolher = { operador = it; escolhendoOperador = false },
+                    aoVoltar = { escolhendoOperador = false },
+                )
+                return@Column
+            }
             CabecalhoDialogo(
                 titulo = titulo ?: if (obrigatorio) "Máquina sem ordem de produção" else "Trocar ordem de produção",
                 detalhe = detalheTitulo ?: if (obrigatorio) "Informe a OP que está rodando nesta máquina." else "OP atual: ${opAtual ?: "nenhuma"}",
@@ -265,7 +317,7 @@ fun DialogoOp(
                 if (erroBusca != null) Aviso(erroBusca!!, Situacao.ERRO)
             }
             LazyColumn(
-                Modifier.heightIn(max = 300.dp),
+                Modifier.weight(1f, fill = false).heightIn(max = 300.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -307,8 +359,12 @@ fun DialogoOp(
                 val numero = escolherModo
                 if (numero != null) {
                     Text("OP $numero. Como lançar?", style = MaterialTheme.typography.titleMedium)
+                    operador?.let {
+                        Text("Operador responsável: ${it.nome}", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     OutlinedButton(
-                        onClick = { aoConfirmar(numero, "atual") },
+                        onClick = { aoConfirmar(numero, "atual", operador?.id) },
                         enabled = !ocupado,
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium,
@@ -319,7 +375,7 @@ fun DialogoOp(
                         }
                     }
                     androidx.compose.material3.Button(
-                        onClick = { aoConfirmar(numero, "novo") },
+                        onClick = { aoConfirmar(numero, "novo", operador?.id) },
                         enabled = !ocupado,
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium,
@@ -334,10 +390,20 @@ fun DialogoOp(
                         Text("Voltar")
                     }
                 } else {
+                    if (buscarOperadores != null) {
+                        CampoOperadorOpcional(
+                            escolhido = operador,
+                            habilitado = !ocupado,
+                            aoEscolher = { escolhendoOperador = true },
+                            aoLimpar = { operador = null },
+                            informacao = informacaoOperador,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                    }
                     BotaoPrincipal(
                         texto = escolhida?.let { "Confirmar a OP $it" } ?: "Escolha uma OP",
                         // Obrigatória (máquina sem OP): grava no apontamento atual. Troca: pergunta o modo.
-                        aoTocar = { escolhida?.let { if (obrigatorio || !perguntarModo) aoConfirmar(it, "atual") else escolherModo = it } },
+                        aoTocar = { escolhida?.let { if (obrigatorio || !perguntarModo) aoConfirmar(it, "atual", operador?.id) else escolherModo = it } },
                         habilitado = escolhida != null,
                         carregando = ocupado,
                     )
@@ -359,29 +425,14 @@ fun DialogoOperador(
     atual: OperadorResponsavel?,
     ocupado: Boolean,
     erro: String?,
-    buscar: suspend (String) -> List<OperadorApp>,
+    buscar: BuscarOperadores,
     aoIndicar: (usuarioId: Int?) -> Unit,
     aoFechar: () -> Unit,
 ) {
-    var busca by remember { mutableStateOf("") }
-    var operadores by remember { mutableStateOf<List<OperadorApp>?>(null) }
-    var erroBusca by remember { mutableStateOf<String?>(null) }
     var escolhido by remember { mutableStateOf<OperadorApp?>(null) }
     // O próprio usuário (vem na lista com "eu": true quando é operador): guardado para o atalho "Eu assumo".
     var euMesmo by remember { mutableStateOf<OperadorApp?>(null) }
     var confirmarSem by remember { mutableStateOf(false) }
-
-    LaunchedEffect(busca) {
-        if (busca.isNotEmpty()) delay(400) // espera parar de digitar
-        try {
-            val lista = buscar(busca.trim())
-            operadores = lista
-            lista.firstOrNull { it.eu }?.let { euMesmo = it }
-            erroBusca = null
-        } catch (e: ErroApi) {
-            erroBusca = e.message
-        }
-    }
 
     JanelaMaquina(obrigatorio = ocupado, aoFechar = aoFechar) {
         Column {
@@ -404,56 +455,20 @@ fun DialogoOperador(
                     }
                 }
             } else {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val eu = euMesmo
-                    if (eu != null && atual?.usuarioId != eu.id) {
-                        BotaoPrincipal(texto = "Eu assumo", aoTocar = { aoIndicar(eu.id) }, carregando = ocupado && escolhido == null)
-                    }
-                    OutlinedTextField(
-                        value = busca,
-                        onValueChange = { busca = it; escolhido = null },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Buscar operador pelo nome") },
-                        leadingIcon = { Icon(Icons.Filled.Search, null) },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
-                    )
-                    if (erroBusca != null) Aviso(erroBusca!!, Situacao.ERRO)
-                }
-                LazyColumn(
-                    Modifier.heightIn(max = 300.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    items(operadores.orEmpty(), key = { it.id }) { o ->
-                        val marcado = escolhido?.id == o.id
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.medium)
-                                .background(if (marcado) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
-                                .border(2.dp, if (marcado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
-                                .clickable { escolhido = o }
-                                .padding(horizontal = 12.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(o.nome + if (o.eu) " (você)" else "", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            if (atual?.usuarioId == o.id) {
-                                Text("atual", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                            }
+                ListaOperadores(
+                    buscar = buscar,
+                    marcadoId = escolhido?.id,
+                    atualId = atual?.usuarioId,
+                    aoMarcar = { escolhido = it },
+                    aoMudarBusca = { escolhido = null },
+                    aoReceber = { lista -> lista.firstOrNull { it.eu }?.let { euMesmo = it } },
+                    topo = {
+                        val eu = euMesmo
+                        if (eu != null && atual?.usuarioId != eu.id) {
+                            BotaoPrincipal(texto = "Eu assumo", aoTocar = { aoIndicar(eu.id) }, carregando = ocupado && escolhido == null)
                         }
-                    }
-                }
-                if (operadores == null && erroBusca == null) {
-                    CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(12.dp))
-                } else if (operadores?.isEmpty() == true) {
-                    Text(
-                        "Nenhum operador encontrado.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                    },
+                )
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (erro != null) Aviso(erro, Situacao.ERRO)
                     val escolha = escolhido

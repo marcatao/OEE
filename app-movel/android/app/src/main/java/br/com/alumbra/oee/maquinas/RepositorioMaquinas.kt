@@ -25,12 +25,19 @@ class RepositorioMaquinas(private val pastaGuardada: java.io.File? = null, priva
         pastaGuardada?.let { pasta -> runCatching { java.io.File(pasta, "maquina_$id.json").writeText(json.toString()) } }
     }
 
-    suspend fun informarMotivo(apontamentoId: Int, legendaId: Int): DetalheMaquina =
-        detalheDe(ApiPortal.post("apontamentos/$apontamentoId/motivo", token(), JSONObject().put("legenda_id", legendaId)))
+    /**
+     * [operadorId] opcional: informado = o apontamento fica com esse operador (em aberto: vira o responsável da máquina
+     * até o fim do turno); null = regra automática (o campo nem vai no corpo, como antes).
+     */
+    suspend fun informarMotivo(apontamentoId: Int, legendaId: Int, operadorId: Int? = null): DetalheMaquina =
+        detalheDe(ApiPortal.post("apontamentos/$apontamentoId/motivo", token(), JSONObject().put("legenda_id", legendaId).comOperador(operadorId)))
 
-    /** [modo]: "atual" (o apontamento em andamento inteiro passa para a OP nova) ou "novo" (encerra agora e começa outro). */
-    suspend fun trocarOp(maquinaId: Int, numero: String, modo: String): DetalheMaquina =
-        detalheDe(ApiPortal.post("maquinas/$maquinaId/op", token(), JSONObject().put("numero", numero).put("modo", modo)))
+    /**
+     * [modo]: "atual" (o apontamento em andamento inteiro passa para a OP nova) ou "novo" (encerra agora e começa outro).
+     * [operadorId] opcional, como em [informarMotivo].
+     */
+    suspend fun trocarOp(maquinaId: Int, numero: String, modo: String, operadorId: Int? = null): DetalheMaquina =
+        detalheDe(ApiPortal.post("maquinas/$maquinaId/op", token(), JSONObject().put("numero", numero).put("modo", modo).comOperador(operadorId)))
 
     suspend fun alterarCavidades(ferramentaId: Int, maquinaId: Int, cavidades: Int): DetalheMaquina =
         detalheDe(
@@ -53,9 +60,9 @@ class RepositorioMaquinas(private val pastaGuardada: java.io.File? = null, priva
 
     suspend fun apontamento(id: Int): ApontamentoDetalhe = apontamentoDetalheDe(ApiPortal.get("apontamentos/$id", token()))
 
-    /** O operador altera só a OP do apontamento (só OPs abertas). */
-    suspend fun alterarOpDoApontamento(id: Int, numero: String): ApontamentoDetalhe =
-        apontamentoDetalheDe(ApiPortal.post("apontamentos/$id/op", token(), JSONObject().put("numero", numero)))
+    /** O operador altera só a OP do apontamento (só OPs abertas); [operadorId] opcional, como em [informarMotivo]. */
+    suspend fun alterarOpDoApontamento(id: Int, numero: String, operadorId: Int? = null): ApontamentoDetalhe =
+        apontamentoDetalheDe(ApiPortal.post("apontamentos/$id/op", token(), JSONObject().put("numero", numero).comOperador(operadorId)))
 
     suspend fun perdas(opId: Int): PerdasOp = perdasOpDe(ApiPortal.get("ops/$opId/perdas", token()))
 
@@ -109,3 +116,6 @@ class RepositorioMaquinas(private val pastaGuardada: java.io.File? = null, priva
     suspend fun buscarOps(busca: String): List<OpResumo> =
         opsDe(ApiPortal.get("ops?busca=" + URLEncoder.encode(busca, "UTF-8"), token()))
 }
+
+/** Acrescenta `operador_id` só quando escolhido: vazio = corpo idêntico ao de antes (regra automática do portal). */
+internal fun JSONObject.comOperador(operadorId: Int?): JSONObject = if (operadorId != null) put("operador_id", operadorId) else this

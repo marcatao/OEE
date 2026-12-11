@@ -109,6 +109,8 @@ data class ApontamentoApp(
     val pecas: Int? = null,
     /** Operador responsável gravado no apontamento (nome); null = sem responsável ou portal antigo. */
     val operador: String? = null,
+    /** Id do operador gravado no apontamento (`operador_id`); null = sem responsável ou portal antigo. */
+    val operadorId: Int? = null,
 )
 
 /** Uma hora do turno no gráfico de produção. */
@@ -181,6 +183,10 @@ data class ApontamentoDetalhe(
     val atualizadoEm: String?,
     /** Operador responsável gravado no apontamento; null = sem responsável (ou portal antigo). */
     val operadorResponsavel: String? = null,
+    /** Id do operador gravado no apontamento (`operador_responsavel_id`); null = sem responsável (ou portal antigo). */
+    val operadorResponsavelId: Int? = null,
+    /** O portal manda `operador_responsavel_id` (e aceita `operador_id` ao alterar a OP): mostra o campo opcional. */
+    val aceitaOperador: Boolean = false,
 )
 
 fun apontamentoDetalheDe(j: JSONObject): ApontamentoDetalhe {
@@ -203,6 +209,8 @@ fun apontamentoDetalheDe(j: JSONObject): ApontamentoDetalhe {
         atualizadoPor = t("atualizado_por"),
         atualizadoEm = t("atualizado_em"),
         operadorResponsavel = t("operador_responsavel"),
+        operadorResponsavelId = if (!j.has("operador_responsavel_id") || j.isNull("operador_responsavel_id")) null else j.optInt("operador_responsavel_id"),
+        aceitaOperador = j.has("operador_responsavel_id"),
     )
 }
 
@@ -280,6 +288,7 @@ internal fun apontamentoDe(j: JSONObject) = ApontamentoApp(
     j.texto("fim"), j.texto("inicio_utc"), j.texto("fim_utc"), j.optDouble("minutos", 0.0), j.texto("op"),
     if (j.has("pecas") && !j.isNull("pecas")) j.optInt("pecas") else null,
     j.optString("operador").takeIf { j.has("operador") && !j.isNull("operador") && it.isNotBlank() },
+    if (j.has("operador_id") && !j.isNull("operador_id")) j.optInt("operador_id") else null,
 )
 
 fun producaoDe(j: JSONObject?): ProducaoApp? = j?.let {

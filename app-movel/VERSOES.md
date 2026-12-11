@@ -1,5 +1,17 @@
 # Versões do aplicativo
 
+## 0.24.0 (build 43)
+
+- **Operador responsável ao informar o apontamento** (campo opcional): ao escolher o **motivo da parada**, ao **trocar a
+  OP da máquina** e ao **alterar a OP de um apontamento** (detalhe do apontamento real), a janela ganha o campo
+  **Operador responsável (opcional)**. Em branco fica "Automático" — vale o operador responsável do turno, como antes.
+  Tocando em **Escolher**, abre a mesma lista com busca do "Trocar operador"; o **X** (ou "Automático") limpa a escolha.
+- Com um operador escolhido, o apontamento fica com ele e, se ainda estiver em andamento, ele passa a ser o operador
+  responsável da máquina até o fim do turno. No detalhe do apontamento, a janela mostra o operador que o apontamento já
+  tem ("No apontamento: Fulano"); o campo começa vazio e só muda o operador se for escolhido outro.
+- Operador que não pode responder pela máquina: o portal recusa e a janela mostra o motivo, como nas outras ações.
+- Publicada automaticamente no portal como atualização obrigatória.
+
 ## 0.23.0 (build 42)
 
 - **Operador responsável da máquina**: na tela da máquina, logo abaixo da situação, o cartão **Operador responsável**

@@ -78,6 +78,7 @@ fun TelaApontamento(
 
     val d = detalhe
     if (escolherOp && d != null) {
+        val buscaDoApontamento: BuscarOperadores = { termo -> repositorio.operadores(d.maquinaId, termo) }
         DialogoOp(
             repositorio = repositorio,
             obrigatorio = false,
@@ -87,12 +88,16 @@ fun TelaApontamento(
             titulo = "Alterar a OP do apontamento",
             detalheTitulo = "${d.base.dia ?: ""} ${d.base.inicio ?: ""} – ${d.base.fim ?: "agora"} · OP atual: ${d.base.op ?: "nenhuma"}",
             perguntarModo = false,
-            aoConfirmar = { numero, _ ->
+            // Campo opcional do operador: começa vazio; só manda operador_id se escolher alguém DIFERENTE do atual.
+            buscarOperadores = buscaDoApontamento.takeIf { d.aceitaOperador },
+            operadorAtualId = d.operadorResponsavelId,
+            informacaoOperador = "No apontamento: ${d.operadorResponsavel ?: "sem operador responsável"}",
+            aoConfirmar = { numero, _, operadorId ->
                 salvando = true
                 erroSalvar = null
                 escopo.launch {
                     try {
-                        repositorio.alterarOpDoApontamento(d.base.id, numero)
+                        repositorio.alterarOpDoApontamento(d.base.id, numero, operadorId?.takeIf { it != d.operadorResponsavelId })
                         escolherOp = false
                         aoVoltar() // salvo: volta para a tela da máquina (que recarrega)
                     } catch (e: ErroApi) {

@@ -8,6 +8,8 @@ import br.com.alumbra.oee.maquinas.ConteudoPerdas
 import br.com.alumbra.oee.maquinas.FormPerda
 import br.com.alumbra.oee.maquinas.LinhaPerda
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.ui.unit.dp
 import br.com.alumbra.oee.maquinas.PerdaApp
 import br.com.alumbra.oee.maquinas.PerdasOp
 import br.com.alumbra.oee.maquinas.ConteudoApontamento
@@ -26,6 +28,7 @@ import br.com.alumbra.oee.maquinas.ConteudoMaquinas
 import br.com.alumbra.oee.maquinas.DetalheMaquina
 import br.com.alumbra.oee.maquinas.DialogoCavidades
 import br.com.alumbra.oee.maquinas.DialogoMotivo
+import br.com.alumbra.oee.maquinas.SeletorOperadorOpcional
 import br.com.alumbra.oee.maquinas.HoraProducao
 import br.com.alumbra.oee.maquinas.ProducaoApp
 import br.com.alumbra.oee.maquinas.LegendaApp
@@ -175,7 +178,64 @@ class CapturasMaquinasTest {
         TemaOee(escuro = false) {
             androidx.compose.foundation.layout.Box {
                 ConteudoMaquina("Injetora 01", detalhe(comOp = true, pendente = true), null, agora, true, {}, {}, {}, {}, agora = agora)
-                DialogoMotivo(apontamentos.first(), motivos, 1, false, null) {}
+                DialogoMotivo(apontamentos.first(), motivos, 1, false, null) { _, _ -> }
+            }
+        }
+    }
+
+    private val operadoresDaBusca = listOf(
+        br.com.alumbra.oee.maquinas.OperadorApp(12, "Fulano de Tal", eu = true),
+        br.com.alumbra.oee.maquinas.OperadorApp(13, "Beltrano Souza"),
+        br.com.alumbra.oee.maquinas.OperadorApp(14, "Maria Aparecida"),
+    )
+
+    /** Motivo da parada com o campo opcional "Operador responsável" (vazio = Automático). */
+    @Test
+    fun motivo_com_operador() = paparazzi.snapshot {
+        TemaOee(escuro = false) {
+            androidx.compose.foundation.layout.Box {
+                ConteudoMaquina(
+                    "Injetora 01",
+                    detalhe(comOp = true, pendente = true).copy(operadorResponsavel = responsavel, comOperadorResponsavel = true),
+                    null, agora, true, {}, {}, {}, {}, agora = agora,
+                )
+                DialogoMotivo(
+                    apontamentos.first(), motivos, 2, false, null,
+                    buscarOperadores = { operadoresDaBusca }, operadorAtualId = 12,
+                ) { _, _ -> }
+            }
+        }
+    }
+
+    /** Lista do campo opcional (a mesma busca da janela "Trocar operador"), já com um operador escolhido. */
+    @Test
+    fun escolher_operador_opcional() = paparazzi.snapshot {
+        TemaOee(escuro = false) {
+            androidx.compose.foundation.layout.Box {
+                ConteudoMaquina("Injetora 01", detalhe(comOp = true, pendente = true), null, agora, true, {}, {}, {}, {}, agora = agora)
+                br.com.alumbra.oee.maquinas.JanelaMaquina(obrigatorio = false, aoFechar = {}) {
+                    androidx.compose.foundation.layout.Column {
+                        SeletorOperadorOpcional(
+                            buscar = { operadoresDaBusca }, escolhido = operadoresDaBusca[2], atualId = 12,
+                            aoEscolher = {}, aoVoltar = {},
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** O campo opcional com um operador escolhido e a informação do operador do apontamento (alterar a OP). */
+    @Test
+    fun campo_operador_escolhido() = paparazzi.snapshot {
+        TemaOee(escuro = false) {
+            androidx.compose.foundation.layout.Column(
+                androidx.compose.ui.Modifier.background(androidx.compose.material3.MaterialTheme.colorScheme.surface).padding(16.dp),
+            ) {
+                br.com.alumbra.oee.maquinas.CampoOperadorOpcional(
+                    escolhido = operadoresDaBusca[1], habilitado = true, aoEscolher = {}, aoLimpar = {},
+                    informacao = "No apontamento: Fulano de Tal",
+                )
             }
         }
     }

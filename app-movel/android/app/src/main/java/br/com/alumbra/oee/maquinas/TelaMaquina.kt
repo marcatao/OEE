@@ -258,6 +258,10 @@ fun TelaMaquina(
     }
 
     if (d != null) {
+        // Campo opcional "Operador responsável" nas ações que informam um apontamento: só com portal que tem o operador
+        // responsável (portal antigo não manda o campo e a janela fica como antes).
+        val buscaDaMaquina: BuscarOperadores = { termo -> repositorio.operadores(d.id, termo) }
+        val buscarOperadores = buscaDaMaquina.takeIf { d.comOperadorResponsavel }
         when {
             podeAlterar && confirmarTrocaMotivo -> DialogoTrocarMotivo(d, ocupado, erroAcao,
                 aoConfirmar = {
@@ -279,8 +283,12 @@ fun TelaMaquina(
                 },
                 aoCancelar = { if (!ocupado) confirmarTrocaMotivo = false },
             )
-            podeAlterar && pendente != null -> DialogoMotivo(pendente, d.legendasMotivo, d.semMotivo.size, ocupado, erroAcao) { legenda ->
-                executar({ repositorio.informarMotivo(pendente.id, legenda) })
+            podeAlterar && pendente != null -> DialogoMotivo(
+                pendente, d.legendasMotivo, d.semMotivo.size, ocupado, erroAcao,
+                buscarOperadores = buscarOperadores,
+                operadorAtualId = d.operadorResponsavel?.usuarioId,
+            ) { legenda, operadorId ->
+                executar({ repositorio.informarMotivo(pendente.id, legenda, operadorId) })
             }
             podeAlterar && (semOp || trocarOp) -> DialogoOp(
                 repositorio = repositorio,
@@ -288,8 +296,10 @@ fun TelaMaquina(
                 opAtual = d.op?.resumo?.numero,
                 ocupado = ocupado,
                 erro = erroAcao,
-                aoConfirmar = { numero, modo -> executar({ repositorio.trocarOp(d.id, numero, modo) }) { trocarOp = false } },
+                aoConfirmar = { numero, modo, operadorId -> executar({ repositorio.trocarOp(d.id, numero, modo, operadorId) }) { trocarOp = false } },
                 aoFechar = { trocarOp = false },
+                buscarOperadores = buscarOperadores,
+                operadorAtualId = d.operadorResponsavel?.usuarioId,
             )
             podeAlterar && molde != null -> DialogoCavidades(molde!!, ocupado, erroAcao, { n ->
                 executar({ repositorio.alterarCavidades(molde!!.id, d.id, n) }) { molde = null }
