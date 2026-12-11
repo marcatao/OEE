@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Support;
+
+/**
+ * Módulo (seção do menu) da página aberta — regra ÚNICA do menu lateral (seção que fica aberta) e do topo de todas as
+ * páginas ("Módulo Ordens de Serviço"; pedido do usuário em 11/12/2026). Rota nova numa seção: acrescente o padrão aqui.
+ */
+final class ModuloAtual
+{
+    /** chave do bloco do menu => [nome do módulo, padrões das rotas] */
+    public const MODULOS = [
+        'integra' => ['Integra', ['integra.*']],
+        'dashboards' => ['Dashboards', ['dashboard.*', 'timeline*', 'producao-hora*']],
+        'producao' => ['Produção', ['producao.inicio', 'apontamentos.*', 'apontamentos-producao.*', 'empenhos-op.*', 'falta-produtos.*',
+            'ordens-producao.*', 'estruturas.*', 'roteiros.*', 'ferramentas.*', 'mao-de-obra.*', 'admin.legendas.*', 'calculadora*']],
+        'faturamento' => ['Faturamento', ['faturamento.*']],
+        'portaria' => ['Portaria', ['portaria.*']],
+        'ordens-servico' => ['Ordens de Serviço', ['os.*', 'admin.maquinas.*', 'admin.estrutura*', 'admin.calendarios.*']],
+        'tecnologia' => ['Tecnologia', ['inventario-ti.*', 'estoque.*', 'painel-ti']],
+        'seguranca' => ['Segurança', ['cadastros.*', 'admin.banco*', 'admin.aplicativo*', 'admin.teams*', 'admin.portaria.*',
+            'admin.integra.*', 'admin.iot.*', 'admin.centros-custo.*']],
+    ];
+
+    /** A página aberta é deste módulo (chave do bloco do menu)? */
+    public static function eh(string $chave): bool
+    {
+        return request()->routeIs(self::MODULOS[$chave][1] ?? []);
+    }
+
+    /** Chave do módulo da página aberta, ou null (Meu perfil, avisos...). */
+    public static function chave(): ?string
+    {
+        foreach (self::MODULOS as $chave => [, $padroes]) {
+            if (request()->routeIs($padroes)) {
+                return $chave;
+            }
+        }
+
+        return null;
+    }
+
+    /** Texto do topo: "Módulo Ordens de Serviço"; Meu perfil pelo nome; fora de módulo, null. */
+    public static function titulo(): ?string
+    {
+        if ($chave = self::chave()) {
+            return 'Módulo '.self::MODULOS[$chave][0];
+        }
+
+        return request()->routeIs('perfil*') ? 'Meu perfil' : null;
+    }
+}

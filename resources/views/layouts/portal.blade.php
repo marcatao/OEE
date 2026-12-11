@@ -31,7 +31,7 @@
 
         {{-- Seções recolhíveis: o título abre e fecha a lista (o navegador lembra). A seção da página atual fica aberta. --}}
         @if ($u->pode('dashboard_maquina') || $u->pode('timeline') || $u->pode('producao_hora'))
-          <div class="menu-bloco" data-bloco="dashboards" @if (request()->routeIs(['dashboard.*', 'timeline*', 'producao-hora*'])) data-modulo-atual @endif>
+          <div class="menu-bloco" data-bloco="dashboards" @if (\App\Support\ModuloAtual::eh('dashboards')) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Dashboards'])
             <div class="menu-itens">
               @if ($u->pode('dashboard_maquina'))
@@ -49,7 +49,7 @@
 
         @php($inicioProducao = collect(config('oee.permissoes_inicio_producao', []))->contains(fn ($p) => $u->pode($p)))
         @if ($inicioProducao || $u->ehAdmin())
-          <div class="menu-bloco" data-bloco="producao" @if (request()->routeIs(['producao.inicio', 'apontamentos.*', 'apontamentos-producao.*', 'empenhos-op.*', 'falta-produtos.*', 'ordens-producao.*', 'estruturas.*', 'roteiros.*', 'ferramentas.*', 'mao-de-obra.*', 'admin.legendas.*', 'calculadora*'])) data-modulo-atual @endif>
+          <div class="menu-bloco" data-bloco="producao" @if (\App\Support\ModuloAtual::eh('producao')) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Produção'])
             <div class="menu-itens">
               @if ($inicioProducao)
@@ -97,7 +97,7 @@
         @endif
 
         @if ($u->pode('faturamento_pedidos') || $u->pode('faturamento_etapas'))
-          <div class="menu-bloco" data-bloco="faturamento" @if (request()->routeIs(['faturamento.*'])) data-modulo-atual @endif>
+          <div class="menu-bloco" data-bloco="faturamento" @if (\App\Support\ModuloAtual::eh('faturamento')) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Faturamento'])
             <div class="menu-itens">
               @if ($u->pode('faturamento_pedidos'))
@@ -113,7 +113,7 @@
         {{-- Portaria: o perfil Portaria só registra entrada e saída; os relatórios são liberados por grupo. --}}
         @php($portariaTelas = ['portaria_visitas', 'portaria_frotas', 'portaria_gestores', 'portaria_notas', 'portaria_visitas_relatorio', 'portaria_frotas_relatorio', 'portaria_gestores_relatorio', 'portaria_notas_relatorio'])
         @if (collect($portariaTelas)->contains(fn ($p) => $u->pode($p)))
-          <div class="menu-bloco" data-bloco="portaria" @if (request()->routeIs('portaria.*')) data-modulo-atual @endif>
+          <div class="menu-bloco" data-bloco="portaria" @if (\App\Support\ModuloAtual::eh('portaria')) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Portaria'])
             <div class="menu-itens">
               @if ($u->pode('portaria_visitas'))
@@ -145,7 +145,7 @@
         @endif
 
         @if ($u->pode('os_painel') || $u->pode('os_indicadores') || $u->pode('os_material') || $u->pode('os_solicitar') || $u->pode('os_aprovar') || $u->pode('solicitacoes_manutencao') || $u->pode('os_almoxarifado') || $u->pode('os_preventivas') || $u->pode('os_relatorios') || $u->ehAdmin())
-          <div class="menu-bloco" data-bloco="ordens-servico" @if (request()->routeIs(['os.*', 'admin.maquinas.*', 'admin.estrutura*', 'admin.calendarios.*'])) data-modulo-atual @endif>
+          <div class="menu-bloco" data-bloco="ordens-servico" @if (\App\Support\ModuloAtual::eh('ordens-servico')) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Ordens de serviço'])
             <div class="menu-itens">
               @if ($u->pode('os_painel'))
@@ -197,7 +197,7 @@
         @php($verPainelTi = \App\Services\Tecnologia\PainelTi::podeVer($u))
         @if ($u->ehAdminTecnologia() || $verPainelTi)
           @php($temMeusEquipamentos = $u->ehAdminTecnologia() && rescue(fn () => \App\Services\InventarioTi\TermosResponsabilidade::temEquipamentos($u), false, false))
-          <div class="menu-bloco" data-bloco="tecnologia" @if (request()->routeIs(['inventario-ti.*', 'estoque.*', 'painel-ti'])) data-modulo-atual @endif>
+          <div class="menu-bloco" data-bloco="tecnologia" @if (\App\Support\ModuloAtual::eh('tecnologia')) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Tecnologia'])
             <div class="menu-itens">
               @if ($verPainelTi)
@@ -219,7 +219,7 @@
         {{-- Segurança (04/12/2026): Dispositivos IoT e Centros de custo saíram de Administração e ficam aqui, só para o
              Administrador de Tecnologia. --}}
         @if ($u->podeSeguranca() || $u->podeControleAcessos())
-          <div class="menu-bloco" data-bloco="seguranca" @if (request()->routeIs(['cadastros.*', 'admin.banco*', 'admin.aplicativo*', 'admin.teams*', 'admin.portaria.*', 'admin.iot.*', 'admin.centros-custo.*'])) data-modulo-atual @endif>
+          <div class="menu-bloco" data-bloco="seguranca" @if (\App\Support\ModuloAtual::eh('seguranca')) data-modulo-atual @endif>
             @include('layouts.partials.menu-secao', ['titulo' => 'Segurança'])
             <div class="menu-itens">
               @if ($u->podeSeguranca())
@@ -309,7 +309,7 @@
 @else
   {{-- Visitante ou usuário ainda sem acesso: sem menu --}}
   <header class="topo">
-    @include('layouts.partials.marca')
+    @include('layouts.partials.marca', ['comMarca' => true])
     <span class="topo-espaco"></span>
     @if ($u)
       @include('layouts.partials.usuario')

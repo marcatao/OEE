@@ -48,7 +48,8 @@ class PainelTest extends TestCase
     {
         $this->actingAs($this->usuario('operador', 'op@empresa.com', ['calculadora']))
             ->get('/oee/producao/inicio')->assertOk()
-            ->assertSee('img/alumbra-logo.svg')->assertSee('img/alumbra-icone.svg')
+            ->assertDontSee('img/alumbra-logo.svg')->assertSee('img/alumbra-icone.svg')
+            ->assertSee('INTRANET')->assertSee('Módulo Produção')
             ->assertSee('Recolher menu')->assertSee('Acesso rápido')->assertSee('Calculadora de OEE')
             ->assertDontSee('Dashboard por máquina')->assertDontSee('Plantas e linhas');
     }

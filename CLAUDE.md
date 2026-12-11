@@ -107,6 +107,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   por item); rota `notificacoes` (JSON, SO_LOGIN) consultada a cada minuto; item novo com o navegador minimizado ou sem
   foco = pop-up do Windows (Notification API, permissão pelo botão "Avisar no Windows"; só com o portal aberto em
   alguma aba). Notificação nova no sistema? Acrescente em `NotificacoesUsuario`.
+- **Topo das páginas** (pedido do usuário em 11/12/2026): o alto do menu lateral mostra `config('oee.sigla')` =
+  **INTRANET** (+ "Alumbra"); a barra do topo NÃO tem mais o logotipo branco da Alumbra nem "OEE · Eficiência Global dos
+  Equipamentos": ao lado do botão do menu fica o MÓDULO da página ("Módulo Ordens de Serviço", "Módulo Produção"…;
+  Meu perfil = "Meu perfil"). Regra ÚNICA `App\Support\ModuloAtual` (`MODULOS`: chave do bloco do menu → nome + padrões
+  das rotas; `eh()` abre a seção do menu, `titulo()` o topo) — rota nova numa seção do menu: acrescente o padrão lá.
+  Sem menu lateral (visitante, sem perfil) o topo mostra a marca INTRANET (`marca` com `comMarca`).
 - Telas em Blade com `layouts.portal` e o CSS de `public/css/portal.css`. Sem etapa de build com Node.
   Listas longas (centro de custo, máquina, usuário, mantenedor): use `<select data-busca>` (lista com busca) e, para
   marcar vários, o partial `partials.escolha-multipla` (abre/fecha, com busca) — ambos em `public/js/componentes.js`.

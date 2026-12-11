@@ -5,7 +5,7 @@ return [
     'nome' => 'OEE Alumbra',
 
     // Nome curto do sistema, exibido ao lado do logotipo da Alumbra no topo e no menu lateral.
-    'sigla' => 'OEE',
+    'sigla' => 'INTRANET', // marca no alto do menu lateral (pedido do usuário em 11/12/2026; era OEE)
     'descricao' => 'Eficiência Global dos Equipamentos',
 
     // E-mails que NASCEM administradores no primeiro login. Todos os outros nascem "sem acesso" e um
