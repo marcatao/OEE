@@ -106,7 +106,11 @@ class NotasFiscaisController extends Controller
         $atuais[] = ['veiculo' => $request->input('veiculo'), 'placa' => $request->input('placa')];
         $motoristas->salvar($motorista, ['rg' => $motorista->rg, 'nome' => $motorista->nome, 'telefone' => $motorista->telefone], $atuais, $request->user());
 
-        return redirect()->route('portaria.notas', ['motorista' => $motorista->id])->with('ok', 'Veículo incluído para o motorista.');
+        // Volta para a entrada com o veículo novo já escolhido.
+        $novo = $motorista->veiculosAtivos()->where('placa_normalizada', CadastroMotoristas::normalizar($request->input('placa')))->value('id');
+
+        return redirect()->route('portaria.notas', ['motorista' => $motorista->id])->withInput(['veiculo_id' => (int) $novo])
+            ->with('ok', 'Veículo incluído e escolhido para esta entrada.');
     }
 
     public function entrada(Request $request, OperacaoPortaria $operacao): RedirectResponse

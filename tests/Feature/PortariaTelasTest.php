@@ -184,8 +184,9 @@ class PortariaTelasTest extends TestCase
         $this->actingAs($this->porteiro);
         $this->post(route('portaria.notas.motoristas'), ['rg' => '28.158.038-8', 'nome' => 'Leandro Teles', 'veiculo' => 'Strada', 'placa' => 'ELG0545'])->assertRedirect();
         $motorista = Motorista::firstOrFail();
-        $this->post(route('portaria.notas.motoristas.veiculos', $motorista->id), ['veiculo' => 'Carreta', 'placa' => 'EFW3692/DPC9444'])->assertRedirect();
+        $this->post(route('portaria.notas.motoristas.veiculos', $motorista->id), ['veiculo' => 'Carreta', 'placa' => 'EFW3692/DPC9444'])->assertRedirect()->assertSessionHasInput('veiculo_id');
         $veiculo = $motorista->veiculosAtivos()->where('veiculo', 'CARRETA')->firstOrFail();
+        $this->assertSame((int) $veiculo->id, (int) session()->getOldInput('veiculo_id'), 'Volta com o veículo novo já escolhido.');
 
         // Fornecedor já usado numa nota antiga: o nome vem pelo CNPJ.
         NotaFiscalPortaria::create(['NR_NF' => 1, 'FORNECEDOR' => 'FIDELITY', 'CNPJ' => '11.222.333/0001-81', 'RG_MOTO' => 'X',
@@ -200,7 +201,7 @@ class PortariaTelasTest extends TestCase
 
         $base = ['motorista_id' => $motorista->id, 'veiculo_id' => $veiculo->id, 'responsavel_id' => $this->funcionario->id];
         $this->get(route('portaria.notas', ['motorista' => $motorista->id]))->assertOk()->assertSee('Responsável pela visita')->assertSee('data-url-chave', false)
-            ->assertDontSee('Material devolvido')->assertSee('Trocar motorista');
+            ->assertDontSee('Material devolvido')->assertSee('Trocar motorista')->assertSee('form="incluir-veiculo"', false)->assertSee('id="incluir-veiculo"', false);
         $this->get(route('portaria.notas.motoristas.buscar', ['busca' => '28158']))->assertOk()->assertSee('data-motorista', false)->assertDontSee('Na empresa desde');
         // Chave obrigatória e válida; fornecedor novo exige o nome; responsável pela visita obrigatório.
         $this->post(route('portaria.notas.entrada'), $base + ['notas' => [['chave' => substr($novo, 0, 43).'0']]])->assertSessionHasErrors('notas.0.chave');

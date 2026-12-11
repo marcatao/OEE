@@ -1755,6 +1755,8 @@ a.portaria-motorista.escolhido { opacity:.7; pointer-events:none; }
 .portaria-fluxo[open] > summary h2::before { transform:rotate(90deg); }
 .portaria-fluxo[open] > summary { margin-bottom:.75rem; }
 .portaria-entrada h3 { margin:1.25rem 0 .5rem; }
+.portaria-outro-veiculo { margin:.6rem 0 0; }
+.portaria-outro-veiculo .filtros { margin-top:.6rem; }
 .portaria-notas td { vertical-align:top; }
 .portaria-notas input { width:100%; min-width:7rem; box-sizing:border-box; height:2.6rem; margin:0; padding:.4rem .6rem; border:1px solid var(--borda-campo); border-radius:8px; font:inherit; background:var(--cartao); color:var(--texto); }
 .portaria-notas input[readonly] { background:var(--fundo); color:var(--texto); }

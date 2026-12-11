@@ -77,6 +77,17 @@
         </select></label>
     </div>
 
+    {{-- Logo abaixo do veículo. Os campos são do formulário "incluir-veiculo" (fora deste, pelo atributo form=): HTML
+         não permite formulário dentro de formulário, e a entrada da NF não valida nem envia estes campos. --}}
+    <details class="portaria-empresa portaria-outro-veiculo" @if ($errors->hasAny(['veiculo', 'placa', 'veiculos', 'veiculos.0.veiculo', 'veiculos.0.placa', 'veiculos.1.placa'])) open @endif>
+      <summary>O motorista está com outro veículo? Incluir veículo</summary>
+      <div class="filtros">
+        <label>Veículo <input name="veiculo" form="incluir-veiculo" value="{{ old('veiculo') }}" required maxlength="50" placeholder="Ex.: STRADA"></label>
+        <label>Placa <input name="placa" form="incluir-veiculo" value="{{ old('placa') }}" required maxlength="50" placeholder="ABC1234"></label>
+        <button class="botao secundario" type="submit" form="incluir-veiculo">Incluir veículo</button>
+      </div>
+    </details>
+
     <h3>Notas</h3>
     <div class="rolagem" tabindex="0" role="region" aria-label="Notas da entrada">
     <table class="tabela portaria-notas">
@@ -104,16 +115,8 @@
       <a class="botao secundario" href="{{ route('portaria.notas') }}">Cancelar</a>
     </div>
   </form>
+  <form id="incluir-veiculo" method="post" action="{{ route('portaria.notas.motoristas.veiculos', $motorista->id) }}" hidden>@csrf</form>
 
-  <details class="portaria-empresa" @if ($errors->hasAny(['veiculos', 'veiculos.0.veiculo', 'veiculos.0.placa', 'veiculos.1.placa'])) open @endif>
-    <summary>O motorista está com outro veículo? Incluir veículo</summary>
-    <form method="post" action="{{ route('portaria.notas.motoristas.veiculos', $motorista->id) }}" class="filtros">
-      @csrf
-      <label>Veículo <input name="veiculo" required maxlength="50"></label>
-      <label>Placa <input name="placa" required maxlength="50" placeholder="ABC1234"></label>
-      <button class="botao secundario" type="submit">Incluir veículo</button>
-    </form>
-  </details>
   @endif
 </section>
 @endif
