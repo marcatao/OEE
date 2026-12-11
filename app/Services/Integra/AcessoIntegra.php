@@ -66,11 +66,17 @@ class AcessoIntegra
         $doPublico = PublicoPostagem::query()->select('id_post')
             ->where(fn (Builder $w) => $w->whereNull('grupo_id')->when($grupos !== [], fn (Builder $g) => $g->orWhereIn('grupo_id', $grupos)));
 
+        // Postagem vinda da Intranet SEM público (nenhum grupo com De-Para) é só dos moderadores: nem o autor a vê.
+        $semPublicoDaIntranet = PostagemPortal::query()->select('id_post')->where('origem', 'intranet')
+            ->whereNotIn('id_post', PublicoPostagem::query()->select('id_post'));
+
         return $q->where(fn (Builder $w) => $w
             ->where(fn (Builder $p) => $p->where('STATUS', Postagem::PUBLICADA)
                 ->whereNotIn('ID_POST', $agendadas)
                 ->whereIn('ID_POST', $doPublico))
-            ->orWhere(fn (Builder $p) => $p->where('AUTOR', $autor)->whereIn('STATUS', [Postagem::RASCUNHO, Postagem::PUBLICADA])));
+            ->orWhere(fn (Builder $p) => $p->where('AUTOR', $autor)->where('STATUS', Postagem::RASCUNHO))
+            ->orWhere(fn (Builder $p) => $p->where('AUTOR', $autor)->where('STATUS', Postagem::PUBLICADA)
+                ->whereNotIn('ID_POST', $semPublicoDaIntranet)));
     }
 
     /** Só as que estão no ar no mural (publicadas, fora do agendamento) e do público do usuário. */

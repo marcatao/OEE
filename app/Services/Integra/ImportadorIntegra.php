@@ -22,19 +22,24 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Importa o histórico do Integra da Intranet 4 (REP001–REP005 e REP001_, só LEITURA) para as tabelas de mesmo nome no
- * portal (config/integra.php), no mesmo molde da importação da Portaria:
+ * Importa o histórico do Integra da Intranet 4 (só LEITURA) para as tabelas de mesmo nome no portal (config/integra.php),
+ * no mesmo molde da importação da Portaria. Vem SÓ a postagem — quem publicou (AUTOR), o texto com as imagens e a data —,
+ * o assunto (REP002) e os grupos (REP001_); curtidas, comentários e visualizações da Intranet (REP003–REP005) NÃO vêm
+ * (pedido do usuário em 11/12/2026).
  *
  * - Nunca duplica: cada registro mantém o ID da Intranet e o que já está no portal é pulado (REP001_ por ID_POST +
  *   ID_GRUPO). Pode rodar quantas vezes quiser.
  * - Pessoas (CD_FUNC) viram `usuarios.id` pelo De-Para da Intranet (`portaria_de_para_usuarios`, o mesmo da Portaria);
  *   sem De-Para ficam vazias e a tela avisa; ao importar de novo, os já importados ganham só as pessoas que faltavam.
  * - Grupos da Intranet (PRT016) viram o PÚBLICO da postagem no portal (`integra_publicos`) pelo De-Para dos grupos
- *   (`integra_de_para_grupos`: grupo do portal ou "Todos"; o 33 nasce como Todos). Sem De-Para = a postagem fica só para
- *   os moderadores; ligando o grupo e importando de novo, o público é completado (nunca tirado).
- * - Datas locais → UTC; MENSAGEM (HTML) vem como está (a tela sanitiza na exibição); rascunhos (STATUS 0) também vêm.
- * - Imagens citadas no HTML (…/intranet4/images/arquivo) são copiadas da pasta da Intranet 4 para o disco privado do
- *   portal (`integra_imagens`); a que não existir lá só é contada.
+ *   (`integra_de_para_grupos`: grupo do Entra ID ou "Todos"; o 33 nasce como Todos). Postagem sem nenhum grupo com
+ *   De-Para fica SÓ para os moderadores (nem o autor a vê no mural); ligando o grupo e importando de novo (ou "Aplicar nas
+ *   postagens"), o público passa a ser o do De-Para.
+ * - Datas locais → UTC; MENSAGEM (HTML) vem como está (a tela sanitiza na exibição), menos as imagens COLADAS no texto
+ *   (data:image;base64), que viram arquivo compactado no portal e no texto ficam como `images/embutida-HASH.webp`;
+ *   rascunhos (STATUS 0) também vêm.
+ * - Imagens citadas no HTML (…/intranet4/images/arquivo) são copiadas das pastas da Intranet para o disco privado do
+ *   portal (`integra_imagens`), COMPACTADAS ao máximo sem perda visível (CompactacaoImagem); a que não existir só é contada.
  *
  * Roda em ETAPAS curtas (botão da tela), retomando do último ID; trava `integra-importar`.
  */
@@ -49,6 +54,8 @@ class ImportadorIntegra
 
     /** @var array<int, int>|null CD_FUNC => usuarios.id */
     private ?array $dePara = null;
+
+    public function __construct(private CompactacaoImagem $compactacao) {}
 
     /** @return array<string, array> */
     public function tabelas(): array
@@ -80,7 +87,7 @@ class ImportadorIntegra
 
             return $faltando
                 ? [false, 'Conectou na Intranet, mas não encontrou '.implode(', ', $faltando).'.']
-                : [true, 'Conexão com a Intranet OK: as tabelas do Integra (REP001–REP005, REP001_) e os grupos (PRT016) foram encontrados.'];
+                : [true, 'Conexão com a Intranet OK: as tabelas do Integra ('.implode(', ', array_keys($this->tabelas())).') e os grupos ('.$this->tabelaGrupos().') foram encontrados.'];
         } catch (Throwable $e) {
             return [false, 'Não foi possível ler a Intranet: '.$this->mensagemCurta($e)];
         }
@@ -276,7 +283,7 @@ class ImportadorIntegra
         return $chaves[$i + 1] ?? null;
     }
 
-    /** Tabela com chave própria (REP002, REP001, REP003–REP005): lê um lote a partir do último ID. */
+    /** Tabela com chave própria (REP002, REP001): lê um lote a partir do último ID. */
     private function processarLote(string $tabela, array &$p): bool
     {
         $cfg = $this->tabelas()[$tabela];
@@ -300,6 +307,9 @@ class ImportadorIntegra
                 $p['ja_existiam']++;
                 $this->completarPessoas($tabela, $cfg, $atual, $linha, $p);
             } else {
+                if ($tabela === 'REP001') {
+                    $linha['MENSAGEM'] = $this->extrairImagensColadas((string) $linha['MENSAGEM'], (int) $linha['ID_POST'], $p);
+                }
                 $novas[] = $linha;
             }
         }
@@ -394,11 +404,17 @@ class ImportadorIntegra
 
                     continue;
                 }
-                $destino = trim((string) config('integra.pasta', 'integra'), '/').'/intranet/'.$nome;
-                $disco->put($destino, (string) file_get_contents($arquivo));
+                // Compactada ao máximo sem perda visível; o nome da Intranet fica em nome_original (é ele que o HTML cita).
+                $bytes = (string) file_get_contents($arquivo);
+                $img = $this->compactacao->compactar($bytes);
+                $destino = $this->caminhoNoDisco(pathinfo($nome, PATHINFO_FILENAME), $img['compactada'] ? $img['extensao'] : pathinfo($nome, PATHINFO_EXTENSION));
+                $disco->put($destino, $img['conteudo']);
                 ImagemIntegra::create(['id_post' => (int) $post->ID_POST, 'arquivo' => $destino, 'nome_original' => $nome,
-                    'tipo' => $this->tipoImagem($nome), 'tamanho' => filesize($arquivo), 'origem' => 'intranet', 'enviado_em' => now()]);
+                    'tipo' => $img['compactada'] ? $img['tipo'] : $this->tipoImagem($nome), 'tamanho' => strlen($img['conteudo']),
+                    'origem' => 'intranet', 'enviado_em' => now()]);
                 $p['novos']++;
+                $p['bytes_antes'] = ($p['bytes_antes'] ?? 0) + strlen($bytes);
+                $p['bytes_depois'] = ($p['bytes_depois'] ?? 0) + strlen($img['conteudo']);
             }
         }
         $p['ultimo_id'] = (int) $posts->max('ID_POST');
@@ -423,6 +439,46 @@ class ImportadorIntegra
         }
 
         return array_keys($nomes);
+    }
+
+    /**
+     * Imagens COLADAS no texto (src="data:image/...;base64,..."; o Summernote da Intranet gravava assim, vários MB por
+     * postagem): cada uma vira um arquivo compactado no portal (`integra_imagens`, origem intranet, uma vez por conteúdo)
+     * e o texto passa a citar `images/embutida-HASH.ext`, que a exibição troca pelo endereço da imagem no portal
+     * (HtmlPostagem). Imagem que não abre fica como estava.
+     */
+    private function extrairImagensColadas(string $html, int $idPost, array &$p): string
+    {
+        if (stripos($html, 'data:image/') === false) {
+            return $html;
+        }
+
+        $novo = preg_replace_callback('~(["\'])\s*data:image/[a-z0-9.+-]++;base64,([a-z0-9+/=\s]++)\1~i', function ($m) use ($idPost, &$p) {
+            $bytes = base64_decode(preg_replace('/\s+/', '', $m[2]) ?? '', true);
+            if ($bytes === false || @getimagesizefromstring($bytes) === false) {
+                return $m[0];
+            }
+            $img = $this->compactacao->compactar($bytes);
+            $nome = 'embutida-'.substr(hash('sha256', $bytes), 0, 24).'.'.$img['extensao'];
+            if (! ImagemIntegra::query()->where('origem', 'intranet')->where('nome_original', $nome)->exists()) {
+                $destino = $this->caminhoNoDisco(pathinfo($nome, PATHINFO_FILENAME), $img['extensao']);
+                Storage::disk(config('integra.disco', 'local'))->put($destino, $img['conteudo']);
+                ImagemIntegra::create(['id_post' => $idPost, 'arquivo' => $destino, 'nome_original' => $nome, 'tipo' => $img['tipo'],
+                    'tamanho' => strlen($img['conteudo']), 'origem' => 'intranet', 'enviado_em' => now()]);
+                $p['imagens_coladas'] = ($p['imagens_coladas'] ?? 0) + 1;
+                $p['bytes_antes'] = ($p['bytes_antes'] ?? 0) + strlen($bytes);
+                $p['bytes_depois'] = ($p['bytes_depois'] ?? 0) + strlen($img['conteudo']);
+            }
+
+            return $m[1].'images/'.$nome.$m[1];
+        }, $html);
+
+        return $novo ?? $html; // erro do PCRE (texto enorme): fica como veio, nunca vazio
+    }
+
+    private function caminhoNoDisco(string $nome, string $extensao): string
+    {
+        return trim((string) config('integra.pasta', 'integra'), '/').'/intranet/'.$nome.'.'.strtolower($extensao);
     }
 
     /** Dados do portal (1 para 1) das postagens importadas que ainda não têm. */
@@ -590,6 +646,15 @@ class ImportadorIntegra
         }
         $partes[] = $n((int) ($progresso['publicos']['novos'] ?? 0)).' públicos de postagem ligados aos grupos do portal';
         $partes[] = $n((int) ($progresso['imagens']['novos'] ?? 0)).' imagens copiadas';
+        if ($coladas = (int) ($progresso['REP001']['imagens_coladas'] ?? 0)) {
+            $partes[] = $n($coladas).' imagens coladas no texto viraram arquivo';
+        }
+        $antes = (int) ($progresso['imagens']['bytes_antes'] ?? 0) + (int) ($progresso['REP001']['bytes_antes'] ?? 0);
+        $depois = (int) ($progresso['imagens']['bytes_depois'] ?? 0) + (int) ($progresso['REP001']['bytes_depois'] ?? 0);
+        if ($antes > 0) {
+            $mb = fn (int $b) => number_format($b / 1048576, 1, ',', '.').' MB';
+            $partes[] = 'imagens compactadas de '.$mb($antes).' para '.$mb($depois).' ('.round(100 - $depois * 100 / $antes).'% menores)';
+        }
         if ($faltando = (int) ($progresso['imagens']['faltando'] ?? 0)) {
             $partes[] = $n($faltando).' imagens citadas não estavam nas pastas da Intranet (ou não eram imagem)';
         }
@@ -600,7 +665,7 @@ class ImportadorIntegra
             $partes[] = 'ATENÇÃO: '.$n($soma('sem_de_para')).' registros com pessoa sem De-Para ficaram sem a pessoa — inclua os códigos no De-Para e importe de novo';
         }
         if ($semGrupo = (int) ($progresso['publicos']['sem_de_para'] ?? 0)) {
-            $partes[] = 'ATENÇÃO: '.$n($semGrupo).' postagens têm grupo da Intranet sem De-Para (ficam só para os moderadores até o grupo ser ligado e a importação rodar de novo)';
+            $partes[] = 'ATENÇÃO: '.$n($semGrupo).' postagens têm grupo da Intranet sem De-Para (sem nenhum grupo ligado, a postagem fica só para os moderadores até o grupo ser ligado e a importação rodar de novo)';
         }
 
         return 'Importação concluída: '.implode('; ', $partes).'.';

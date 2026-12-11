@@ -17,7 +17,9 @@ return [
     // Tempo de trabalho de cada etapa da importação (nunca a importação inteira numa requisição: tempo limite do IIS).
     'segundos_por_etapa' => (int) env('INTEGRA_SEGUNDOS_POR_ETAPA', 20),
 
-    // Tabelas na ORDEM da importação (App\Services\Integra\ImportadorIntegra). "chave" = ID da Intranet mantido no
+    // Tabelas na ORDEM da importação (App\Services\Integra\ImportadorIntegra): só a postagem (autor, texto/imagens e
+    // data), o assunto (REP002) e os grupos (REP001_). Curtidas, comentários e visualizações da Intranet (REP003–REP005)
+    // NÃO são importados (pedido do usuário em 11/12/2026). "chave" = ID da Intranet mantido no
     // portal (REP001_ não tem: casa por ID_POST + ID_GRUPO); "pessoas" = CD_FUNC → usuarios.id pelo De-Para (sem De-Para
     // = vazio); "datas" = horário local → UTC (data inválida = vazia, contada); "inteiros" = texto que não é número vira
     // vazio (nunca 0 inventado); "lote" = registros lidos por vez (postagens com HTML grande, menos).
@@ -47,33 +49,6 @@ return [
             'datas' => [],
             'lote' => 500, // postagens por lote (todas as linhas de cada uma)
         ],
-        'REP003' => [
-            'descricao' => 'Curtidas',
-            'chave' => 'ID_CURTIDA',
-            'colunas' => ['ID_CURTIDA', 'ID_POST', 'ID_FUNC', 'DT_CURTIU'],
-            'pessoas' => ['ID_FUNC'],
-            'datas' => ['DT_CURTIU'],
-            'inteiros' => ['ID_POST'],
-            'lote' => 2000,
-        ],
-        'REP004' => [
-            'descricao' => 'Comentários',
-            'chave' => 'ID_COMENTARIO',
-            'colunas' => ['ID_COMENTARIO', 'ID_POST', 'ID_FUNC', 'DN_COMENTARIO', 'DT_COMENTARIO'],
-            'pessoas' => ['ID_FUNC'],
-            'datas' => ['DT_COMENTARIO'],
-            'inteiros' => ['ID_POST'],
-            'lote' => 1000,
-        ],
-        'REP005' => [
-            'descricao' => 'Visualizações',
-            'chave' => 'ID_VISUALIZACAO',
-            'colunas' => ['ID_VISUALIZACAO', 'ID_POST', 'ID_FUNC', 'DT_VISUALIZACAO'],
-            'pessoas' => ['ID_FUNC'],
-            'datas' => ['DT_VISUALIZACAO'],
-            'inteiros' => ['ID_POST'],
-            'lote' => 2000,
-        ],
     ],
 
     // Tabela de grupos da Intranet (lida só para o nome no De-Para dos grupos).
@@ -97,6 +72,12 @@ return [
     // Envio de imagem no editor: tamanho máximo (KB) e lado maior depois de recompactar (px).
     'imagem_max_kb' => (int) env('INTEGRA_IMAGEM_MAX_KB', 10240),
     'imagem_lado_max' => 1920,
+
+    // Compactação das imagens IMPORTADAS da Intranet (App\Services\Integra\CompactacaoImagem; lado maior até
+    // imagem_lado_max): WebP com qualidade alta (foto) ou sem perdas (desenho/texto, se não ficar muito maior); o
+    // original fica quando já é menor; GIF animado fica como veio.
+    'webp_qualidade_foto' => (int) env('INTEGRA_WEBP_QUALIDADE_FOTO', 82),
+    'webp_qualidade_grafico' => (int) env('INTEGRA_WEBP_QUALIDADE_GRAFICO', 90),
 
     // Postagens por página do mural ("Carregar mais").
     'por_pagina' => 10,

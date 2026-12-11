@@ -24,8 +24,9 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
- * Integra (fase 2): importação do histórico da Intranet 4 (REP001–REP005, REP001_) para as tabelas de mesmo nome, com
- * o De-Para das pessoas (o da Portaria), o De-Para dos grupos (público), as imagens e sem duplicar.
+ * Integra (fase 2): importação do histórico da Intranet 4 (REP001, REP002, REP001_) para as tabelas de mesmo nome, com
+ * o De-Para das pessoas (o da Portaria), o De-Para dos grupos (público), as imagens compactadas e sem duplicar. Curtidas,
+ * comentários e visualizações da Intranet (REP003–REP005) não vêm (pedido do usuário em 11/12/2026).
  */
 class IntegraImportacaoTest extends TestCase
 {
@@ -52,6 +53,16 @@ class IntegraImportacaoTest extends TestCase
             Schema::connection('intranet')->create($tabela, function (Blueprint $t) use ($cfg) {
                 foreach ($cfg['colunas'] as $coluna) {
                     $coluna === $cfg['chave'] ? $t->integer($coluna)->primary() : $t->text($coluna)->nullable();
+                }
+            });
+        }
+        // Existem na Intranet, mas a importação não as lê.
+        foreach (['REP003' => ['ID_CURTIDA', 'ID_POST', 'ID_FUNC', 'DT_CURTIU'],
+            'REP004' => ['ID_COMENTARIO', 'ID_POST', 'ID_FUNC', 'DN_COMENTARIO', 'DT_COMENTARIO'],
+            'REP005' => ['ID_VISUALIZACAO', 'ID_POST', 'ID_FUNC', 'DT_VISUALIZACAO']] as $tabela => $colunas) {
+            Schema::connection('intranet')->create($tabela, function (Blueprint $t) use ($colunas) {
+                foreach ($colunas as $coluna) {
+                    $t->text($coluna)->nullable();
                 }
             });
         }
@@ -163,10 +174,10 @@ class IntegraImportacaoTest extends TestCase
         $this->assertSame([null], PublicoPostagem::where('id_post', 100)->pluck('grupo_id')->all());
         $this->assertSame([$this->producao->id], PublicoPostagem::where('id_post', 101)->pluck('grupo_id')->map(fn ($g) => (int) $g)->all());
 
-        // Interações: pessoas pelo De-Para; comentário de quem não tem De-Para fica sem a pessoa.
-        $this->assertSame($this->ana->id, (int) DB::table('REP003')->where('ID_CURTIDA', 7)->value('ID_FUNC'));
-        $this->assertNull(DB::table('REP004')->where('ID_COMENTARIO', 9)->value('ID_FUNC'));
-        $this->assertSame(1, DB::table('REP005')->count());
+        // Curtidas, comentários e visualizações da Intranet NÃO vêm.
+        $this->assertSame(0, DB::table('REP003')->count());
+        $this->assertSame(0, DB::table('REP004')->count());
+        $this->assertSame(0, DB::table('REP005')->count());
 
         // Imagens citadas copiadas das DUAS pastas (Intranet 4 e Integra antigo); a que não existe ou não é imagem só conta.
         $imagens = ImagemIntegra::orderBy('nome_original')->get()->keyBy('nome_original');
@@ -199,12 +210,74 @@ class IntegraImportacaoTest extends TestCase
         $this->assertSame('sucesso', $r->situacao, (string) $r->mensagem);
         $this->assertSame(3, Postagem::count());
         $this->assertSame(3, DB::table('REP001_')->count());
-        $this->assertSame(2, DB::table('REP004')->count());
         $this->assertSame(2, ImagemIntegra::count());
         $this->assertSame($this->ana->id, Postagem::find(101)->AUTOR, 'O autor que faltava foi completado.');
         $this->assertEqualsCanonicalizing([$this->producao->id, $diretoria->id],
             PublicoPostagem::where('id_post', 101)->pluck('grupo_id')->map(fn ($g) => (int) $g)->all());
         $this->assertSame(3, (int) $r->progresso['REP001']['ja_existiam']);
+    }
+
+    public function test_postagem_sem_grupo_com_de_para_fica_so_para_os_moderadores(): void
+    {
+        $this->historico();
+        // Da Ana, só para o grupo 40 (sem De-Para).
+        $this->intranet('REP001', [['ID_POST' => 103, 'AUTOR' => 1500, 'TAG' => 3, 'ID_GRUPO' => '40', 'STATUS' => 1,
+            'MENSAGEM' => '<p>Diretoria</p>', 'DT_POST' => '2025-03-01 08:00:00.000', 'DT_DESTAQUE' => '2025-03-01 08:00:00.000']]);
+        $this->intranet('REP001_', [['ID_POST' => 103, 'ID_GRUPO' => 40]]);
+        $this->assertSame('sucesso', $this->importar()->situacao);
+
+        $this->assertSame(0, PublicoPostagem::where('id_post', 103)->count());
+        $acesso = app(AcessoIntegra::class);
+        $this->assertFalse($acesso->visiveis($this->ana->fresh())->whereKey(103)->exists(), 'Nem a autora vê.');
+        $moderador = Usuario::create(['entra_oid' => 'oid-mod', 'nome' => 'Mod', 'email' => 'mod@alumbra.com.br']);
+        $moderador->definirPerfis(['admin_producao']);
+        $moderador->definirPermissoesDiretas(['integra_moderar']);
+        $this->assertTrue($acesso->noMural($moderador->fresh())->whereKey(103)->exists());
+
+        // Ligado o grupo e aplicado o De-Para, volta para quem é do grupo (e para a autora).
+        app(ImportadorIntegra::class)->definirDeParaGrupo(40, $this->producao->id, false, $this->admin);
+        $this->assertSame('sucesso', $this->importar()->situacao);
+        $this->assertTrue($acesso->visiveis($this->ana->fresh())->whereKey(103)->exists());
+    }
+
+    public function test_imagens_sao_compactadas_e_as_coladas_no_texto_viram_arquivo(): void
+    {
+        // Foto grande (ruído) em PNG na pasta da Intranet e a mesma colada no texto (base64).
+        $img = imagecreatetruecolor(2400, 1200);
+        for ($y = 0; $y < 1200; $y += 4) {
+            for ($x = 0; $x < 2400; $x += 4) {
+                imagefilledrectangle($img, $x, $y, $x + 3, $y + 3, imagecolorallocate($img, ($x * 7) % 256, ($y * 3) % 256, ($x + $y) % 256));
+            }
+        }
+        ob_start();
+        imagepng($img);
+        $png = (string) ob_get_clean();
+        imagedestroy($img);
+        file_put_contents($this->pastaImagens.DIRECTORY_SEPARATOR.'grande.png', $png);
+        $this->intranet('REP002', [['ID_TAG' => 3, 'NOME_TAG' => 'Comunicado', 'DN_USUARIO' => 2812]]);
+        $this->intranet('REP001', [['ID_POST' => 200, 'AUTOR' => 2812, 'TAG' => 3, 'ID_GRUPO' => '33', 'STATUS' => 1,
+            'MENSAGEM' => '<p>Antes</p><img src="images/grande.png"><img style="width:50%" src="data:image/png;base64,'.base64_encode($png).'"><p>Depois</p>',
+            'DT_POST' => '2025-03-01 08:00:00.000', 'DT_DESTAQUE' => '2025-03-01 08:00:00.000']]);
+        $r = $this->importar();
+        $this->assertSame('sucesso', $r->situacao, (string) $r->mensagem);
+
+        $copiada = ImagemIntegra::where('nome_original', 'grande.png')->firstOrFail();
+        $this->assertSame('image/webp', $copiada->tipo);
+        $this->assertStringEndsWith('.webp', $copiada->arquivo);
+        $this->assertLessThan(strlen($png), $copiada->tamanho);
+        [$largura, $altura] = getimagesizefromstring(Storage::disk('local')->get($copiada->arquivo));
+        $this->assertSame([1920, 960], [$largura, $altura], 'Lado maior até 1920 px, proporção mantida.');
+
+        // A colada vira arquivo; o texto cita images/embutida-…, que a tela troca pelo endereço no portal.
+        $mensagem = Postagem::find(200)->MENSAGEM;
+        $this->assertStringNotContainsString('base64', $mensagem);
+        $this->assertMatchesRegularExpression('~src="images/embutida-[0-9a-f]{24}\.webp"~', $mensagem);
+        $this->assertStringContainsString('<p>Depois</p>', $mensagem);
+        $colada = ImagemIntegra::where('nome_original', 'like', 'embutida-%')->firstOrFail();
+        $this->assertSame(200, (int) $colada->id_post);
+        Storage::disk('local')->assertExists($colada->arquivo);
+        $this->assertStringContainsString(route('integra.imagem', $colada->id), app(HtmlPostagem::class)->limpar($mensagem));
+        $this->assertStringContainsString('menores', $r->mensagem);
     }
 
     public function test_sem_de_para_das_pessoas_nao_comeca(): void

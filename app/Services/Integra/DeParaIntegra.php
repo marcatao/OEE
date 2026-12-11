@@ -87,7 +87,8 @@ class DeParaIntegra
         foreach ($this->origem()->table('PRT017')->get(['ID_GRUPO', 'CD_FUNC']) as $m) {
             $codigos[(int) $m->CD_FUNC][] = (int) $m->ID_GRUPO;
         }
-        foreach ([['REP001', 'AUTOR'], ['REP003', 'ID_FUNC'], ['REP004', 'ID_FUNC'], ['REP002', 'DN_USUARIO']] as [$tabela, $campo]) {
+        // Autores das postagens e dos assuntos (curtidas e comentários da Intranet não são importados).
+        foreach ([['REP001', 'AUTOR'], ['REP002', 'DN_USUARIO']] as [$tabela, $campo]) {
             foreach ($this->origem()->table($tabela)->whereNotNull($campo)->distinct()->pluck($campo) as $c) {
                 $codigos[(int) $c] ??= [];
             }

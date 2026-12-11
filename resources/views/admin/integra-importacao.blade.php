@@ -6,9 +6,10 @@
 <section class="cartao">
   <p class="trilha">Segurança</p>
   <h1>Importar histórico do Integra</h1>
-  <p class="suave">Copia as postagens do Integra da Intranet 4 (tabelas <code>REP001</code> a <code>REP005</code> e
-    <code>REP001_</code>: postagens, grupos de cada postagem, tags, curtidas, comentários e visualizações) para as tabelas de
-    mesmo nome no portal, junto com as imagens citadas nas postagens. A Intranet só é <strong>lida</strong>: nada é alterado lá.</p>
+  <p class="suave">Copia as postagens do Integra da Intranet 4 — <strong>quem publicou, o texto com as imagens e a
+    data</strong> — com o assunto e os grupos de cada uma (tabelas <code>REP001</code>, <code>REP002</code> e
+    <code>REP001_</code>) para as tabelas de mesmo nome no portal. <strong>Curtidas, comentários e visualizações da Intranet
+    não são importados.</strong> A Intranet só é <strong>lida</strong>: nada é alterado lá.</p>
   <ul class="suave">
     <li><strong>Não duplica:</strong> cada registro mantém o número (ID) da Intranet; o que já está no portal é pulado.
       Pode importar quantas vezes quiser.</li>
@@ -16,12 +17,15 @@
       Portaria</strong>. Código sem De-Para fica sem a pessoa; ao incluir o código e importar de novo, os registros já
       importados ganham a pessoa.</li>
     <li><strong>Público das postagens:</strong> cada grupo da Intranet é ligado a um grupo do portal ou a "Todos" no
-      <strong>De-Para dos grupos</strong> abaixo. Postagem com grupo sem De-Para fica visível só para os moderadores até o
-      grupo ser ligado e a importação rodar de novo (o público só é acrescentado, nunca tirado).</li>
+      <strong>De-Para dos grupos</strong> abaixo. Postagem sem nenhum grupo com De-Para fica visível <strong>só para os
+      moderadores</strong> (nem o autor a vê) até o grupo ser ligado e a importação rodar de novo (ou "Aplicar nas
+      postagens").</li>
     <li><strong>Como está no histórico:</strong> textos, tags e situação (rascunho ou publicada) vêm como foram gravados;
       horários convertidos para o padrão do portal.</li>
     <li><strong>Imagens:</strong> copiadas das pastas <code>{{ $pastaImagens }}</code> para o portal (o usuário do IIS precisa
-      ler essa pasta). A que não estiver lá só é contada.</li>
+      ler essa pasta) e as coladas dentro do texto viram arquivo; todas <strong>compactadas ao máximo sem perda
+      visível</strong> (WebP, lado maior até {{ config('integra.imagem_lado_max') }} px; fica a original quando ela já é
+      menor). A que não estiver lá só é contada.</li>
     <li><strong>Faça a última importação no dia da virada</strong>, depois de parar de publicar na Intranet: postagem nova
       da Intranet com um número já usado no portal não entra.</li>
   </ul>
@@ -33,7 +37,7 @@
   </dl>
   <p class="{{ $ok ? 'ok' : 'erro' }}"><strong>{{ $ok ? 'Intranet OK' : 'Sem acesso à Intranet' }}:</strong> {{ $mensagem }}
     @unless ($ok)<br><small>Confira as variáveis <code>INTRANET_DB_*</code> do <code>.env</code> e se o usuário do portal pode
-      ler <code>REP001</code>–<code>REP005</code>, <code>REP001_</code> e <code>PRT016</code>.</small>@endunless</p>
+      ler <code>REP001</code>, <code>REP002</code>, <code>REP001_</code> e <code>PRT016</code>.</small>@endunless</p>
 </section>
 
 <section class="cartao">
@@ -139,7 +143,7 @@
     <li><strong>Grupos do Entra ID</strong>: os nomes que valem na coluna <code>grupo_entra</code>, com as permissões de cada um
       no portal (quem publica e quem modera vem daqui: Segurança › Grupos).</li>
   </ol>
-  <p class="texto-alerta"><small>Faça o De-Para dos <strong>usuários antes de importar</strong>: o autor, quem curtiu e quem comentou
+  <p class="texto-alerta"><small>Faça o De-Para dos <strong>usuários antes de importar</strong>: o autor da postagem e de cada assunto
     são trocados pelo usuário do portal na importação (importar de novo só completa quem ficou vazio). O dos grupos pode ser
     refeito a qualquer momento com "Aplicar nas postagens".</small></p>
   <div class="integra-planilhas">

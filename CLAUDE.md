@@ -649,15 +649,23 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   autor vê. **Importação do histórico** (fase 2, feita; Segurança › Importar Integra, `perfil:admin_tecnologia`, rotas
   `admin.integra.*`, `Admin\ImportacaoIntegraController`, tela `admin.integra-importacao`): regra única
   `App\Services\Integra\ImportadorIntegra`, no MESMO molde do `ImportadorPortaria` (etapas JSON, trava
-  `integra-importar`, conexão `intranet` só leitura, `config('integra.tabelas')` na ordem REP002 → REP001 → REP001_ →
-  REP003–REP005 + etapas `publicos` e `imagens`): mantém o ID (IDENTITY_INSERT), nunca duplica (REP001_ por ID_POST +
+  `integra-importar`, conexão `intranet` só leitura, `config('integra.tabelas')` na ordem REP002 → REP001 → REP001_ +
+  etapas `publicos` e `imagens`; pedido do usuário em 11/12/2026: só a postagem — quem publicou, texto/imagens e data —,
+  o assunto e os grupos; curtidas, comentários e visualizações da Intranet (REP003–REP005) NÃO são importados nem entram
+  na planilha de usuários): mantém o ID (IDENTITY_INSERT), nunca duplica (REP001_ por ID_POST +
   ID_GRUPO), pessoas pelo De-Para da Portaria (vazio = recusa começar; sem De-Para = nulo; importar de novo completa só
   as vazias), datas locais → UTC, HTML e STATUS como vieram (rascunhos também), `integra_postagens` com `origem`
   intranet. Público = grupos da REP001_ + do texto `REP001.ID_GRUPO` pelo De-Para dos grupos (`prepararGruposDePara`:
   grupos usados entram com o nome da PRT016, o 33 = Todos, os outros ligados ao grupo do portal de MESMO nome; a tela
-  troca por grupo/Todos/Nenhum); sem De-Para = só moderadores; importar de novo só ACRESCENTA público. Imagens citadas
+  troca por grupo/Todos/Nenhum); postagem sem NENHUM grupo com De-Para = SÓ moderadores (nem o autor vê:
+  `AcessoIntegra::visiveis`). Imagens citadas
   (`…/intranet4/images/arquivo` ou `images/arquivo`, só o nome, sem "..") copiadas de `integra.pasta_imagens_origem`
   (o usuário do IIS precisa ler a pasta) para o disco `integra/intranet/`, uma vez por arquivo; a que falta só conta.
+  Imagens COLADAS no texto (`data:image;base64`, só nas postagens NOVAS no portal) viram arquivo e o texto passa a citar
+  `images/embutida-HASH.ext` (a exibição troca pela copiada). Toda imagem importada passa pela regra única
+  `App\Services\Integra\CompactacaoImagem` (compactação máxima sem perda visível): lado maior até
+  `integra.imagem_lado_max`, WebP qualidade `webp_qualidade_foto` (JPEG) ou sem perdas/`webp_qualidade_grafico`
+  (PNG/GIF/BMP), EXIF girado, original quando já é menor, GIF animado como veio; o resumo mostra MB antes × depois.
   **Mural** (fase 3, feita; menu "Integra" logo abaixo de Início, rotas `integra.*` com `permissao:integra`,
   `IntegraController`, telas `integra/*`, JS `public/js/integra.js`, CSS `.integra-*`): regra única
   `App\Services\Integra\MuralIntegra` sobre o `AcessoIntegra::noMural` (publicadas, fora do agendamento, do público):
