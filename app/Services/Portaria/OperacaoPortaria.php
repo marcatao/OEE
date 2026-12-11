@@ -569,10 +569,16 @@ class OperacaoPortaria
         $notas = [];
         $chaves = [];
         foreach (array_values($dados['notas'] ?? []) as $i => $n) {
-            $chave = preg_replace('/\D/', '', (string) ($n['chave'] ?? ''));
+            // Chave: só números (os espaços do DANFE saem ao gravar); letra ou outro sinal = recusa, nunca "linha vazia".
+            $chave = preg_replace('/\s+/', '', (string) ($n['chave'] ?? ''));
             $nomeInformado = mb_strtoupper(preg_replace('/\s+/', ' ', trim((string) ($n['fornecedor'] ?? ''))));
             if ($chave === '' && $nomeInformado === '') {
                 continue; // linha vazia
+            }
+            if ($chave !== '' && ! ctype_digit($chave)) {
+                $erros["notas.{$i}.chave"] = 'A chave da NF-e tem só números (44 dígitos).';
+
+                continue;
             }
             if (! self::chaveValida($chave)) {
                 $erros["notas.{$i}.chave"] = 'Leia ou digite a chave da NF-e (44 dígitos, confira a leitura).';

@@ -206,13 +206,14 @@ class PortariaTelasTest extends TestCase
         // Chave obrigatória e válida; fornecedor novo exige o nome; responsável pela visita obrigatório.
         $this->post(route('portaria.notas.entrada'), $base + ['notas' => [['chave' => substr($novo, 0, 43).'0']]])->assertSessionHasErrors('notas.0.chave');
         $this->post(route('portaria.notas.entrada'), $base + ['notas' => [['fornecedor' => 'Sem chave']]])->assertSessionHasErrors('notas.0.chave');
+        $this->post(route('portaria.notas.entrada'), $base + ['notas' => [['chave' => 'dsfdsf']]])->assertSessionHasErrors(['notas.0.chave' => 'A chave da NF-e tem só números (44 dígitos).']);
         $this->post(route('portaria.notas.entrada'), $base + ['notas' => [['chave' => $novo]]])->assertSessionHasErrors('notas.0.fornecedor');
         $this->post(route('portaria.notas.entrada'), ['responsavel_id' => null] + $base + ['notas' => [['chave' => $novo, 'fornecedor' => 'Yantai Red']]])
             ->assertSessionHasErrors('responsavel_id');
         $this->assertSame(1, NotaFiscalPortaria::count());
 
         $this->post(route('portaria.notas.entrada'), $base + ['notas' => [
-            ['chave' => $novo, 'fornecedor' => 'Yantai Red'],
+            ['chave' => trim(chunk_split($novo, 4, ' ')), 'fornecedor' => 'Yantai Red'], // com os espaços do DANFE
             ['chave' => $antigo, 'fornecedor' => 'Nome digitado não vale'],
         ]])->assertRedirect()->assertSessionHasNoErrors();
 
@@ -220,6 +221,7 @@ class PortariaTelasTest extends TestCase
         $this->assertCount(2, $notas);
         $this->assertSame(4321, (int) $notas[0]->NR_NF);
         $this->assertSame('12345678000195', $notas[0]->CNPJ);
+        $this->assertSame($novo, $notas[0]->CHAVE_NFE); // gravada sem espaços
         $this->assertSame('YANTAI RED', $notas[0]->FORNECEDOR);
         $this->assertSame('FIDELITY', $notas[1]->FORNECEDOR);
         $this->assertSame('JAIR NUNES DA CRUZ', mb_strtoupper($notas[0]->RESPONSAVEL));

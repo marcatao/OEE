@@ -95,7 +95,7 @@
       <tbody data-linhas>
       @foreach (old('notas', [[]]) as $i => $n)
         <tr data-linha>
-          <td><input name="notas[{{ $i }}][chave]" value="{{ $n['chave'] ?? '' }}" inputmode="numeric" maxlength="60" required data-chave-nfe
+          <td><input name="notas[{{ $i }}][chave]" value="{{ $n['chave'] ?? '' }}" inputmode="numeric" pattern="[0-9 ]*" maxlength="60" required data-chave-nfe
               data-rotulo="Chave da NF-e" aria-label="Chave da NF-e" autocomplete="off" @if ($loop->first) autofocus @endif>
             <small class="aviso-chave" data-aviso-chave></small></td>
           <td><input data-numero readonly tabindex="-1" aria-label="Número da nota (da chave)" size="10" placeholder="da chave"></td>
@@ -220,7 +220,18 @@
       campo.setCustomValidity('Não foi possível conferir a chave.');
     }
   }
-  corpo.addEventListener('input', function (e) { if (e.target.matches('[data-chave-nfe]')) ler(e.target); });
+  // Chave: só números (o espaço do DANFE é aceito e sai ao gravar). Letra digitada não entra; colada, é tirada.
+  corpo.addEventListener('beforeinput', function (e) {
+    if (e.target.matches('[data-chave-nfe]') && e.data && /[^\d\s]/.test(e.data) && e.inputType !== 'insertFromPaste') e.preventDefault();
+  });
+  function soNumeros(campo) {
+    var v = campo.value, limpo = v.replace(/[^\d ]/g, '');
+    if (limpo === v) return;
+    var pos = Math.max(0, (campo.selectionStart || limpo.length) - (v.length - limpo.length));
+    campo.value = limpo;
+    try { campo.setSelectionRange(pos, pos); } catch (erro) { /* campo sem seleção */ }
+  }
+  corpo.addEventListener('input', function (e) { if (e.target.matches('[data-chave-nfe]')) { soNumeros(e.target); ler(e.target); } });
   // O leitor costuma mandar Enter no fim: confere a chave em vez de enviar o formulário.
   corpo.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target.matches('[data-chave-nfe]')) { e.preventDefault(); ler(e.target); }
@@ -317,6 +328,8 @@
   if (!form) return;
   form.addEventListener('submit', function (e) {
     var botao = form.querySelector('[data-registrar]');
+    // Grava a chave sem espaços (só os 44 números).
+    form.querySelectorAll('[data-chave-nfe]').forEach(function (c) { c.value = c.value.replace(/\D/g, ''); });
     setTimeout(function () {
       if (e.defaultPrevented || !botao) return;
       botao.disabled = true;
