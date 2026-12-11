@@ -49,6 +49,7 @@ Invoke-Command -ComputerName $Servidor -Credential $Cred -ScriptBlock {
     $ErrorActionPreference = "Stop"
 
     # git escreve o progresso no stderr: sem isto o PowerShell trata como erro.
+    # O "--" vai SEMPRE entre aspas: sem elas o PowerShell o engole e o git recebe os caminhos sem ele.
     function Invoke-Git {
         $ErrorActionPreference = "Continue"
         $saida = & git @args 2>&1 | ForEach-Object { "$_" }
@@ -75,7 +76,7 @@ Invoke-Command -ComputerName $Servidor -Credential $Cred -ScriptBlock {
 
     $pastasSite = @("resources/site", "public/css", "public/js", "public/img", "public/fonts", "public/dados", "public/sitemap.xml")
 
-    $alterados = @((Invoke-Git diff --name-only HEAD -- @pastasSite).Saida | Where-Object { $_ -and $_ -notmatch '^(warning|fatal):' })
+    $alterados = @((Invoke-Git diff --name-only HEAD '--' @pastasSite).Saida | Where-Object { $_ -and $_ -notmatch '^(warning|fatal):' })
 
     if ($alterados.Count -gt 0) {
         $destino = Join-Path $Backups (Get-Date -Format "yyyyMMdd-HHmmss")
@@ -91,7 +92,7 @@ Invoke-Command -ComputerName $Servidor -Credential $Cred -ScriptBlock {
             Write-Host "  $arquivo"
         }
 
-        $r = Invoke-Git checkout HEAD -- @alterados
+        $r = Invoke-Git checkout HEAD '--' @alterados
         if ($r.Codigo -ne 0) {
             $r.Saida | ForEach-Object { Write-Host $_ }
             throw "Falha ao restaurar os arquivos do site. Codigo: $($r.Codigo)"
@@ -111,7 +112,7 @@ Invoke-Command -ComputerName $Servidor -Credential $Cred -ScriptBlock {
     $depois = (Invoke-Git rev-parse --short HEAD).Saida
 
     if ($antes -ne $depois) {
-        $mudouSite = @((Invoke-Git diff --name-only $antes $depois -- @pastasSite routes/site.php config/site.php app/Http/Controllers/Site).Saida | Where-Object { $_ })
+        $mudouSite = @((Invoke-Git diff --name-only $antes $depois '--' @pastasSite routes/site.php config/site.php app/Http/Controllers/Site).Saida | Where-Object { $_ })
         Write-Host ""
         if ($mudouSite.Count -gt 0) {
             Write-Host "Site: $($mudouSite.Count) arquivo(s) atualizado(s) ($antes -> $depois)" -ForegroundColor Green
