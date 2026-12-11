@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Aplicativo;
 use App\Http\Controllers\Controller;
 use App\Models\ApontamentoEstado;
 use App\Models\Ferramenta;
+use App\Models\Maquina;
 use App\Models\OrdemProducao;
 use App\Models\Usuario;
 use App\Services\Aplicativo\DetalhesOpAplicativo;
@@ -37,18 +38,30 @@ class MaquinasAplicativoController extends Controller
     public function motivo(Request $request, int $apontamento): JsonResponse
     {
         $apontamento = ApontamentoEstado::with('legenda', 'ordemProducao')->findOrFail($apontamento);
-        $dados = $request->validate(['legenda_id' => ['required', 'integer']], ['legenda_id.required' => 'Escolha o motivo da parada.']);
+        $dados = $request->validate(['legenda_id' => ['required', 'integer'], 'operador_id' => ['nullable', 'integer']],
+            ['legenda_id.required' => 'Escolha o motivo da parada.']);
+        if ($request->filled('operador_id')) {
+            $this->maquinas->conferirMaquina((int) $apontamento->maquina_id); // só máquina que o usuário enxerga
+            $this->conferirOperador($request, (int) $apontamento->maquina_id);
+        }
         $this->maquinas->informarMotivo($apontamento, (int) $dados['legenda_id']);
+        $this->operadorInformado($request, $apontamento->refresh());
 
         return response()->json($this->maquinas->detalhe($this->maquinas->conferirMaquina($apontamento->maquina_id)));
     }
 
     public function op(Request $request, int $maquina): JsonResponse
     {
-        $dados = $request->validate(['numero' => ['required', 'string', 'max:20'], 'modo' => ['nullable', 'string', 'in:atual,novo,automatico']],
-            ['numero.required' => 'Informe a ordem de produção.']);
+        $dados = $request->validate(['numero' => ['required', 'string', 'max:20'], 'modo' => ['nullable', 'string', 'in:atual,novo,automatico'],
+            'operador_id' => ['nullable', 'integer']], ['numero.required' => 'Informe a ordem de produção.']);
         $registro = $this->maquinas->conferirMaquina($maquina);
+        $this->conferirOperador($request, (int) $registro->id);
         $this->maquinas->trocarOp($registro, $dados['numero'], $dados['modo'] ?? 'automatico');
+        $aberto = ApontamentoEstado::where('maquina_id', $registro->id)->whereNull('fim')->orderByDesc('inicio')->orderByDesc('id')->first();
+        if ($aberto) {
+            $this->operadorInformado($request, $aberto);
+        }
+        $registro->refresh();
 
         return response()->json($this->maquinas->detalhe($registro));
     }
@@ -88,9 +101,15 @@ class MaquinasAplicativoController extends Controller
     /** O operador altera só a OP do apontamento (só OPs abertas). */
     public function opDoApontamento(Request $request, int $apontamento): JsonResponse
     {
-        $dados = $request->validate(['numero' => ['required', 'string', 'max:20']], ['numero.required' => 'Escolha a ordem de produção.']);
+        $dados = $request->validate(['numero' => ['required', 'string', 'max:20'], 'operador_id' => ['nullable', 'integer']],
+            ['numero.required' => 'Escolha a ordem de produção.']);
+        $registro = ApontamentoEstado::findOrFail($apontamento);
+        $this->maquinas->conferirMaquina((int) $registro->maquina_id); // só máquina que o usuário enxerga
+        $this->conferirOperador($request, (int) $registro->maquina_id);
+        $this->maquinas->alterarOpDoApontamento($apontamento, $dados['numero']);
+        $this->operadorInformado($request, $registro->refresh());
 
-        return response()->json($this->maquinas->alterarOpDoApontamento($apontamento, $dados['numero']));
+        return response()->json($this->maquinas->detalheApontamento($apontamento));
     }
 
     /** Máquina parada: encerra a parada atual e começa um 98 "sem motivo" para o operador escolher o motivo. */
@@ -121,5 +140,26 @@ class MaquinasAplicativoController extends Controller
         $responsaveis->indicar($registro, $operador, $request->user());
 
         return response()->json($this->maquinas->detalhe($registro->refresh()));
+    }
+
+    /**
+     * Campo OPCIONAL `operador_id` das ações que informam um apontamento (motivo, OP, troca de OP): conferido ANTES de
+     * gravar (ativo, perfil operador, enxerga a máquina). Vazio = regra automática do operador responsável.
+     */
+    private function conferirOperador(Request $request, int $maquinaId): void
+    {
+        if ($request->filled('operador_id')) {
+            app(OperadorResponsavel::class)->conferirOperador($request->integer('operador_id'),
+                Maquina::withoutGlobalScopes()->findOrFail($maquinaId), 'operador_id');
+        }
+    }
+
+    /** Grava o operador informado no apontamento (em aberto = vira o responsável da máquina até o fim do turno). */
+    private function operadorInformado(Request $request, ApontamentoEstado $apontamento): void
+    {
+        $id = $request->integer('operador_id') ?: null;
+        if ($id && $id !== (int) $apontamento->operador_responsavel_id) {
+            app(OperadorResponsavel::class)->informarNoApontamento($apontamento, $id, $request->user(), 'operador_id');
+        }
     }
 }

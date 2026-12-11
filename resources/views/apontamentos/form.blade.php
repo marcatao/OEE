@@ -60,6 +60,16 @@
           @include('partials.campo-op', ['op' => null, 'nome' => 'op_restante', 'rotulo' => 'OP do restante (obrigatória)', 'vazio' => 'Escolha a OP…'])
         </div>
       @endif
+      <label>Operador responsável <span class="suave">(opcional)</span>
+        <select name="operador_responsavel_id" data-busca>
+          <option value="">{{ $apontamento->exists ? 'Manter como está' : 'Automático (quem apontar primeiro no turno)' }}</option>
+          @foreach ($operadores as $operador)
+            <option value="{{ $operador->id }}" @selected((int) old('operador_responsavel_id', $apontamento->operador_responsavel_id) === (int) $operador->id)>{{ $operador->nome }}</option>
+          @endforeach
+        </select>
+        <small>Quem operou a máquina neste apontamento. Em branco, vale o operador responsável do turno. Num apontamento em
+          aberto, o escolhido passa a ser o responsável da máquina até o fim do turno.</small>
+      </label>
       <label>Referência
         <input name="referencia" maxlength="40" value="{{ old('referencia', $apontamento->referencia) }}" placeholder="Ex.: OP 509859">
         <small>Aparece na dica da barra na timeline (ordem de produção, lote ou produto).</small>
@@ -87,7 +97,7 @@
       <button class="botao secundario pequeno" type="submit">@include('layouts.partials.icone', ['nome' => 'lixeira']) Excluir apontamento</button>
       <small class="suave">Registrado por {{ $apontamento->criadoPor?->nome ?? '-' }} em @dataHora($apontamento->criado_em)</small>
       <small class="suave auditoria-linha">Operador responsável: {{ $apontamento->operadorResponsavel?->nome ?? 'sem operador responsável' }}
-        (definido no turno; editar o apontamento não troca)</small>
+        (editar o apontamento só troca se você escolher outro no campo acima)</small>
       @if ($apontamento->atualizado_por_id)
         <small class="suave auditoria-linha">Alterado por {{ $apontamento->atualizadoPor?->nome ?? '-' }} em @dataHora($apontamento->atualizado_em)</small>
       @endif

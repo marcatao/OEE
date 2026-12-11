@@ -15,6 +15,7 @@ use App\Services\Manutencao\ExclusaoApontamento;
 use App\Services\Manutencao\SsAutomatica;
 use App\Services\MotivoParada;
 use App\Services\OpDoApontamento;
+use App\Services\OperadorResponsavel;
 use App\Services\SituacaoMaquina;
 use App\Services\StatusOrdemProducao;
 use App\Services\TrocaOpMaquina;
@@ -199,7 +200,21 @@ class ApontamentoEstadoController extends Controller
                 ->orderBy('ordem')->orderBy('codigo')->get(),
             // Descrição do produto das OPs atuais das máquinas (texto da OP ao trocar a máquina no formulário).
             'produtosOp' => app(CustoOrdemProducao::class)->produtos($maquinas->pluck('ordemProducao')->filter()->map(fn ($op) => $op->c2_produto)),
+            // Operador responsável (campo OPCIONAL): usuários ativos com o perfil operador; o servidor confere a máquina.
+            'operadores' => $this->operadoresDoFormulario($apontamento),
         ]);
+    }
+
+    /** Opções do campo "Operador responsável": os operadores ativos + o que já está no apontamento (mesmo que não seja mais). */
+    private function operadoresDoFormulario(ApontamentoEstado $apontamento)
+    {
+        $lista = app(OperadorResponsavel::class)->operadoresPara(null, '', 1000, request()->user());
+        $atual = $apontamento->operadorResponsavel;
+        if ($atual && ! $lista->contains(fn ($u) => (int) $u->id === (int) $atual->id)) {
+            $lista->push($atual);
+        }
+
+        return $lista->sortBy('nome', SORT_NATURAL | SORT_FLAG_CASE)->values();
     }
 
     /**
@@ -239,6 +254,7 @@ class ApontamentoEstadoController extends Controller
             'referencia' => ['nullable', 'string', 'max:40'],
             'ordem_producao' => ['nullable', 'string', 'max:20'],
             'observacao' => ['nullable', 'string', 'max:500'],
+            'operador_responsavel_id' => ['nullable', 'integer'],
         ], [
             'maquina_id.required' => 'Escolha a máquina.',
             'legenda_id.required' => 'Escolha a legenda.',
@@ -249,6 +265,16 @@ class ApontamentoEstadoController extends Controller
             'hora_fim.regex' => 'Horário final inválido.',
             '*.max' => 'Texto muito longo.',
         ]);
+
+        // Operador responsável informado (opcional): conferido antes de gravar (ativo, operador, enxerga a máquina).
+        // Só conta quando MUDA o que o apontamento já tinha (editar sem mexer no campo não indica ninguém de novo).
+        $operadorInformado = (int) ($dados['operador_responsavel_id'] ?? 0) ?: null;
+        if ($operadorInformado === (int) $apontamento->operador_responsavel_id) {
+            $operadorInformado = null;
+        }
+        if ($operadorInformado) {
+            app(OperadorResponsavel::class)->conferirOperador($operadorInformado, Maquina::withoutGlobalScopes()->findOrFail((int) $dados['maquina_id']));
+        }
 
         // Horários no dia escolhido (o apontamento não passa de um dia). Regra do encadeamento: se a máquina já tem
         // apontamento nesse dia, o início é 1 segundo depois do fim do último (ver HorarioApontamento).
@@ -383,6 +409,9 @@ class ApontamentoEstadoController extends Controller
 
         // Máquina: situação (pelo tipo da legenda) e OP atual, se este for o apontamento mais recente dela.
         app(SituacaoMaquina::class)->aplicar($apontamento);
+
+        // Operador informado no formulário: fica no apontamento e, se ele está em aberto, vira o responsável da máquina.
+        app(OperadorResponsavel::class)->informarNoApontamento($apontamento, $operadorInformado, $request->user());
 
         // Status das OPs envolvidas (a nova, a anterior deste apontamento e a do estado encerrado).
         $status = app(StatusOrdemProducao::class);

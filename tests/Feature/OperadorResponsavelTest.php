@@ -279,4 +279,95 @@ class OperadorResponsavelTest extends TestCase
         $api('POST', "maquinas/{$this->maquina->id}/operador", ['usuario_id' => null])->assertOk()
             ->assertJsonPath('operador_responsavel', null);
     }
+
+    private function formulario(array $extra = []): array
+    {
+        return $extra + ['maquina_id' => $this->maquina->id, 'legenda_id' => $this->produzindo->id, 'dia' => '2026-11-17',
+            'hora_inicio' => '10:00:00', 'ordem_producao' => $this->op1->numero];
+    }
+
+    public function test_formulario_tem_o_operador_opcional_e_em_branco_segue_a_regra_automatica(): void
+    {
+        $this->actingAs($this->admin)->get(route('apontamentos.create', ['maquina_id' => $this->maquina->id]))->assertOk()
+            ->assertSee('Operador responsável')->assertSee('Automático (quem apontar primeiro no turno)')->assertSee('Ana Operadora')
+            ->assertDontSee('>Admin Produção</option>', false);
+
+        $this->post('/producao/apontamentos', $this->formulario())->assertSessionHasNoErrors();
+        $this->assertNull($this->atual()); // o administrador não é operador: ninguém assume
+        $this->assertNull(ApontamentoEstado::sole()->operador_responsavel_id);
+    }
+
+    public function test_operador_informado_no_apontamento_em_aberto_vira_o_responsavel(): void
+    {
+        $this->actingAs($this->admin)->post('/producao/apontamentos', $this->formulario(['operador_responsavel_id' => $this->beto->id]))
+            ->assertSessionHasNoErrors();
+
+        $ap = ApontamentoEstado::sole();
+        $this->assertSame((int) $this->beto->id, (int) $ap->operador_responsavel_id);
+        $p = $this->atual();
+        $this->assertSame([(int) $this->beto->id, PeriodoOperador::MANUAL], [(int) $p->usuario_id, $p->origem]);
+    }
+
+    public function test_operador_informado_num_apontamento_encerrado_so_fica_nele(): void
+    {
+        $antigo = ApontamentoEstado::create(['maquina_id' => $this->maquina->id, 'legenda_id' => $this->produzindo->id,
+            'ordem_producao_id' => $this->op1->id, 'inicio' => now()->subHours(3), 'fim' => now()->subHours(2)]); // 07:00–08:00
+        $this->travar('2026-11-17 10:00');
+        $this->apontar($this->ana); // Ana responsável, apontamento em aberto desde 10:00
+        $this->travar('2026-11-17 12:00');
+
+        $this->actingAs($this->admin)->put(route('apontamentos.update', $antigo), $this->formulario(['hora_inicio' => '07:00:00',
+            'hora_fim' => '08:00:00', 'operador_responsavel_id' => $this->beto->id]))->assertSessionHasNoErrors();
+
+        $this->assertSame((int) $this->beto->id, (int) $antigo->fresh()->operador_responsavel_id);
+        $this->assertSame((int) $this->ana->id, (int) $this->atual()->usuario_id); // a máquina continua com a Ana
+    }
+
+    public function test_editar_sem_mexer_no_operador_nao_indica_de_novo_depois_do_turno(): void
+    {
+        $ap = $this->apontar($this->ana);
+        $this->travar('2026-11-17 22:30'); // o turno acabou: a máquina fica sem responsável
+        $this->assertNull($this->atual());
+
+        $this->actingAs($this->admin)->put(route('apontamentos.update', $ap), $this->formulario([
+            'observacao' => 'só a observação', 'operador_responsavel_id' => $this->ana->id]))->assertSessionHasNoErrors();
+        $this->assertNull($this->atual());
+        $this->assertSame((int) $this->ana->id, (int) $ap->fresh()->operador_responsavel_id);
+    }
+
+    public function test_operador_informado_invalido_e_recusado(): void
+    {
+        $this->actingAs($this->admin)->post('/producao/apontamentos', $this->formulario(['operador_responsavel_id' => $this->admin->id]))
+            ->assertSessionHasErrors('operador_responsavel_id');
+        $this->assertSame(0, ApontamentoEstado::count());
+    }
+
+    public function test_aplicativo_informa_o_operador_junto_com_o_motivo_e_a_op(): void
+    {
+        $login = app(LoginAplicativo::class);
+        $token = $login->trocarCodigo($login->criarCodigo($this->beto, LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
+        $api = fn (string $metodo, string $url, array $dados = []) => $this->json($metodo, '/api/app/'.$url, $dados, ['Authorization' => 'Bearer '.$token]);
+        $parada = Legenda::create(['codigo' => '10', 'descricao' => 'Quebra', 'tipo' => 'parada', 'cor' => '#d97706']);
+        $semMotivo = Legenda::create(['codigo' => '98', 'descricao' => 'Parada sem motivo', 'tipo' => 'parada', 'cor' => '#b42318']);
+        $this->apontar($this->ana);
+        $this->travar('2026-11-17 11:00');
+        Auth::logout();
+        $ap = ApontamentoEstado::create(['maquina_id' => $this->maquina->id, 'legenda_id' => $semMotivo->id,
+            'ordem_producao_id' => $this->op1->id, 'inicio' => now()]);
+
+        // Operador inválido: recusado sem trocar o motivo.
+        $api('POST', "apontamentos/{$ap->id}/motivo", ['legenda_id' => $parada->id, 'operador_id' => $this->admin->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('operador_id');
+        $this->assertSame((int) $semMotivo->id, (int) $ap->fresh()->legenda_id);
+
+        $this->assertSame((int) $this->ana->id, (int) $this->atual()->usuario_id);
+
+        // Informado: o apontamento em aberto e a máquina passam para o Beto.
+        $api('POST', "apontamentos/{$ap->id}/motivo", ['legenda_id' => $parada->id, 'operador_id' => $this->beto->id])
+            ->assertOk()->assertJsonPath('operador_responsavel.nome', 'Beto Operador');
+        $this->assertSame((int) $this->beto->id, (int) $ap->fresh()->operador_responsavel_id);
+
+        // Detalhe do apontamento traz o id do operador.
+        $api('GET', "apontamentos/{$ap->id}")->assertOk()->assertJsonPath('operador_responsavel_id', (int) $this->beto->id);
+    }
 }

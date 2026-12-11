@@ -250,6 +250,7 @@ class MaquinasAplicativo
             'atualizado_por' => $a->atualizadoPor?->nome,
             'atualizado_em' => $this->hora($a->atualizado_em, $fuso, 'd/m/Y H:i'),
             'operador_responsavel' => $a->operadorResponsavel?->nome,
+            'operador_responsavel_id' => $a->operador_responsavel_id === null ? null : (int) $a->operador_responsavel_id,
         ];
     }
 
@@ -372,6 +373,7 @@ class MaquinasAplicativo
             'op' => $a->ordemProducao?->numero,
             'pecas' => $a->pecas,
             'operador' => $a->operadorResponsavel?->nome,
+            'operador_id' => $a->operador_responsavel_id === null ? null : (int) $a->operador_responsavel_id,
         ];
     }
 

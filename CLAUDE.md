@@ -210,6 +210,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `/api/iot/apontamentos/processar`), além de quem criou/alterou (auditoria). Telas: Timeline (nome abaixo da OP),
   coluna "Operador" no Apontamento real e na aba da OP, aba "Operadores" da OP com resumo por operador e linha do tempo
   por máquina (`linhaDoTempo`: trechos da OP cortados pelos períodos, peças repartidas pelo tempo).
+  **Operador como campo OPCIONAL ao informar apontamentos** (pedido do usuário em 11/12/2026): formulário do
+  Apontamento real (`operador_responsavel_id`, `<select data-busca>`; em branco = "Automático"/"Manter como está") e, no
+  app, `operador_id` opcional em `POST /api/app/apontamentos/{id}/motivo`, `.../apontamentos/{id}/op` e
+  `.../maquinas/{id}/op` — regra única `OperadorResponsavel::informarNoApontamento` (conferido ANTES de gravar por
+  `conferirOperador`; só conta quando MUDA o que o apontamento já tinha): o apontamento fica com esse operador e, se
+  está EM ABERTO, ele vira o responsável da máquina (manual) até o fim do turno; encerrado = só no apontamento.
 - **Lista do Apontamento real** (pedido do usuário em 04/12/2026): filtros máquina (`<select data-busca>`), dia
   (`ApontamentoEstadoController::PERIODOS`: hoje, ontem, últimos 7/15/30 dias ou escolher a data; `?data=` sozinha
   ainda vale), OP (`partials.campo-op` com `vazio`/`compacto`) e legenda; títulos ordenam no SERVIDOR (lista paginada;

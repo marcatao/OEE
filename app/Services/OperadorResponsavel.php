@@ -128,6 +128,43 @@ class OperadorResponsavel
     }
 
     /**
+     * Operador informado JUNTO com o apontamento (campo OPCIONAL do formulário do apontamento real e das ações do app;
+     * pedido do usuário em 10/12/2026). Vazio = segue a regra automática. Informado: o apontamento fica com esse operador
+     * e, se ele está EM ABERTO, o operador passa a ser o responsável da máquina (como a indicação manual). Chamar
+     * DEPOIS de gravar o apontamento e de atualizar a OP da máquina (SituacaoMaquina::aplicar).
+     *
+     * @throws ValidationException operador que não pode ser responsável pela máquina
+     */
+    public function informarNoApontamento(ApontamentoEstado $apontamento, ?int $operadorId, Usuario $por, string $campo = 'operador_responsavel_id'): void
+    {
+        if (! $operadorId) {
+            return;
+        }
+        $maquina = Maquina::withoutGlobalScopes()->findOrFail((int) $apontamento->maquina_id);
+        $operador = $this->conferirOperador($operadorId, $maquina, $campo);
+        if ($apontamento->fim === null && (int) ($this->atual($maquina)?->usuario_id ?? 0) !== (int) $operador->id) {
+            $this->indicar($maquina, $operador, $por);
+        }
+        $this->gravarNoApontamento($apontamento, (int) $operador->id, sobrepor: true);
+    }
+
+    /**
+     * Usuário informado como operador da máquina, conferido (ativo, perfil operador, enxerga a máquina).
+     *
+     * @throws ValidationException
+     */
+    public function conferirOperador(int $operadorId, Maquina $maquina, string $campo = 'operador_responsavel_id'): Usuario
+    {
+        $operador = Usuario::find($operadorId);
+        if (! $operador || ! $this->podeSerOperador($operador, $maquina)) {
+            throw ValidationException::withMessages([$campo => ($operador ? $operador->nome : 'Esse usuário')
+                .' não pode ser o operador responsável: precisa estar ativo, ter o perfil Operador e enxergar a máquina.']);
+        }
+
+        return $operador;
+    }
+
+    /**
      * Grava o operador responsável no apontamento sem operador: o do período que valia no início dele (mesma OP) ou,
      * se ele está em aberto, o de agora. Sem período = continua sem (nada é inventado). Não mexe na auditoria.
      */
@@ -150,11 +187,17 @@ class OperadorResponsavel
         }
     }
 
-    /** Usuário pode ser o operador responsável da máquina: ativo, com o perfil operador, enxergando a unidade dela. */
-    public function podeSerOperador(Usuario $usuario, Maquina $maquina): bool
+    /**
+     * Usuário pode ser o operador responsável da máquina: ativo, com o perfil operador, enxergando a unidade dela.
+     * Sem máquina (lista do formulário antes de escolher a máquina): só ativo e operador.
+     */
+    public function podeSerOperador(Usuario $usuario, ?Maquina $maquina): bool
     {
         if (! $usuario->ativo || ! $usuario->temPerfil('operador')) {
             return false;
+        }
+        if ($maquina === null) {
+            return true;
         }
         $unidades = $usuario->unidadesVisiveis();
 
@@ -168,7 +211,7 @@ class OperadorResponsavel
      *
      * @return Collection<int, Usuario>
      */
-    public function operadoresPara(Maquina $maquina, string $busca = '', int $limite = 50, ?Usuario $primeiro = null): Collection
+    public function operadoresPara(?Maquina $maquina, string $busca = '', int $limite = 50, ?Usuario $primeiro = null): Collection
     {
         $comPerfilNosGrupos = DB::table('grupo_usuario')->join('grupos', 'grupos.id', '=', 'grupo_usuario.grupo_id')
             ->where('grupos.ativo', true)->where('grupos.perfis', 'like', '%"operador"%')->select('grupo_usuario.usuario_id');
