@@ -12,7 +12,6 @@ use App\Services\Manutencao\FluxoOrdemServico;
 use App\Support\AcessoOs;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -97,16 +96,10 @@ class ApontamentoHorasController extends Controller
         $dados = $this->validar($request);
         // Só mantenedor ATIVO e da unidade que o usuário enxerga.
         $mantenedor = Mantenedor::where('ativo', true)->findOrFail($dados['mantenedor_id']);
-        $ap = new ApontamentoHoras(['ordem_servico_id' => $os->id, 'mantenedor_id' => $mantenedor->id]);
-        $ap->setRelation('mantenedor', $mantenedor);
-        DB::transaction(function () use ($ap, $dados, $os, $request) {
-            $this->gravar($ap, $dados);
-            // Primeiras horas da OS: ela entra em atendimento, como no cronômetro.
-            if ($os->status === 'aberta') {
-                $this->fluxo->executarAcao($os, 'iniciar', $request->user(), 'Primeiras horas lançadas');
-            }
-        });
-        $this->fluxo->registrar($os, null, 'horas_lancadas', $os->status, $os->status, "{$mantenedor->nome}: ".$ap->inicio->setTimezone(config('oee.fuso_exibicao'))->format('d/m H:i').' a '.$ap->fim->setTimezone(config('oee.fuso_exibicao'))->format('d/m H:i'), $request->user());
+        // Regra única (a mesma do app): FluxoOrdemServico::lancarHoras.
+        $manual = isset($dados['minutos_normais'], $dados['minutos_extras']);
+        $this->fluxo->lancarHoras($os, $mantenedor, $dados['inicio'], $dados['fim'], $dados['descricao'] ?? null,
+            $manual ? (int) $dados['minutos_normais'] : null, $manual ? (int) $dados['minutos_extras'] : null, $request->user());
 
         return back()->with('ok', 'Horas lançadas.');
     }
@@ -156,19 +149,9 @@ class ApontamentoHorasController extends Controller
         ], ['inicio.required' => 'Informe o início.', 'fim.required' => 'Informe o fim.']);
         $dados['inicio'] = ApontamentoEstado::deHoraLocal($dados['inicio']);
         $dados['fim'] = ApontamentoEstado::deHoraLocal($dados['fim']);
-        if ($dados['fim'] <= $dados['inicio']) {
-            throw ValidationException::withMessages(['fim' => 'O fim precisa ser depois do início.']);
-        }
-        if ($dados['inicio']->diffInHours($dados['fim']) > 24) {
-            throw ValidationException::withMessages(['fim' => 'Um apontamento não pode passar de 24 horas. Lance em partes.']);
-        }
-        // Minutos à mão (normal × extra): a soma tem de bater com a duração (fim − início), para não inflar as extras.
-        if (isset($dados['minutos_normais'], $dados['minutos_extras'])) {
-            $duracao = (int) round(($dados['fim']->getTimestamp() - $dados['inicio']->getTimestamp()) / 60);
-            if (abs((int) $dados['minutos_normais'] + (int) $dados['minutos_extras'] - $duracao) > 1) {
-                throw ValidationException::withMessages(['minutos_extras' => "Normais + extras precisam somar a duração do apontamento ({$duracao} min)."]);
-            }
-        }
+        $manual = isset($dados['minutos_normais'], $dados['minutos_extras']);
+        FluxoOrdemServico::conferirPeriodo($dados['inicio'], $dados['fim'], $manual ? (int) $dados['minutos_normais'] : null,
+            $manual ? (int) $dados['minutos_extras'] : null);
 
         return $dados;
     }

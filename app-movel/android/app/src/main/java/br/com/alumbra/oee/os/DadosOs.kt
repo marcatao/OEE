@@ -34,6 +34,11 @@ data class ApontamentoOs(
     val fim: String?,
     val minutos: Int,
     val descricao: String?,
+    // 0.25.0+: para a lista completa (normal, extra, lançado por) e para encerrar o de outro mantenedor.
+    val mantenedorId: Int? = null,
+    val minutosNormais: Int? = null,
+    val minutosExtras: Int? = null,
+    val lancadoPor: String? = null,
 )
 
 /** Item do checklist da preventiva (resposta: ok | nok | na | null = sem resposta). */
@@ -98,7 +103,21 @@ data class OsApp(
     // Só na lista "Minhas OS" (0.22.0+): data de emissão e os nomes dos mantenedores da OS.
     val emitidaEm: String? = null,
     val nomesMantenedores: List<String> = emptyList(),
+    // Só no detalhe (0.25.0+): "Apontar como" (o próprio primeiro), lançar horas à mão e o quadro Estoque.
+    val apontarComo: List<ComoNaOs> = emptyList(),
+    val podeLancarHoras: Boolean = false,
+    val estoque: EstoqueOs? = null,
 )
+
+/** Opção do "Apontar como" da OS: o próprio ([eu]) ou outro mantenedor da área. */
+data class ComoNaOs(val id: Int, val nome: String, val eu: Boolean)
+
+/** Quadro "Estoque" da OS: itens usados e, para quem executa a OS aberta, os produtos que dá para incluir. */
+data class EstoqueOs(val pode: Boolean, val total: Double, val itens: List<ItemEstoqueOs>, val produtos: List<ProdutoEstoqueOs>)
+
+data class ItemEstoqueOs(val id: Int, val produto: String, val marca: String?, val quantidade: Int, val valorTotal: Double?, val lancadoPor: String?, val data: String?)
+
+data class ProdutoEstoqueOs(val id: Int, val descricao: String, val marca: String?, val disponivel: Int, val valorUnitario: Double?)
 
 /**
  * "Apontar como" da lista "Minhas OS" (a mesma regra da página "Apontar horas" do portal): o mantenedor escolhido, com
@@ -174,6 +193,10 @@ fun apontamentoOsDe(j: JSONObject?) = j?.let {
     ApontamentoOs(
         it.optInt("id"), it.optInt("ordem_servico_id"), it.texto("mantenedor"), it.texto("inicio_utc"), it.texto("inicio"),
         it.texto("fim"), it.optInt("minutos"), it.texto("descricao"),
+        mantenedorId = it.optInt("mantenedor_id").takeIf { id -> id > 0 },
+        minutosNormais = if (it.isNull("minutos_normais") || !it.has("minutos_normais")) null else it.optInt("minutos_normais"),
+        minutosExtras = if (it.isNull("minutos_extras") || !it.has("minutos_extras")) null else it.optInt("minutos_extras"),
+        lancadoPor = it.texto("lancado_por"),
     )
 }
 
@@ -203,6 +226,21 @@ fun osDe(j: JSONObject) = OsApp(
     impedimentosConcluir = j.optJSONArray("impedimentos_concluir")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
     emitidaEm = j.texto("emitida_em"),
     nomesMantenedores = j.optJSONArray("mantenedores_nomes")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
+    apontarComo = j.optJSONArray("apontar_como").lista { ComoNaOs(it.optInt("id"), it.optString("nome"), it.optBoolean("eu")) },
+    podeLancarHoras = j.optBoolean("pode_lancar_horas"),
+    estoque = j.optJSONObject("estoque")?.let { e ->
+        EstoqueOs(
+            e.optBoolean("pode"), e.optDouble("total", 0.0),
+            e.optJSONArray("itens").lista {
+                ItemEstoqueOs(it.optInt("id"), it.optString("produto"), it.texto("marca"), it.optInt("quantidade"),
+                    if (it.isNull("valor_total")) null else it.optDouble("valor_total"), it.texto("lancado_por"), it.texto("data"))
+            },
+            e.optJSONArray("produtos").lista {
+                ProdutoEstoqueOs(it.optInt("id"), it.optString("descricao"), it.texto("marca"), it.optInt("disponivel"),
+                    if (it.isNull("valor_unitario")) null else it.optDouble("valor_unitario"))
+            },
+        )
+    },
 )
 
 fun resumoDe(j: JSONObject) = ResumoOs(

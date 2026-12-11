@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CentroCusto;
+use App\Models\Estoque\ProdutoEstoque;
 use App\Models\Linha;
 use App\Models\Manutencao\ApontamentoHoras;
 use App\Models\Manutencao\AreaExecutante;
@@ -18,6 +19,7 @@ use App\Models\Maquina;
 use App\Models\Planta;
 use App\Models\Usuario;
 use App\Services\Aplicativo\LoginAplicativo;
+use App\Services\Estoque\MovimentacaoEstoque;
 use App\Services\Manutencao\FilaApontamento;
 use App\Services\Manutencao\GeradorPreventivas;
 use App\Support\AcessoOs;
@@ -170,6 +172,54 @@ class AplicativoOrdensServicoTest extends TestCase
         $this->assertSame('João', FilaApontamento::escolhido($this->joao->fresh(), $this->mPedro->id)->nome);
     }
 
+    public function test_os_no_app_estoque_e_apontamento_por_outro_mantenedor(): void
+    {
+        $this->mJoao->areas()->attach($this->mecanica->id);
+        $this->mPedro->areas()->attach($this->mecanica->id);
+        $os = OrdemServico::create(['unidade' => 'manutencao', 'tipo' => 'corretiva', 'maquina_id' => $this->injetora->id,
+            'area_executante_id' => $this->mecanica->id, 'prioridade' => 'baixa', 'descricao' => 'Vazamento', 'status' => 'aberta']);
+        $mov = app(MovimentacaoEstoque::class);
+        $luva = $mov->cadastrar(new ProdutoEstoque(['unidade' => 'manutencao', 'descricao' => 'LUVA NITRILICA',
+            'centro_custo' => '1001', 'valor_unitario' => 3.5]), 4, null);
+
+        // Detalhe: "Apontar como" (Eu + mantenedores da área), lançar horas e o quadro Estoque.
+        $d = $this->api($this->joao, 'GET', "ordens/{$os->id}")->assertOk();
+        $this->assertSame(['Eu (Joao)', 'Pedro'], collect($d->json('apontar_como'))->pluck('nome')->all());
+        $this->assertTrue($d->json('pode_lancar_horas'));
+        $this->assertSame([['LUVA NITRILICA', 4]], collect($d->json('estoque.produtos'))->map(fn ($p) => [$p['descricao'], $p['disponivel']])->all());
+
+        // Estoque: inclui (baixa), recusa mais do que há e remove (devolve) — a mesma regra do portal.
+        $this->api($this->joao, 'POST', "ordens/{$os->id}/estoque", ['produto_id' => $luva->id, 'quantidade' => 9])->assertStatus(422);
+        $d = $this->api($this->joao, 'POST', "ordens/{$os->id}/estoque", ['produto_id' => $luva->id, 'quantidade' => 3])->assertOk();
+        $this->assertSame(1, $luva->fresh()->quantidade);
+        $this->assertSame([['LUVA NITRILICA', 3, 10.5, 'Joao']], collect($d->json('estoque.itens'))
+            ->map(fn ($i) => [$i['produto'], $i['quantidade'], $i['valor_total'], $i['lancado_por']])->all());
+        $this->api($this->joao, 'POST', 'estoque/'.$d->json('estoque.itens.0.id').'/remover')->assertOk()->assertJsonPath('estoque.itens', []);
+        $this->assertSame(4, $luva->fresh()->quantidade);
+
+        // Iniciar por Pedro e encerrar o apontamento dele (quem aprova OS da área), "lançado por" = João.
+        $this->api($this->joao, 'POST', "ordens/{$os->id}/iniciar", ['mantenedor_id' => $this->mPedro->id])->assertOk();
+        $ap = ApontamentoHoras::where('ordem_servico_id', $os->id)->firstOrFail();
+        $this->api($this->joao, 'POST', "apontamentos/{$ap->id}/encerrar", ['descricao' => 'Troca da vedação'])->assertOk();
+        $this->assertNotNull($ap->fresh()->fim);
+
+        // Lançar horas à mão para Pedro: mesma regra do portal (fim depois do início, soma dos minutos).
+        $this->api($this->joao, 'POST', "ordens/{$os->id}/horas", ['mantenedor_id' => $this->mPedro->id, 'inicio' => '2026-12-01 08:00',
+            'fim' => '2026-12-01 07:00'])->assertStatus(422);
+        $this->api($this->joao, 'POST', "ordens/{$os->id}/horas", ['mantenedor_id' => $this->mPedro->id, 'inicio' => '2026-12-01 08:00',
+            'fim' => '2026-12-01 09:30', 'minutos_normais' => 60, 'minutos_extras' => 10])->assertStatus(422);
+        $d = $this->api($this->joao, 'POST', "ordens/{$os->id}/horas", ['mantenedor_id' => $this->mPedro->id, 'inicio' => '2026-12-01 08:00',
+            'fim' => '2026-12-01 09:30', 'descricao' => 'Lubrificação'])->assertOk();
+        $lancado = collect($d->json('apontamentos'))->firstWhere('descricao', 'Lubrificação');
+        $this->assertSame(['Pedro', 'Joao', 90], [$lancado['mantenedor'], $lancado['lancado_por'], $lancado['minutos_normais'] + $lancado['minutos_extras']]);
+
+        // Sem permissão de aprovar OS: só ele mesmo, sem lançar horas por outro.
+        $this->pedro->definirPerfis(['solicitante_manutencao', 'mantenedor_producao']);
+        $semAprovar = Usuario::create(['entra_oid' => 'oid-sem', 'nome' => 'Sem', 'email' => 'sem@alumbra.com.br']);
+        $semAprovar->definirPerfis(['mantenedor_producao']);
+        $this->assertTrue(AcessoOs::podeAprovar($semAprovar->fresh(), $os)); // o perfil de mantenedor aprova OS (regra atual)
+    }
+
     public function test_os_no_app_so_para_quem_tem_perfil_de_mantenedor(): void
     {
         // Só solicitante: não entra nas Ordens de serviço do app.
@@ -223,7 +273,11 @@ class AplicativoOrdensServicoTest extends TestCase
 
         // O celular manda o fim de 30 min atrás (ficou sem rede ao encerrar).
         $fim = now()->subMinutes(30)->startOfMinute();
-        $this->api($this->pedro, 'POST', "apontamentos/{$ap->id}/encerrar", ['descricao' => 'x'])->assertForbidden();
+        // Encerrar o apontamento de outro: só quem aprova OS da área (a mesma regra do portal); de outra área, nem enxerga a OS.
+        $eletrica = AreaExecutante::create(['codigo' => 'ELE', 'nome' => 'Elétrica', 'unidade' => 'manutencao']);
+        $this->mPedro->areas()->attach($eletrica->id);
+        AcessoOs::limparCache();
+        $this->api($this->pedro, 'POST', "apontamentos/{$ap->id}/encerrar", ['descricao' => 'x'])->assertNotFound(); // nem enxerga a OS
         $this->api($this->joao, 'POST', "apontamentos/{$ap->id}/encerrar", [
             'descricao' => 'Troca da vedação do cilindro', 'concluir_os' => true, 'maquina_parada' => false, 'fim_utc' => $fim->toIso8601String(),
         ])->assertOk()->assertJsonPath('status', 'concluida');

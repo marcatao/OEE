@@ -17,7 +17,6 @@ class RepositorioOs(private val token: () -> String?) {
      * apontamento" da OS começa para ele (só quem aprova OS da área; o portal confere).
      */
     var apontarComoId: Int? = null
-    var apontarComoNome: String? = null
 
     /** "Minhas OS" do mantenedor escolhido, com os filtros (a mesma fila da página "Apontar horas" do portal). */
     suspend fun ordens(filtro: FiltroFila = FiltroFila()): Pair<List<OsApp>, ApontarComo?> {
@@ -114,6 +113,22 @@ class RepositorioOs(private val token: () -> String?) {
         )
         return osDe(j) to (if (j.has("aviso") && !j.isNull("aviso")) j.optString("aviso").takeIf { it.isNotBlank() } else null)
     }
+
+    /** Encerra o apontamento de OUTRO mantenedor (quem aprova OS da área; o portal confere). Devolve a OS. */
+    suspend fun encerrarDeOutro(apontamentoId: Int, descricao: String): OsApp =
+        osDe(ApiPortal.post("os/apontamentos/$apontamentoId/encerrar", token(), JSONObject().put("descricao", descricao)))
+
+    /** "Lançar horas manualmente" (início e fim locais "aaaa-mm-dd hh:mm"). Devolve a OS atualizada. */
+    suspend fun lancarHoras(osId: Int, mantenedorId: Int, inicio: String, fim: String, descricao: String?): OsApp =
+        osDe(ApiPortal.post("os/ordens/$osId/horas", token(), JSONObject().put("mantenedor_id", mantenedorId).put("inicio", inicio)
+            .put("fim", fim).put("descricao", descricao ?: JSONObject.NULL)))
+
+    /** Quadro Estoque: inclui o produto (baixa na hora) e devolve a OS atualizada. */
+    suspend fun incluirEstoque(osId: Int, produtoId: Int, quantidade: Int): OsApp =
+        osDe(ApiPortal.post("os/ordens/$osId/estoque", token(), JSONObject().put("produto_id", produtoId).put("quantidade", quantidade)))
+
+    /** Quadro Estoque: remove o item da OS (volta para o estoque) e devolve a OS atualizada. */
+    suspend fun removerEstoque(itemId: Int): OsApp = osDe(ApiPortal.post("os/estoque/$itemId/remover", token()))
 
     suspend fun acao(osId: Int, acao: String, obs: String?): OsApp =
         osDe(ApiPortal.post("os/ordens/$osId/acao", token(), JSONObject().put("acao", acao).put("observacao", obs ?: JSONObject.NULL)))

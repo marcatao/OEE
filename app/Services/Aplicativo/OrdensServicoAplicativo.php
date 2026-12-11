@@ -4,7 +4,9 @@ namespace App\Services\Aplicativo;
 
 use App\Http\Controllers\Manutencao\InteracaoController;
 use App\Http\Controllers\Manutencao\SolicitacaoController;
+use App\Models\ApontamentoEstado;
 use App\Models\CentroCusto;
+use App\Models\Estoque\ItemEstoqueOs;
 use App\Models\Manutencao\ApontamentoHoras;
 use App\Models\Manutencao\AssinaturaOs;
 use App\Models\Manutencao\ChecklistOs;
@@ -13,6 +15,7 @@ use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Manutencao\SugestaoDescricao;
 use App\Models\Usuario;
+use App\Services\Estoque\EstoqueOrdemServico;
 use App\Services\HorarioApontamento;
 use App\Services\Manutencao\AnexosSolicitacao;
 use App\Services\Manutencao\FilaApontamento;
@@ -457,7 +460,76 @@ class OrdensServicoAplicativo
             'impedimentos_concluir' => $aberta ? $this->fluxo->impedimentosConcluir($os, $meu?->id) : [],
             'pode_adicionar_mantenedor' => $disponiveis->isNotEmpty(),
             'mantenedores_disponiveis' => $disponiveis->map(fn ($mt) => ['id' => (int) $mt->id, 'nome' => $mt->nomeExibicao()])->values()->all(),
+            // "Apontar como" (app 0.25.0+; a MESMA regra do select da OS no portal): quem aprova OS da área inicia o
+            // cronômetro e lança horas à mão por qualquer mantenedor da área; "lançado por" = quem está logado.
+            'apontar_como' => $this->apontarComoNaOs($u, $os, $m),
+            'pode_lancar_horas' => $aberta && AcessoOs::podeAprovar($u, $os),
+            // Quadro "Estoque" (app 0.25.0+): regra única EstoqueOrdemServico, a mesma do portal.
+            'estoque' => $this->estoqueDaOs($u, $os),
         ];
+    }
+
+    /** @return list<array{id: int, nome: string, eu: bool}> o próprio primeiro; outros só para quem aprova OS da área */
+    private function apontarComoNaOs(Usuario $u, OrdemServico $os, ?Mantenedor $eu): array
+    {
+        $lista = $eu ? [['id' => (int) $eu->id, 'nome' => 'Eu ('.$eu->nomeExibicao().')', 'eu' => true]] : [];
+        if ($os->estaAberta() && AcessoOs::podeAprovar($u, $os)) {
+            foreach (AcessoOs::mantenedoresDaArea($os) as $mt) {
+                if (! $eu || (int) $mt->id !== (int) $eu->id) {
+                    $lista[] = ['id' => (int) $mt->id, 'nome' => $mt->nomeExibicao(), 'eu' => false];
+                }
+            }
+        }
+
+        return $lista;
+    }
+
+    private function estoqueDaOs(Usuario $u, OrdemServico $os): array
+    {
+        $estoque = app(EstoqueOrdemServico::class);
+        $pode = $estoque->podeMexer($u, $os);
+        $fuso = HorarioApontamento::fuso();
+        $itens = $estoque->itens($os);
+
+        return [
+            'pode' => $pode,
+            'total' => round($itens->sum(fn ($i) => (float) $i->valorTotal()), 2),
+            'itens' => $itens->map(fn ($i) => [
+                'id' => (int) $i->id, 'produto' => $i->produto?->descricao, 'marca' => $i->produto?->marca, 'quantidade' => (int) $i->quantidade,
+                'valor_total' => $i->valorTotal(), 'lancado_por' => $i->criadoPor?->nome, 'data' => $this->hora($i->criado_em, $fuso),
+            ])->values()->all(),
+            'produtos' => $pode ? $estoque->produtosParaOs($os)->map(fn ($p) => [
+                'id' => (int) $p->id, 'descricao' => $p->descricao, 'marca' => $p->marca, 'disponivel' => (int) $p->quantidade,
+                'valor_unitario' => $p->valor_unitario !== null ? (float) $p->valor_unitario : null,
+            ])->values()->all() : [],
+        ];
+    }
+
+    /** Inclui um produto do estoque na OS (baixa na hora; a mesma regra do portal). */
+    public function incluirEstoque(Usuario $u, int $osId, int $produtoId, int $quantidade): void
+    {
+        app(EstoqueOrdemServico::class)->incluir($this->buscarOs($u, $osId), $produtoId, $quantidade, $u);
+    }
+
+    /** Remove o item da OS (devolve ao estoque). @return int id da OS */
+    public function removerEstoque(Usuario $u, int $itemId): int
+    {
+        $item = ItemEstoqueOs::validos()->findOrFail($itemId);
+        $this->buscarOs($u, (int) $item->ordem_servico_id); // só de OS que o usuário enxerga
+        app(EstoqueOrdemServico::class)->remover($item, $u);
+
+        return (int) $item->ordem_servico_id;
+    }
+
+    /** "Lançar horas manualmente" pelo app: só quem aprova OS da área; a regra única FluxoOrdemServico::lancarHoras. */
+    public function lancarHoras(Usuario $u, int $osId, array $dados): void
+    {
+        $os = $this->buscarOs($u, $osId);
+        abort_unless(AcessoOs::podeAprovar($u, $os), 403, 'Só quem aprova OS desta área lança horas à mão.');
+        $mantenedor = Mantenedor::withoutGlobalScopes()->where('ativo', true)->findOrFail((int) $dados['mantenedor_id']);
+        $manual = isset($dados['minutos_normais'], $dados['minutos_extras']);
+        $this->fluxo->lancarHoras($os, $mantenedor, ApontamentoEstado::deHoraLocal($dados['inicio']), ApontamentoEstado::deHoraLocal($dados['fim']),
+            $dados['descricao'] ?? null, $manual ? (int) $dados['minutos_normais'] : null, $manual ? (int) $dados['minutos_extras'] : null, $u);
     }
 
     /** Respostas do checklist enviadas pelo app (só os itens informados): a mesma regra do portal. */
@@ -508,11 +580,13 @@ class OrdensServicoAplicativo
      */
     public function encerrar(Usuario $u, int $apId, string $descricao, bool $concluir, ?bool $maquinaParada, ?string $fimUtc): OrdemServico
     {
-        $m = $this->exigirMantenedor($u);
         $ap = ApontamentoHoras::findOrFail($apId);
-        // (int): no SQL Server os ids chegam como texto.
-        abort_unless((int) $ap->mantenedor_id === (int) $m->id, 403, 'Você só pode encerrar os seus apontamentos.');
         $os = $this->buscarOs($u, $ap->ordem_servico_id);
+        // O próprio apontamento ou, para quem aprova OS da área, o de outro mantenedor (a mesma regra do portal).
+        // (int): no SQL Server os ids chegam como texto.
+        $eu = AcessoOs::mantenedorDo($u);
+        abort_unless(($eu && (int) $ap->mantenedor_id === (int) $eu->id) || AcessoOs::podeAprovar($u, $os), 403, 'Você só pode encerrar os seus apontamentos.');
+        $m = Mantenedor::withoutGlobalScopes()->findOrFail((int) $ap->mantenedor_id);
         if ($ap->fim !== null) {
             return $os; // já encerrado (ex.: o celular reenviou): nada a fazer
         }
@@ -688,6 +762,10 @@ class OrdensServicoAplicativo
             'fim' => $this->hora($a->fim, $fuso),
             'minutos' => (int) ($a->minutos_normais ?? 0) + (int) ($a->minutos_extras ?? 0),
             'descricao' => $a->descricao,
+            'mantenedor_id' => (int) $a->mantenedor_id,
+            'minutos_normais' => $a->fim ? (int) $a->minutos_normais : null,
+            'minutos_extras' => $a->fim ? (int) $a->minutos_extras : null,
+            'lancado_por' => $a->criadoPor?->nome,
         ];
     }
 

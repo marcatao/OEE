@@ -430,6 +430,50 @@ final class FluxoOrdemServico
         $this->gravarApontamento($ap, $ap->inicio, $fim, $descricao ?? $ap->descricao);
     }
 
+    /**
+     * "Lançar horas manualmente" — regra ÚNICA do portal e do app: confere o período, grava (normal × extra pela
+     * jornada do mantenedor, ou os minutos informados) e, se forem as primeiras horas, a OS entra em atendimento.
+     * "Lançado por" = quem está logado (Auditavel). Quem pode lançar (quem aprova OS da área) o chamador confere.
+     */
+    public function lancarHoras(OrdemServico $os, Mantenedor $mantenedor, \DateTimeInterface $inicio, \DateTimeInterface $fim, ?string $descricao,
+        ?int $normais, ?int $extras, Usuario $usuario): ApontamentoHoras
+    {
+        AcessoOs::exigirAberta($os);
+        self::conferirPeriodo($inicio, $fim, $normais, $extras);
+        $manual = $normais !== null && $extras !== null;
+        $ap = new ApontamentoHoras(['ordem_servico_id' => $os->id, 'mantenedor_id' => $mantenedor->id]);
+        $ap->setRelation('mantenedor', $mantenedor);
+        DB::transaction(function () use ($ap, $os, $inicio, $fim, $descricao, $manual, $normais, $extras, $usuario) {
+            $this->gravarApontamento($ap, $inicio, $fim, $descricao, $manual ? $normais : null, $manual ? $extras : null);
+            if ($os->status === 'aberta') {
+                $this->executarAcao($os, 'iniciar', $usuario, 'Primeiras horas lançadas');
+            }
+        });
+        $fuso = config('oee.fuso_exibicao');
+        $this->registrar($os, null, 'horas_lancadas', $os->status, $os->status, "{$mantenedor->nome}: "
+            .$ap->inicio->copy()->setTimezone($fuso)->format('d/m H:i').' a '.$ap->fim->copy()->setTimezone($fuso)->format('d/m H:i'), $usuario);
+
+        return $ap;
+    }
+
+    /** Período de um lançamento à mão: fim depois do início, até 24 h, e normais + extras = a duração. */
+    public static function conferirPeriodo(\DateTimeInterface $inicio, \DateTimeInterface $fim, ?int $normais, ?int $extras): void
+    {
+        if ($fim <= $inicio) {
+            throw ValidationException::withMessages(['fim' => 'O fim precisa ser depois do início.']);
+        }
+        if ($fim->getTimestamp() - $inicio->getTimestamp() > 24 * 3600) {
+            throw ValidationException::withMessages(['fim' => 'Um apontamento não pode passar de 24 horas. Lance em partes.']);
+        }
+        // Minutos à mão (normal × extra): a soma tem de bater com a duração (fim − início), para não inflar as extras.
+        if ($normais !== null && $extras !== null) {
+            $duracao = (int) round(($fim->getTimestamp() - $inicio->getTimestamp()) / 60);
+            if (abs($normais + $extras - $duracao) > 1) {
+                throw ValidationException::withMessages(['minutos_extras' => "Normais + extras precisam somar a duração do apontamento ({$duracao} min)."]);
+            }
+        }
+    }
+
     /** Grava início/fim (e calcula os minutos pela jornada, se não vierem informados) e atualiza o total da OS. */
     public function gravarApontamento(ApontamentoHoras $ap, $inicio, $fim, ?string $descricao, ?int $normais = null, ?int $extras = null): void
     {

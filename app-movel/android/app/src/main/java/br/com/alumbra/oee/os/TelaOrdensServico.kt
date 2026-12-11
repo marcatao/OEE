@@ -90,7 +90,6 @@ fun TelaOrdensServico(
                 apontarComo = como
                 // O portal devolve quem ficou escolhido (fora das opções = o próprio usuário).
                 repositorio.apontarComoId = como?.escolhidoId?.takeIf { como.eu.not() }
-                repositorio.apontarComoNome = como?.escolhidoNome?.takeIf { como.eu.not() }
             }
             2 -> tentar { repositorio.avaliacoes() }?.let { avaliar = it }
         }

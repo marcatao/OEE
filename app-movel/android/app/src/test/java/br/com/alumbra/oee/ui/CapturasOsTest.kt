@@ -7,6 +7,12 @@ import br.com.alumbra.oee.os.AlertaNovaSs
 import br.com.alumbra.oee.os.ApontamentoOs
 import br.com.alumbra.oee.os.ApontarComo
 import br.com.alumbra.oee.os.CabecalhoFila
+import br.com.alumbra.oee.os.CartaoApontamentoHoras
+import br.com.alumbra.oee.os.CartaoEstoqueOs
+import br.com.alumbra.oee.os.ComoNaOs
+import br.com.alumbra.oee.os.EstoqueOs
+import br.com.alumbra.oee.os.ItemEstoqueOs
+import br.com.alumbra.oee.os.ProdutoEstoqueOs
 import br.com.alumbra.oee.os.FiltroFila
 import br.com.alumbra.oee.os.Opcao
 import br.com.alumbra.oee.os.CartaoOs
@@ -80,6 +86,31 @@ class CapturasOsTest {
             ) {
                 CabecalhoFila(como, FiltroFila(de = "2026-12-01", situacoes = setOf("aberta", "em_execucao"), responsavel = "compartilhadas"), 1, {}, {})
                 CartaoOs(os.copy(emitidaEm = "05/12/2026", nomesMantenedores = listOf("Bruno Mecânico", "Lucas Machado"))) {}
+            }
+        }
+    }
+
+    @Test
+    fun os_apontamento_e_estoque() = paparazzi.snapshot {
+        val d = os.copy(
+            status = "em_execucao", podeExecutar = true, podeLancarHoras = true,
+            apontarComo = listOf(ComoNaOs(1, "Eu (João Mecânico)", true), ComoNaOs(2, "Pedro Eletricista", false)),
+            apontamentos = listOf(
+                ApontamentoOs(1, 7, "João Mecânico", null, "17/11/2026 14:35", "17/11/2026 16:10", 95, "Troca da vedação do cilindro",
+                    mantenedorId = 1, minutosNormais = 85, minutosExtras = 10, lancadoPor = "João Mecânico"),
+                ApontamentoOs(2, 7, "Pedro Eletricista", null, "18/11/2026 08:00", null, 0, null, mantenedorId = 2, lancadoPor = "João Mecânico"),
+            ),
+        )
+        val estoque = EstoqueOs(true, 189.9, listOf(ItemEstoqueOs(5, "TONER IMPRESSORA BROTHER TN-1060", "Brother", 1, 189.9, "João Mecânico", "18/11/2026 09:12")),
+            listOf(ProdutoEstoqueOs(1, "TONER IMPRESSORA BROTHER TN-1060", "Brother", 3, 189.9)))
+        TemaOee(escuro = true) {
+            androidx.compose.foundation.layout.Column(
+                androidx.compose.ui.Modifier.padding(16.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+            ) {
+                CartaoApontamentoHoras(d, aberta = true, temApontamentoRodando = false, ocupado = false, comoInicial = 2,
+                    aoIniciar = {}, aoEncerrarDeOutro = { _, _ -> }, aoLancar = { _, _, _, _ -> })
+                CartaoEstoqueOs(estoque, ocupado = false, aoIncluir = { _, _ -> }, aoRemover = {})
             }
         }
     }

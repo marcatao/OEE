@@ -149,6 +149,40 @@ class OrdensServicoAplicativoController extends Controller
         return response()->json(['ordens' => $this->os->listaAvaliacoes($request->user())]);
     }
 
+    /** Quadro "Estoque" da OS (app 0.25.0+): inclui o produto (baixa na hora) e devolve o detalhe atualizado. */
+    public function incluirEstoque(Request $request, int $ordem): JsonResponse
+    {
+        $dados = $request->validate([
+            'produto_id' => ['required', 'integer'],
+            'quantidade' => ['required', 'integer', 'min:1', 'max:100000'],
+        ], ['produto_id.required' => 'Escolha o produto do estoque.', 'quantidade.min' => 'Informe uma quantidade maior que zero.']);
+        $this->os->incluirEstoque($request->user(), $ordem, (int) $dados['produto_id'], (int) $dados['quantidade']);
+
+        return $this->show($request, $ordem);
+    }
+
+    /** Remove o item do estoque da OS (devolve ao estoque) e devolve o detalhe atualizado. */
+    public function removerEstoque(Request $request, int $item): JsonResponse
+    {
+        return $this->show($request, $this->os->removerEstoque($request->user(), $item));
+    }
+
+    /** "Lançar horas manualmente" (app 0.25.0+): início e fim no horário local ("aaaa-mm-dd hh:mm"). */
+    public function lancarHoras(Request $request, int $ordem): JsonResponse
+    {
+        $dados = $request->validate([
+            'mantenedor_id' => ['required', 'integer'],
+            'inicio' => ['required', 'date'],
+            'fim' => ['required', 'date'],
+            'descricao' => ['nullable', 'string', 'max:1000'],
+            'minutos_normais' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'minutos_extras' => ['nullable', 'integer', 'min:0', 'max:100000'],
+        ], ['mantenedor_id.required' => 'Escolha o mantenedor.', 'inicio.required' => 'Informe o início.', 'fim.required' => 'Informe o fim.']);
+        $this->os->lancarHoras($request->user(), $ordem, $dados);
+
+        return $this->show($request, $ordem);
+    }
+
     public function show(Request $request, int $ordem): JsonResponse
     {
         return response()->json($this->os->detalhe($request->user(), $this->os->buscarOs($request->user(), $ordem)));

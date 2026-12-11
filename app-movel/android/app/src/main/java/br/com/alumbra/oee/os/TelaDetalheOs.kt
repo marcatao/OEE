@@ -114,23 +114,25 @@ fun TelaDetalheOs(
                 if (!d.solucao.isNullOrBlank()) Info("Solução", d.solucao)
             }
 
-            if (d.podeExecutar && d.status in listOf("aberta", "em_execucao", "aguardando_material", "aguard_solicitante")) {
-                // "Apontar como" escolhido em "Minhas OS": o apontamento começa para essa pessoa (o portal confere).
-                val outro = repositorio.apontarComoNome
-                if (outro != null) {
-                    BotaoPrincipal(
-                        texto = "Iniciar apontamento para $outro",
-                        aoTocar = { executar({ repositorio.iniciar(d.id) }) { aoIniciou() } },
-                        carregando = ocupado,
-                    )
-                } else if (d.meuApontamento == null) {
-                    BotaoPrincipal(
-                        texto = if (temApontamentoRodando) "Você já tem um apontamento rodando" else "Iniciar apontamento",
-                        aoTocar = { executar({ repositorio.iniciar(d.id, null) }) { aoIniciou() } },
-                        habilitado = !temApontamentoRodando,
-                        carregando = ocupado,
-                    )
-                }
+            val aberta = d.status in listOf("aberta", "em_execucao", "aguardando_material", "aguard_solicitante")
+            // Quadros na ordem do portal (10/12/2026): Apontamento de horas e Estoque, depois as ações.
+            TituloSecao("Apontamento de horas")
+            CartaoApontamentoHoras(
+                os = d, aberta = aberta, temApontamentoRodando = temApontamentoRodando, ocupado = ocupado,
+                // O "Apontar como" escolhido em "Minhas OS" já vem marcado.
+                comoInicial = repositorio.apontarComoId,
+                aoIniciar = { id -> executar({ repositorio.iniciar(d.id, id) }) { aoIniciou() } },
+                aoEncerrarDeOutro = { apId, descricao -> executar({ repositorio.encerrarDeOutro(apId, descricao) }) },
+                aoLancar = { id, inicio, fim, descricao -> executar({ repositorio.lancarHoras(d.id, id, inicio, fim, descricao) }) },
+            )
+            d.estoque?.takeIf { it.pode || it.itens.isNotEmpty() }?.let { estoque ->
+                TituloSecao("Estoque")
+                CartaoEstoqueOs(estoque, ocupado,
+                    aoIncluir = { produtoId, qtd -> executar({ repositorio.incluirEstoque(d.id, produtoId, qtd) }) },
+                    aoRemover = { itemId -> executar({ repositorio.removerEstoque(itemId) }) })
+            }
+
+            if (d.podeExecutar && aberta) {
                 d.acoes.forEach { (acao, rotulo) ->
                     OutlinedButton(onClick = { acaoConfirmar = acao to rotulo }, enabled = !ocupado,
                         modifier = Modifier.fillMaxWidth().height(50.dp), shape = MaterialTheme.shapes.medium) { Text(rotulo) }
@@ -152,18 +154,7 @@ fun TelaDetalheOs(
             CartaoMantenedores(d, ocupado, aoAdicionar = { id -> executar({ repositorio.adicionarMantenedor(osId, id) }) },
                 aoRemover = { id -> executar({ repositorio.removerMantenedor(osId, id) }) })
 
-            TituloSecao("Apontamentos de horas")
-            if (d.apontamentos.isEmpty()) Text("Nenhum apontamento ainda.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            d.apontamentos.forEach { a ->
-                Cartao {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(a.mantenedor.orEmpty(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        if (a.fim == null) Selo("Rodando", Situacao.OK) else Text(duracao(a.minutos.toLong()), style = MaterialTheme.typography.labelLarge)
-                    }
-                    Text("${a.inicio} – ${a.fim ?: "agora"}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (!a.descricao.isNullOrBlank()) Text(a.descricao, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+
         }
     }
 

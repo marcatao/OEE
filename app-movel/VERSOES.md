@@ -1,5 +1,15 @@
 # Versões do aplicativo
 
+## 0.25.0 (build 44)
+
+- **OS — Apontamento de horas** (igual à tela da OS no portal): lista **Apontar como** com "Eu (nome)" e os mantenedores
+  da área da OS (quem aprova OS da área), **Iniciar apontamento** para a pessoa escolhida e **Lançar horas manualmente**
+  (mantenedor, dia, início, fim e descrição). A lista mostra mantenedor, início, fim, normal, extra, descrição e quem
+  lançou; o apontamento de outro mantenedor que está rodando pode ser encerrado por quem aprova OS da área.
+- **OS — Estoque**: escolher o produto do estoque da unidade da OS (com a quantidade disponível), informar a
+  quantidade e **Incluir** (baixa na hora; não deixa usar mais do que há); **Remover** devolve ao estoque. Tudo fica no
+  histórico do produto e aparece também no portal.
+
 ## 0.24.0 (build 43)
 
 - **Operador responsável ao informar o apontamento** (campo opcional): ao escolher o **motivo da parada**, ao **trocar a

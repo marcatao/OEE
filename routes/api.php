@@ -87,6 +87,10 @@ Route::prefix('app')->name('api.app.')->group(function () {
                 Route::post('ordens/{ordem}/mantenedores/remover', [OsApp::class, 'removerMantenedor'])->whereNumber('ordem')->name('mantenedores.remover');
                 Route::post('ordens/{ordem}/avaliar', [OsApp::class, 'avaliar'])->whereNumber('ordem')->name('avaliar');
                 Route::post('apontamentos/{apontamento}/encerrar', [OsApp::class, 'encerrar'])->whereNumber('apontamento')->name('encerrar');
+                // app 0.25.0+: quadro Estoque da OS e "Lançar horas manualmente" (as mesmas regras do portal).
+                Route::post('ordens/{ordem}/estoque', [OsApp::class, 'incluirEstoque'])->whereNumber('ordem')->name('estoque.incluir');
+                Route::post('estoque/{item}/remover', [OsApp::class, 'removerEstoque'])->whereNumber('item')->name('estoque.remover');
+                Route::post('ordens/{ordem}/horas', [OsApp::class, 'lancarHoras'])->whereNumber('ordem')->name('horas');
             });
         });
     });
