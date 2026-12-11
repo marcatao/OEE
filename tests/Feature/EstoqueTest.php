@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CentroCusto;
+use App\Models\Estoque\ItemEstoqueOs;
 use App\Models\Estoque\MovimentoEstoque;
 use App\Models\Estoque\ProdutoEstoque;
 use App\Models\Manutencao\AreaExecutante;
@@ -104,6 +105,51 @@ class EstoqueTest extends TestCase
         $this->assertSame([['entrada', 2, 2, null], ['saida_os', -2, 0, $os->id], ['devolucao', 1, 1, $os->id]],
             MovimentoEstoque::orderBy('id')->get()->map(fn ($m) => [$m->tipo, $m->quantidade, $m->saldo, $m->ordem_servico_id ? (int) $m->ordem_servico_id : null])->all());
         $this->assertSame('20.00', MovimentoEstoque::where('tipo', 'saida_os')->value('valor_unitario'));
+    }
+
+    public function test_quadro_estoque_da_os_baixa_devolve_e_soma_no_custo(): void
+    {
+        $mantenedor = $this->usuario(['mantenedor_tecnologia'], 'carla@empresa.com');
+        $area = AreaExecutante::create(['codigo' => 'TI', 'nome' => 'TI', 'unidade' => 'tecnologia']);
+        $mov = app(MovimentacaoEstoque::class);
+        $toner = $mov->cadastrar(new ProdutoEstoque(['descricao' => 'TONER BROTHER', 'centro_custo' => '3003', 'valor_unitario' => 189.9]), 2, $this->adminTi);
+        $cabo = $mov->cadastrar(new ProdutoEstoque(['descricao' => 'CABO SEM VALOR', 'centro_custo' => '3003']), 5, $this->adminTi);
+        $daManutencao = $mov->cadastrar(new ProdutoEstoque(['unidade' => 'manutencao', 'descricao' => 'GRAXA', 'centro_custo' => '3003']), 5, null);
+        $os = OrdemServico::create(['unidade' => 'tecnologia', 'tipo' => 'corretiva', 'area_executante_id' => $area->id,
+            'prioridade' => 'baixa', 'descricao' => 'Impressora sem toner', 'status' => 'aberta']);
+        $url = "/ordens-de-servico/ordens/{$os->id}";
+
+        // Novo layout: ações em duas linhas, área que atendeu no card da direita, quadros na ordem pedida e recolhidos.
+        $pagina = $this->actingAs($mantenedor)->get($url)->assertOk();
+        $pagina->assertSee('class="os-quadros"', false)->assertSee('id="os-acoes"', false)->assertSee('form="os-acoes"', false)
+            ->assertSeeInOrder(['Apontamento de horas', 'id="estoque"', 'id="materiais"', 'Interações e histórico'], false)
+            ->assertSee('TONER BROTHER — 2 disponível(is)')->assertDontSee('GRAXA');
+
+        // Incluir: baixa na hora; mais do que o disponível é recusado; produto de outra unidade também.
+        $this->post("{$url}/estoque", ['produto_id' => $toner->id, 'quantidade' => 3])->assertSessionHasErrors('quantidade');
+        $this->post("{$url}/estoque", ['produto_id' => $daManutencao->id, 'quantidade' => 1])->assertSessionHasErrors('produto_id');
+        $this->post("{$url}/estoque", ['produto_id' => $toner->id, 'quantidade' => 1])->assertRedirect($url.'#estoque');
+        $this->post("{$url}/estoque", ['produto_id' => $cabo->id, 'quantidade' => 2])->assertSessionHasNoErrors();
+        $this->assertSame([1, 3], [$toner->fresh()->quantidade, $cabo->fresh()->quantidade]);
+        $this->assertSame($os->id, (int) MovimentoEstoque::where('produto_id', $toner->id)->where('tipo', 'saida_os')->value('ordem_servico_id'));
+        // Custo da OS: linha "Estoque" (o cabo sem valor não soma).
+        $this->get($url)->assertSee('R$ 189,90')->assertSee('1 sem valor')->assertSeeInOrder(['TONER BROTHER', 'Carla'])
+            ->assertSee('<details class="cartao os-quadro" id="estoque"  open', false);
+
+        // Remover devolve e fica no histórico (nada é apagado).
+        $item = ItemEstoqueOs::where('produto_id', $cabo->id)->firstOrFail();
+        $this->delete("/ordens-de-servico/estoque-os/{$item->id}")->assertRedirect($url.'#estoque');
+        $this->delete("/ordens-de-servico/estoque-os/{$item->id}")->assertNotFound(); // já removido
+        $this->assertSame(5, $cabo->fresh()->quantidade);
+        $this->assertNotNull($item->fresh()->removido_em);
+
+        // Cancelar a OS devolve o resto; OS fechada = só consulta.
+        $admin = $this->usuario(['admin_tecnologia'], 'adm2@empresa.com');
+        $this->actingAs($admin)->post("{$url}/acao", ['acao' => 'cancelar', 'observacao' => 'Duplicada'])->assertRedirect();
+        $this->assertSame(2, $toner->fresh()->quantidade);
+        $this->assertSame(['entrada', 'saida_os', 'devolucao'], MovimentoEstoque::where('produto_id', $toner->id)->orderBy('id')->pluck('tipo')->all());
+        $this->actingAs($mantenedor)->post("{$url}/estoque", ['produto_id' => $toner->id, 'quantidade' => 1])->assertSessionHasErrors('os');
+        $this->get($url)->assertDontSee('name="produto_id"', false);
     }
 
     public function test_so_o_administrador_de_tecnologia_abre_e_cada_unidade_so_pelo_seu_administrador(): void

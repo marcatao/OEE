@@ -153,25 +153,32 @@
     @if ($acoesVisiveis->isNotEmpty() || ($podeAprovar && $aberta))
       <div class="os-acoes-bloco">
         @if ($acoesVisiveis->isNotEmpty())
-          <form method="post" action="{{ route('os.ordens.acao', $os) }}" class="os-acoes">
+          {{-- Linha 1: observação larga e "Concluir serviço" à direita; linha 2: as outras ações (comportamento igual:
+               observação obrigatória para cancelar etc.). A área que atendeu fica no card da direita (form="os-acoes"). --}}
+          @php($principal = $acoesVisiveis->only(['concluir']))
+          @php($ordemSecundarias = ['aguardar_solicitante', 'aguardar_material', 'retomar', 'reabrir', 'cancelar'])
+          @php($secundarias = collect($ordemSecundarias)->filter(fn ($a) => $acoesVisiveis->has($a))->mapWithKeys(fn ($a) => [$a => $acoesVisiveis[$a]]))
+          <form method="post" action="{{ route('os.ordens.acao', $os) }}" class="os-acoes os-acoes-grade" id="os-acoes">
             @csrf
-            <label>Observação <input name="observacao" maxlength="2000" placeholder="{{ isset($acoesVisiveis['aguardar_solicitante']) ? 'opcional (obrigatória para cancelar; em "Aguardando solicitante", o que você espera dele)' : 'opcional (obrigatória para cancelar)' }}"></label>
+            <div class="os-acoes-linha">
+              <label class="os-acoes-obs">Observação <input name="observacao" maxlength="2000" placeholder="{{ isset($acoesVisiveis['aguardar_solicitante']) ? 'opcional (obrigatória para cancelar; em "Aguardando solicitante", o que você espera dele)' : 'opcional (obrigatória para cancelar)' }}"></label>
+              @foreach ($principal as $acao => $rotulo)
+                <button class="botao" type="submit" name="acao" value="{{ $acao }}">{{ $rotulo }}</button>
+              @endforeach
+            </div>
             @if (isset($acoesVisiveis['concluir']) && $impedimentosConcluir)
               {{-- Com mais de um mantenedor: nenhum apontamento aberto e todos com apontamento (senão, remova quem não apontou). --}}
               <div class="aviso alerta" role="status"><strong>Para concluir:</strong>
                 <ul>@foreach ($impedimentosConcluir as $falta)<li>{{ $falta }}</li>@endforeach</ul></div>
             @endif
-            @if (isset($acoesVisiveis['concluir']))
-              {{-- Para concluir é obrigatório informar a área executante que atendeu (vem a da OS; pode corrigir). --}}
-              <label>Área executante que atendeu
-                <select name="area_executante_id" aria-label="Área executante que atendeu">
-                  @foreach ($areasConclusao as $ar)<option value="{{ $ar->id }}" @selected((int) old('area_executante_id', $os->area_executante_id) === $ar->id)>{{ $ar->nome }}</option>@endforeach
-                </select></label>
+            @if ($secundarias->isNotEmpty())
+              <div class="os-acoes-linha os-acoes-secundarias">
+                @foreach ($secundarias as $acao => $rotulo)
+                  <button class="botao secundario" type="submit" name="acao" value="{{ $acao }}"
+                    @if ($acao === 'cancelar') onclick="return confirm('Cancelar esta OS?')" @endif>{{ $rotulo }}</button>
+                @endforeach
+              </div>
             @endif
-            @foreach ($acoesVisiveis as $acao => $rotulo)
-              <button class="botao {{ in_array($acao, ['cancelar', 'reabrir', 'aguardar_material', 'aguardar_solicitante'], true) ? 'secundario' : '' }}" type="submit" name="acao" value="{{ $acao }}"
-                @if ($acao === 'cancelar') onclick="return confirm('Cancelar esta OS?')" @endif>{{ $rotulo }}</button>
-            @endforeach
           </form>
         @endif
         @if ($podeAprovar && $aberta)
@@ -240,15 +247,30 @@
           <dt>Materiais (almoxarifado)</dt>
           <dd>{{ \App\Services\Manutencao\CustoOrdemServico::reais($custo['materiais']) }}
             @if ($custo['materiais_sem_custo'])<small class="suave">{{ $custo['materiais_sem_custo'] }} sem custo informado</small>@endif</dd>
+          @if ($custo['estoque_itens'] || $podeEstoque)
+          <dt>Estoque</dt>
+          <dd>{{ \App\Services\Manutencao\CustoOrdemServico::reais($custo['estoque']) }}
+            <small class="suave"><a href="#estoque">{{ $custo['estoque_itens'] }} {{ $custo['estoque_itens'] === 1 ? 'item' : 'itens' }}</a>@if ($custo['estoque_sem_valor']) · {{ $custo['estoque_sem_valor'] }} sem valor @endif</small></dd>
+          @endif
           <dt>Mão de obra</dt><dd>{{ \App\Services\Manutencao\HorasManutencao::hhmm($custo['minutos']) }} <small class="suave">horas apontadas (sem custo/hora)</small></dd>
         </dl>
       </div>
+      @if (isset($acoesVisiveis['concluir']))
+        {{-- Para concluir é obrigatório informar a área executante que atendeu (vem a da OS; pode corrigir). O campo
+             pertence ao formulário das ações (form="os-acoes"). --}}
+        <div class="os-ficha-bloco os-area-atendeu">
+          <h3><label for="os-area-atendeu">Área executante que atendeu</label></h3>
+          <select name="area_executante_id" id="os-area-atendeu" form="os-acoes">
+            @foreach ($areasConclusao as $ar)<option value="{{ $ar->id }}" @selected((int) old('area_executante_id', $os->area_executante_id) === $ar->id)>{{ $ar->nome }}</option>@endforeach
+          </select>
+        </div>
+      @endif
     </div>
   </div>
 </section>
 
-@include('manutencao.ordens._componentes')
-
+{{-- Quadros da OS (10/12/2026): mesmo espaço entre todos (container .os-quadros com gap, sem margens soltas). --}}
+<div class="os-quadros">
 <section class="cartao">
   <div class="titulo-com-acao">
     <h2>Apontamento de horas</h2>
@@ -334,8 +356,12 @@
   @endif
 </section>
 
-<section class="cartao">
-  <h2>Materiais</h2>
+@include('manutencao.ordens._estoque')
+
+@php($qtdMateriais = $materiais->where('status', '<>', 'cancelado')->count())
+<details class="cartao os-quadro" id="materiais" @if ($materiais->isNotEmpty()) open @endif>
+  <summary class="os-quadro-resumo"><h2>Materiais</h2><span class="suave">· {{ $qtdMateriais === 0 ? 'nenhum' : $qtdMateriais.' '.($qtdMateriais === 1 ? 'item' : 'itens') }}</span></summary>
+  <div class="os-quadro-corpo">
   <p class="suave">Requisição ao almoxarifado. Sem estoque, o almoxarifado manda para compra; a OS pode ficar "aguardando material".</p>
   <div class="rolagem">
   <table class="tabela">
@@ -367,7 +393,10 @@
       <button class="botao" type="submit">Requisitar ao almoxarifado</button>
     </form>
   @endif
-</section>
+  </div>
+</details>
+
+@include('manutencao.ordens._componentes')
 
 {{-- OS aberta: os pedidos/SC e o formulário. OS fechada: só se houver pedido ou SC, com produto e valor do concluído.
      Fora da tela por enquanto (pedido do usuário em 04/12/2026): só volta com config('oee.os_compras_protheus'). --}}
@@ -544,4 +573,12 @@
     <p class="aviso">Esta OS está {{ mb_strtolower($os->rotuloStatus()) }}: a conversa fica só para leitura.{{ $os->status === 'encerrada' ? '' : ' Para escrever, ela precisa ser reaberta.' }}</p>
   @endif
 </section>
+</div>
+<script>
+  // Endereço com #estoque, #materiais, #componentes…: abre o quadro recolhido que tem o alvo.
+  (function () {
+    function abrir() { var alvo = location.hash && document.getElementById(location.hash.slice(1)); var d = alvo && (alvo.tagName === 'DETAILS' ? alvo : alvo.closest('details.os-quadro')); if (d && !d.open) { d.open = true; alvo.scrollIntoView(); } }
+    window.addEventListener('hashchange', abrir); document.addEventListener('DOMContentLoaded', abrir);
+  })();
+</script>
 @endsection

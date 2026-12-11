@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **125** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **126** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -895,6 +895,22 @@ erDiagram
         bigint maquina_id FK
         nvarchar(500) observacao
         bit ativo
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    os_estoque_itens {
+        bigint id PK
+        bigint ordem_servico_id FK
+        bigint produto_id FK
+        int quantidade
+        decimal(14, valor_unitario
+        bigint movimento_saida_id FK
+        bigint movimento_devolucao_id FK
+        datetime removido_em
+        bigint removido_por_id FK
+        nvarchar(200) motivo_remocao
         datetime criado_em
         bigint criado_por_id FK
         datetime atualizado_em
@@ -1857,6 +1873,11 @@ erDiagram
     os_planos_itens |o--o{ os_checklist : "plano_item_id"
     usuarios |o--o{ os_checklist : "respondido_por_id"
     maquinas |o--o{ os_componentes : "maquina_id"
+    ordens_servico ||--o{ os_estoque_itens : "ordem_servico_id"
+    estoque_produtos ||--o{ os_estoque_itens : "produto_id"
+    estoque_movimentacoes |o--o{ os_estoque_itens : "movimento_saida_id"
+    estoque_movimentacoes |o--o{ os_estoque_itens : "movimento_devolucao_id"
+    usuarios |o--o{ os_estoque_itens : "removido_por_id"
     os_mantenedores |o--o{ os_ferramentas : "mantenedor_id"
     os_ferramentas ||--o{ os_ferramentas_atributos : "ferramenta_id"
     ordens_servico |o--o{ os_historico : "ordem_servico_id"
@@ -2076,6 +2097,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`os_ativos`](#os_ativos) | Sistema | `id` | 16 | 3 |
 | [`os_checklist`](#os_checklist) | Sistema | `id` | 9 | 3 |
 | [`os_componentes`](#os_componentes) | Sistema | `id` | 11 | 3 |
+| [`os_estoque_itens`](#os_estoque_itens) | Sistema | `id` | 14 | 7 |
 | [`os_ferramentas`](#os_ferramentas) | Sistema | `id` | 14 | 3 |
 | [`os_ferramentas_atributos`](#os_ferramentas_atributos) | Sistema | `id` | 9 | 3 |
 | [`os_historico`](#os_historico) | Sistema | `id` | 9 | 3 |
@@ -3558,6 +3580,29 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 **Índices:** `os_componentes_codigo_unique` único (codigo) · `os_componentes_maquina_id_index` (maquina_id) · `os_componentes_unidade_index` (unidade)
+
+### os_estoque_itens
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `ordem_servico_id` | `bigint` | não |  | FK → `ordens_servico.id` |
+| `produto_id` | `bigint` | não |  | FK → `estoque_produtos.id` |
+| `quantidade` | `int` | não |  |  |
+| `valor_unitario` | `decimal(14,` | sim |  |  |
+| `movimento_saida_id` | `bigint` | sim |  | FK → `estoque_movimentacoes.id` |
+| `movimento_devolucao_id` | `bigint` | sim |  | FK → `estoque_movimentacoes.id` |
+| `removido_em` | `datetime` | sim |  |  |
+| `removido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `motivo_remocao` | `nvarchar(200)` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `os_estoque_itens_ordem_servico_id_removido_em_index` (ordem_servico_id, removido_em) · `os_estoque_itens_produto_id_index` (produto_id)
 
 ### os_ferramentas
 

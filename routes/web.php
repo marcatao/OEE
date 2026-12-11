@@ -39,6 +39,7 @@ use App\Http\Controllers\Manutencao\AtivoManutencaoController;
 use App\Http\Controllers\Manutencao\CadastroManutencaoController;
 use App\Http\Controllers\Manutencao\ComponenteManutencaoController;
 use App\Http\Controllers\Manutencao\ComponenteOsController;
+use App\Http\Controllers\Manutencao\EstoqueOsController;
 use App\Http\Controllers\Manutencao\IndicadoresController;
 use App\Http\Controllers\Manutencao\InteracaoController;
 use App\Http\Controllers\Manutencao\LocalManutencaoController;
@@ -350,6 +351,9 @@ Route::middleware('auth')->group(function () {
         });
         Route::middleware($executa)->group(function () {
             Route::get('minhas', [ApontamentoHorasController::class, 'minhas'])->name('minhas');
+            // Quadro "Estoque" da OS (consumíveis; regra única EstoqueOrdemServico — confere a OS aberta e quem executa).
+            Route::post('ordens/{ordem}/estoque', [EstoqueOsController::class, 'store'])->whereNumber('ordem')->name('estoque-os.store');
+            Route::delete('estoque-os/{item}', [EstoqueOsController::class, 'destroy'])->whereNumber('item')->name('estoque-os.destroy');
             Route::post('ordens/{ordem}/mantenedores/{mantenedor}/remover', [OrdemServicoController::class, 'removerMantenedor'])->whereNumber(['ordem', 'mantenedor'])->name('ordens.mantenedores.remover');
             Route::post('ordens/{ordem}/maquina-parada', [OrdemServicoController::class, 'maquinaParada'])->whereNumber('ordem')->name('ordens.maquina-parada');
             Route::put('ordens/{ordem}/checklist', [OrdemServicoController::class, 'checklist'])->whereNumber('ordem')->name('ordens.checklist');

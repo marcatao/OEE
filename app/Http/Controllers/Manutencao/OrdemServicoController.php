@@ -13,6 +13,7 @@ use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Maquina;
 use App\Models\Usuario;
 use App\Services\Compras\PedidoCompraMuro;
+use App\Services\Estoque\EstoqueOrdemServico;
 use App\Services\Manutencao\ComponentesOrdemServico;
 use App\Services\Manutencao\CustoOrdemServico;
 use App\Services\Manutencao\FluxoOrdemServico;
@@ -169,6 +170,7 @@ class OrdemServicoController extends Controller
         $muroOk = app(PedidoCompraMuro::class)->atualizarSemFalhar($pedidos);
         $this->fluxo->garantirChecklistDoPlano($os); // itens incluídos no plano depois que a OS foi gerada
         $adminDaUnidade = AcessoOs::ehAdminDa($u, $os->unidade);
+        $estoqueOs = app(EstoqueOrdemServico::class);
 
         return view('manutencao.ordens.show', [
             'os' => $os,
@@ -179,7 +181,11 @@ class OrdemServicoController extends Controller
             'materiais' => $materiais,
             'pedidos' => $pedidos,
             'muroOk' => $muroOk,
-            'custo' => CustoOrdemServico::resumo($os, $pedidos, $materiais),
+            'custo' => CustoOrdemServico::resumo($os, $pedidos, $materiais, $estoqueOs->custo($os)),
+            // Quadro "Estoque" (consumíveis; regra única EstoqueOrdemServico, a mesma do app).
+            'itensEstoque' => $estoqueOs->itens($os),
+            'produtosEstoque' => $estoqueOs->podeMexer($u, $os) ? $estoqueOs->produtosParaOs($os) : collect(),
+            'podeEstoque' => $estoqueOs->podeMexer($u, $os),
             'podeAdministrarPedidos' => $adminDaUnidade,
             'podeGerarPedido' => $adminDaUnidade && $os->estaAberta(),
             'centrosPedido' => $adminDaUnidade && $os->estaAberta() ? AcessoOs::centrosCusto() : collect(),

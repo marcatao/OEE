@@ -57,7 +57,7 @@ final class MovimentacaoEstoque
     {
         $this->exigirInteiroPositivo($quantidade);
 
-        return $this->movimentar($produto, 'saida_os', -$quantidade, $u, $observacao ?: "Usado na OS {$os->numeroFormatado()}", $os);
+        return $this->movimentar($produto, 'saida_os', -$quantidade, $u, $observacao ?: "Usado na {$os->numeroFormatado()}", $os);
     }
 
     /** Devolução de uma OS (item removido ou OS cancelada): volta para o estoque. */

@@ -6,6 +6,7 @@ use App\Models\ApontamentoEstado;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Usuario;
+use App\Services\Estoque\EstoqueOrdemServico;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -70,6 +71,7 @@ class ExclusaoApontamento
                 $semAtendimento = $o->status === 'aberta' && (int) $o->total_minutos === 0 && ! $o->apontamentos()->exists();
                 if ($semAtendimento) {
                     $o->forceFill(['status' => 'cancelada', 'cancelamento_motivo' => mb_substr($motivo, 0, 500)])->save();
+                    app(EstoqueOrdemServico::class)->devolverTudo($o, $usuario); // estoque de volta
                     $this->fluxo->registrar($o, null, 'cancelar', 'aberta', 'cancelada', $motivo, $usuario);
                     $feito[] = $o->numeroFormatado().' cancelada';
                 } else {

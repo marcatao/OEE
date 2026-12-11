@@ -12,6 +12,7 @@ use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\PlanoPreventivaItem;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Usuario;
+use App\Services\Estoque\EstoqueOrdemServico;
 use App\Support\AcessoOs;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -321,6 +322,10 @@ final class FluxoOrdemServico
                 foreach ($os->apontamentos()->whereNull('fim')->get() as $ap) {
                     $this->encerrarApontamento($ap, $ap->descricao ?: ($acao === 'cancelar' ? 'Encerrado no cancelamento da OS.' : 'Encerrado na conclusão da OS.'));
                 }
+            }
+            if ($acao === 'cancelar') {
+                // Itens do estoque de consumíveis usados na OS voltam para o estoque (histórico do produto).
+                app(EstoqueOrdemServico::class)->devolverTudo($os, $usuario);
             }
             if ($acao === 'concluir') {
                 $ultimo = $os->apontamentos()->max('fim');

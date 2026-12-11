@@ -12,9 +12,11 @@
   $agoraLocal = now(config('oee.fuso_exibicao'))->format('Y-m-d\TH:i');
 @endphp
 @if ($componentesOs->isNotEmpty() || $podeGerirComponentes)
-<section class="cartao comp-box" id="componentes">
+{{-- Recolhido (10/12/2026): só o título e o resumo; com componentes, já abre. --}}
+<details class="cartao os-quadro comp-box" id="componentes" @if ($componentesOs->isNotEmpty()) open @endif>
+  <summary class="os-quadro-resumo"><h2>Componentes</h2><span class="suave">· {{ $componentesOs->isEmpty() ? 'nenhum' : $componentesOs->count() }}</span></summary>
+  <div class="os-quadro-corpo">
   <div class="titulo-com-acao">
-    <h2>Componentes</h2>
     @if ($componentesOs->isNotEmpty())
       <div class="comp-resumo">
         <span><strong>{{ $componentesOs->count() }}</strong> {{ $componentesOs->count() === 1 ? 'componente' : 'componentes' }}</span>
@@ -186,7 +188,8 @@
     <p class="suave">Nenhum componente nesta OS.</p>
   @endforelse
   </div>
-</section>
+  </div>
+</details>
 <script>
   // Andamento rápido: mostra o % enquanto arrasta.
   document.querySelectorAll('[data-comp-faixa]').forEach(function (f) {

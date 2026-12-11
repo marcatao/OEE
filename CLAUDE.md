@@ -752,7 +752,13 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   só com o perfil `admin_tecnologia`): consumíveis em `estoque_produtos` (TemUnidade, padrão Tecnologia) e histórico em
   `estoque_movimentacoes` (entrada, ajuste, saída por OS, devolução; saldo depois, OS, usuário) — a quantidade só muda
   pela regra única `App\Services\Estoque\MovimentacaoEstoque` (trava o produto, nunca negativa); separado de Materiais e
-  do Inventário de TI.
+  do Inventário de TI. **Tela da OS** (bloco 7): ações em 2 linhas (Observação + "Concluir serviço"; depois Aguardando
+  solicitante · Aguardando material · Cancelar OS), "Área executante que atendeu" num card abaixo do custo (`form="os-acoes"`);
+  quadros em `.os-quadros` (flex + gap, NUNCA margem solta): Apontamento de horas · Estoque · Materiais · Componentes ·
+  Interações; Estoque/Materiais/Componentes = `<details class="cartao os-quadro">` recolhidos (abrem com itens ou pelo
+  `#id` do endereço). Quadro **Estoque** = `os_estoque_itens` (`ItemEstoqueOs`) pela regra única
+  `App\Services\Estoque\EstoqueOrdemServico` (portal e app): produtos ativos da unidade da OS + "Todas", baixa na hora,
+  remover ou cancelar a OS devolve (`removido_em`, nunca apaga), valor na linha "Estoque" do `CustoOrdemServico`.
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no
   `.env`). Só responde sobre o portal e só com os dados do usuário logado: as consultas ficam em
