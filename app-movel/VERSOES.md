@@ -2,28 +2,14 @@
 
 ## 0.25.0 (build 44)
 
-- **OS — Apontamento de horas** (igual à tela da OS no portal): lista **Apontar como** com "Eu (nome)" e os mantenedores
-  da área da OS (quem aprova OS da área), **Iniciar apontamento** para a pessoa escolhida e **Lançar horas manualmente**
-  (mantenedor, dia, início, fim e descrição). A lista mostra mantenedor, início, fim, normal, extra, descrição e quem
-  lançou; o apontamento de outro mantenedor que está rodando pode ser encerrado por quem aprova OS da área.
-- **OS — Estoque**: escolher o produto do estoque da unidade da OS (com a quantidade disponível), informar a
-  quantidade e **Incluir** (baixa na hora; não deixa usar mais do que há); **Remover** devolve ao estoque. Tudo fica no
-  histórico do produto e aparece também no portal.
-- **Abrir SS e Avaliar SS — sugestões do título**: só aparecem depois de escolher a unidade e só as daquela unidade (e
-  de "Todas"); com máquina ou local escolhidos, as sugestões cadastradas para eles vêm primeiro (ex.: Injetora 25 →
-  "Abastecer óleo"), sem repetir texto — a mesma regra do portal.
-- **Avaliar SS — unidade, área e máquina de outra unidade**: a tela mostra a **Unidade** e a **Área executante** (com
-  uma só opção, aparece como informação). A máquina que a SS já tem (ex.: SS automática do IoT aberta para a TI numa
-  injetora da Manutenção) fica na lista e selecionada, com o centro de custo dela, e um aviso ("A máquina é da unidade
-  Manutenção; a SS será atendida por TECNOLOGIA.") — não dá mais o erro "Esta máquina não é da área executante
-  escolhida". "Quem vai atender" mostra só os mantenedores da área escolhida.
-- **Avaliar SS — fotos e vídeos**: as miniaturas ficam logo abaixo da descrição; tocar abre em **tela cheia** (foto com
-  zoom de dois dedos e toque duplo para voltar; vídeo com o player), deslizando para o lado para a próxima.
-- **OS — Ver imagens (N)**: abre as fotos e vídeos da OS (os da SS e os anexados depois); sem nenhum, o botão fica
-  "Sem imagens". **Ver chat**: "Interações e histórico" como no portal (mensagens e histórico em ordem, com nome, data
-  e anexos) e campo para escrever e anexar foto/vídeo (câmera ou galeria); o que é enviado aparece no portal.
-- **Abrir SS — botões de anexo**: "+ Foto", "+ Vídeo" e "+ Galeria" com o ícone em cima e o texto numa linha só (antes a
-  palavra quebrava no meio em telas estreitas).
+- NOVO — OS: quadro Estoque (incluir produto com baixa na hora; remover devolve) e Apontamento de horas com "Apontar
+  como", Iniciar para o mantenedor escolhido e Lançar horas manualmente.
+- NOVO — OS: "Ver imagens (N)" com as fotos e vídeos em tela cheia (zoom, deslizar) e "Ver chat" com as mensagens e o
+  histórico, para escrever e anexar foto ou vídeo.
+- NOVO — Minhas OS: "Apontar como" e filtros (emitida, situação, responsável).
+- CORREÇÃO — Avaliar SS: mostra unidade e área; máquina de outra unidade fica com aviso, sem erro ao aprovar.
+- CORREÇÃO — Sugestões do título só da unidade escolhida (e da máquina/local); "Sem componente"; botões de foto e vídeo
+  sem quebrar o texto.
 
 ## 0.24.0 (build 43)
 
