@@ -10,11 +10,13 @@ use App\Models\Manutencao\AreaExecutante;
 use App\Models\Manutencao\ChecklistOs;
 use App\Models\Manutencao\Ferramenta;
 use App\Models\Manutencao\JustificativaSetor;
+use App\Models\Manutencao\LocalManutencao;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\MaterialOs;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\PlanoPreventiva;
 use App\Models\Manutencao\SolicitacaoServico;
+use App\Models\Manutencao\SugestaoDescricao;
 use App\Models\Maquina;
 use App\Models\Planta;
 use App\Models\Usuario;
@@ -820,6 +822,37 @@ class OrdensServicoTest extends TestCase
         $this->assertSame(['PREV-JUN', 'PREV-MAR'], $planosDe(12)); // as duas têm OS em dezembro
         $this->assertSame([], $planosDe(8));
         $this->get('/ordens-de-servico/preventivas?ano=2026&mes=3')->assertSee('mes-destaque', false);
+    }
+
+    public function test_sugestoes_do_titulo_por_unidade_maquina_e_local(): void
+    {
+        $admin = $this->usuario(['admin_producao', 'admin_tecnologia'], 'adm-sug@empresa.com');
+        $sala = LocalManutencao::create(['unidade' => 'manutencao', 'codigo' => 'SALA-1', 'nome' => 'Sala de reunião']);
+        $servidor = Maquina::forceCreate(['codigo' => 'SRV-1', 'nome' => 'Servidor', 'ativo' => true, 'unidade' => 'tecnologia']);
+        $this->actingAs($admin)->get('/ordens-de-servico/cadastros/sugestoes')->assertOk()->assertSee('name="maquina_id"', false)->assertSee('name="local_id"', false);
+        $nova = fn (array $c) => $this->post('/ordens-de-servico/cadastros/sugestoes', $c + ['ativo' => '1']);
+        $nova(['unidade' => 'manutencao', 'texto' => 'Vazamento de óleo'])->assertSessionHasNoErrors();
+        $nova(['unidade' => 'tecnologia', 'texto' => 'Computador inoperante'])->assertSessionHasNoErrors();
+        $nova(['unidade' => 'ambos', 'texto' => 'Limpeza geral'])->assertSessionHasNoErrors();
+        $nova(['unidade' => 'manutencao', 'texto' => 'Abastecer óleo', 'maquina_id' => $this->injetora->id])->assertSessionHasNoErrors();
+        $nova(['unidade' => 'manutencao', 'texto' => 'Piso quebrado', 'local_id' => $sala->id])->assertSessionHasNoErrors();
+        $nova(['unidade' => 'manutencao', 'texto' => 'vazamento de ÓLEO', 'maquina_id' => $this->injetora->id])->assertSessionHasNoErrors();
+        // Máquina de outra unidade: recusada.
+        $nova(['unidade' => 'manutencao', 'texto' => 'Errada', 'maquina_id' => $servidor->id])->assertSessionHasErrors('maquina_id');
+
+        $todas = SugestaoDescricao::paraTela();
+        $escolher = fn (...$a) => SugestaoDescricao::escolher($todas, ...$a);
+        $this->assertSame([], $escolher(null));
+        // Manutenção: só as gerais dela e as de "Todas" (nada de TI).
+        $this->assertSame(['Limpeza geral', 'Vazamento de óleo'], $escolher('manutencao'));
+        $this->assertSame(['Computador inoperante', 'Limpeza geral'], $escolher('tecnologia'));
+        // Máquina escolhida: as dela primeiro, sem repetir texto (maiúsculas não contam); local: as dele.
+        $this->assertSame(['Abastecer óleo', 'vazamento de ÓLEO', 'Limpeza geral'], $escolher('manutencao', $this->injetora->id));
+        $this->assertSame(['Piso quebrado', 'Limpeza geral', 'Vazamento de óleo'], $escolher('manutencao', null, $sala->id));
+
+        // A Nova SS leva os dados para o filtro no navegador (os botões só aparecem depois da unidade).
+        $this->get('/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('id="ss-sugestoes-dados"', false)
+            ->assertSee('"maquina_id":'.$this->injetora->id, false)->assertDontSee('data-sugestao="Computador', false);
     }
 
     public function test_preventiva_antiga_so_com_responsavel_id_continua_gerando_com_ele(): void

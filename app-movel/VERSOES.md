@@ -9,6 +9,9 @@
 - **OS — Estoque**: escolher o produto do estoque da unidade da OS (com a quantidade disponível), informar a
   quantidade e **Incluir** (baixa na hora; não deixa usar mais do que há); **Remover** devolve ao estoque. Tudo fica no
   histórico do produto e aparece também no portal.
+- **Abrir SS e Avaliar SS — sugestões do título**: só aparecem depois de escolher a unidade e só as daquela unidade (e
+  de "Todas"); com máquina ou local escolhidos, as sugestões cadastradas para eles vêm primeiro (ex.: Injetora 25 →
+  "Abastecer óleo"), sem repetir texto — a mesma regra do portal.
 
 ## 0.24.0 (build 43)
 

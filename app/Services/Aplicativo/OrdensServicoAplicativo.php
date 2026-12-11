@@ -305,7 +305,10 @@ class OrdensServicoAplicativo
             ])->values()->all(),
             'tipos' => $this->opcoes(SolicitacaoServico::TIPOS),
             'prioridades' => $this->opcoes(SolicitacaoServico::PRIORIDADES),
-            'sugestoes' => SugestaoDescricao::withoutGlobalScope('unidade')->where('ativo', true)->orderBy('texto')->pluck('texto')->values()->all(),
+            // Texto só (apps antigos) e, no 0.25.0+, com unidade, máquina e local para filtrar como o portal
+            // (SugestaoDescricao::escolher; no app, FormularioSs::sugestoesPara).
+            'sugestoes' => array_column(SugestaoDescricao::paraTela(), 'texto'),
+            'sugestoes_detalhe' => SugestaoDescricao::paraTela(),
             'centro_custo_usuario' => $ccUsuario ?? AcessoOs::centroCustoDo($u),
             // Lista para escolher o centro de custo quando não há máquina (ou a máquina não tem CC), como no portal.
             'centros_custo' => AcessoOs::centrosCusto()->map(fn ($c) => ['codigo' => $c->codigo(), 'descricao' => $c->descricao()])->values()->all(),

@@ -25,6 +25,8 @@ data class FormularioSs(
     val tipos: List<Opcao>,
     val prioridades: List<Opcao>,
     val sugestoes: List<String> = emptyList(),
+    /** 0.25.0+: sugestões com unidade, máquina e local (o app filtra como o portal; ver [sugestoesPara]). */
+    val sugestoesDetalhe: List<SugestaoTitulo>? = null,
     /** Centros de custo para escolher (valor = código, rótulo = "código — descrição"). */
     val centrosCusto: List<Opcao> = emptyList(),
     val centroCustoUsuario: String? = null,
@@ -38,6 +40,19 @@ data class FormularioSs(
         else TipoRecurso.entries.filter { it == TipoRecurso.MAQUINA || unidade in recursos[it.chave].orEmpty() }
 
     fun componentesDa(unidade: String?): List<RecursoForm> = componentes.filter { unidade != null && (it.unidade == unidade || it.unidade == "ambos") }
+
+    /**
+     * Sugestões do título — a MESMA regra do portal (SugestaoDescricao::escolher): sem unidade, nenhuma; com unidade,
+     * primeiro as da máquina e do local escolhidos e depois as gerais da unidade (ou de "Todas"), sem repetir texto.
+     * Portal antigo (sem o detalhe): a lista de sempre.
+     */
+    fun sugestoesPara(unidade: String?, maquinaId: Int?, localId: Int?): List<String> {
+        val todas = sugestoesDetalhe ?: return if (unidade == null) emptyList() else sugestoes
+        if (unidade == null) return emptyList()
+        val daEscolha = todas.filter { (maquinaId != null && it.maquinaId == maquinaId) || (localId != null && it.localId == localId) }
+        val gerais = todas.filter { it.maquinaId == null && it.localId == null && (it.unidade == unidade || it.unidade == "ambos") }
+        return (daEscolha + gerais).map { it.texto }.distinctBy { it.trim().lowercase() }
+    }
 
     fun locaisDa(unidade: String?): List<RecursoForm> = locais.filter { unidade != null && (it.unidade == unidade || it.unidade == "ambos") }
 
@@ -62,6 +77,9 @@ enum class TipoRecurso(val chave: String, val rotulo: String, val campo: String)
 data class AreaForm(val id: Int, val nome: String, val unidade: String)
 
 /** Máquina, ferramenta/molde, ativo ou item de TI: código, descrição, detalhe (tipo · local), unidade e centro de custo. */
+/** Sugestão de título com o que a tela usa para filtrar (máquina e local: só quando escolhidos). */
+data class SugestaoTitulo(val texto: String, val unidade: String, val maquinaId: Int?, val localId: Int?)
+
 data class RecursoForm(
     val id: Int,
     val codigo: String,
@@ -112,6 +130,10 @@ fun formularioDe(j: JSONObject): FormularioSs {
         tipos = opcoes("tipos"),
         prioridades = opcoes("prioridades"),
         sugestoes = j.optJSONArray("sugestoes")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
+        sugestoesDetalhe = j.optJSONArray("sugestoes_detalhe")?.lista {
+            SugestaoTitulo(it.optString("texto"), it.optString("unidade"), it.optInt("maquina_id").takeIf { id -> id > 0 },
+                it.optInt("local_id").takeIf { id -> id > 0 })
+        },
         centrosCusto = j.optJSONArray("centros_custo").lista { Opcao(it.optString("codigo"), "${it.optString("codigo")} — ${it.optString("descricao")}") },
         centroCustoUsuario = j.texto("centro_custo_usuario"),
         solicitante = j.optJSONObject("solicitante")?.let(::pessoaDe),

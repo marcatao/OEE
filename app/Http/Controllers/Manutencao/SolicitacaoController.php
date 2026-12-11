@@ -407,7 +407,8 @@ class SolicitacaoController extends Controller
             'areas' => $areas,
             'centros' => AcessoOs::centrosCusto(),
             'ccUsuario' => AcessoOs::centroCustoDo($autor),
-            'sugestoes' => SugestaoDescricao::withoutGlobalScope('unidade')->where('ativo', true)->orderBy('texto')->pluck('texto'),
+            // Com unidade, máquina e local de cada uma: a tela filtra (SugestaoDescricao::escolher, a mesma regra do app).
+            'sugestoes' => SugestaoDescricao::paraTela(),
         ];
     }
 

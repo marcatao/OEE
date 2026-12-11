@@ -270,7 +270,13 @@ class CadastroManutencaoController extends Controller
     // ---------- Sugestões de descrição ----------
     public function sugestoes(): View
     {
-        return view('manutencao.cadastros.sugestoes', ['sugestoes' => SugestaoDescricao::orderByDesc('ativo')->orderBy('texto')->get(), 'nova' => new SugestaoDescricao(['ativo' => true])]);
+        return view('manutencao.cadastros.sugestoes', [
+            'sugestoes' => SugestaoDescricao::with(['maquina', 'local'])->orderByDesc('ativo')->orderBy('texto')->get(),
+            'nova' => new SugestaoDescricao(['ativo' => true]),
+            // Máquina e local opcionais (10/12/2026): a tela mostra só os da unidade escolhida em cada linha.
+            'maquinas' => AcessoOs::maquinasParaChamado(),
+            'locais' => AcessoOs::locais(),
+        ]);
     }
 
     public function salvarSugestao(Request $request, ?int $sugestao = null): RedirectResponse
@@ -279,8 +285,19 @@ class CadastroManutencaoController extends Controller
         $dados = $request->validate([
             'unidade' => Unidades::regras($request->user(), $registro->exists ? $registro->unidade : null),
             'texto' => ['required', 'string', 'max:200'],
+            'maquina_id' => ['nullable', 'integer'],
+            'local_id' => ['nullable', 'integer'],
             'ativo' => ['required', 'boolean'],
         ], ['texto.required' => 'Escreva a sugestão.']);
+        // Máquina e local: opcionais, só os que o usuário enxerga e da mesma unidade da sugestão (ou "Todas").
+        $daUnidade = fn ($un) => $dados['unidade'] === 'ambos' || in_array($un, [$dados['unidade'], 'ambos'], true);
+        foreach (['maquina_id' => AcessoOs::maquinasParaChamado(), 'local_id' => AcessoOs::locais()] as $campo => $lista) {
+            $id = (int) ($dados[$campo] ?? 0);
+            $dados[$campo] = $id ?: null;
+            if ($id && ! $lista->contains(fn ($x) => (int) $x->id === $id && $daUnidade($x->unidade))) {
+                throw ValidationException::withMessages([$campo => ($campo === 'maquina_id' ? 'Escolha uma máquina' : 'Escolha um local').' da unidade da sugestão.']);
+            }
+        }
         $registro->fill($dados)->save();
 
         return redirect()->route('os.cadastros.sugestoes')->with('ok', 'Sugestão salva.');

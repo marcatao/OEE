@@ -129,12 +129,13 @@
         <label class="largo-2">Título resumido
           <input name="titulo" id="ss-titulo" required maxlength="120" value="{{ old('titulo', $ss->titulo) }}" placeholder="Ex.: Vazamento de óleo no cilindro da injetora">
         </label>
-        @if ($sugestoes->isNotEmpty())
-          {{-- Sugestões preenchem SÓ o título (a descrição da etapa 4 é independente). --}}
-          <div class="ss-sugestoes" role="group" aria-label="Sugestões para o título"><small class="suave">Sugestões para o título (clique para usar):</small>
-            @foreach ($sugestoes as $s)<button type="button" class="ss-chip" data-sugestao="{{ $s }}">{{ $s }}</button>@endforeach
-          </div>
-        @endif
+        {{-- Sugestões preenchem SÓ o título (a descrição da etapa 4 é independente). Só depois de escolher a unidade e só
+             as dela (e de "Todas"); primeiro as da máquina e do local escolhidos — regra SugestaoDescricao::escolher,
+             a mesma do app (EstadoAbrirSs). Os botões são montados pelo JS abaixo. --}}
+        <div class="ss-sugestoes" id="ss-sugestoes" role="group" aria-label="Sugestões para o título" hidden>
+          <small class="suave">Sugestões para o título (clique para usar):</small><span id="ss-sugestoes-botoes"></span>
+        </div>
+        <script type="application/json" id="ss-sugestoes-dados">@json($sugestoes)</script>
         <label>Tipo
           <select name="tipo" required>
             @foreach (SolicitacaoServico::TIPOS as $valor => $rotulo)<option value="{{ $valor }}" @selected(old('tipo', $ss->tipo) === $valor)>{{ $rotulo }}</option>@endforeach
@@ -292,13 +293,38 @@
       c.addEventListener('change', marcar); marcar();
     });
 
-    document.querySelectorAll('[data-sugestao]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var t = document.getElementById('ss-titulo');
-        t.value = b.dataset.sugestao.slice(0, t.maxLength > 0 ? t.maxLength : undefined);
-        t.dispatchEvent(new Event('input', { bubbles: true }));
-        t.focus();
+    // Sugestões do título (10/12/2026): sem unidade, nenhuma; com unidade, primeiro as da máquina e do local escolhidos
+    // e depois as gerais da unidade (ou de "Todas"), sem repetir texto — a mesma conta de SugestaoDescricao::escolher.
+    var sugestoes = JSON.parse(document.getElementById('ss-sugestoes-dados').textContent || '[]');
+    var caixaSug = document.getElementById('ss-sugestoes'), botoesSug = document.getElementById('ss-sugestoes-botoes');
+    function aplicarSugestoes() {
+      var un = unidade.value;
+      var maq = campos.maquina && !campos.maquina.hidden && maquina.value ? parseInt(maquina.value, 10) : null;
+      var loc = localSel.value ? parseInt(localSel.value, 10) : null;
+      var lista = [], vistos = {};
+      function por(t) { var k = t.trim().toLowerCase(); if (!vistos[k]) { vistos[k] = 1; lista.push(t); } }
+      if (un) {
+        sugestoes.forEach(function (s) { if ((maq && s.maquina_id === maq) || (loc && s.local_id === loc)) por(s.texto); });
+        sugestoes.forEach(function (s) { if (!s.maquina_id && !s.local_id && (s.unidade === un || s.unidade === 'ambos')) por(s.texto); });
+      }
+      botoesSug.textContent = '';
+      lista.forEach(function (t) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'ss-chip'; b.dataset.sugestao = t; b.textContent = t;
+        botoesSug.appendChild(b);
       });
+      caixaSug.hidden = lista.length === 0;
+    }
+    botoesSug.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-sugestao]');
+      if (!b) return;
+      var t = document.getElementById('ss-titulo');
+      t.value = b.dataset.sugestao.slice(0, t.maxLength > 0 ? t.maxLength : undefined);
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+      t.focus();
     });
+    [unidade, maquina, localSel].forEach(function (el) { el.addEventListener('change', aplicarSugestoes); });
+    recurso.querySelectorAll('input').forEach(function (r) { r.addEventListener('change', aplicarSugestoes); });
+    aplicarSugestoes();
   })();
 </script>

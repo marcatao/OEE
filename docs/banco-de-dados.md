@@ -1125,6 +1125,8 @@ erDiagram
         bigint criado_por_id FK
         datetime atualizado_em
         bigint atualizado_por_id FK
+        bigint maquina_id FK
+        bigint local_id FK
     }
     paradas {
         bigint id PK
@@ -1907,6 +1909,8 @@ erDiagram
     usuarios |o--o{ os_planos_preventiva : "excluido_por_id"
     solicitacoes_servico ||--o{ os_recusas_aplicativo : "solicitacao_id"
     usuarios ||--o{ os_recusas_aplicativo : "usuario_id"
+    maquinas |o--o{ os_sugestoes_descricao : "maquina_id"
+    os_locais |o--o{ os_sugestoes_descricao : "local_id"
     maquinas ||--o{ paradas : "maquina_id"
     motivos_parada |o--o{ paradas : "motivo_id"
     solicitacoes_material |o--o{ pedidos_compra : "solicitacao_material_id"
@@ -2114,7 +2118,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`os_planos_itens`](#os_planos_itens) | Sistema | `id` | 9 | 3 |
 | [`os_planos_preventiva`](#os_planos_preventiva) | Sistema | `id` | 22 | 6 |
 | [`os_recusas_aplicativo`](#os_recusas_aplicativo) | Sistema | `id` | 4 | 2 |
-| [`os_sugestoes_descricao`](#os_sugestoes_descricao) | Sistema | `id` | 8 | 2 |
+| [`os_sugestoes_descricao`](#os_sugestoes_descricao) | Sistema | `id` | 10 | 4 |
 | [`paradas`](#paradas) | Sistema | `id` | 10 | 4 |
 | [`pedidos_compra`](#pedidos_compra) | Sistema | `id` | 22 | 4 |
 | [`pedidos_compra_itens`](#pedidos_compra_itens) | Sistema | `id` | 17 | 4 |
@@ -3944,8 +3948,10 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 | `atualizado_em` | `datetime` | sim |  |  |
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `maquina_id` | `bigint` | sim |  | FK → `maquinas.id` |
+| `local_id` | `bigint` | sim |  | FK → `os_locais.id` |
 
-**Índices:** `os_sugestoes_descricao_unidade_index` (unidade)
+**Índices:** `os_sugestoes_descricao_unidade_index` (unidade) · `os_sugestoes_descricao_maquina_id_index` (maquina_id) · `os_sugestoes_descricao_local_id_index` (local_id)
 
 **Regras (CHECK, só no SQL Server):** `ck_os_sugestoes_descricao_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria', 'ambos')`
 

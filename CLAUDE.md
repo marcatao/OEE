@@ -759,6 +759,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `#id` do endereço). Quadro **Estoque** = `os_estoque_itens` (`ItemEstoqueOs`) pela regra única
   `App\Services\Estoque\EstoqueOrdemServico` (portal e app): produtos ativos da unidade da OS + "Todas", baixa na hora,
   remover ou cancelar a OS devolve (`removido_em`, nunca apaga), valor na linha "Estoque" do `CustoOrdemServico`.
+  **App 0.25.0** (bloco 8): detalhe da OS com `apontar_como`, `pode_lancar_horas` e `estoque`; rotas `os/ordens/{id}/estoque`,
+  `os/estoque/{item}/remover`, `os/ordens/{id}/horas`; lançamento manual = regra única `FluxoOrdemServico::lancarHoras`.
+  **Sugestões do título** (bloco 9): `os_sugestoes_descricao.maquina_id|local_id` opcionais; regra única
+  `SugestaoDescricao::escolher` (sem unidade nenhuma; da máquina/local primeiro; gerais da unidade + "Todas"; sem repetir
+  texto) = JS do `_campos.blade.php` = `FormularioSs::sugestoesPara` no app (API `sugestoes_detalhe`; `sugestoes` só texto
+  para apps antigos).
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no
   `.env`). Só responde sobre o portal e só com os dados do usuário logado: as consultas ficam em

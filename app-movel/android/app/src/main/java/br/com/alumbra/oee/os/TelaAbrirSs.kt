@@ -317,9 +317,11 @@ fun ConteudoAbrirSs(
                 isError = faltas["titulo"] != null, supportingText = faltas["titulo"]?.let { { Text(it) } },
                 placeholder = { Text("Ex.: Vazamento de óleo no cilindro") }, modifier = Modifier.fillMaxWidth(),
             )
-            if (f.sugestoes.isNotEmpty()) {
+            // Só depois da unidade e só as dela (com as da máquina e do local primeiro) — a mesma regra do portal.
+            val sugestoes = e.sugestoes
+            if (sugestoes.isNotEmpty()) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    f.sugestoes.forEach { s -> Chip(s, e.titulo == s) { e.titulo = s.take(120) } }
+                    sugestoes.forEach { s -> Chip(s, e.titulo == s) { e.titulo = s.take(120) } }
                 }
             }
             Text("Tipo", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

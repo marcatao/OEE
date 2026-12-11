@@ -43,6 +43,10 @@ class EstadoAbrirSs(val form: FormularioSs) {
     var prioridade by mutableStateOf(form.prioridades.firstOrNull { it.valor == "baixa" }?.valor ?: form.prioridades.firstOrNull()?.valor ?: "baixa")
     var maquinaParada by mutableStateOf(false)
     var riscoIntegridade by mutableStateOf(false)
+
+    /** Sugestões do título para o que está escolhido (unidade, máquina e local), a mesma regra do portal. */
+    val sugestoes: List<String>
+        get() = form.sugestoesPara(unidade, recurso?.id?.takeIf { tipoRecurso == TipoRecurso.MAQUINA }, local?.id)
     val anexos = mutableStateListOf<AnexoSs>()
 
     /** Depois do primeiro "Enviar": os campos que faltam ficam em vermelho. */
