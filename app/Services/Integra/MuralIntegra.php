@@ -249,16 +249,16 @@ class MuralIntegra
     }
 
     /**
-     * Comentários de OUTRAS pessoas, depois da última leitura, nas postagens que o usuário acompanha (é autor, comentou
-     * ou curtiu): um aviso por postagem.
+     * Comentários de OUTRAS pessoas, depois da última leitura, nas postagens que o usuário acompanha, como nas redes
+     * sociais (pedido do usuário em 12/12/2026): o AUTOR é avisado de todos; quem COMENTOU, só dos que vieram depois do
+     * primeiro comentário dele; curtir não faz acompanhar. Um aviso por postagem.
      *
      * @return list<array{post: Postagem, quantos: int, ultimo: Comentario}>
      */
     public function comentariosNovos(Usuario $u, int $limite = 10): array
     {
         $seguidas = Postagem::query()->select('ID_POST')->where(fn (Builder $w) => $w->where('AUTOR', $u->id)
-            ->orWhereIn('ID_POST', Comentario::query()->select('ID_POST')->where('ID_FUNC', $u->id))
-            ->orWhereIn('ID_POST', Curtida::query()->select('ID_POST')->where('ID_FUNC', $u->id)));
+            ->orWhereIn('ID_POST', Comentario::query()->select('ID_POST')->where('ID_FUNC', $u->id)));
         $comentarios = Comentario::query()->visiveis()
             ->where('DT_COMENTARIO', '>=', now()->subDays(self::DIAS_AVISO))
             ->where(fn (Builder $w) => $w->whereNull('ID_FUNC')->orWhere('ID_FUNC', '<>', $u->id))
@@ -271,10 +271,21 @@ class MuralIntegra
         $leituras = DB::table('integra_leituras')->where('usuario_id', $u->id)
             ->whereIntegerInRaw('id_post', $comentarios->pluck('ID_POST')->unique()->map(fn ($i) => (int) $i)->all())
             ->pluck('comentarios_lidos_em', 'id_post')->mapWithKeys(fn ($d, $p) => [(int) $p => Carbon::parse($d, 'UTC')]);
+        // Postagens de outros autores: só contam os comentários depois do primeiro comentário do usuário nelas.
+        $idsPosts = $comentarios->pluck('ID_POST')->unique()->map(fn ($i) => (int) $i)->all();
+        $minhas = Postagem::query()->whereIntegerInRaw('ID_POST', $idsPosts)->where('AUTOR', $u->id)->pluck('ID_POST')
+            ->map(fn ($i) => (int) $i)->flip();
+        $entrei = Comentario::query()->where('ID_FUNC', $u->id)->whereIntegerInRaw('ID_POST', $idsPosts)
+            ->selectRaw('ID_POST, min(DT_COMENTARIO) as primeiro')->groupBy('ID_POST')->pluck('primeiro', 'ID_POST')
+            ->mapWithKeys(fn ($d, $p) => [(int) $p => Carbon::parse($d, 'UTC')]);
         $porPost = [];
         foreach ($comentarios as $c) {
             $lido = $leituras[(int) $c->ID_POST] ?? null;
             if ($lido && $c->DT_COMENTARIO->lessThanOrEqualTo($lido)) {
+                continue;
+            }
+            $desde = $entrei[(int) $c->ID_POST] ?? null;
+            if (! isset($minhas[(int) $c->ID_POST]) && (! $desde || $c->DT_COMENTARIO->lessThanOrEqualTo($desde))) {
                 continue;
             }
             $porPost[(int) $c->ID_POST] ??= ['quantos' => 0, 'ultimo' => $c];

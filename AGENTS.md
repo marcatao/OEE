@@ -689,7 +689,8 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   sem script/estilo/eventos/`javascript:`, links externos em nova aba, imagem da Intranet 4 trocada pela copiada no
   portal ou retirada; `nomeImagemIntranet` é a regra única do nome, usada também na importação). Sino
   (`NotificacoesUsuario`, tipo `integra`): postagem nova dos últimos `DIAS_AVISO` dias que a pessoa não viu (não para o
-  autor) e comentários de OUTRAS pessoas nas postagens que ela acompanha (autor, comentou ou curtiu) depois da última
+  autor) e comentários de OUTRAS pessoas nas postagens que ela acompanha, como nas redes sociais (12/12/2026: o autor
+  recebe todos; quem comentou, só os que vieram depois do 1º comentário dele; curtir NÃO faz acompanhar) depois da última
   leitura (`integra_leituras.comentarios_lidos_em`, gravada ao abrir os comentários); o aviso abre em `#comentarios-N`.
   **Publicação** (fase 4, feita; regra única `App\Services\Integra\PublicacaoIntegra`, `PublicacaoIntegraController`,
   rotas `integra.minhas|criar|editar|salvar|publicar|rascunho|excluir|imagens.enviar|previa|publico|tags.criar` com

@@ -175,6 +175,35 @@ class CardapioTest extends TestCase
         $this->assertSame(2, Curtida::where('ID_POST', $p->ID_POST)->count());
     }
 
+    public function test_comentario_avisa_so_quem_acompanha_como_nas_redes_sociais(): void
+    {
+        $p = Postagem::create(['AUTOR' => $this->autor->id, 'MENSAGEM' => '<p>Olá</p>', 'STATUS' => Postagem::PUBLICADA,
+            'DT_POST' => now()->subHour(), 'DT_DESTAQUE' => now()->subHour()]);
+        PostagemPortal::create(['id_post' => $p->ID_POST, 'origem' => 'portal', 'titulo' => 'Festa de fim de ano']);
+        PublicoPostagem::create(['id_post' => $p->ID_POST, 'grupo_id' => null]);
+        $carlos = $this->usuario('carlos', ['operador']);
+        $comentar = function (Usuario $u, string $texto) use ($p) {
+            $this->actingAs($u)->postJson('/oee/integra/postagens/'.$p->ID_POST.'/comentarios', ['texto' => $texto])->assertSuccessful();
+            Carbon::setTestNow(now()->addMinute());
+        };
+        $avisos = fn (Usuario $u) => collect(app(NotificacoesUsuario::class)->para($u->fresh()))
+            ->filter(fn ($i) => str_starts_with($i['id'], 'integra-com-'))->values();
+
+        $this->actingAs($this->ana)->post('/oee/integra/postagens/'.$p->ID_POST.'/curtir')->assertOk(); // curtir não faz acompanhar
+        $comentar($this->beto, 'Que legal!');
+        $this->assertCount(1, $avisos($this->autor));   // o autor é avisado de todo comentário
+        $this->assertCount(0, $avisos($this->ana));     // só curtiu
+        $this->assertCount(0, $avisos($carlos));        // não participa
+
+        $comentar($this->ana, 'Eu vou!');
+        $this->assertCount(0, $avisos($this->ana));     // o comentário de antes dela não conta
+        $this->assertCount(1, $avisos($this->beto));    // o dela veio depois do dele: avisa o Beto
+        $comentar($carlos, 'Eu também');
+        $this->assertCount(1, $avisos($this->ana));     // agora acompanha: avisa do que vem depois
+        $this->assertCount(1, $avisos($this->beto));
+        $this->assertStringContainsString('Carlos: Eu também', $avisos($this->ana)->first()['texto']);
+    }
+
     public function test_imagens_da_postagem_viram_galeria_e_saem_do_texto(): void
     {
         $partes = app(HtmlPostagem::class)->separarImagens('<p>Texto</p><p><img src="https://x.test/a.jpg" alt="A"></p><figure><img src="https://x.test/b.jpg"></figure><p>Fim</p>');
