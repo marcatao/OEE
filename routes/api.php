@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Aplicativo\ApiAplicativoController;
 use App\Http\Controllers\Aplicativo\ConsumoMateriaisAplicativoController;
+use App\Http\Controllers\Aplicativo\InicioAplicativoController;
 use App\Http\Controllers\Aplicativo\MaquinasAplicativoController;
 use App\Http\Controllers\Aplicativo\OrdensServicoAplicativoController as OsApp;
 use App\Http\Controllers\Aplicativo\PerdasAplicativoController;
@@ -23,6 +24,20 @@ Route::prefix('app')->name('api.app.')->group(function () {
         // Atualização do app pelo portal (qualquer usuário logado no app): versão mais nova e o APK dela.
         Route::get('versao', [ApiAplicativoController::class, 'versao'])->name('versao');
         Route::get('versao/apk', [ApiAplicativoController::class, 'apk'])->middleware('throttle:10,1')->name('versao.apk');
+        // Início e perfil (app 0.27.0+): painéis, Integra, cardápio e a foto (também no Entra ID).
+        Route::get('inicio', [InicioAplicativoController::class, 'index'])->name('inicio');
+        Route::get('usuarios/{usuario}/foto', [InicioAplicativoController::class, 'foto'])->whereNumber('usuario')->name('usuarios.foto');
+        Route::post('perfil', [InicioAplicativoController::class, 'salvarPerfil'])->name('perfil');
+        Route::post('perfil/foto', [InicioAplicativoController::class, 'salvarFoto'])->middleware('throttle:10,1')->name('perfil.foto');
+        Route::middleware('permissao:integra')->group(function () {
+            Route::get('integra/{postagem}', [InicioAplicativoController::class, 'postagem'])->whereNumber('postagem')->name('integra.show');
+            Route::get('integra/imagens/{imagem}', [InicioAplicativoController::class, 'imagemIntegra'])->whereNumber('imagem')->name('integra.imagem');
+        });
+        Route::middleware('permissao:cardapio')->group(function () {
+            Route::get('cardapio/imagem', [InicioAplicativoController::class, 'imagemCardapio'])->name('cardapio.imagem');
+            Route::post('cardapio/light', [InicioAplicativoController::class, 'pedirLight'])->name('cardapio.light');
+            Route::post('cardapio/light/cancelar', [InicioAplicativoController::class, 'cancelarLight'])->name('cardapio.light.cancelar');
+        });
 
         // Função "Máquinas": só quem tem o perfil OPERADOR no login (e a permissão de apontamento real).
         Route::middleware(['perfil:operador', 'permissao:apontamentos'])->group(function () {

@@ -55,6 +55,7 @@ use App\Http\Controllers\Manutencao\SolicitacaoController;
 use App\Http\Controllers\Manutencao\SolicitacaoMaterialController;
 use App\Http\Controllers\MaoDeObraController;
 use App\Http\Controllers\NotificacaoController;
+use App\Http\Controllers\OperadorController;
 use App\Http\Controllers\OperadorResponsavelController;
 use App\Http\Controllers\OrdemProducaoController;
 use App\Http\Controllers\PerdaOpController;
@@ -280,6 +281,17 @@ Route::middleware('auth')->group(function () {
         Route::middleware('perfil:admin_producao,admin_tecnologia,admin_ferramentaria')->group(function () {
             Route::get('{ferramenta}/editar', [FerramentaController::class, 'edit'])->name('edit');
             Route::put('{ferramenta}', [FerramentaController::class, 'update'])->name('update');
+        });
+    });
+    // Operadores (12/12/2026): cadastro como o dos mantenedores (calendário e turnos); consulta pela permissão,
+    // incluir e editar só os administradores.
+    Route::middleware('permissao:operadores')->prefix('producao/operadores')->name('operadores.')->group(function () {
+        Route::get('/', [OperadorController::class, 'index'])->name('index');
+        Route::middleware('perfil:admin_producao,admin_tecnologia,admin_ferramentaria')->group(function () {
+            Route::get('novo', [OperadorController::class, 'form'])->name('create');
+            Route::post('/', [OperadorController::class, 'salvar'])->name('store');
+            Route::get('{operador}/editar', [OperadorController::class, 'form'])->whereNumber('operador')->name('edit');
+            Route::put('{operador}', [OperadorController::class, 'salvar'])->whereNumber('operador')->name('update');
         });
     });
     // Mão de obra (SB1 tipo MO): consulta; administradores editam o fator de serviço (entra na meta de produção).

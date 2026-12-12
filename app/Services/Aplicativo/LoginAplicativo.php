@@ -28,7 +28,10 @@ class LoginAplicativo
         return $codigo;
     }
 
-    /** Troca o código (uso único) pelo token. Devolve null se o código ou o segredo não conferem. */
+    /**
+     * Troca o código (uso único) pelo token. Devolve null se o código ou o segredo não conferem, ou
+     * [erro, mensagem] fora do horário de acesso (HorarioAcessoApp).
+     */
     public function trocarCodigo(string $codigo, string $verificador, ?string $dispositivo, ?string $versao): ?array
     {
         $dados = Cache::pull($this->chave($codigo));
@@ -38,6 +41,11 @@ class LoginAplicativo
         $usuario = Usuario::find($dados['usuario_id']);
         if (! $usuario || ! $usuario->temAcesso()) {
             return null;
+        }
+        // Fora do horário de trabalho (operador/mantenedor): não gera token (o código já foi gasto).
+        $horario = app(HorarioAcessoApp::class)->avaliar($usuario);
+        if (! $horario['permitido']) {
+            return ['erro' => 'fora_do_horario', 'mensagem' => $horario['mensagem']];
         }
 
         $token = Str::random(64);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Usuario;
+use App\Services\FotoPerfil;
 use App\Services\PerfilEntra;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,16 +50,17 @@ class PerfilController extends Controller
             'celular' => $dados['celular'] ?? null,
         ]);
 
+        $mensagem = 'Perfil atualizado.';
         if ($request->hasFile('foto')) {
-            $arquivo = $request->file('foto');
-            $perfil->guardarFoto($u, $arquivo->get(), $arquivo->extension() === 'jpeg' ? 'jpg' : $arquivo->extension());
+            // Regra única da foto (portal e aplicativo): quadrada, no portal e no Entra ID.
+            $mensagem = 'Perfil atualizado. '.app(FotoPerfil::class)->trocar($u, $request->file('foto')->get())['mensagem'];
         } elseif ($request->boolean('remover_foto')) {
             $perfil->removerFoto($u);
         }
 
         $u->save();
 
-        return redirect()->route('perfil')->with('ok', 'Perfil atualizado.');
+        return redirect()->route('perfil')->with('ok', $mensagem);
     }
 
     /** Troca os dados do perfil pelos que estão no Microsoft Entra ID (usa o token do login atual). */

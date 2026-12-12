@@ -35,6 +35,10 @@ return [
         // build dele é maior que os publicados; o Gradle copia o APK assinado para cá no assembleRelease.
         'apk_repositorio' => env('OEE_APP_APK_REPOSITORIO', 'app-movel/apk/oee-alumbra.apk'),
         'tamanho_max_apk_mb' => 20, // upload_max_filesize do php.ini do servidor (php8.3/php.ini) é 20M
+        // Horário de acesso (12/12/2026): operadores e mantenedores (com cadastro ativo) só usam o app dentro dos turnos
+        // deles com esta tolerância antes e depois (minutos), ou em dia "Hora extra (dia todo)" no calendário.
+        // Administradores de área não têm o limite. 0 = desliga a regra.
+        'tolerancia_horario_min' => (int) env('OEE_APP_TOLERANCIA_HORARIO_MIN', 120),
     ],
 
     'admins' => array_values(array_filter(array_map(
@@ -64,6 +68,7 @@ return [
         'roteiros' => 'Roteiros de operação (SG2, consulta)',
         'ferramentas' => 'Ferramentas (SH4: consulta; administradores editam as cavidades ativas)',
         'mao_obra' => 'Mão de obra (SB1 tipo MO: consulta; administradores editam o fator de serviço da meta de produção)',
+        'operadores' => 'Operadores (cadastro de produção: usuário, calendário e turnos; administradores incluem e editam)',
         'calculadora' => 'Calculadora de OEE',
         // Faturamento
         'faturamento_pedidos' => 'Faturamento: pedidos de venda (SC5/SC6/SC9 do Protheus por etapa: carteira, expedição, separação, conferência, logística, aguardando faturamento, faturados)',
@@ -128,7 +133,7 @@ return [
     // "Início" da Produção (o antigo painel da página inicial: OEE de hoje, máquinas, OPs, assistente; pedido do usuário
     // em 10/12/2026, a página inicial do portal passou a ser o Integra): abre para quem tem qualquer uma destas.
     'permissoes_inicio_producao' => ['dashboard_maquina', 'timeline', 'producao_hora', 'apontamentos', 'apontamentos_producao',
-        'empenhos_op', 'falta_produtos', 'ordens_producao', 'estruturas', 'roteiros', 'ferramentas', 'mao_obra', 'calculadora', 'assistente'],
+        'empenhos_op', 'falta_produtos', 'ordens_producao', 'estruturas', 'roteiros', 'ferramentas', 'mao_obra', 'operadores', 'calculadora', 'assistente'],
 
     // Módulos que só abrem para quem tem o PERFIL do módulo (pedido do usuário em 03/12/2026): a permissão vale apenas
     // junto com o perfil — nem o "*" dos administradores, nem grupo, nem liberação direta abrem sem ele (os relatórios

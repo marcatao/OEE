@@ -222,6 +222,30 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `.../maquinas/{id}/op` — regra única `OperadorResponsavel::informarNoApontamento` (conferido ANTES de gravar por
   `conferirOperador`; só conta quando MUDA o que o apontamento já tinha): o apontamento fica com esse operador e, se
   está EM ABERTO, ele vira o responsável da máquina (manual) até o fim do turno; encerrado = só no apontamento.
+- **Cadastro de operadores** (Produção › Operadores, pedido do usuário em 12/12/2026; permissão `operadores`, incluir
+  e editar só administradores; `OperadorController`, telas `operadores.*`, tabela `operadores`, modelo `App\Models\Operador`
+  com TemUnidade + Auditavel): igual ao mantenedor — USUÁRIO do portal (único), unidade, matrícula, CC, calendário
+  (obrigatório para ativar) e até 3 turnos por dia (`partials.turnos-semana`); desativado, nunca excluído. Turnos de
+  PESSOA (operador ou mantenedor) pela regra única `App\Services\TurnosPessoa` (calendário pelo `DiasUteis::trabalha`).
+  O `OperadorResponsavel` só aceita quem tem cadastro ATIVO da unidade da máquina (`podeSerOperador`/`cadastroDe`; lista
+  `operadoresPara` = cadastrados; o perfil `operador` continua só para a função Máquinas do app) e a responsabilidade
+  vai até o FIM DO TURNO DO OPERADOR (`fimDaResponsabilidade`: turno dele em curso; apontando até `TOLERANCIA_MIN` antes
+  do turno = fim desse turno; fora disso, o turno da máquina). Calendário ganhou o tipo **`hora_extra`** ("Hora extra
+  (dia todo)", útil + `acesso_livre`; CHECK do SQL Server refeito na migração).
+- **Horário de acesso ao aplicativo** (mesmo pedido; regra única `App\Services\Aplicativo\HorarioAcessoApp`): quem tem
+  cadastro ATIVO de operador ou mantenedor (e não é administrador de área) só usa o app do início de cada turno −
+  `oee.app.tolerancia_horario_min` (120) até o fim + 120, nos dias em que trabalha pelo calendário, ou o dia todo em dia
+  `hora_extra` do calendário dele. Fora disso o middleware `AutenticaAplicativo` REVOGA o token (401 `fora_do_horario`,
+  com a mensagem de quando libera), a troca do código devolve 403 e o `/app/entrar` recusa. `/api/app/eu` traz
+  `horario_acesso`. Testes que rodam em qualquer hora desligam com `tolerancia_horario_min = 0`.
+- **Início e perfil do app** (0.27.0+, mesmo pedido): `GET /api/app/inicio` (`App\Services\Aplicativo\InicioAplicativo`:
+  `oee` do dia pelo `PanoramaMaquinas` para quem tem `dashboard_maquina` ou é operador, cache 60 s por unidades; `os` =
+  contagens e 3 recentes pelo `AcessoOs::filtrar`; `integra` = 4 postagens do `MuralIntegra::feed` sem HTML, com a 1ª
+  imagem; `cardapio` = semana + prato light de hoje), `GET integra/{id}` e `integra/imagens/{id}` (regras do
+  `IntegraController`), `cardapio/imagem`, `POST cardapio/light|light/cancelar`, `usuarios/{id}/foto`, `POST perfil` e
+  `POST perfil/foto`. **Foto** = regra única `App\Services\FotoPerfil` (portal "Meu perfil" e app): JPEG quadrado de até
+  648 px no portal + `PUT /users/{entra_oid}/photo/$value` no Graph com o token do APLICATIVO (permissão
+  `ProfilePhoto.ReadWrite.All`; `ENTRA_ATUALIZAR_FOTO`); falha no Entra ID só devolve o aviso.
 - **Lista do Apontamento real** (pedido do usuário em 04/12/2026): filtros máquina (`<select data-busca>`), dia
   (`ApontamentoEstadoController::PERIODOS`: hoje, ontem, últimos 7/15/30 dias ou escolher a data; `?data=` sozinha
   ainda vale), OP (`partials.campo-op` com `vazio`/`compacto`) e legenda; títulos ordenam no SERVIDOR (lista paginada;

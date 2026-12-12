@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Aplicativo;
 
 use App\Http\Controllers\Controller;
+use App\Services\Aplicativo\HorarioAcessoApp;
 use App\Services\Aplicativo\LoginAplicativo;
 use App\Services\EntraId;
 use Illuminate\Http\Request;
@@ -51,6 +52,11 @@ class LoginAplicativoController extends Controller
         }
         if (! $usuario->temAcesso()) {
             return $this->erro('Seu usuário ainda não tem acesso liberado no portal. Peça a liberação a um administrador.');
+        }
+
+        $horario = app(HorarioAcessoApp::class)->avaliar($usuario);
+        if (! $horario['permitido']) {
+            return $this->erro($horario['mensagem']);
         }
 
         $codigo = $login->criarCodigo($usuario, $pedido['desafio']);

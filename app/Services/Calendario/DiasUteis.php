@@ -6,6 +6,7 @@ use App\Models\Calendario;
 use App\Models\CalendarioDia;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Maquina;
+use App\Models\Operador;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +47,7 @@ class DiasUteis
             if ($mover) {
                 Maquina::withoutGlobalScopes()->where('calendario_id', $calendario->id)->update(['calendario_id' => $novo->id]);
                 Mantenedor::withoutGlobalScopes()->where('calendario_id', $calendario->id)->update(['calendario_id' => $novo->id]);
+                Operador::withoutGlobalScopes()->where('calendario_id', $calendario->id)->update(['calendario_id' => $novo->id]);
             }
 
             return $novo;
@@ -78,7 +80,7 @@ class DiasUteis
     }
 
     /** A máquina ou o mantenedor trabalha no dia? (sem calendário: só pelos dias da semana) */
-    public function trabalha(Maquina|Mantenedor $quem, CarbonInterface|string $data): bool
+    public function trabalha(Maquina|Mantenedor|Operador $quem, CarbonInterface|string $data): bool
     {
         // Os dias de trabalho de quem usa o calendário mandam (jornada/turnos do cadastro); sem eles, a escala do calendário.
         $dias = trim((string) $quem->dias_semana) !== '' ? (string) $quem->dias_semana : null;
@@ -119,6 +121,21 @@ class DiasUteis
         $this->comMemoria = true;
 
         return $this;
+    }
+
+    /**
+     * Tipo da exceção do calendário no dia (feriado, hora_extra…) ou null (sem calendário ou sem exceção). Lê sempre
+     * do banco (vale a exceção que acabou de ser gravada).
+     */
+    public function tipoDoDia(?int $calendarioId, CarbonInterface|string $data): ?string
+    {
+        if (! $calendarioId) {
+            return null;
+        }
+        $tipo = CalendarioDia::where('calendario_id', $calendarioId)
+            ->whereDate('data', CarbonImmutable::parse($data)->format('Y-m-d'))->value('tipo');
+
+        return $tipo === null ? null : (string) $tipo;
     }
 
     /** Dias úteis por mês e no ano (escala da semana do calendário + exceções). @return array{meses: array<int, int>, total: int} */

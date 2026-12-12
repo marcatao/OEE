@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **132** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **133** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -766,6 +766,26 @@ erDiagram
         int r_e_c_n_o_ UK
         datetime sincronizado_em
         float(53) custo_medio
+    }
+    operadores {
+        bigint id PK
+        nvarchar(20) unidade
+        bigint usuario_id FK, UK
+        nvarchar(120) nome
+        nvarchar(20) matricula
+        nvarchar(20) centro_custo
+        bigint calendario_id FK
+        nvarchar(5) jornada_inicio
+        nvarchar(5) jornada_fim
+        smallint intervalo_min
+        nvarchar(7) dias_semana
+        nvarchar(200) horarios_semana
+        nvarchar(1000) turnos_semana
+        bit ativo
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
     }
     operadores_responsaveis {
         bigint id PK
@@ -1920,6 +1940,8 @@ erDiagram
     calendarios |o--o{ maquinas : "calendario_id"
     maquinas ||--o{ metas_producao_horas : "maquina_id"
     ordens_producao ||--o{ metas_producao_horas : "ordem_producao_id"
+    usuarios ||--o{ operadores : "usuario_id"
+    calendarios |o--o{ operadores : "calendario_id"
     maquinas ||--o{ operadores_responsaveis : "maquina_id"
     usuarios ||--o{ operadores_responsaveis : "usuario_id"
     usuarios |o--o{ operadores_responsaveis : "definido_por_id"
@@ -2171,6 +2193,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`motivos_parada`](#motivos_parada) | Sistema | `id` | 10 | 2 |
 | [`movimentos_producao`](#movimentos_producao) | Protheus | `id` | 20 | 0 |
 | [`notas_fiscais_op`](#notas_fiscais_op) | Protheus | `id` | 20 | 0 |
+| [`operadores`](#operadores) | Sistema | `id` | 18 | 4 |
 | [`operadores_responsaveis`](#operadores_responsaveis) | Sistema | `id` | 12 | 4 |
 | [`ordens_producao`](#ordens_producao) | Protheus | `id` | 30 | 0 |
 | [`ordens_servico`](#ordens_servico) | Sistema | `id` | 40 | 16 |
@@ -2614,7 +2637,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `calendario_dias_calendario_id_data_unique` único (calendario_id, data)
 
-**Regras (CHECK, só no SQL Server):** `ck_calendario_dias_tipo`: `tipo IN ('feriado', 'ponte', 'folga', 'compensacao', 'util')`
+**Regras (CHECK, só no SQL Server):** `ck_calendario_dias_tipo`: `tipo IN ('feriado', 'ponte', 'folga', 'compensacao', 'util', 'hora_extra')`
 
 ### calendarios
 
@@ -3479,6 +3502,33 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `custo_medio` | `float(53)` | sim |  |  |
 
 **Índices:** `notas_fiscais_op_r_e_c_n_o__unique` único (r_e_c_n_o_) · `notas_fiscais_op_op_numero_d2_filial_index` (op_numero, d2_filial) · `notas_fiscais_op_d2_emissao_index` (d2_emissao)
+
+### operadores
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `unidade` | `nvarchar(20)` | não | `'manutencao'` |  |
+| `usuario_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `nome` | `nvarchar(120)` | não |  |  |
+| `matricula` | `nvarchar(20)` | sim |  |  |
+| `centro_custo` | `nvarchar(20)` | sim |  |  |
+| `calendario_id` | `bigint` | sim |  | FK → `calendarios.id` |
+| `jornada_inicio` | `nvarchar(5)` | sim |  |  |
+| `jornada_fim` | `nvarchar(5)` | sim |  |  |
+| `intervalo_min` | `smallint` | não | `'60'` |  |
+| `dias_semana` | `nvarchar(7)` | não | `'12345'` |  |
+| `horarios_semana` | `nvarchar(200)` | sim |  |  |
+| `turnos_semana` | `nvarchar(1000)` | sim |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `operadores_usuario_id_unique` único (usuario_id) · `operadores_unidade_ativo_index` (unidade, ativo)
 
 ### operadores_responsaveis
 

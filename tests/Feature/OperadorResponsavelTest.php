@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\ApontamentoEstado;
+use App\Models\Calendario;
 use App\Models\Legenda;
 use App\Models\Linha;
 use App\Models\Maquina;
+use App\Models\Operador;
 use App\Models\OrdemProducao;
 use App\Models\PeriodoOperador;
 use App\Models\Planta;
@@ -13,6 +15,7 @@ use App\Models\Usuario;
 use App\Services\Aplicativo\LoginAplicativo;
 use App\Services\OperadorResponsavel;
 use App\Services\SituacaoMaquina;
+use App\Support\JornadaSemanal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -61,7 +64,21 @@ class OperadorResponsavelTest extends TestCase
         $this->ana = $this->usuario('ana', 'Ana Operadora', ['operador']);
         $this->beto = $this->usuario('beto', 'Beto Operador', ['operador']);
         $this->admin = $this->usuario('adm', 'Admin Produção', ['admin_producao']);
+        // Produção › Operadores (12/12/2026): só os cadastrados são operadores; mesmo turno da máquina (seg–sex 06:00–22:00).
+        $this->cadastrar($this->ana);
+        $this->cadastrar($this->beto);
         $this->travar('2026-11-17 10:00'); // terça, dentro do turno
+    }
+
+    private function cadastrar(Usuario $u, string $de = '06:00', string $ate = '22:00', array $extra = []): Operador
+    {
+        $turnos = [];
+        foreach ([1, 2, 3, 4, 5] as $d) {
+            $turnos[$d] = [1 => [$de, $ate]];
+        }
+
+        return Operador::create(['usuario_id' => $u->id, 'nome' => $u->nome, 'unidade' => 'manutencao', 'ativo' => true]
+            + JornadaSemanal::colunasDosTurnos($turnos) + $extra);
     }
 
     protected function tearDown(): void
@@ -369,5 +386,65 @@ class OperadorResponsavelTest extends TestCase
 
         // Detalhe do apontamento traz o id do operador.
         $api('GET', "apontamentos/{$ap->id}")->assertOk()->assertJsonPath('operador_responsavel_id', (int) $this->beto->id);
+    }
+
+    public function test_operador_sem_cadastro_nao_assume_nem_aparece_na_lista(): void
+    {
+        $carla = $this->usuario('carla', 'Carla Operadora', ['operador']);
+        $this->apontar($carla);
+        $this->assertNull($this->atual());
+
+        $nomes = app(OperadorResponsavel::class)->operadoresPara($this->maquina)->pluck('nome')->all();
+        $this->assertSame(['Ana Operadora', 'Beto Operador'], $nomes);
+
+        Operador::where('usuario_id', $this->beto->id)->update(['ativo' => false]);
+        $this->assertSame(['Ana Operadora'], app(OperadorResponsavel::class)->operadoresPara($this->maquina)->pluck('nome')->all());
+    }
+
+    public function test_responsabilidade_acaba_no_fim_do_turno_do_operador(): void
+    {
+        Operador::where('usuario_id', $this->ana->id)->delete();
+        $this->cadastrar($this->ana, '06:00', '14:00');
+
+        $this->apontar($this->ana);
+        $this->assertSame('2026-11-17 14:00', $this->atual()->fim->setTimezone(config('oee.fuso_exibicao'))->format('Y-m-d H:i'));
+        $this->travar('2026-11-17 14:00');
+        $this->assertNull($this->atual()); // a máquina ainda trabalha até 22:00, mas o turno da Ana acabou
+    }
+
+    public function test_apontando_um_pouco_antes_do_turno_vale_o_turno_que_vai_comecar(): void
+    {
+        Operador::where('usuario_id', $this->beto->id)->delete();
+        $this->cadastrar($this->beto, '14:00', '22:00');
+        $this->travar('2026-11-17 13:00');
+
+        $this->apontar($this->beto);
+        $this->assertSame('2026-11-17 22:00', $this->atual()->fim->setTimezone(config('oee.fuso_exibicao'))->format('Y-m-d H:i'));
+    }
+
+    public function test_tela_de_operadores_cadastra_com_turnos(): void
+    {
+        $carla = $this->usuario('carla', 'Carla Operadora', ['operador']);
+        $cal = Calendario::create(['unidade' => 'manutencao', 'nome' => 'Fábrica', 'ano' => 2026, 'ativo' => true]);
+
+        $this->actingAs($this->admin)->get(route('operadores.index'))->assertOk()->assertSee('Ana Operadora')->assertSee('Novo operador');
+        $this->actingAs($this->admin)->post(route('operadores.store'), [
+            'usuario_id' => $carla->id, 'unidade' => 'manutencao', 'matricula' => '123', 'intervalo_min' => 60,
+            'calendario_id' => $cal->id, 'ativo' => 1, 'dias' => [1, 2],
+            'turno' => [1 => [1 => ['inicio' => '05:00', 'fim' => '13:00']], 2 => [1 => ['inicio' => '05:00', 'fim' => '13:00']]],
+        ])->assertRedirect(route('operadores.index'))->assertSessionHasNoErrors();
+
+        $o = Operador::where('usuario_id', $carla->id)->firstOrFail();
+        $this->assertSame([1 => [1 => ['05:00', '13:00']], 2 => [1 => ['05:00', '13:00']]], JornadaSemanal::turnos($o));
+        $this->assertTrue(app(OperadorResponsavel::class)->podeSerOperador($carla, $this->maquina));
+
+        // sem calendário não ativa
+        $this->actingAs($this->admin)->put(route('operadores.update', $o), [
+            'usuario_id' => $carla->id, 'unidade' => 'manutencao', 'intervalo_min' => 60, 'ativo' => 1, 'dias' => [1],
+            'turno' => [1 => [1 => ['inicio' => '05:00', 'fim' => '13:00']]],
+        ])->assertSessionHasErrors('calendario_id');
+
+        // o operador (sem administração) só consulta
+        $this->actingAs($this->ana)->get(route('operadores.create'))->assertForbidden();
     }
 }

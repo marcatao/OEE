@@ -45,6 +45,9 @@ return [
         // Permissões delegadas a mais no login, separadas por vírgula. Ex.: "User.ReadBasic.All" se o gerente
         // responsável não vier com a User.Read (precisa ser adicionada e consentida no registro do aplicativo antes).
         'escopos_extras' => array_values(array_filter(array_map('trim', explode(',', (string) env('ENTRA_ESCOPOS_EXTRAS', ''))))),
+        // Foto trocada no portal ou no aplicativo também vai para o Entra ID (12/12/2026). Precisa da permissão de
+        // APLICATIVO ProfilePhoto.ReadWrite.All (ou User.ReadWrite.All) com consentimento do administrador.
+        'atualizar_foto' => (bool) env('ENTRA_ATUALIZAR_FOTO', true),
     ],
 
 ];

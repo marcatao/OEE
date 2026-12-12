@@ -27,7 +27,9 @@ class AcessoDiretoRotasTest extends TestCase
         'inventario-ti.meus', 'inventario-ti.termos.show', 'inventario-ti.termos.assinar',
         'inventario-ti.termos.testemunha.assinar',
         // Tour de boas-vindas: todo usuário logado (mesmo sem perfil) conclui ou pula o tour uma vez.
-        'boas-vindas.concluir'];
+        'boas-vindas.concluir',
+        // App 0.27.0+: o início (cada painel confere a permissão dele), o próprio perfil e a foto (mesma regra do portal).
+        'api.app.inicio', 'api.app.usuarios.foto', 'api.app.perfil', 'api.app.perfil.foto'];
 
     private function usuario(array $perfis, string $email): Usuario
     {

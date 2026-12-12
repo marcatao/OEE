@@ -1083,12 +1083,14 @@ fieldset > p.suave:first-of-type { margin-top:.25rem; }
 .cal-folga { background:var(--borda); color:var(--suave); font-weight:700; }
 .cal-compensacao { background:var(--protheus-suave); color:var(--protheus); font-weight:700; }
 .cal-util { background:var(--ok-suave); color:var(--ok); font-weight:700; }
+/* Hora extra o dia todo (12/12/2026): dia trabalhado e acesso livre ao aplicativo para operadores e mantenedores. */
+.cal-hora_extra { background:var(--ok-suave); color:var(--ok); font-weight:700; box-shadow:inset 0 -3px 0 var(--alerta); }
 .cal-hoje { box-shadow:inset 0 0 0 2px var(--primaria); }
 .cal-editor { position:absolute; z-index:20; width:min(18rem, 90vw); display:flex; flex-direction:column; gap:.5rem; padding:.75rem; background:var(--cartao);
   border:1px solid var(--borda-forte); border-radius:10px; box-shadow:var(--sombra-forte); }
 .cal-editor label { display:flex; flex-direction:column; gap:.25rem; font-size:.85rem; color:var(--suave); }
 .cal-editor[hidden] { display:none; }
-.etiqueta.cal-feriado, .etiqueta.cal-ponte, .etiqueta.cal-folga, .etiqueta.cal-compensacao, .etiqueta.cal-util { border-color:transparent; }
+.etiqueta.cal-feriado, .etiqueta.cal-ponte, .etiqueta.cal-folga, .etiqueta.cal-compensacao, .etiqueta.cal-util, .etiqueta.cal-hora_extra { border-color:transparent; }
 
 /* Jornada por dia da semana (máquinas e mantenedores) */
 .jornada-semanal table { width:auto; min-width:min(100%, 34rem); }
@@ -2472,3 +2474,7 @@ body.tv-ti .tv-avatar-mini { width:1.8em; height:1.8em; font-size:.7em; }
 .sug-resposta h2 { margin-bottom:.9rem !important; }
 .sug-resposta .sug-form { padding-top:1rem; border-top:1px solid var(--borda); }
 @media (max-width: 40em) { .sug-form { grid-template-columns:minmax(0, 1fr); } }
+
+/* Produção › Operadores (12/12/2026) */
+.pessoa-linha { display:inline-flex; gap:.6rem; align-items:center; }
+.aviso-texto { color:var(--alerta); }

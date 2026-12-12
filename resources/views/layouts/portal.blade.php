@@ -82,6 +82,9 @@
               @if ($u->pode('ferramentas'))
                 @include('layouts.partials.menu-link', ['rota' => 'ferramentas.index', 'rotulo' => 'Ferramentas', 'icone' => 'ferramenta', 'ativo' => 'ferramentas.*'])
               @endif
+              @if ($u->pode('operadores'))
+                @include('layouts.partials.menu-link', ['rota' => 'operadores.index', 'rotulo' => 'Operadores', 'icone' => 'usuarios', 'ativo' => 'operadores.*'])
+              @endif
               @if ($u->pode('mao_obra'))
                 @include('layouts.partials.menu-link', ['rota' => 'mao-de-obra.index', 'rotulo' => 'Mão de obra', 'icone' => 'relogio', 'ativo' => 'mao-de-obra.*'])
               @endif

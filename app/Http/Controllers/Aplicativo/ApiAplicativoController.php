@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Aplicativo;
 
 use App\Http\Controllers\Controller;
 use App\Models\Usuario;
+use App\Services\Aplicativo\HorarioAcessoApp;
 use App\Services\Aplicativo\LoginAplicativo;
 use App\Services\Aplicativo\VersoesAplicativo;
 use Illuminate\Http\JsonResponse;
@@ -25,6 +26,9 @@ class ApiAplicativoController extends Controller
         $resultado = $login->trocarCodigo($dados['codigo'], $dados['verificador'], $dados['dispositivo'] ?? null, $dados['versao'] ?? null);
         if (! $resultado) {
             return response()->json(['erro' => 'codigo_invalido', 'mensagem' => 'O login expirou. Toque em Entrar de novo.'], 422);
+        }
+        if (isset($resultado['erro'])) {
+            return response()->json(['erro' => $resultado['erro'], 'mensagem' => $resultado['mensagem']], 403);
         }
 
         return response()->json(['token' => $resultado['token'], ...$this->dadosUsuario($resultado['usuario'])]);
@@ -72,12 +76,22 @@ class ApiAplicativoController extends Controller
         return [
             'servidor_agora' => now()->toIso8601String(), // UTC: o app compara com o relógio do celular
             'horas_offline' => (int) config('oee.app.horas_offline', 48),
+            // Horário de acesso de hoje (operador/mantenedor; HorarioAcessoApp): o app mostra "liberado até HH:MM".
+            'horario_acesso' => app(HorarioAcessoApp::class)->paraApi($usuario),
             'usuario' => [
                 'id' => $usuario->id,
                 'nome' => $usuario->nome,
                 'primeiro_nome' => $usuario->primeiroNome(),
                 'email' => $usuario->email,
                 'setor' => $usuario->setor,
+                'cargo' => $usuario->cargo,
+                'departamento' => $usuario->departamento,
+                'celular' => $usuario->celular,
+                'email_contato' => $usuario->email_contato,
+                'matricula' => $usuario->matricula,
+                'tem_foto' => $usuario->temFoto(),
+                // muda quando a foto muda (o app guarda a foto em cache por este valor)
+                'foto_versao' => $usuario->temFoto() ? substr(sha1((string) $usuario->foto.'|'.optional($usuario->atualizado_em)->timestamp), 0, 12) : null,
                 'perfis' => array_map(fn ($p) => ['chave' => $p, 'rotulo' => $perfis[$p]['rotulo'] ?? $p], $usuario->perfisAcesso()),
                 'unidades' => $usuario->unidades(),
                 'permissoes' => $permissoes,

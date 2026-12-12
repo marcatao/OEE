@@ -198,9 +198,10 @@
     {{-- Operadores responsáveis (App\Services\OperadorResponsavel): quem estava responsável pela produção desta OP. --}}
     <div class="abas-painel" role="tabpanel" data-painel="operadores" hidden>
       <h3>Operadores responsáveis</h3>
-      <p class="suave">A OP começa sem operador responsável em cada turno: quem tem o perfil Operador e faz o primeiro apontamento real
-        (ou altera um apontamento) do turno assume. Também dá para indicar o operador aqui ou no aplicativo. Depois de definido, editar
-        apontamentos não troca o responsável; no fim do turno da máquina (ou ao trocar a OP) ela volta a ficar sem responsável.</p>
+      <p class="suave">A OP começa sem operador responsável em cada turno: quem está cadastrado em Produção › Operadores e faz o primeiro
+        apontamento real (ou altera um apontamento) do turno assume. Também dá para indicar o operador aqui ou no aplicativo. Depois de
+        definido, editar apontamentos não troca o responsável; no fim do turno do operador (ou ao trocar a OP) a máquina volta a ficar
+        sem responsável.</p>
 
       @if ($maquinasDaOp->isNotEmpty())
         <div class="op-responsaveis">

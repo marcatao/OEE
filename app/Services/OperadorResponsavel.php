@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ApontamentoEstado;
 use App\Models\Maquina;
+use App\Models\Operador;
 use App\Models\OrdemProducao;
 use App\Models\PeriodoOperador;
 use App\Models\Usuario;
@@ -19,14 +20,20 @@ use Illuminate\Validation\ValidationException;
  *   real (ou altera um apontamento) do turno atual assume (origem "automatico").
  * - No portal (aba "Operadores" da OP) e no app dá para INDICAR o operador responsável (origem "manual") ou deixar sem.
  *   Depois de assumido ou indicado, editar apontamentos (de quem quer que seja) não muda o responsável.
- * - Vale até o FIM DO TURNO da máquina (fora de turno: até o próximo turno do dia ou a meia-noite); depois a máquina
- *   volta a ficar sem responsável. Trocar a OP da máquina também deixa sem responsável (a OP nova começa sem operador).
+ * - Operador = cadastro ATIVO de Produção › Operadores (12/12/2026; usuário ativo, unidade da máquina): só eles
+ *   assumem, são indicados e aparecem nas listas.
+ * - Vale até o FIM DO TURNO DO OPERADOR (cadastro dele: calendário e até 3 turnos; 12/12/2026). Apontando antes do
+ *   turno (até TOLERANCIA_MIN), vale até o fim do turno que vai começar; fora disso, o fim do turno da máquina (fora de
+ *   turno: o próximo turno do dia ou a meia-noite). Depois a máquina volta a ficar sem responsável. Trocar a OP da máquina também deixa sem responsável (a OP nova começa sem operador).
  * - Cada apontamento real grava o operador responsável (`operador_responsavel_id`): o de quando começou; o em aberto
  *   acompanha a indicação manual. Os períodos (`operadores_responsaveis`) formam a linha do tempo de cada OP.
  */
 class OperadorResponsavel
 {
-    public function __construct(private TurnoDaMaquina $turnos) {}
+    /** Minutos antes do turno do operador em que apontar já conta para o turno que vai começar. */
+    public const TOLERANCIA_MIN = 120;
+
+    public function __construct(private TurnoDaMaquina $turnos, private TurnosPessoa $turnosPessoa) {}
 
     /** Período vigente da máquina agora, para a OP atual dela. null = sem operador responsável. Só leitura. */
     public function atual(Maquina $maquina): ?PeriodoOperador
@@ -70,11 +77,8 @@ class OperadorResponsavel
     /** Assume a máquina do apontamento, se ela estiver sem responsável (só operador, só apontamento do turno atual). */
     public function assumirAoApontar(ApontamentoEstado $apontamento, Usuario $usuario): ?PeriodoOperador
     {
-        if (! $usuario->ativo || ! $usuario->temPerfil('operador')) {
-            return null;
-        }
         $maquina = Maquina::withoutGlobalScopes()->find($apontamento->maquina_id);
-        if (! $maquina) {
+        if (! $maquina || ! $this->podeSerOperador($usuario, $maquina)) {
             return null;
         }
         $agora = CarbonImmutable::now();
@@ -87,7 +91,7 @@ class OperadorResponsavel
         }
         $periodo = PeriodoOperador::create([
             'maquina_id' => $maquina->id, 'ordem_producao_id' => $op, 'usuario_id' => $usuario->id,
-            'origem' => PeriodoOperador::AUTOMATICO, 'inicio' => $agora, 'fim' => $this->fimDoTurno($maquina, $agora),
+            'origem' => PeriodoOperador::AUTOMATICO, 'inicio' => $agora, 'fim' => $this->fimDaResponsabilidade($maquina, $usuario, $agora),
             'definido_por_id' => $usuario->id, 'apontamento_id' => $apontamento->id,
         ]);
         $this->gravarNoApontamento($apontamento, (int) $usuario->id, sobrepor: false);
@@ -104,7 +108,7 @@ class OperadorResponsavel
     public function indicar(Maquina $maquina, ?Usuario $operador, Usuario $por): ?PeriodoOperador
     {
         if ($operador !== null && ! $this->podeSerOperador($operador, $maquina)) {
-            throw ValidationException::withMessages(['usuario_id' => "{$operador->nome} não pode ser o operador responsável: precisa estar ativo, ter o perfil Operador e enxergar a máquina."]);
+            throw ValidationException::withMessages(['usuario_id' => "{$operador->nome} não pode ser o operador responsável: ".self::REQUISITO]);
         }
         $agora = CarbonImmutable::now();
 
@@ -119,7 +123,7 @@ class OperadorResponsavel
                 'maquina_id' => $maquina->id,
                 'ordem_producao_id' => $maquina->ordem_producao_id === null ? null : (int) $maquina->ordem_producao_id,
                 'usuario_id' => $operador->id, 'origem' => PeriodoOperador::MANUAL, 'inicio' => $agora,
-                'fim' => $this->fimDoTurno($maquina, $agora), 'definido_por_id' => $por->id,
+                'fim' => $this->fimDaResponsabilidade($maquina, $operador, $agora), 'definido_por_id' => $por->id,
             ]);
             $this->gravarNoAberto((int) $maquina->id, (int) $operador->id, sobrepor: true);
 
@@ -158,7 +162,7 @@ class OperadorResponsavel
         $operador = Usuario::find($operadorId);
         if (! $operador || ! $this->podeSerOperador($operador, $maquina)) {
             throw ValidationException::withMessages([$campo => ($operador ? $operador->nome : 'Esse usuário')
-                .' não pode ser o operador responsável: precisa estar ativo, ter o perfil Operador e enxergar a máquina.']);
+                .' não pode ser o operador responsável: '.self::REQUISITO]);
         }
 
         return $operador;
@@ -187,22 +191,29 @@ class OperadorResponsavel
         }
     }
 
+    /** Texto do que falta para ser o operador responsável (mensagens de validação). */
+    public const REQUISITO = 'precisa estar ativo e ter cadastro ativo em Produção › Operadores na unidade da máquina.';
+
     /**
-     * Usuário pode ser o operador responsável da máquina: ativo, com o perfil operador, enxergando a unidade dela.
-     * Sem máquina (lista do formulário antes de escolher a máquina): só ativo e operador.
+     * Usuário pode ser o operador responsável da máquina: ativo e com cadastro ATIVO em Produção › Operadores da
+     * unidade dela (12/12/2026). Sem máquina (lista do formulário antes de escolher a máquina): ativo e com cadastro.
      */
     public function podeSerOperador(Usuario $usuario, ?Maquina $maquina): bool
     {
-        if (! $usuario->ativo || ! $usuario->temPerfil('operador')) {
+        if (! $usuario->ativo) {
             return false;
         }
-        if ($maquina === null) {
-            return true;
-        }
-        $unidades = $usuario->unidadesVisiveis();
+        $cadastro = $this->cadastroDe($usuario);
 
-        return $unidades === null || in_array((string) ($maquina->unidade ?? 'manutencao'), $unidades, true)
-            || (string) $maquina->unidade === 'ambos';
+        return $cadastro !== null && ($maquina === null || $cadastro->atendeUnidade($maquina->unidade));
+    }
+
+    /** Cadastro ATIVO de operador do usuário (sem escopo de unidade), ou null. */
+    public function cadastroDe(Usuario|int $usuario): ?Operador
+    {
+        $id = $usuario instanceof Usuario ? (int) $usuario->id : $usuario;
+
+        return Operador::withoutGlobalScopes()->where('usuario_id', $id)->where('ativo', true)->first();
     }
 
     /**
@@ -213,23 +224,41 @@ class OperadorResponsavel
      */
     public function operadoresPara(?Maquina $maquina, string $busca = '', int $limite = 50, ?Usuario $primeiro = null): Collection
     {
-        $comPerfilNosGrupos = DB::table('grupo_usuario')->join('grupos', 'grupos.id', '=', 'grupo_usuario.grupo_id')
-            ->where('grupos.ativo', true)->where('grupos.perfis', 'like', '%"operador"%')->select('grupo_usuario.usuario_id');
         $consulta = Usuario::query()->where('ativo', true)
-            ->where(fn ($q) => $q->whereIn('id', DB::table('usuario_perfis')->where('perfil', 'operador')->select('usuario_id'))
-                ->orWhereIn('id', $comPerfilNosGrupos)
-                ->orWhere(fn ($l) => $l->whereIn('perfil', ['admin', 'operador'])
-                    ->whereNotIn('id', DB::table('usuario_perfis')->select('usuario_id'))));
+            ->whereIn('id', Operador::withoutGlobalScopes()->where('ativo', true)
+                ->when($maquina !== null && (string) $maquina->unidade !== 'ambos',
+                    fn ($q) => $q->whereIn('unidade', [(string) ($maquina->unidade ?: 'manutencao'), 'ambos']))
+                ->select('usuario_id'));
         foreach (preg_split('/\s+/', trim($busca), -1, PREG_SPLIT_NO_EMPTY) as $palavra) {
             $consulta->where('nome', 'like', '%'.str_replace(['%', '_'], ['\%', '\_'], $palavra).'%');
         }
-        $lista = $consulta->orderBy('nome')->limit($limite * 2)->get()
-            ->filter(fn (Usuario $u) => $this->podeSerOperador($u, $maquina))->values();
+        $lista = $consulta->orderBy('nome')->limit($limite + 1)->get();
         if ($primeiro && $lista->contains(fn ($u) => (int) $u->id === (int) $primeiro->id)) {
             $lista = $lista->sortBy(fn ($u) => (int) $u->id === (int) $primeiro->id ? 0 : 1, SORT_REGULAR, false)->values();
         }
 
         return $lista->take($limite)->values();
+    }
+
+    /**
+     * Fim da responsabilidade do operador que assume (ou é indicado) em $momento: o fim do turno DELE em que o momento
+     * cai; antes de um turno que começa em até TOLERANCIA_MIN, o fim desse turno; fora disso (sem cadastro ou fora dos
+     * turnos dele), o fim do turno da máquina (fimDoTurno). Em UTC.
+     */
+    public function fimDaResponsabilidade(Maquina $maquina, ?Usuario $operador, CarbonImmutable $momento): CarbonImmutable
+    {
+        $cadastro = $operador ? $this->cadastroDe($operador) : null;
+        if ($cadastro) {
+            if ($t = $this->turnosPessoa->turnoEm($cadastro, $momento)) {
+                return $t['ate']->utc();
+            }
+            $proximo = $this->turnosPessoa->proximoTurno($cadastro, $momento);
+            if ($proximo && $proximo['de']->diffInMinutes($momento, true) <= self::TOLERANCIA_MIN) {
+                return $proximo['ate']->utc();
+            }
+        }
+
+        return $this->fimDoTurno($maquina, $momento);
     }
 
     /**

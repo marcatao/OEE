@@ -59,6 +59,8 @@ class AplicativoOrdensServicoTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Estes testes rodam em qualquer hora do dia: o horário de acesso do app (HorarioAcessoAppTest) fica desligado.
+        config(['oee.app.tolerancia_horario_min' => 0]);
         AcessoOs::limparCache();
         CentroCusto::create(['ctt_custo' => '1001', 'ctt_desc01' => 'INJECAO']);
         $planta = Planta::create(['codigo' => 'P', 'nome' => 'Planta']);

@@ -23,6 +23,8 @@ class Calendario extends Model
         'folga' => ['rotulo' => 'Folga / não útil', 'util' => false],
         'compensacao' => ['rotulo' => 'Compensação (trabalhado)', 'util' => true],
         'util' => ['rotulo' => 'Dia útil extra', 'util' => true],
+        // 12/12/2026: dia trabalhado e, no aplicativo, operadores e mantenedores entram a qualquer hora (sem o limite do turno).
+        'hora_extra' => ['rotulo' => 'Hora extra (dia todo)', 'util' => true, 'acesso_livre' => true],
     ];
 
     protected $table = 'calendarios';

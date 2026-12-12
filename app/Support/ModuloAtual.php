@@ -15,7 +15,7 @@ final class ModuloAtual
         'sugestoes' => ['Sugestões e melhorias', ['sugestoes.*']],
         'dashboards' => ['Dashboards', ['dashboard.*', 'timeline*', 'producao-hora*']],
         'producao' => ['Produção', ['producao.inicio', 'apontamentos.*', 'apontamentos-producao.*', 'empenhos-op.*', 'falta-produtos.*',
-            'ordens-producao.*', 'estruturas.*', 'roteiros.*', 'ferramentas.*', 'mao-de-obra.*', 'admin.legendas.*', 'calculadora*']],
+            'ordens-producao.*', 'estruturas.*', 'roteiros.*', 'ferramentas.*', 'mao-de-obra.*', 'operadores.*', 'admin.legendas.*', 'calculadora*']],
         'faturamento' => ['Faturamento', ['faturamento.*']],
         'portaria' => ['Portaria', ['portaria.*']],
         'ordens-servico' => ['Ordens de Serviço', ['os.*', 'admin.maquinas.*', 'admin.estrutura*', 'admin.calendarios.*']],
