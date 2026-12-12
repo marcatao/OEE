@@ -43,7 +43,12 @@ class IntegraController extends Controller
             $post->visualizacoes_count++; // a 1ª visualização de quem abriu já entra no número do olho
         }
 
-        return view('integra.show', ['post' => $post, 'comentarios' => $this->mural->comentarios($request->user(), $post)]);
+        $comentarios = $this->mural->comentarios($request->user(), $post);
+        if ((int) $post->AUTOR === (int) $request->user()->id) {
+            $this->mural->marcarCurtidasLidas($request->user(), (int) $post->ID_POST); // o aviso das curtidas some
+        }
+
+        return view('integra.show', ['post' => $post, 'comentarios' => $comentarios]);
     }
 
     public function curtir(Request $request, int $postagem): JsonResponse

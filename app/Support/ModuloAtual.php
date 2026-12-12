@@ -11,6 +11,7 @@ final class ModuloAtual
     /** chave do bloco do menu => [nome do módulo, padrões das rotas] */
     public const MODULOS = [
         'integra' => ['Integra', ['integra.*']],
+        'cardapio' => ['Cardápio', ['cardapio.*']],
         'dashboards' => ['Dashboards', ['dashboard.*', 'timeline*', 'producao-hora*']],
         'producao' => ['Produção', ['producao.inicio', 'apontamentos.*', 'apontamentos-producao.*', 'empenhos-op.*', 'falta-produtos.*',
             'ordens-producao.*', 'estruturas.*', 'roteiros.*', 'ferramentas.*', 'mao-de-obra.*', 'admin.legendas.*', 'calculadora*']],

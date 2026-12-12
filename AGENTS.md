@@ -731,7 +731,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `REP001_` na Intranet é VIEW sobre o texto `REP001.ID_GRUPO`. Imagens em DUAS pastas (`integra.pastas_imagens_origem`:
   `INTRANET4\public\images` e `INTRANET\INTEGRA\VIEWS\images`; `HtmlPostagem::nomeImagemIntranet` aceita
   `…/intranet4/images/`, `…/INTEGRA/VIEWS/images/` e `images/`); só copia arquivo que é imagem de verdade
-  (`getimagesize`). Link recusado pela limpeza vira só o conteúdo (sem `<a>` vazio; a imagem fica fixa, sem clique, pedido do usuário em 11/12/2026).
+  (`getimagesize`). Link recusado pela limpeza vira só o conteúdo (sem `<a>` vazio; a imagem não é link, pedido do usuário em 11/12/2026 — desde 12/12/2026 o clique só AMPLIA a imagem na tela).
   **Conferir quem vê o quê** (`admin.integra.visibilidade`, `DeParaIntegra::compararVisibilidade`): para uma pessoa,
   as postagens publicadas que ela vê HOJE na Intranet (mesma regra: autor, `ID_GRUPO = '33'` ou membro pela PRT017 de
   um grupo da REP001_) × as do portal (`noMural`, só as vindas da Intranet), com o motivo de cada diferença. Roteiro de
@@ -756,6 +756,25 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   vazia e contada, postagens em lotes de 20 (blocos de 5).
   Fase seguinte: 5 assistente/app. HTML das postagens SEMPRE
   sanitizado na exibição; sem e-mail automático (só o sino; e-mail opcional por postagem, `avisar_email`).
+- **Cardápio** (pedido do usuário em 12/12/2026; menu "Cardápio" logo abaixo do Integra + atalho no topo do mural;
+  rotas `cardapio.*`, `CardapioController`, tela `cardapio.index`, CSS `.cardapio-*`): permissão `cardapio` de TODO
+  usuário ativo (`oee.permissoes_todos_ativos`, como o Integra; sem unidade). Regra ÚNICA
+  `App\Services\Cardapio\CardapioSemanal`: o cardápio da semana é uma IMAGEM (`cardapios`, uma linha por troca, a mais
+  recente vale, nada apagado; arquivo no disco do Integra, pasta `cardapio/`, rota `cardapio.imagem`); quem publica no
+  Integra (`integra_publicar`/`integra_moderar`, rotas com esse middleware) troca e, na mesma transação, sai a postagem
+  "Cardápio" no Integra (`PublicacaoIntegra::publicarAutomatica`: postagem NOVA, imagem, assunto "Cardápio", público
+  Todos, publicada na hora → o sino avisa todos). **Prato light**: opções em `cardapio_opcoes_light` (nascem Omelete,
+  Omelete de frios, Filé de frango; quem publica inclui/desativa, nunca exclui); UM pedido por pessoa e dia LOCAL em
+  `cardapio_pedidos_light` (`dia` texto AAAA-MM-DD; trocar/cancelar = `cancelado_em`) só até `oee.cardapio.light_ate`
+  (10:00, `CARDAPIO_LIGHT_ATE`); lista do dia (com impressão) para quem publica; aviso no sino (`NotificacoesUsuario`,
+  tipo `cardapio`, id muda a cada pedido) para quem postou o cardápio MAIS RECENTE.
+  **Integra como rede social** (mesmo pedido): cartão no estilo Instagram (`integra._postagem`): pessoa + tempo
+  relativo no topo, imagens tiradas do texto (`HtmlPostagem::separarImagens`) numa galeria de ponta a ponta (várias =
+  carrossel com setas, contador e pontos, `[data-carrossel]` no `integra.js`), clique AMPLIA em tela cheia
+  (`img[data-ampliar]` + `[data-ampliar-grupo]`, componentes.js 10, que também tem `form[data-confirmar-envio]` e
+  `[data-imprimir]`), ações em ícones (coração/comentário/olho), título + texto recolhido com "ver mais", #assunto e
+  "Ver os N comentários"; feed com 38rem. Sino: postagem nova, comentário E agora CURTIDA de outra pessoa nas postagens
+  do usuário (`MuralIntegra::curtidasNovas`, some quando o autor abre a postagem: `integra_leituras.curtidas_lidas_em`).
 - **Pedido de 10/12/2026 (blocos 1–12, feitos um por vez)**: **Preventivas** com VÁRIOS responsáveis
   (`os_plano_preventiva_responsaveis`, `PlanoPreventiva::responsaveis|definirResponsaveis`; `responsavel_id` = o
   principal; só mantenedores ativos da área, `AcessoOs::mantenedorAtendeArea`) e `centro_custo` (com máquina = o dela;

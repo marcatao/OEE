@@ -76,6 +76,19 @@
   </form>
   </div>
 
+  {{-- Atalho do Cardápio (12/12/2026): o cardápio da semana e o prato light, para todos. --}}
+  @if ($u->pode('cardapio'))
+    @php($cardapio = app(\App\Services\Cardapio\CardapioSemanal::class)->atual())
+    <a class="integra-cardapio" href="{{ route('cardapio.index') }}">
+      @if ($cardapio)
+        <img src="{{ route('cardapio.imagem', $cardapio) }}" alt="" loading="lazy">
+      @else
+        @include('layouts.partials.icone', ['nome' => 'cardapio'])
+      @endif
+      <span><strong>Cardápio da semana{{ $cardapio ? ' · '.$cardapio->periodo() : '' }}</strong>
+        <small>Veja o cardápio e peça o seu prato light até as {{ config('oee.cardapio.light_ate', '10:00') }}.</small></span>
+    </a>
+  @endif
   <div class="integra-feed" aria-label="Postagens" data-feed>
     @include('integra._lista')
   </div>

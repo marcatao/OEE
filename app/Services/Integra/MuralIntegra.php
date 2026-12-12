@@ -184,6 +184,60 @@ class MuralIntegra
         DB::table('integra_leituras')->updateOrInsert(['usuario_id' => $u->id, 'id_post' => $idPost], ['comentarios_lidos_em' => now()]);
     }
 
+    /** O autor viu as curtidas da postagem (abriu a postagem): o aviso do sino das curtidas some. */
+    public function marcarCurtidasLidas(Usuario $u, int $idPost): void
+    {
+        $atualizadas = DB::table('integra_leituras')->where('usuario_id', $u->id)->where('id_post', $idPost)->update(['curtidas_lidas_em' => now()]);
+        if ($atualizadas === 0) {
+            DB::table('integra_leituras')->insert(['usuario_id' => $u->id, 'id_post' => $idPost, 'comentarios_lidos_em' => now(), 'curtidas_lidas_em' => now()]);
+        }
+    }
+
+    /**
+     * Curtidas de OUTRAS pessoas nas postagens do usuário (12/12/2026, Integra como central de comunicação), dos
+     * últimos dias e depois da última vez que ele abriu a postagem: um aviso por postagem.
+     *
+     * @return list<array{post: Postagem, quantos: int, ultima: Curtida}>
+     */
+    public function curtidasNovas(Usuario $u, int $limite = 10): array
+    {
+        $curtidas = Curtida::query()
+            ->where('DT_CURTIU', '>=', now()->subDays(self::DIAS_AVISO))
+            ->where(fn (Builder $w) => $w->whereNull('ID_FUNC')->orWhere('ID_FUNC', '<>', $u->id))
+            ->whereIn('ID_POST', Postagem::query()->select('ID_POST')->where('AUTOR', $u->id)->where('STATUS', Postagem::PUBLICADA))
+            ->with('usuario')->orderBy('DT_CURTIU')->limit(500)->get();
+        if ($curtidas->isEmpty()) {
+            return [];
+        }
+        $leituras = DB::table('integra_leituras')->where('usuario_id', $u->id)
+            ->whereIntegerInRaw('id_post', $curtidas->pluck('ID_POST')->unique()->map(fn ($i) => (int) $i)->all())
+            ->whereNotNull('curtidas_lidas_em')
+            ->pluck('curtidas_lidas_em', 'id_post')->mapWithKeys(fn ($d, $p) => [(int) $p => Carbon::parse($d, 'UTC')]);
+        $porPost = [];
+        foreach ($curtidas as $c) {
+            $lido = $leituras[(int) $c->ID_POST] ?? null;
+            if (! $c->DT_CURTIU || ($lido && $c->DT_CURTIU->lessThanOrEqualTo($lido))) {
+                continue;
+            }
+            $porPost[(int) $c->ID_POST] ??= ['quantos' => 0, 'ultima' => $c];
+            $porPost[(int) $c->ID_POST]['quantos']++;
+            $porPost[(int) $c->ID_POST]['ultima'] = $c;
+        }
+        if ($porPost === []) {
+            return [];
+        }
+        $posts = Postagem::query()->with('portal')->whereIntegerInRaw('ID_POST', array_keys($porPost))->get()->keyBy(fn ($p) => (int) $p->ID_POST);
+        $lista = [];
+        foreach ($porPost as $id => $d) {
+            if ($post = $posts->get($id)) {
+                $lista[] = ['post' => $post] + $d;
+            }
+        }
+        usort($lista, fn ($a, $b) => $b['ultima']->DT_CURTIU <=> $a['ultima']->DT_CURTIU);
+
+        return array_slice($lista, 0, $limite);
+    }
+
     /** Postagens novas (últimos dias) que o usuário ainda não viu: aviso do sino. */
     public function postagensNovas(Usuario $u, int $limite = 10): Collection
     {

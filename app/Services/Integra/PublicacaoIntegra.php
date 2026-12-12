@@ -60,6 +60,30 @@ class PublicacaoIntegra
     }
 
     /**
+     * Postagem publicada por outro módulo (Cardápio, 12/12/2026): cria uma postagem NOVA (nunca reaproveita o rascunho
+     * vazio, que pode estar aberto no editor), com a imagem, o assunto (criado se não existir) e o público Todos, e
+     * publica na hora — o sino avisa todo mundo como qualquer postagem nova.
+     */
+    public function publicarAutomatica(Usuario $u, string $titulo, string $textoHtml, UploadedFile $imagem, string $assunto,
+        string $modulo, ?string $ip = null): Postagem
+    {
+        $this->exigir($this->acesso->podePublicar($u));
+        $tag = $this->criarTag($u, $assunto, $ip);
+
+        return DB::transaction(function () use ($u, $titulo, $textoHtml, $imagem, $tag, $modulo, $ip) {
+            $p = Postagem::create(['AUTOR' => $u->id, 'STATUS' => Postagem::RASCUNHO, 'MENSAGEM' => '', 'DT_POST' => now(), 'DT_DESTAQUE' => now()]);
+            PostagemPortal::create(['id_post' => $p->ID_POST, 'origem' => 'portal', 'avisar_email' => false]);
+            PublicoPostagem::create(['id_post' => $p->ID_POST, 'grupo_id' => null]);
+            $this->evento($u, $p, 'criar', ['modulo' => $modulo], $ip);
+            $img = $this->enviarImagem($u, $p, $imagem);
+            $html = $textoHtml.'<p><img src="'.e(route('integra.imagem', $img->id)).'" alt="'.e($titulo).'"></p>';
+            $this->salvar($u, $p, ['titulo' => $titulo, 'mensagem' => $html, 'tag' => (int) $tag->ID_TAG, 'todos' => true], $ip);
+
+            return $this->publicar($u, $p->fresh(), null, $ip);
+        });
+    }
+
+    /**
      * Grava título, texto, tag e público (rascunho automático e "Salvar alterações" da publicada).
      *
      * @param  array{titulo?: ?string, mensagem?: ?string, tag?: ?int, todos?: bool, grupos?: list<int>}  $dados

@@ -28,6 +28,9 @@
         {{-- Integra é a página inicial do portal (pedido do usuário em 10/12/2026): fica no lugar do antigo "Início",
              com o ícone da casa. O antigo Início virou o 1º item de Produção. --}}
         @include('layouts.partials.menu-link', ['rota' => 'integra.index', 'rotulo' => 'Integra', 'icone' => 'inicio', 'ativo' => 'integra.*'])
+        @if ($u->pode('cardapio'))
+          @include('layouts.partials.menu-link', ['rota' => 'cardapio.index', 'rotulo' => 'Cardápio', 'icone' => 'cardapio', 'ativo' => 'cardapio.*'])
+        @endif
 
         {{-- Seções recolhíveis: o título abre e fecha a lista (o navegador lembra). A seção da página atual fica aberta. --}}
         @if ($u->pode('dashboard_maquina') || $u->pode('timeline') || $u->pode('producao_hora'))

@@ -93,6 +93,9 @@ return [
         'integra' => 'Integra: ver o mural da empresa, curtir e comentar',
         'integra_publicar' => 'Integra: criar postagens e editar ou excluir as suas',
         'integra_moderar' => 'Integra: moderar (editar, excluir e fixar qualquer postagem, excluir comentários, tags, De-Para dos grupos)',
+        // Cardápio (12/12/2026): todo usuário ativo vê o cardápio da semana e pede o prato light; quem publica no Integra
+        // troca a imagem e vê a lista de pedidos.
+        'cardapio' => 'Cardápio: ver o cardápio da semana e pedir o prato light',
         // Tecnologia
         'inventario_ti' => 'Inventário de TI (equipamentos, licenças e linhas; consulta — os administradores da unidade cadastram)',
         'painel_ti' => 'Painel de TI para a TV (SS abertas, OS em andamento, indicadores e dispositivos IoT da Tecnologia)',
@@ -111,7 +114,12 @@ return [
 
     // Permissões de TODO usuário ATIVO, mesmo sem perfil (o resto do portal continua fechado para ele): o mural da
     // empresa (Integra) é para todos. Usuario::pode().
-    'permissoes_todos_ativos' => ['integra'],
+    'permissoes_todos_ativos' => ['integra', 'cardapio'],
+
+    // Cardápio (12/12/2026): pedidos de prato light de cada dia até este horário (local).
+    'cardapio' => [
+        'light_ate' => env('CARDAPIO_LIGHT_ATE', '10:00'),
+    ],
 
     // "Início" da Produção (o antigo painel da página inicial: OEE de hoje, máquinas, OPs, assistente; pedido do usuário
     // em 10/12/2026, a página inicial do portal passou a ser o Integra): abre para quem tem qualquer uma destas.

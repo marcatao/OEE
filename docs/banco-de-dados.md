@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **128** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **131** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -240,6 +240,41 @@ erDiagram
         datetime atualizado_em
         bigint atualizado_por_id FK
         nvarchar(7) dias_semana
+    }
+    cardapio_opcoes_light {
+        bigint id PK
+        nvarchar(100) nome
+        bit ativo
+        int ordem
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    cardapio_pedidos_light {
+        bigint id PK
+        date dia
+        bigint usuario_id FK
+        bigint opcao_id FK
+        nvarchar(200) observacao
+        datetime cancelado_em
+        datetime criado_em
+        datetime atualizado_em
+    }
+    cardapios {
+        bigint id PK
+        date semana_inicio
+        date semana_fim
+        nvarchar(300) arquivo
+        nvarchar(50) tipo
+        int tamanho
+        nvarchar(200) nome_original
+        nvarchar(500) observacao
+        bigint id_post
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
     }
     centros_custo {
         bigint id PK
@@ -1825,6 +1860,8 @@ erDiagram
     assistente_conversas ||--o{ assistente_perguntas : "conversa_id"
     usuarios ||--o{ assistente_perguntas : "usuario_id"
     calendarios ||--o{ calendario_dias : "calendario_id"
+    usuarios ||--o{ cardapio_pedidos_light : "usuario_id"
+    cardapio_opcoes_light ||--o{ cardapio_pedidos_light : "opcao_id"
     maquinas ||--o{ consumos_materiais : "maquina_id"
     ordens_producao ||--o{ consumos_materiais : "ordem_producao_id"
     usuarios |o--o{ consumos_materiais : "excluido_por_id"
@@ -2071,6 +2108,9 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`cache_locks`](#cache_locks) | Infra | `key` | 3 | 0 |
 | [`calendario_dias`](#calendario_dias) | Sistema | `id` | 9 | 3 |
 | [`calendarios`](#calendarios) | Sistema | `id` | 11 | 2 |
+| [`cardapio_opcoes_light`](#cardapio_opcoes_light) | Sistema | `id` | 8 | 2 |
+| [`cardapio_pedidos_light`](#cardapio_pedidos_light) | Sistema | `id` | 8 | 2 |
+| [`cardapios`](#cardapios) | Sistema | `id` | 13 | 2 |
 | [`centros_custo`](#centros_custo) | Protheus | `id` | 16 | 2 |
 | [`clientes`](#clientes) | Protheus | `id` | 22 | 0 |
 | [`consumos_materiais`](#consumos_materiais) | Sistema | `id` | 19 | 6 |
@@ -2573,6 +2613,60 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 **Índices:** `calendarios_unidade_nome_ano_unique` único (unidade, nome, ano) · `calendarios_unidade_ano_index` (unidade, ano)
 
 **Regras (CHECK, só no SQL Server):** `ck_calendarios_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria', 'ambos')`
+
+### cardapio_opcoes_light
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `nome` | `nvarchar(100)` | não |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `ordem` | `int` | não | `'0'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+### cardapio_pedidos_light
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `dia` | `date` | não |  |  |
+| `usuario_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `opcao_id` | `bigint` | não |  | FK → `cardapio_opcoes_light.id` |
+| `observacao` | `nvarchar(200)` | sim |  |  |
+| `cancelado_em` | `datetime` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `atualizado_em` | `datetime` | sim |  |  |
+
+**Índices:** `cardapio_pedidos_light_dia_usuario_id_unique` único (dia, usuario_id)
+
+### cardapios
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `semana_inicio` | `date` | não |  |  |
+| `semana_fim` | `date` | não |  |  |
+| `arquivo` | `nvarchar(300)` | não |  |  |
+| `tipo` | `nvarchar(50)` | não |  |  |
+| `tamanho` | `int` | não | `'0'` |  |
+| `nome_original` | `nvarchar(200)` | sim |  |  |
+| `observacao` | `nvarchar(500)` | sim |  |  |
+| `id_post` | `bigint` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `cardapios_semana_inicio_index` (semana_inicio) · `cardapios_id_post_index` (id_post)
 
 ### centros_custo
 

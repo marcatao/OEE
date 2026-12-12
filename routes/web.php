@@ -22,6 +22,7 @@ use App\Http\Controllers\Cadastros\GrupoController;
 use App\Http\Controllers\Cadastros\PainelAcessosController;
 use App\Http\Controllers\Cadastros\SessaoController;
 use App\Http\Controllers\Cadastros\UsuarioController;
+use App\Http\Controllers\CardapioController;
 use App\Http\Controllers\ConsumoMaterialController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmpenhoOpController;
@@ -137,6 +138,20 @@ Route::middleware('auth')->group(function () {
             Route::get('tags', [PublicacaoIntegraController::class, 'tags'])->name('tags');
             Route::put('tags/{tag}', [PublicacaoIntegraController::class, 'renomearTag'])->whereNumber('tag')->name('tags.renomear');
             Route::patch('tags/{tag}', [PublicacaoIntegraController::class, 'alternarTag'])->whereNumber('tag')->name('tags.alternar');
+        });
+    });
+
+    // Cardápio (12/12/2026; permissão `cardapio`: todo usuário ATIVO, mesmo sem perfil). Trocar a imagem, a lista de
+    // pedidos e as opções do prato light: quem publica no Integra (CardapioSemanal::podeGerenciar).
+    Route::middleware('permissao:cardapio')->prefix('cardapio')->name('cardapio.')->group(function () {
+        Route::get('/', [CardapioController::class, 'index'])->name('index');
+        Route::get('imagens/{cardapio}', [CardapioController::class, 'imagem'])->whereNumber('cardapio')->name('imagem');
+        Route::post('light', [CardapioController::class, 'pedir'])->middleware('throttle:30,1')->name('light.pedir');
+        Route::delete('light', [CardapioController::class, 'cancelar'])->middleware('throttle:30,1')->name('light.cancelar');
+        Route::middleware('permissao:integra_publicar,integra_moderar')->group(function () {
+            Route::post('/', [CardapioController::class, 'trocar'])->middleware('throttle:20,1')->name('trocar');
+            Route::post('opcoes', [CardapioController::class, 'criarOpcao'])->name('opcoes.criar');
+            Route::patch('opcoes/{opcao}', [CardapioController::class, 'alternarOpcao'])->whereNumber('opcao')->name('opcoes.alternar');
         });
     });
 

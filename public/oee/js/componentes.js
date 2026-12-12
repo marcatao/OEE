@@ -925,4 +925,69 @@
       if (nome && abrir(nome, false)) caixa.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
+  // ---------- 10) Confirmar envio, imprimir e ampliar imagem (Cardápio e Integra, 12/12/2026) ----------
+  // <form data-confirmar-envio="Pergunta?">: pede confirmação depois da validação (sem onsubmit inline).
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (form.dataset && form.dataset.confirmarEnvio && !confirm(form.dataset.confirmarEnvio)) e.preventDefault();
+  });
+  // <button data-imprimir>: imprime a página (o CSS de impressão esconde menu e topo).
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-imprimir]')) window.print();
+  });
+  // <img data-ampliar>: abre a imagem em tela cheia (fundo escuro, setas entre as imagens do mesmo [data-ampliar-grupo],
+  // Esc ou clique fora fecha). O foco volta para a imagem ao fechar.
+  var ampliar = null;
+  function montarAmpliar() {
+    if (ampliar) return ampliar;
+    var d = document.createElement('dialog');
+    d.className = 'ampliar';
+    d.setAttribute('aria-label', 'Imagem ampliada');
+    d.innerHTML = '<button type="button" class="ampliar-fechar" data-ampliar-fechar aria-label="Fechar">×</button>'
+      + '<button type="button" class="ampliar-seta anterior" data-ampliar-passo="-1" aria-label="Imagem anterior">‹</button>'
+      + '<figure><img alt=""><figcaption class="ampliar-contador" aria-live="polite"></figcaption></figure>'
+      + '<button type="button" class="ampliar-seta proxima" data-ampliar-passo="1" aria-label="Próxima imagem">›</button>';
+    document.body.appendChild(d);
+    d.addEventListener('click', function (e) {
+      var passo = e.target.closest('[data-ampliar-passo]');
+      if (passo) { mostrar(d._indice + Number(passo.dataset.ampliarPasso)); return; }
+      if (e.target === d || e.target.closest('[data-ampliar-fechar]')) d.close();
+    });
+    d.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') { mostrar(d._indice + 1); e.preventDefault(); }
+      if (e.key === 'ArrowLeft') { mostrar(d._indice - 1); e.preventDefault(); }
+    });
+    d.addEventListener('close', function () { if (d._origem) d._origem.focus({ preventScroll: true }); });
+    function mostrar(i) {
+      var lista = d._lista;
+      if (!lista.length) return;
+      d._indice = (i + lista.length) % lista.length;
+      var img = lista[d._indice];
+      var alvo = d.querySelector('figure img');
+      alvo.src = img.currentSrc || img.src;
+      alvo.alt = img.alt || '';
+      d.querySelector('.ampliar-contador').textContent = lista.length > 1 ? (d._indice + 1) + ' de ' + lista.length : '';
+      d.querySelectorAll('.ampliar-seta').forEach(function (b) { b.hidden = lista.length < 2; });
+    }
+    d._mostrar = mostrar;
+    ampliar = d;
+    return d;
+  }
+  function abrirAmpliar(img) {
+    var d = montarAmpliar();
+    var grupo = img.closest('[data-ampliar-grupo]');
+    d._lista = grupo ? Array.prototype.slice.call(grupo.querySelectorAll('img[data-ampliar]')) : [img];
+    d._origem = img;
+    d._mostrar(Math.max(0, d._lista.indexOf(img)));
+    if (typeof d.showModal === 'function') d.showModal(); else window.open(img.src, '_blank', 'noopener');
+  }
+  document.addEventListener('click', function (e) {
+    var img = e.target.closest('img[data-ampliar]');
+    if (img && !e.defaultPrevented) abrirAmpliar(img);
+  });
+  document.addEventListener('keydown', function (e) {
+    var img = e.target.closest && e.target.closest('img[data-ampliar]');
+    if (img && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrirAmpliar(img); }
+  });
+  document.querySelectorAll('img[data-ampliar]').forEach(function (img) { if (!img.hasAttribute('tabindex')) img.tabIndex = 0; });
 })();

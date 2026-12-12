@@ -7,6 +7,7 @@ use App\Models\Manutencao\HistoricoOs;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Usuario;
 use App\Services\Aplicativo\OrdensServicoAplicativo;
+use App\Services\Cardapio\CardapioSemanal;
 use App\Services\Integra\HtmlPostagem;
 use App\Services\Integra\MuralIntegra;
 use App\Services\InventarioTi\TermosResponsabilidade;
@@ -26,7 +27,7 @@ use Throwable;
 class NotificacoesUsuario
 {
     public function __construct(private readonly OrdensServicoAplicativo $os, private readonly TermosResponsabilidade $termos,
-        private readonly MuralIntegra $integra, private readonly HtmlPostagem $html) {}
+        private readonly MuralIntegra $integra, private readonly HtmlPostagem $html, private readonly CardapioSemanal $cardapio) {}
 
     /** @return list<array{id: string, tipo: string, titulo: string, texto: string, url: string, quando: string|null, urgente: bool}> */
     public function para(Usuario $u): array
@@ -96,6 +97,27 @@ class NotificacoesUsuario
                     $c['quantos'] > 1 ? $c['quantos'].' comentários novos no Integra' : 'Comentário novo no Integra',
                     $quem.': '.Str::limit((string) $c['ultimo']->DN_COMENTARIO, 70),
                     route('integra.show', $c['post']->ID_POST).'#comentarios-'.$c['post']->ID_POST, $c['ultimo']->DT_COMENTARIO);
+            }
+            // Curtidas de outras pessoas nas postagens do usuário (12/12/2026): somem quando ele abre a postagem.
+            foreach ($this->fonte(fn () => $this->integra->curtidasNovas($u)) as $c) {
+                $quem = $c['ultima']->usuario?->nome ?? 'Alguém';
+                $titulo = $c['post']->portal?->titulo ?: $this->html->texto($c['post']->MENSAGEM, 50) ?: 'sua postagem';
+                $itens[] = $this->item('integra-curt-'.$c['post']->ID_POST.'-'.$c['ultima']->ID_CURTIDA, 'integra',
+                    $c['quantos'] > 1 ? $c['quantos'].' curtidas novas no Integra' : 'Curtida nova no Integra',
+                    ($c['quantos'] > 1 ? $quem.' e mais '.($c['quantos'] - 1).' curtiram' : $quem.' curtiu').': '.Str::limit($titulo, 60),
+                    route('integra.show', $c['post']->ID_POST), $c['ultima']->DT_CURTIU);
+            }
+        }
+
+        // Cardápio (12/12/2026): quem postou o cardápio mais recente vê os pedidos de prato light de hoje.
+        if ($u->pode('cardapio')) {
+            $light = $this->fonte(fn () => array_filter([$this->cardapio->avisoParaQuemPostou($u)]));
+            foreach ($light as $a) {
+                $resumo = collect($a['resumo'])->map(fn ($q, $nome) => $q.' '.$nome)->join(', ');
+                $itens[] = $this->item('light-'.str_replace('-', '', $a['dia']).'-'.$a['total'], 'cardapio',
+                    $a['fechado'] ? 'Lista do prato light de hoje fechada' : 'Pedidos de prato light para hoje',
+                    $a['total'].' '.($a['total'] === 1 ? 'pedido' : 'pedidos').': '.$resumo,
+                    route('cardapio.index').'#pedidos-light', null);
             }
         }
 

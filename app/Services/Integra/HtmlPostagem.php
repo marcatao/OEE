@@ -74,6 +74,52 @@ class HtmlPostagem
         return trim($saida);
     }
 
+    /**
+     * Cartão no estilo das redes sociais (12/12/2026): as imagens da postagem saem do texto e viram a galeria em cima
+     * (carrossel com várias). Recebe o HTML já LIMPO (limpar()) e devolve as imagens (src, alt) e o texto sem elas, sem
+     * os parágrafos que ficaram vazios.
+     *
+     * @return array{imagens: list<array{src: string, alt: string}>, html: string}
+     */
+    public function separarImagens(string $htmlLimpo): array
+    {
+        if (! str_contains($htmlLimpo, '<img')) {
+            return ['imagens' => [], 'html' => $htmlLimpo];
+        }
+        $doc = new DOMDocument('1.0', 'UTF-8');
+        $anterior = libxml_use_internal_errors(true);
+        $doc->loadHTML('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><div id="integra-raiz">'.$htmlLimpo.'</div></body></html>',
+            LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        libxml_clear_errors();
+        libxml_use_internal_errors($anterior);
+        $raiz = $doc->getElementById('integra-raiz');
+        if (! $raiz) {
+            return ['imagens' => [], 'html' => $htmlLimpo];
+        }
+        $imagens = [];
+        foreach (iterator_to_array($raiz->getElementsByTagName('img')) as $img) {
+            $src = trim($img->getAttribute('src'));
+            if ($src !== '') {
+                $imagens[] = ['src' => $src, 'alt' => trim($img->getAttribute('alt'))];
+            }
+            $pai = $img->parentNode;
+            $pai?->removeChild($img);
+            // Sobe tirando os elementos que ficaram vazios (parágrafo, figura, link só com a imagem).
+            while ($pai instanceof DOMElement && $pai !== $raiz && trim($pai->textContent) === ''
+                && $pai->getElementsByTagName('img')->length === 0 && ! in_array(strtolower($pai->nodeName), ['td', 'th', 'li'], true)) {
+                $acima = $pai->parentNode;
+                $acima?->removeChild($pai);
+                $pai = $acima;
+            }
+        }
+        $saida = '';
+        foreach (iterator_to_array($raiz->childNodes) as $filho) {
+            $saida .= $doc->saveHTML($filho);
+        }
+
+        return ['imagens' => $imagens, 'html' => trim($saida)];
+    }
+
     /** Texto puro (aviso do sino, resumo do cartão). */
     public function texto(?string $html, int $limite = 160): string
     {
