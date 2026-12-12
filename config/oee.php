@@ -96,6 +96,9 @@ return [
         // Cardápio (12/12/2026): todo usuário ativo vê o cardápio da semana e pede o prato light; quem publica no Integra
         // troca a imagem e vê a lista de pedidos.
         'cardapio' => 'Cardápio: ver o cardápio da semana e pedir o prato light',
+        // Sugestões e melhorias (12/12/2026): todo usuário ativo envia e acompanha as suas; quem gerencia vê todas e responde.
+        'sugestoes' => 'Sugestões e melhorias: enviar ideias, melhorias e problemas e acompanhar as respostas',
+        'sugestoes_gerenciar' => 'Sugestões e melhorias: ver todas, mudar a situação e responder (aviso no sino a cada nova)',
         // Tecnologia
         'inventario_ti' => 'Inventário de TI (equipamentos, licenças e linhas; consulta — os administradores da unidade cadastram)',
         'painel_ti' => 'Painel de TI para a TV (SS abertas, OS em andamento, indicadores e dispositivos IoT da Tecnologia)',
@@ -110,11 +113,12 @@ return [
 
     // Permissões que o "*" dos perfis de administrador de área NÃO cobre: só o Administrador de Tecnologia (que pode
     // tudo) ou quem as recebe num grupo ou direto no usuário (`usuario_permissoes`).
-    'permissoes_restritas' => ['seguranca_painel', 'seguranca_historico', 'seguranca_paginas', 'seguranca_sessoes', 'integra_moderar'],
+    'permissoes_restritas' => ['seguranca_painel', 'seguranca_historico', 'seguranca_paginas', 'seguranca_sessoes', 'integra_moderar',
+        'sugestoes_gerenciar'],
 
     // Permissões de TODO usuário ATIVO, mesmo sem perfil (o resto do portal continua fechado para ele): o mural da
     // empresa (Integra) é para todos. Usuario::pode().
-    'permissoes_todos_ativos' => ['integra', 'cardapio'],
+    'permissoes_todos_ativos' => ['integra', 'cardapio', 'sugestoes'],
 
     // Cardápio (12/12/2026): pedidos de prato light de cada dia até este horário (local).
     'cardapio' => [

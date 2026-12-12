@@ -11,6 +11,7 @@ use App\Services\Cardapio\CardapioSemanal;
 use App\Services\Integra\HtmlPostagem;
 use App\Services\Integra\MuralIntegra;
 use App\Services\InventarioTi\TermosResponsabilidade;
+use App\Services\Sugestoes\SugestoesMelhorias;
 use App\Support\AcessoOs;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
@@ -27,7 +28,8 @@ use Throwable;
 class NotificacoesUsuario
 {
     public function __construct(private readonly OrdensServicoAplicativo $os, private readonly TermosResponsabilidade $termos,
-        private readonly MuralIntegra $integra, private readonly HtmlPostagem $html, private readonly CardapioSemanal $cardapio) {}
+        private readonly MuralIntegra $integra, private readonly HtmlPostagem $html, private readonly CardapioSemanal $cardapio,
+        private readonly SugestoesMelhorias $sugestoes) {}
 
     /** @return list<array{id: string, tipo: string, titulo: string, texto: string, url: string, quando: string|null, urgente: bool}> */
     public function para(Usuario $u): array
@@ -118,6 +120,21 @@ class NotificacoesUsuario
                     $a['fechado'] ? 'Lista do prato light de hoje fechada' : 'Pedidos de prato light para hoje',
                     $a['total'].' '.($a['total'] === 1 ? 'pedido' : 'pedidos').': '.$resumo,
                     route('cardapio.index').'#pedidos-light', null);
+            }
+        }
+
+        // Sugestões e melhorias (12/12/2026): quem gerencia vê as NOVAS (até alguém mudar a situação); o autor vê cada
+        // resposta ou mudança de situação até abrir a sugestão.
+        if ($u->pode('sugestoes')) {
+            foreach ($this->fonte(fn () => $this->sugestoes->novasParaGerenciar($u)) as $s) {
+                $itens[] = $this->item('sugestao-'.$s->id, 'sugestao', 'Nova '.mb_strtolower(SugestoesMelhorias::TIPOS[$s->tipo] ?? 'sugestão'),
+                    $s->numero().' — '.Str::limit((string) $s->titulo, 70).' ('.($s->autor?->nome ?? '—').')',
+                    route('sugestoes.show', $s->id), $s->criado_em);
+            }
+            foreach ($this->fonte(fn () => $this->sugestoes->respostasNaoLidas($u)) as $s) {
+                $itens[] = $this->item('sugestao-resp-'.$s->id.'-'.$s->respondido_em?->timestamp, 'sugestao', 'Sua sugestão foi respondida',
+                    $s->numero().' — '.Str::limit((string) $s->titulo, 60).': '.(SugestoesMelhorias::SITUACOES[$s->situacao] ?? $s->situacao),
+                    route('sugestoes.show', $s->id), $s->respondido_em);
             }
         }
 

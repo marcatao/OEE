@@ -334,5 +334,6 @@
   {{-- Erros de validação do servidor por campo: componentes.js mostra cada um embaixo do seu campo. --}}
   <script type="application/json" id="erros-campos">@json(collect($errors->getMessages())->map(fn ($m) => $m[0]))</script>
 @endif
+@include('layouts.partials.boas-vindas')
 </body>
 </html>

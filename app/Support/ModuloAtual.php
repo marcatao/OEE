@@ -12,6 +12,7 @@ final class ModuloAtual
     public const MODULOS = [
         'integra' => ['Integra', ['integra.*']],
         'cardapio' => ['Cardápio', ['cardapio.*']],
+        'sugestoes' => ['Sugestões e melhorias', ['sugestoes.*']],
         'dashboards' => ['Dashboards', ['dashboard.*', 'timeline*', 'producao-hora*']],
         'producao' => ['Produção', ['producao.inicio', 'apontamentos.*', 'apontamentos-producao.*', 'empenhos-op.*', 'falta-produtos.*',
             'ordens-producao.*', 'estruturas.*', 'roteiros.*', 'ferramentas.*', 'mao-de-obra.*', 'admin.legendas.*', 'calculadora*']],

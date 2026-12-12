@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **131** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **132** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1568,6 +1568,26 @@ erDiagram
         bigint tamanho
         datetime criado_em
     }
+    sugestoes {
+        bigint id PK
+        bigint usuario_id FK
+        nvarchar(20) tipo
+        nvarchar(60) modulo
+        nvarchar(150) titulo
+        nvarchar(max) descricao
+        nvarchar(300) arquivo
+        nvarchar(50) arquivo_tipo
+        nvarchar(300) pagina
+        nvarchar(20) situacao
+        nvarchar(max) resposta
+        bigint respondido_por_id FK
+        datetime respondido_em
+        datetime autor_leu_em
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
     teams_conta {
         bigint id PK
         nvarchar(36) conta_oid
@@ -1827,6 +1847,7 @@ erDiagram
         nvarchar(25) usuario_protheus
         nvarchar(20) id_protheus
         datetime ultimo_acesso_em
+        datetime boas_vindas_em
     }
     versoes_aplicativo {
         bigint id PK
@@ -1996,6 +2017,8 @@ erDiagram
     os_locais |o--o{ solicitacoes_servico : "local_id"
     solicitacoes_servico ||--o{ ss_anexos : "solicitacao_id"
     usuarios |o--o{ ss_anexos : "usuario_id"
+    usuarios ||--o{ sugestoes : "usuario_id"
+    usuarios |o--o{ sugestoes : "respondido_por_id"
     usuarios |o--o{ teams_conta : "conectado_por_id"
     teams_gatilhos ||--o{ teams_gatilho_avisos : "gatilho_id"
     teams_gatilhos ||--o{ teams_gatilho_destinos : "gatilho_id"
@@ -2202,6 +2225,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`solicitacoes_material_itens`](#solicitacoes_material_itens) | Sistema | `id` | 18 | 4 |
 | [`solicitacoes_servico`](#solicitacoes_servico) | Sistema | `id` | 30 | 13 |
 | [`ss_anexos`](#ss_anexos) | Sistema | `id` | 8 | 2 |
+| [`sugestoes`](#sugestoes) | Sistema | `id` | 18 | 4 |
 | [`teams_conta`](#teams_conta) | Sistema | `id` | 14 | 1 |
 | [`teams_gatilho_avisos`](#teams_gatilho_avisos) | Sistema | `id` | 11 | 1 |
 | [`teams_gatilho_destinos`](#teams_gatilho_destinos) | Sistema | `id` | 7 | 2 |
@@ -2220,7 +2244,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`turnos`](#turnos) | Sistema | `id` | 9 | 2 |
 | [`usuario_perfis`](#usuario_perfis) | Sistema | `id` | 5 | 2 |
 | [`usuario_permissoes`](#usuario_permissoes) | Sistema | `usuario_id, permissao` | 4 | 2 |
-| [`usuarios`](#usuarios) | Sistema | `id` | 25 | 0 |
+| [`usuarios`](#usuarios) | Sistema | `id` | 26 | 0 |
 | [`versoes_aplicativo`](#versoes_aplicativo) | Sistema | `id` | 16 | 3 |
 
 ### PORT001
@@ -4687,6 +4711,33 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `ss_anexos_solicitacao_id_index` (solicitacao_id)
 
+### sugestoes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `usuario_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `tipo` | `nvarchar(20)` | não |  |  |
+| `modulo` | `nvarchar(60)` | sim |  |  |
+| `titulo` | `nvarchar(150)` | não |  |  |
+| `descricao` | `nvarchar(max)` | não |  |  |
+| `arquivo` | `nvarchar(300)` | sim |  |  |
+| `arquivo_tipo` | `nvarchar(50)` | sim |  |  |
+| `pagina` | `nvarchar(300)` | sim |  |  |
+| `situacao` | `nvarchar(20)` | não | `'nova'` |  |
+| `resposta` | `nvarchar(max)` | sim |  |  |
+| `respondido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `respondido_em` | `datetime` | sim |  |  |
+| `autor_leu_em` | `datetime` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `sugestoes_situacao_index` (situacao) · `sugestoes_usuario_id_respondido_em_index` (usuario_id, respondido_em)
+
 ### teams_conta
 
 **Origem:** Sistema OEE · **Chave primária:** `id`
@@ -5073,6 +5124,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `usuario_protheus` | `nvarchar(25)` | sim |  |  |
 | `id_protheus` | `nvarchar(20)` | sim |  |  |
 | `ultimo_acesso_em` | `datetime` | sim |  |  |
+| `boas_vindas_em` | `datetime` | sim |  |  |
 
 **Índices:** `usuarios_entra_oid_unique` único (entra_oid) · `usuarios_email_index` (email) · `usuarios_usuario_protheus_index` (usuario_protheus) · `usuarios_id_protheus_index` (id_protheus)
 

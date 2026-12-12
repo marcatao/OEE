@@ -16,6 +16,7 @@ use App\Http\Controllers\ApontamentoEstadoController;
 use App\Http\Controllers\ApontamentoProducaoController;
 use App\Http\Controllers\AssistenteController;
 use App\Http\Controllers\AutenticacaoController;
+use App\Http\Controllers\BoasVindasController;
 use App\Http\Controllers\Cadastros\AcessoController;
 use App\Http\Controllers\Cadastros\AcessoPaginaController;
 use App\Http\Controllers\Cadastros\GrupoController;
@@ -67,6 +68,7 @@ use App\Http\Controllers\Portaria\VisitasController as PortariaVisitasController
 use App\Http\Controllers\ProducaoPorHoraController;
 use App\Http\Controllers\PublicacaoIntegraController;
 use App\Http\Controllers\RoteiroOperacaoController;
+use App\Http\Controllers\SugestaoController;
 use App\Http\Controllers\Tecnologia\EstoqueController;
 use App\Http\Controllers\Tecnologia\PainelTiController;
 use App\Http\Controllers\TimelineController;
@@ -93,6 +95,8 @@ Route::middleware('auth')->group(function () {
     Route::put('perfil', [PerfilController::class, 'update'])->name('perfil.update');
     Route::post('perfil/entra', [PerfilController::class, 'sincronizar'])->name('perfil.entra');
     Route::get('usuarios/{usuario}/foto', [PerfilController::class, 'foto'])->name('usuarios.foto');
+    // Tour de boas-vindas (12/12/2026): concluir ou pular grava usuarios.boas_vindas_em (qualquer usuário logado).
+    Route::post('boas-vindas', [BoasVindasController::class, 'concluir'])->middleware('throttle:20,1')->name('boas-vindas.concluir');
 
     // Notificações do sino do topo (qualquer usuário logado: quem só tem termo para assinar também recebe).
     Route::get('notificacoes', [NotificacaoController::class, 'index'])->middleware('throttle:30,1')->name('notificacoes');
@@ -153,6 +157,17 @@ Route::middleware('auth')->group(function () {
             Route::post('opcoes', [CardapioController::class, 'criarOpcao'])->name('opcoes.criar');
             Route::patch('opcoes/{opcao}', [CardapioController::class, 'alternarOpcao'])->whereNumber('opcao')->name('opcoes.alternar');
         });
+    });
+
+    // Sugestões e melhorias (12/12/2026; permissão `sugestoes`: todo usuário ATIVO, mesmo sem perfil). Responder =
+    // `sugestoes_gerenciar` (restrita). Regras em SugestoesMelhorias.
+    Route::middleware('permissao:sugestoes')->prefix('sugestoes')->name('sugestoes.')->group(function () {
+        Route::get('/', [SugestaoController::class, 'index'])->name('index');
+        Route::post('/', [SugestaoController::class, 'store'])->middleware('throttle:10,1')->name('store');
+        Route::get('{sugestao}', [SugestaoController::class, 'show'])->whereNumber('sugestao')->name('show');
+        Route::get('{sugestao}/imagem', [SugestaoController::class, 'imagem'])->whereNumber('sugestao')->name('imagem');
+        Route::patch('{sugestao}', [SugestaoController::class, 'responder'])->whereNumber('sugestao')
+            ->middleware('permissao:sugestoes_gerenciar')->name('responder');
     });
 
     // Produção (cada tela exige a permissão dada pelos grupos; admin pode tudo)

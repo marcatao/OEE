@@ -127,6 +127,8 @@
     <div class="acoes" style="margin-top:1.5rem">
       <button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'check']) Salvar perfil</button>
       <a class="botao secundario" href="{{ route('inicio') }}">Cancelar</a>
+      {{-- Tour de boas-vindas (12/12/2026): abre de novo no Integra, onde estão o menu e o atalho do cardápio. --}}
+      <a class="botao secundario" href="{{ route('integra.index', ['tour' => 1]) }}">Ver o tour de novo</a>
     </div>
   </form>
 </section>

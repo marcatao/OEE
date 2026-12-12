@@ -25,7 +25,9 @@ class AcessoDiretoRotasTest extends TestCase
         'api.app.versao', 'api.app.versao.apk',
         // Inventário de TI: quem recebe um equipamento (mesmo sem perfil) vê os seus itens e assina o termo dele.
         'inventario-ti.meus', 'inventario-ti.termos.show', 'inventario-ti.termos.assinar',
-        'inventario-ti.termos.testemunha.assinar'];
+        'inventario-ti.termos.testemunha.assinar',
+        // Tour de boas-vindas: todo usuário logado (mesmo sem perfil) conclui ou pula o tour uma vez.
+        'boas-vindas.concluir'];
 
     private function usuario(array $perfis, string $email): Usuario
     {

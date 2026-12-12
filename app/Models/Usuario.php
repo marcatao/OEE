@@ -51,6 +51,7 @@ class Usuario extends Authenticatable
             'ativo' => 'boolean',
             'ultimo_login_em' => 'datetime',
             'ultimo_acesso_em' => 'datetime',
+            'boas_vindas_em' => 'datetime',
             'foto_atualizada_em' => 'datetime',
             'perfil_entra_em' => 'datetime',
         ];

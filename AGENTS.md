@@ -775,6 +775,24 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `[data-imprimir]`), ações em ícones (coração/comentário/olho), título + texto recolhido com "ver mais", #assunto e
   "Ver os N comentários"; feed com 38rem. Sino: postagem nova, comentário E agora CURTIDA de outra pessoa nas postagens
   do usuário (`MuralIntegra::curtidasNovas`, some quando o autor abre a postagem: `integra_leituras.curtidas_lidas_em`).
+- **Tour de boas-vindas** (pedido do usuário em 12/12/2026: "wizard ensinando onde são os módulos, onde sair, onde trocar a
+  foto, onde abrir chamado"): regra ÚNICA `App\Services\BoasVindas\TourBoasVindas` (`deveMostrar` + `passos`, que mudam
+  com o acesso: com/sem menu, abre SS ou não), partial `layouts.partials.boas-vindas` (incluído no fim do
+  `layouts.portal`) e `public/oee/js/boas-vindas.js` (destaque recortado sobre cada alvo — menu, Integra, Cardápio, SS,
+  sino, tema, `.topo-usuario` = foto/Meu perfil, lâmpada `[data-tour="sugestoes"]`, sair `[data-tour="sair"]` —; sem
+  alvo visível = cartão no centro; no celular abre/fecha o menu lateral; setas, Esc, Tab preso; variáveis `--tour-*`).
+  Aparece sozinho UMA vez por pessoa (`usuarios.boas_vindas_em` vazio = todos veem no próximo acesso) e de novo por
+  `?tour=1` ("Ver o tour de novo" em Meu perfil); concluir/pular = rota `boas-vindas.concluir` (SO_LOGIN). Passo novo:
+  acrescente em `TourBoasVindas::passos` (alvo = seletores CSS).
+- **Sugestões e melhorias** (mesmo pedido; lâmpada no topo, ao lado do sino; rotas `sugestoes.*`, `SugestaoController`,
+  telas `sugestoes.*`, CSS `.sug-*`): permissão `sugestoes` de TODO usuário ativo (`oee.permissoes_todos_ativos`);
+  `sugestoes_gerenciar` RESTRITA (Administrador de Tecnologia ou grupo/direto) vê todas ("Minhas | Todas"), muda a
+  situação e responde. Regra ÚNICA `App\Services\Sugestoes\SugestoesMelhorias`: tabela `sugestoes` (tipo sugestão |
+  melhoria | problema, módulo = chaves do `ModuloAtual` + geral/aplicativo/outro, imagem opcional no disco local
+  `sugestoes/` compactada, página de onde veio só se for do portal; situação nova | em_analise | planejada | feita |
+  recusada; nunca excluída). A lâmpada abre o formulário com o módulo da tela atual (`?modulo=&pagina=`). Sino
+  (`NotificacoesUsuario`, tipo `sugestao`): quem gerencia vê as NOVAS de outras pessoas; o autor vê cada resposta ou
+  mudança de situação (`respondido_em` > `autor_leu_em`) até abrir a sugestão. Gravar sem mudar nada não avisa.
 - **Pedido de 10/12/2026 (blocos 1–12, feitos um por vez)**: **Preventivas** com VÁRIOS responsáveis
   (`os_plano_preventiva_responsaveis`, `PlanoPreventiva::responsaveis|definirResponsaveis`; `responsavel_id` = o
   principal; só mantenedores ativos da área, `AcessoOs::mantenedorAtendeArea`) e `centro_custo` (com máquina = o dela;
