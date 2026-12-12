@@ -27,14 +27,14 @@ class CapturasTelasTest {
     @Test
     fun entrada_na_rede_da_fabrica() = paparazzi.snapshot {
         TemaOee(escuro = false) {
-            TelaInicial(EstadoRede(true, "Wlan_alumbra", false, true), null, false, {}, {}, {})
+            TelaInicial(EstadoRede("Wi-Fi", true), null, false, {}, {})
         }
     }
 
     @Test
     fun entrada_fora_da_rede() = paparazzi.snapshot {
         TemaOee(escuro = false) {
-            TelaInicial(EstadoRede(true, "Visitantes", false, false), "Seu primeiro acesso deve ser pelo portal OEE Alumbra no computador.", false, {}, {}, {})
+            TelaInicial(EstadoRede("Dados móveis", true), "Seu primeiro acesso deve ser pelo portal OEE Alumbra no computador.", false, {}, {})
         }
     }
 

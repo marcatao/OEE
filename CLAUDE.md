@@ -249,7 +249,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   No app (0.27.0, build 46): pacote `inicio` (`DadosInicio`, `RepositorioInicio` = também `FonteImagens`, cache de
   imagens por caminho da API; `TelaPostagem`) e `perfil` (`TelaPerfil`/`ConteudoPerfil`, `TelaRecorteFoto` com
   `CalculoRecorte` testado: arrastar, zoom até 4×, girar, JPEG quadrado de 800 px); `TelaPrincipal` = topo com foto e
-  pílulas (rede, sincronização, "liberado até"), acesso rápido em ícones e os painéis; o último início fica guardado
+  faixa de situação (online, sincronização, "liberado até"); 0.28.0: visual revisto — seções com título fora do cartão
+  (`Secao`), cartões planos com borda (`Painel`), números em faixas com divisórias (`FaixaNumeros`), atalhos em grade de
+  dois, Integra = destaque + lista, Restaurante = cardápio em miniatura + prato light; o último início fica guardado
   (`Sessao.inicioGuardado`) para mostrar sem rede. Horário: `UsuarioApp.horarioAcesso` (de `/eu`); passou do `ate`, o app
   consulta `/eu` e, recusado ou sem rede, encerra a sessão com o aviso. Cores novas do tema: `info`, `fundoRecorte`,
   `mascaraRecorte` (`CoresOee`). Capturas em `CapturasInicioTest`.
@@ -890,7 +892,13 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
 - Fórmulas de OEE só em `app/Services/CalculadoraOee.php` (ou serviços irmãos), com testes.
 
 - **Aplicativo Android** (`app-movel/`, Kotlin + Compose, pacote `br.com.alumbra.oee`): nativo, offline com banco
-  local, sincroniza só na Wi-Fi `Wlan_alumbra`, distribuído só por APK. Usa uma API do portal (`/api/app/...`) com os
+  local, distribuído só por APK. Desde a 0.28.0 (pedido do usuário em 12/12/2026) entra e sincroniza em QUALQUER
+  conexão (Wi-Fi ou dados móveis; sem a Wi-Fi `Wlan_alumbra` e sem a permissão de localização; `EstadoRede` = tipo da
+  conexão + portal respondendo). **Permite mobile** (`usuarios.permite_app`, nasce desmarcado; caixa "Aplicativo" no
+  cadastro do usuário em Segurança › Usuários, filtro e etiqueta "Mobile" na lista): só quem tem a marca usa o app —
+  regra no início do `HorarioAcessoApp::avaliar` (vale até para administrador; erro `app_nao_liberado`, os outros casos
+  `fora_do_horario`), então login, troca do código e toda chamada da API recusam; desmarcar revoga os tokens na hora.
+  Testes que criam token do app marcam `permite_app`. Usa uma API do portal (`/api/app/...`) com os
   MESMOS serviços, permissões e escopo de unidade das telas; conflito = vale a alteração mais recente pelo horário.
   A cada mudança no app: suba `codigo` (e ajuste `nome`) em `app-movel/android/versao.properties`, registre em
   `app-movel/VERSOES.md` e gere o APK. A chave em `app-movel/android/keystore/` fica no repositório com autorização do

@@ -406,7 +406,7 @@ private fun AbaApontar(
         vetor = Icons.Filled.Send,
     )
     Text(
-        "Gravar e excluir precisam da rede da fábrica.", style = MaterialTheme.typography.labelSmall,
+        "Gravar e excluir precisam de conexão com o portal.", style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
     )
 }

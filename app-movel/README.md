@@ -1,7 +1,8 @@
 # Aplicativo OEE Alumbra (Android)
 
 Aplicativo nativo (Kotlin + Jetpack Compose) do portal OEE Alumbra. Funciona offline com banco local e sincroniza
-com o portal só na rede Wi-Fi da fábrica (`Wlan_alumbra`). Todas as tabelas e regras de negócio são as do portal:
+com o portal em qualquer conexão (Wi-Fi ou dados móveis; desde a 0.28.0 não exige mais a Wi-Fi `Wlan_alumbra`). Só
+entra no app quem tem **"Permite mobile"** marcado no cadastro do usuário (portal, Segurança › Usuários). Todas as tabelas e regras de negócio são as do portal:
 o app conversa com uma API do próprio portal (rotas `/api/app/...`, neste repositório), que usa os mesmos serviços
 e permissões das telas.
 
@@ -65,7 +66,7 @@ como obrigatória trava o app na tela "Atualize o aplicativo"; versão desativad
    - Trocar OP: a máquina fica com a OP; o apontamento em aberto sem OP recebe a OP; com OUTRA OP, é encerrado 1 s
      antes de agora e um novo (mesma legenda, OP nova) começa agora.
    - Cavidades ativas: o operador também altera (pedido do usuário), de 0 até H4_QTDCAV.
-   - Esta tela precisa da rede da fábrica (mostra os últimos dados recebidos se a rede cair).
+   - Esta tela precisa de conexão com o portal (mostra os últimos dados recebidos se a conexão cair).
 4. Mantenedor — Ordens de serviço. ✔ (0.5.0) API `/api/app/os/...` (`routes/api.php`), regras em
    `App\Services\Aplicativo\OrdensServicoAplicativo` sobre `AcessoOs` e `FluxoOrdemServico` (as mesmas do portal):
    `resumo` (pendentes para assumir, minhas OS, para avaliar, apontamento rodando — consultado a cada 15 s), `assumir`

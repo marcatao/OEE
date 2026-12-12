@@ -336,7 +336,7 @@ fun ConteudoPerdas(
                     habilitado = form.defeito != null &&
                         ((calc.first ?: 0.0) > 0 || (pu == null && (numeroDe(form.quantidade) ?: 0.0) > 0)),
                 )
-                Text("Gravar e excluir precisam da rede da fábrica.", style = MaterialTheme.typography.labelSmall,
+                Text("Gravar e excluir precisam de conexão com o portal.", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
             }

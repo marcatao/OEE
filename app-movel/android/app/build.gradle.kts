@@ -21,9 +21,8 @@ android {
         targetSdk = 35
         versionCode = versao.getProperty("codigo").toInt()
         versionName = versao.getProperty("nome")
-        // Endereço do portal e rede Wi-Fi da fábrica.
+        // Endereço do portal (o app funciona em qualquer rede desde a 0.28.0).
         buildConfigField("String", "PORTAL_URL", "\"https://www.alumbra.com.br/oee\"")
-        buildConfigField("String", "REDE_WIFI", "\"Wlan_alumbra\"")
     }
 
     signingConfigs {

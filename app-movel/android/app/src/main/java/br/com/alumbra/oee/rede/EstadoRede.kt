@@ -1,47 +1,44 @@
 package br.com.alumbra.oee.rede
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.net.wifi.WifiManager
 import br.com.alumbra.oee.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Situação da rede: o app só sincroniza com o portal na rede Wi-Fi da fábrica (BuildConfig.REDE_WIFI). */
+/**
+ * Situação da conexão (0.28.0+: o app funciona em qualquer rede — Wi-Fi da fábrica, outra Wi-Fi ou dados móveis; quem
+ * pode usar o app é decidido no portal, pela marca "Permite mobile" do cadastro do usuário).
+ */
 data class EstadoRede(
-    val noWifi: Boolean,
-    val nomeRede: String?,
-    val semPermissaoLocalizacao: Boolean,
+    /** "Wi-Fi", "Dados móveis", "Rede cabeada" ou null sem conexão. */
+    val tipo: String?,
     val portalAcessivel: Boolean?,
     /** Motivo da falha ao falar com o portal (certificado, tempo esgotado, endereço...), para diagnóstico. */
     val motivoPortal: String? = null,
 ) {
-    /** Compara sem diferenciar maiúsculas e minúsculas (o nome da rede é "Wlan_alumbra"). */
-    val naRedeDaFabrica: Boolean
-        get() = noWifi && nomeRede?.trim().equals(BuildConfig.REDE_WIFI, ignoreCase = true)
+    val conectado: Boolean get() = tipo != null
+
+    /** Com internet e o portal respondendo (ou ainda sem a conferência do portal). */
+    val online: Boolean get() = conectado && portalAcessivel != false
 }
 
 object VerificadorRede {
 
-    @Suppress("DEPRECATION")
     fun estadoAtual(contexto: Context): EstadoRede {
         val conectividade = contexto.getSystemService(ConnectivityManager::class.java)
         val capacidades = conectividade.getNetworkCapabilities(conectividade.activeNetwork)
-        val noWifi = capacidades?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-        val temPermissao = contexto.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-
-        var nome: String? = null
-        if (noWifi && temPermissao) {
-            val wifi = contexto.applicationContext.getSystemService(WifiManager::class.java)
-            nome = wifi.connectionInfo?.ssid?.trim('"')?.takeUnless { it == "<unknown ssid>" }
+        val tipo = when {
+            capacidades == null || !capacidades.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) -> null
+            capacidades.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            capacidades.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Dados móveis"
+            capacidades.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Rede cabeada"
+            else -> "Internet"
         }
-        return EstadoRede(noWifi, nome, !temPermissao, portalAcessivel = null)
+        return EstadoRede(tipo, portalAcessivel = null)
     }
 
     /** Confere se o portal responde (qualquer resposta HTTP conta como acessível). Devolve o motivo da falha. */

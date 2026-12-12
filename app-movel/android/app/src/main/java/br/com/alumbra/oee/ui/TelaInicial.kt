@@ -38,7 +38,6 @@ fun TelaInicial(
     entrando: Boolean,
     aoEntrar: () -> Unit,
     aoVerificarRede: () -> Unit,
-    aoPedirPermissao: () -> Unit,
 ) {
     val c = CoresOee.atual
     Column(
@@ -78,7 +77,8 @@ fun TelaInicial(
                 Text("Entrar", style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Use a sua conta Microsoft da Alumbra. O primeiro acesso deve ser feito antes no portal, pelo computador.",
+                    "Use a sua conta Microsoft da Alumbra. O primeiro acesso deve ser feito antes no portal, pelo computador, "
+                        + "e o seu cadastro precisa estar liberado para o aplicativo (\"Permite mobile\").",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -88,17 +88,6 @@ fun TelaInicial(
                 HorizontalDivider(Modifier.padding(vertical = 12.dp), color = c.borda)
                 LinhaPortal(rede)
 
-                if (rede?.semPermissaoLocalizacao == true) {
-                    Spacer(Modifier.height(14.dp))
-                    Aviso(
-                        titulo = "Permita a localização",
-                        texto = "O Android só mostra o nome da rede Wi-Fi para apps com essa permissão.",
-                        situacao = Situacao.ALERTA,
-                    )
-                    TextButton(onClick = aoPedirPermissao, modifier = Modifier.align(Alignment.End)) {
-                        Text("Permitir")
-                    }
-                }
                 if (mensagem != null) {
                     Spacer(Modifier.height(14.dp))
                     Aviso(texto = mensagem, situacao = Situacao.ERRO, titulo = "Não foi possível entrar")
@@ -108,14 +97,14 @@ fun TelaInicial(
                 BotaoPrincipal(
                     texto = if (entrando) "Entrando…" else "Entrar pelo portal",
                     aoTocar = aoEntrar,
-                    habilitado = rede?.naRedeDaFabrica == true,
+                    habilitado = rede?.conectado == true,
                     carregando = entrando,
                     icone = R.drawable.ic_portal,
                 )
-                if (rede != null && !rede.naRedeDaFabrica) {
+                if (rede != null && !rede.conectado) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Disponível só na rede ${BuildConfig.REDE_WIFI}.",
+                        "Conecte-se à internet (Wi-Fi ou dados móveis) para entrar.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth(),
@@ -127,7 +116,7 @@ fun TelaInicial(
             TextButton(onClick = aoVerificarRede, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Icon(Icons.Filled.Refresh, null, Modifier.size(18.dp))
                 Spacer(Modifier.size(6.dp))
-                Text("Verificar a rede de novo")
+                Text("Verificar a conexão de novo")
             }
 
             Text(
@@ -143,17 +132,10 @@ fun TelaInicial(
 
 @Composable
 private fun LinhaRede(rede: EstadoRede?) {
-    val wifi = BuildConfig.REDE_WIFI
     when {
-        rede == null -> LinhaEstado(R.drawable.ic_wifi, "Rede Wi-Fi", "Verificando…", Situacao.NEUTRA, "", carregando = true)
-        !rede.noWifi -> LinhaEstado(R.drawable.ic_wifi_off, "Sem Wi-Fi", "Conecte à rede $wifi.", Situacao.ERRO, "Desconectado")
-        rede.semPermissaoLocalizacao -> LinhaEstado(R.drawable.ic_wifi, "Rede Wi-Fi", "Não foi possível ler o nome da rede.", Situacao.ALERTA, "Permissão")
-        !rede.naRedeDaFabrica -> LinhaEstado(
-            R.drawable.ic_wifi, "Outra rede",
-            "Conectado a ${rede.nomeRede ?: "rede desconhecida (ligue a localização)"}. Use a $wifi.",
-            Situacao.ERRO, "Fora da fábrica",
-        )
-        else -> LinhaEstado(R.drawable.ic_wifi, "Rede da fábrica", wifi, Situacao.OK, "Conectado")
+        rede == null -> LinhaEstado(R.drawable.ic_wifi, "Conexão", "Verificando…", Situacao.NEUTRA, "", carregando = true)
+        !rede.conectado -> LinhaEstado(R.drawable.ic_wifi_off, "Sem conexão", "Ligue o Wi-Fi ou os dados móveis.", Situacao.ERRO, "Offline")
+        else -> LinhaEstado(R.drawable.ic_wifi, "Conexão", rede.tipo ?: "Internet", Situacao.OK, "Conectado")
     }
 }
 
@@ -162,6 +144,6 @@ private fun LinhaPortal(rede: EstadoRede?) {
     when (rede?.portalAcessivel) {
         null -> LinhaEstado(R.drawable.ic_portal, "Portal OEE", "Verificando…", Situacao.NEUTRA, "", carregando = true)
         true -> LinhaEstado(R.drawable.ic_portal, "Portal OEE", "Respondendo normalmente.", Situacao.OK, "Online")
-        false -> LinhaEstado(R.drawable.ic_portal, "Portal OEE", rede.motivoPortal ?: "Não respondeu. Confira a rede.", Situacao.ERRO, "Sem resposta")
+        false -> LinhaEstado(R.drawable.ic_portal, "Portal OEE", rede.motivoPortal ?: "Não respondeu. Confira a conexão.", Situacao.ERRO, "Sem resposta")
     }
 }

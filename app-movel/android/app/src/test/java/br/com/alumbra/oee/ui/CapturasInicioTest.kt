@@ -24,6 +24,11 @@ import br.com.alumbra.oee.perfil.ConteudoPerfil
 import br.com.alumbra.oee.perfil.TelaRecorteFoto
 import br.com.alumbra.oee.sessao.HorarioAcesso
 import br.com.alumbra.oee.sessao.UsuarioApp
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.Test
 
@@ -168,6 +173,29 @@ class CapturasInicioTest {
         }
     }
 
+    /** O início rolado (a tela do celular no tamanho real): [deslocamento] em dp a partir do topo. */
+    private fun inicioRolado(deslocamento: Int, escuro: Boolean = false) = paparazzi.snapshot {
+        TemaOee(escuro = escuro) {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier
+                        .wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true)
+                        .requiredHeight(4000.dp)
+                        .offset(y = (-deslocamento).dp),
+                ) {
+                    TelaPrincipal(usuario, agora - 5 * 60_000, 48, false, false, null, true, {}, {}, agora = agora,
+                        pendenciasOs = 3, inicio = inicio, fonte = fonte)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun inicio_parte_2() = inicioRolado(800)
+
+    @Test
+    fun inicio_parte_3() = inicioRolado(1600)
+
     @Test
     fun inicio_escuro_com_pedido_light() {
         paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_5.copy(screenHeight = 5900))
@@ -182,7 +210,7 @@ class CapturasInicioTest {
 
     /** Operador sem acesso às OS: só OEE, Integra e cardápio (e fora da rede, com os painéis guardados). */
     @Test
-    fun inicio_operador_fora_da_rede() {
+    fun inicio_operador_sem_conexao() {
         paparazzi.unsafeUpdateConfig(deviceConfig = DeviceConfig.PIXEL_5.copy(screenHeight = 3200))
         paparazzi.snapshot {
             TemaOee(escuro = false) {

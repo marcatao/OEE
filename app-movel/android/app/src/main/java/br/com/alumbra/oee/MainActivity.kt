@@ -127,9 +127,6 @@ class MainActivity : ComponentActivity() {
 
     private val pedirNotificacoes = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
-    private val pedirLocalizacao =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tentativaRede++ }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Topo verde em todas as telas: ícones da barra de status sempre claros.
@@ -159,11 +156,6 @@ class MainActivity : ComponentActivity() {
                             entrando = ocupado,
                             aoEntrar = ::abrirLoginNoPortal,
                             aoVerificarRede = { rede = null; tentativaRede++ },
-                            aoPedirPermissao = {
-                                pedirLocalizacao.launch(
-                                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                                )
-                            },
                         )
                     } else {
                         relogio // lido aqui para recompor quando o app volta
@@ -265,7 +257,7 @@ class MainActivity : ComponentActivity() {
                 bloqueada = bloqueada,
                 sincronizando = ocupado,
                 mensagem = mensagem,
-                naRedeDaFabrica = rede?.naRedeDaFabrica == true,
+                online = rede?.online != false,
                 aoSincronizar = ::sincronizar,
                 aoSair = ::sair,
                 aoAbrirFuncao = { funcao ->
@@ -763,8 +755,8 @@ class MainActivity : ComponentActivity() {
         inicio = null
         tela = Tela.Principal
         mensagem = null
-        // Avisa o portal se der; se estiver fora da rede, o token cai sozinho por falta de uso.
-        if (token != null && rede?.naRedeDaFabrica == true) {
+        // Avisa o portal se der; sem conexão, o token cai sozinho por falta de uso.
+        if (token != null) {
             lifecycleScope.launch { runCatching { ApiPortal.post("sair", token) } }
         }
     }

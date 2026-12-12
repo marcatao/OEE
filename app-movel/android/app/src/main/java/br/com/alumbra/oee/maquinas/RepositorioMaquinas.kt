@@ -4,7 +4,7 @@ import br.com.alumbra.oee.api.ApiPortal
 import org.json.JSONObject
 import java.net.URLEncoder
 
-/** Chamadas da função Máquinas à API do portal (precisam da rede da fábrica). */
+/** Chamadas da função Máquinas à API do portal (precisam de conexão com o portal). */
 class RepositorioMaquinas(private val pastaGuardada: java.io.File? = null, private val token: () -> String?) {
 
     suspend fun lista(): List<MaquinaResumo> = maquinasDe(ApiPortal.get("maquinas", token()))

@@ -385,7 +385,7 @@ fun ConteudoPerfil(
             onDismissRequest = { confirmarSaida = false },
             icon = { Icon(Icons.AutoMirrored.Filled.ExitToApp, null) },
             title = { Text("Sair do aplicativo?") },
-            text = { Text("Para entrar de novo será preciso estar na rede ${BuildConfig.REDE_WIFI}.") },
+            text = { Text("Para entrar de novo será preciso fazer o login com a sua conta Microsoft.") },
             confirmButton = { TextButton(onClick = { confirmarSaida = false; aoSair() }) { Text("Sair") } },
             dismissButton = { TextButton(onClick = { confirmarSaida = false }) { Text("Cancelar") } },
         )

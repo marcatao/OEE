@@ -1,5 +1,16 @@
 # Versões do aplicativo
 
+## 0.28.0 (build 47)
+
+- MUDANÇA — **Sem exigência da Wi-Fi da fábrica**: o app entra e sincroniza em qualquer conexão (Wi-Fi ou dados
+  móveis) e não pede mais a permissão de localização. Quem pode usar o app agora é definido no portal: só os usuários
+  com **"Permite mobile"** marcado no cadastro (Segurança › Usuários). Sem a marca, o login é recusado com o aviso e
+  quem estava conectado sai na hora em que a marca é tirada.
+- MUDANÇA — **Início com visual mais profissional**: topo verde compacto com a saudação e a situação numa faixa
+  (online, sincronização, horário liberado); atalhos em grade com ícone, nome e descrição; seções com título fora dos
+  cartões e "Ver todas"; números em faixas com divisórias (OEE e OS); Integra com a postagem em destaque e as outras em
+  lista; Restaurante com o cardápio em miniatura (toque amplia) e o prato light logo abaixo.
+
 ## 0.27.0 (build 46)
 
 - NOVO — **Início com painéis** (conforme o acesso de cada um): **OEE de hoje** da fábrica (medidor + disponibilidade,

@@ -54,7 +54,7 @@ object ApiPortal {
                     val campos = json.optJSONObject("errors")?.let { e -> e.keys().asSequence().mapNotNull { e.optJSONArray(it)?.optString(0) }.firstOrNull() }
                     val texto = json.optString("mensagem").ifEmpty { campos ?: json.optString("message") }
                     // Fora do horário de acesso (HorarioAcessoApp): só a mensagem do portal, sem o código.
-                    val sufixo = if (codigo == 403 && json.optString("erro") != "fora_do_horario") " (403)" else ""
+                    val sufixo = if (codigo == 403 && json.optString("erro") !in listOf("fora_do_horario", "app_nao_liberado")) " (403)" else ""
                     throw ErroApi(texto.ifEmpty { "O portal respondeu com erro ($codigo)." } + sufixo)
                 }
                 json
