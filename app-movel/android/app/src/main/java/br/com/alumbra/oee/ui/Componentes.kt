@@ -64,7 +64,7 @@ fun FundoHeroi(modifier: Modifier = Modifier, conteudo: @Composable ColumnScope.
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+            .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
             .background(Brush.linearGradient(listOf(c.heroiInicio, c.heroiFim))),
         content = conteudo,
     )
@@ -96,7 +96,7 @@ fun Cartao(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 2.dp,
+        shadowElevation = 1.dp,
         border = androidx.compose.foundation.BorderStroke(1.dp, CoresOee.atual.borda),
     ) {
         Column(Modifier.padding(preenchimento), content = conteudo)

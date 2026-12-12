@@ -246,6 +246,13 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `POST perfil/foto`. **Foto** = regra única `App\Services\FotoPerfil` (portal "Meu perfil" e app): JPEG quadrado de até
   648 px no portal + `PUT /users/{entra_oid}/photo/$value` no Graph com o token do APLICATIVO (permissão
   `ProfilePhoto.ReadWrite.All`; `ENTRA_ATUALIZAR_FOTO`); falha no Entra ID só devolve o aviso.
+  No app (0.27.0, build 46): pacote `inicio` (`DadosInicio`, `RepositorioInicio` = também `FonteImagens`, cache de
+  imagens por caminho da API; `TelaPostagem`) e `perfil` (`TelaPerfil`/`ConteudoPerfil`, `TelaRecorteFoto` com
+  `CalculoRecorte` testado: arrastar, zoom até 4×, girar, JPEG quadrado de 800 px); `TelaPrincipal` = topo com foto e
+  pílulas (rede, sincronização, "liberado até"), acesso rápido em ícones e os painéis; o último início fica guardado
+  (`Sessao.inicioGuardado`) para mostrar sem rede. Horário: `UsuarioApp.horarioAcesso` (de `/eu`); passou do `ate`, o app
+  consulta `/eu` e, recusado ou sem rede, encerra a sessão com o aviso. Cores novas do tema: `info`, `fundoRecorte`,
+  `mascaraRecorte` (`CoresOee`). Capturas em `CapturasInicioTest`.
 - **Lista do Apontamento real** (pedido do usuário em 04/12/2026): filtros máquina (`<select data-busca>`), dia
   (`ApontamentoEstadoController::PERIODOS`: hoje, ontem, últimos 7/15/30 dias ou escolher a data; `?data=` sozinha
   ainda vale), OP (`partials.campo-op` com `vazio`/`compacto`) e legenda; títulos ordenam no SERVIDOR (lista paginada;

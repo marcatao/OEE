@@ -73,11 +73,12 @@ object MidiaSs {
         }.getOrNull()
     }
 
-    private fun lerFoto(ctx: Context, origem: Uri): Bitmap? {
+    /** Lê a foto já reduzida (lado maior até [lado] px) e na orientação certa; também usada no recorte da foto de perfil. */
+    internal fun lerFoto(ctx: Context, origem: Uri, lado: Int = LADO_FOTO): Bitmap? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             // O ImageDecoder já aplica a orientação do EXIF e reduz na leitura (pouca memória).
             return ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, origem)) { dec, info, _ ->
-                val escala = minOf(1f, LADO_FOTO.toFloat() / maxOf(info.size.width, info.size.height))
+                val escala = minOf(1f, lado.toFloat() / maxOf(info.size.width, info.size.height))
                 dec.setTargetSize(maxOf(1, (info.size.width * escala).toInt()), maxOf(1, (info.size.height * escala).toInt()))
                 dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             }
@@ -86,7 +87,7 @@ object MidiaSs {
         val limites = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         ctx.contentResolver.openInputStream(origem)?.use { BitmapFactory.decodeStream(it, null, limites) }
         var amostra = 1
-        while (maxOf(limites.outWidth, limites.outHeight) / (amostra * 2) >= LADO_FOTO) amostra *= 2
+        while (maxOf(limites.outWidth, limites.outHeight) / (amostra * 2) >= lado) amostra *= 2
         val lida = ctx.contentResolver.openInputStream(origem)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = amostra })
         } ?: return null
@@ -98,7 +99,7 @@ object MidiaSs {
                 else -> 0f
             }
         } ?: 0f
-        val escala = minOf(1f, LADO_FOTO.toFloat() / maxOf(lida.width, lida.height))
+        val escala = minOf(1f, lado.toFloat() / maxOf(lida.width, lida.height))
         val m = Matrix().apply { postScale(escala, escala); postRotate(graus) }
         return Bitmap.createBitmap(lida, 0, 0, lida.width, lida.height, m, true).also { if (it !== lida) lida.recycle() }
     }

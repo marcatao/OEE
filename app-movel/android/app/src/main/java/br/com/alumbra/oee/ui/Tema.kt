@@ -37,6 +37,12 @@ data class CoresExtras(
     val erroSuave: Color,
     val borda: Color,
     val fundoEscurecido: Color,
+    /** Azul de informação (o --info do portal). */
+    val info: Color,
+    val infoSuave: Color,
+    /** Tela do recorte da foto: fundo e a máscara fora do círculo. */
+    val fundoRecorte: Color,
+    val mascaraRecorte: Color,
 )
 
 private val ExtrasClaro = CoresExtras(
@@ -47,6 +53,8 @@ private val ExtrasClaro = CoresExtras(
     erro = Color(0xFFB42318), erroSuave = Color(0xFFFDECEA),
     borda = Color(0xFFDDE6E0),
     fundoEscurecido = Color(0x73000000), // --fundo-escurecido do portal
+    info = Color(0xFF175CD3), infoSuave = Color(0xFFE8F1FD),
+    fundoRecorte = Color(0xFF0B110E), mascaraRecorte = Color(0xB30B110E),
 )
 
 private val ExtrasEscuro = CoresExtras(
@@ -57,6 +65,8 @@ private val ExtrasEscuro = CoresExtras(
     erro = Color(0xFFF97066), erroSuave = Color(0xFF3A1714),
     borda = Color(0xFF243229),
     fundoEscurecido = Color(0x99000000),
+    info = Color(0xFF84ADFF), infoSuave = Color(0xFF16233A),
+    fundoRecorte = Color(0xFF060907), mascaraRecorte = Color(0xB3060907),
 )
 
 private val LocalCoresExtras = staticCompositionLocalOf { ExtrasClaro }
@@ -106,9 +116,12 @@ private val Escuro = darkColorScheme(
 )
 
 private val Tipografia = Typography(
+    displaySmall = TextStyle(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold),
+    headlineSmall = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
     headlineMedium = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold),
     titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
     titleMedium = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+    titleSmall = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
     bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 22.sp),
     bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
     labelLarge = TextStyle(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
@@ -117,9 +130,9 @@ private val Tipografia = Typography(
 )
 
 private val Formas = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
 )
 
 @Composable

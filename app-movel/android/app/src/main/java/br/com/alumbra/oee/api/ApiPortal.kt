@@ -53,7 +53,9 @@ object ApiPortal {
                     // Laravel: "mensagem" (nossa), "message" (abort/validação) e "errors" (campos).
                     val campos = json.optJSONObject("errors")?.let { e -> e.keys().asSequence().mapNotNull { e.optJSONArray(it)?.optString(0) }.firstOrNull() }
                     val texto = json.optString("mensagem").ifEmpty { campos ?: json.optString("message") }
-                    throw ErroApi(texto.ifEmpty { "O portal respondeu com erro ($codigo)." } + if (codigo == 403) " (403)" else "")
+                    // Fora do horário de acesso (HorarioAcessoApp): só a mensagem do portal, sem o código.
+                    val sufixo = if (codigo == 403 && json.optString("erro") != "fora_do_horario") " (403)" else ""
+                    throw ErroApi(texto.ifEmpty { "O portal respondeu com erro ($codigo)." } + sufixo)
                 }
                 json
             } catch (e: ErroApi) {

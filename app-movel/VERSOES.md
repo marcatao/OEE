@@ -1,5 +1,20 @@
 # Versões do aplicativo
 
+## 0.27.0 (build 46)
+
+- NOVO — **Início com painéis** (conforme o acesso de cada um): **OEE de hoje** da fábrica (medidor + disponibilidade,
+  performance e qualidade, máquinas produzindo e paradas, peças), **Ordens de serviço** (na fila, em execução, aguardando,
+  SS para avaliar e as 3 mais recentes), **Integra** (últimas postagens com imagem, autor, curtidas e comentários; toque
+  abre a postagem) e **Cardápio da semana** (imagem ampliável e o pedido do **prato light** de hoje, até as 10:00). Sem
+  rede, mostra os últimos painéis recebidos.
+- NOVO — Visual mais corporativo: topo com a foto da pessoa, situação em pílulas (rede, sincronização, horário liberado),
+  acesso rápido em ícones (Máquinas, Ordens de serviço, Abrir SS, Meu perfil).
+- NOVO — **Meu perfil**: trocar a foto pela câmera ou galeria com **recorte, zoom e girar**; a foto vai para o portal e
+  para o **Microsoft 365 (Entra ID)**. Cargo, setor, celular e e-mail de contato editáveis; perfis de acesso; Sair.
+- NOVO — **Horário de acesso**: operador e mantenedor só usam o app do início do turno − 2 h até o fim + 2 h (ou o dia
+  todo em dia de hora extra no calendário). Passou do horário, a sessão encerra e o login é recusado com o aviso de
+  quando libera.
+
 ## 0.26.0 (build 45)
 
 - MUDANÇA — Abrir SS: o **Solicitante** só pode ser trocado (abrir em nome de outra pessoa) por quem tem **cadastro de

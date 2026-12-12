@@ -21,6 +21,18 @@ data class UsuarioApp(
     val mantenedor: Boolean,
     val aprovarOs: Boolean,
     val solicitarOs: Boolean,
+    // Perfil (0.27.0+): dados do "Meu perfil" do portal e a foto.
+    val id: Int = 0,
+    val setor: String? = null,
+    val cargo: String? = null,
+    val departamento: String? = null,
+    val celular: String? = null,
+    val emailContato: String? = null,
+    val matricula: String? = null,
+    val temFoto: Boolean = false,
+    val fotoVersao: String? = null,
+    /** Horário de acesso de hoje (operador/mantenedor): null = sem limite. */
+    val horarioAcesso: HorarioAcesso? = null,
 ) {
     companion object {
         fun deJson(json: JSONObject): UsuarioApp {
@@ -39,10 +51,40 @@ data class UsuarioApp(
                 mantenedor = funcoes.optBoolean("mantenedor"),
                 aprovarOs = funcoes.optBoolean("aprovar_os"),
                 solicitarOs = funcoes.optBoolean("solicitar_os"),
+                id = u.optInt("id"),
+                setor = u.texto("setor"),
+                cargo = u.texto("cargo"),
+                departamento = u.texto("departamento"),
+                celular = u.texto("celular"),
+                emailContato = u.texto("email_contato"),
+                matricula = u.texto("matricula"),
+                temFoto = u.optBoolean("tem_foto"),
+                fotoVersao = u.texto("foto_versao"),
+                horarioAcesso = json.optJSONObject("horario_acesso")?.takeIf { it.optBoolean("limitado") }?.let {
+                    HorarioAcesso(
+                        permitido = it.optBoolean("permitido", true),
+                        ate = it.texto("ate")?.let(::instanteIso),
+                        liberaEm = it.texto("libera_em")?.let(::instanteIso),
+                        mensagem = it.texto("mensagem"),
+                    )
+                },
             )
         }
     }
 }
+
+/**
+ * Horário em que o operador/mantenedor pode usar o app (HorarioAcessoApp do portal): do início do turno − 2 h até o fim
+ * + 2 h, ou o dia todo em dia de hora extra. Passou de [ate], o app confere no portal e encerra a sessão.
+ */
+data class HorarioAcesso(val permitido: Boolean, val ate: Long?, val liberaEm: Long?, val mensagem: String?)
+
+/** Texto do JSON sem "null" nem vazio. */
+fun JSONObject.texto(chave: String): String? =
+    if (isNull(chave)) null else optString(chave).takeIf { it.isNotBlank() && it != "null" }
+
+/** Data ISO 8601 do portal (com fuso) → milissegundos; inválida = null. */
+fun instanteIso(texto: String): Long? = runCatching { java.time.OffsetDateTime.parse(texto).toInstant().toEpochMilli() }.getOrNull()
 
 /**
  * Sessão do app, guardada criptografada no celular: token da API, dados do usuário e a hora da última sincronização
@@ -100,6 +142,13 @@ class Sessao(contexto: Context) {
         get() = prefs.getInt("maquina_vigiada", 0)
         set(valor) {
             prefs.edit().putInt("maquina_vigiada", valor).apply()
+        }
+
+    /** Último início (GET /api/app/inicio) guardado: sem rede, a tela mostra o que veio por último. */
+    var inicioGuardado: String?
+        get() = prefs.getString("inicio", null)
+        set(valor) {
+            prefs.edit().apply { if (valor == null) remove("inicio") else putString("inicio", valor) }.apply()
         }
 
     fun sair() {

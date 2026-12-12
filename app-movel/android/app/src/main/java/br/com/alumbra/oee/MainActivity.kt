@@ -82,6 +82,13 @@ class MainActivity : ComponentActivity() {
     // Atualização do app pelo portal (Segurança › Aplicativo).
     private var atualizacao by mutableStateOf<br.com.alumbra.oee.atualizacao.EstadoAtualizacao?>(null)
     private var ultimaVerificacaoVersao = 0L
+    // Início (0.27.0+): painéis do GET /api/app/inicio; o último recebido fica guardado para mostrar sem rede.
+    private val repositorioInicio by lazy { br.com.alumbra.oee.inicio.RepositorioInicio(java.io.File(cacheDir, "perfil")) { sessao.token } }
+    private var inicio by mutableStateOf<br.com.alumbra.oee.inicio.Inicio?>(null)
+    private var carregandoInicio by mutableStateOf(false)
+    private var erroInicio by mutableStateOf<String?>(null)
+    private var enviandoLight by mutableStateOf(false)
+    private var ultimoInicio = 0L
 
     /** Telas internas (o usuário logado navega entre elas; "voltar" sobe um nível). */
     private sealed interface Tela {
@@ -101,6 +108,10 @@ class MainActivity : ComponentActivity() {
         data class Avaliacao(val id: Int) : Tela
         /** "Avaliar SS": aprovar gerando a OS ou cancelar (pela lista ou pelo alerta "Visualizar"). */
         data class AvaliarSs(val id: Int) : Tela
+        /** Meu perfil: foto (com recorte), contato e sair (0.27.0+). */
+        data object Perfil : Tela
+        /** Postagem do Integra aberta pelo início. */
+        data class Postagem(val id: Int, val resumo: br.com.alumbra.oee.inicio.PostagemIntegra?) : Tela
     }
 
     private fun Tela.acima(): Tela = when (this) {
@@ -125,6 +136,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         sessao = Sessao(this)
         usuario = if (sessao.token != null) sessao.usuario else null
+        if (usuario != null) inicio = inicioGuardado()
         encerramento = EncerramentoPendente.de(sessao.encerramentoPendente)
         sessao.maquinaVigiada = 0 // máquinas não alertam mais com o app fechado (versões antigas gravavam aqui)
         tratarRetornoDoLogin(intent)
@@ -203,6 +215,28 @@ class MainActivity : ComponentActivity() {
                             BackHandler(enabled = atual != Tela.Principal) { tela = atual.acima() }
                             TelaLogado(u, atual, bloqueada, resumo)
                         }
+                        // Horário de acesso (operador/mantenedor): passou do "liberado até", confere no portal e encerra.
+                        LaunchedEffect(u.horarioAcesso?.ate) {
+                            val ate = u.horarioAcesso?.ate ?: return@LaunchedEffect
+                            while (true) {
+                                if (System.currentTimeMillis() >= ate) {
+                                    conferirHorario()
+                                    break
+                                }
+                                delay(30_000)
+                            }
+                        }
+                        // Painéis do início: ao abrir e a cada 5 minutos enquanto o início está na tela.
+                        LaunchedEffect(u, tela == Tela.Principal) {
+                            if (tela != Tela.Principal) return@LaunchedEffect
+                            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                                while (true) {
+                                    if (System.currentTimeMillis() - ultimoInicio > 60_000) carregarInicio()
+                                    delay(5 * 60_000L)
+                                    ultimoInicio = 0L
+                                }
+                            }
+                        }
                         // Confere a versão no portal ao entrar e a cada 30 minutos com o app aberto.
                         LaunchedEffect(u) {
                             while (true) {
@@ -234,7 +268,13 @@ class MainActivity : ComponentActivity() {
                 naRedeDaFabrica = rede?.naRedeDaFabrica == true,
                 aoSincronizar = ::sincronizar,
                 aoSair = ::sair,
-                aoAbrirFuncao = { funcao -> tela = if (funcao == "maquinas") Tela.Maquinas else Tela.Os },
+                aoAbrirFuncao = { funcao ->
+                    tela = when (funcao) {
+                        "maquinas" -> Tela.Maquinas
+                        "abrir_ss" -> Tela.AbrirSs
+                        else -> Tela.Os
+                    }
+                },
                 pendenciasOs = (resumo?.pendentes?.size ?: 0) + (resumo?.avaliacoes ?: 0),
                 itensAlerta = if (u.mantenedor) itensAlerta else null,
                 cartaoAtualizacao = atualizacao?.takeIf { it.info.temNova }?.let { e ->
@@ -245,6 +285,34 @@ class MainActivity : ComponentActivity() {
                     ServicoAlertas.testar(this)
                     Toast.makeText(this, "Apague a tela agora: o alarme toca em 15 segundos.", Toast.LENGTH_LONG).show()
                 },
+                inicio = inicio,
+                carregandoInicio = carregandoInicio,
+                erroInicio = erroInicio,
+                fonte = repositorioInicio,
+                aoAbrirPerfil = { tela = Tela.Perfil },
+                aoAbrirPostagem = { p -> tela = Tela.Postagem(p.id, p) },
+                aoAbrirOs = { id -> tela = Tela.OsDetalhe(id) },
+                aoPedirLight = { opcao -> light { repositorioInicio.pedirLight(opcao, null) } },
+                aoCancelarLight = { light { repositorioInicio.cancelarLight() } },
+                enviandoLight = enviandoLight,
+            )
+            Tela.Perfil -> br.com.alumbra.oee.perfil.TelaPerfil(
+                usuario = u,
+                repositorio = repositorioInicio,
+                aoVoltar = { tela = Tela.Principal },
+                aoSair = ::sair,
+                aoUsuarioAtualizado = { json ->
+                    sessao.gravarSincronizacao(json)
+                    usuario = sessao.usuario
+                },
+                aoPerderAcesso = ::perderAcesso,
+            )
+            is Tela.Postagem -> br.com.alumbra.oee.inicio.TelaPostagem(
+                repositorio = repositorioInicio,
+                id = atual.id,
+                resumo = atual.resumo,
+                aoVoltar = { tela = Tela.Principal },
+                aoPerderAcesso = ::perderAcesso,
             )
             Tela.Maquinas -> TelaMaquinas(
                 repositorio = repositorioMaquinas,
@@ -491,8 +559,67 @@ class MainActivity : ComponentActivity() {
         java.io.File(filesDir, "maquinas").deleteRecursively() // o próximo usuário não vê dados guardados deste
         sessao.sair()
         usuario = null
+        inicio = null
         tela = Tela.Principal
         mensagem = motivo.ifBlank { "Entre de novo no aplicativo." }
+    }
+
+    /** Último início guardado no celular (sem rede, a tela mostra estes painéis). */
+    private fun inicioGuardado(): br.com.alumbra.oee.inicio.Inicio? =
+        sessao.inicioGuardado?.let { runCatching { br.com.alumbra.oee.inicio.Inicio.deJson(JSONObject(it)) }.getOrNull() }
+
+    /** Busca os painéis do início no portal; sem rede, fica com os guardados e avisa. */
+    private fun carregarInicio() {
+        if (sessao.token == null || carregandoInicio) return
+        carregandoInicio = true
+        lifecycleScope.launch {
+            try {
+                val (novo, json) = repositorioInicio.inicio()
+                inicio = novo
+                sessao.inicioGuardado = json
+                erroInicio = null
+                ultimoInicio = System.currentTimeMillis()
+            } catch (e: ErroApi) {
+                if (e.semAcesso) perderAcesso(e.message ?: "") else erroInicio = e.message
+            } finally {
+                carregandoInicio = false
+            }
+        }
+    }
+
+    /** Pedido ou cancelamento do prato light: o cartão do cardápio é trocado pela resposta do portal. */
+    private fun light(acao: suspend () -> br.com.alumbra.oee.inicio.CardapioInicio) {
+        enviandoLight = true
+        lifecycleScope.launch {
+            try {
+                val cardapio = acao()
+                inicio = inicio?.copy(cardapio = cardapio)
+                Toast.makeText(this@MainActivity, if (cardapio.pedido != null) "Pedido do prato light registrado." else "Pedido cancelado.", Toast.LENGTH_SHORT).show()
+            } catch (e: ErroApi) {
+                if (e.semAcesso) perderAcesso(e.message ?: "") else Toast.makeText(this@MainActivity, e.message, Toast.LENGTH_LONG).show()
+            } finally {
+                enviandoLight = false
+            }
+        }
+    }
+
+    /**
+     * Passou do horário liberado do app (turno ± 2 h): pergunta ao portal (o turno pode ter sido estendido ou ser dia de
+     * hora extra). O portal recusa = sai com a mensagem dele; sem rede = sai do mesmo jeito (o horário já venceu).
+     */
+    private fun conferirHorario() {
+        if (sessao.token == null) return
+        lifecycleScope.launch {
+            try {
+                val json = repositorioInicio.eu()
+                sessao.gravarSincronizacao(json)
+                usuario = sessao.usuario
+            } catch (e: ErroApi) {
+                perderAcesso(
+                    if (e.semAcesso) e.message ?: "" else "Seu horário de uso do aplicativo terminou. Ele volta a ser liberado perto do seu próximo turno.",
+                )
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -555,6 +682,7 @@ class MainActivity : ComponentActivity() {
                 usuario = sessao.usuario
                 mensagem = null
                 ligarAlertas()
+                carregarInicio()
             } catch (e: ErroApi) {
                 mensagem = e.message
             } finally {
@@ -613,6 +741,7 @@ class MainActivity : ComponentActivity() {
                 usuario = sessao.usuario
                 relogio++
                 verificarAtualizacao(forcar = true)
+                carregarInicio()
             } catch (e: ErroApi) {
                 if (e.semAcesso) {
                     sessao.sair()
@@ -631,6 +760,7 @@ class MainActivity : ComponentActivity() {
         java.io.File(filesDir, "maquinas").deleteRecursively() // o próximo usuário não vê dados guardados deste
         sessao.sair()
         usuario = null
+        inicio = null
         tela = Tela.Principal
         mensagem = null
         // Avisa o portal se der; se estiver fora da rede, o token cai sozinho por falta de uso.
