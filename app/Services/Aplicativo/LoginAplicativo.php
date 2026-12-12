@@ -42,10 +42,10 @@ class LoginAplicativo
         if (! $usuario || ! $usuario->temAcesso()) {
             return null;
         }
-        // Fora do horário de trabalho (operador/mantenedor): não gera token (o código já foi gasto).
+        // Sem "Permite mobile" ou fora do horário de trabalho (operador/mantenedor): não gera token (o código já foi gasto).
         $horario = app(HorarioAcessoApp::class)->avaliar($usuario);
         if (! $horario['permitido']) {
-            return ['erro' => 'fora_do_horario', 'mensagem' => $horario['mensagem']];
+            return ['erro' => $horario['erro'] ?? 'fora_do_horario', 'mensagem' => $horario['mensagem']];
         }
 
         $token = Str::random(64);

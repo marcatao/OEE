@@ -30,7 +30,7 @@ class Usuario extends Authenticatable
     protected $table = 'usuarios';
 
     protected $fillable = [
-        'entra_oid', 'entra_tenant_id', 'nome', 'email', 'perfil', 'ativo', 'ultimo_login_em',
+        'entra_oid', 'entra_tenant_id', 'nome', 'email', 'perfil', 'ativo', 'permite_app', 'ultimo_login_em',
         'setor', 'cargo', 'email_contato', 'celular', 'matricula',
         'departamento', 'local_escritorio', 'gerente_nome', 'gerente_email',
         'usuario_protheus', 'id_protheus',
@@ -39,7 +39,7 @@ class Usuario extends Authenticatable
     // Sem senha nem "lembrar de mim": a autenticação é sempre pelo Entra ID.
     protected $rememberTokenName = '';
 
-    protected $attributes = ['perfil' => 'sem_acesso', 'ativo' => true];
+    protected $attributes = ['perfil' => 'sem_acesso', 'ativo' => true, 'permite_app' => false];
 
     private ?array $permissoesCache = null;
 
@@ -49,6 +49,7 @@ class Usuario extends Authenticatable
     {
         return [
             'ativo' => 'boolean',
+            'permite_app' => 'boolean',
             'ultimo_login_em' => 'datetime',
             'ultimo_acesso_em' => 'datetime',
             'boas_vindas_em' => 'datetime',

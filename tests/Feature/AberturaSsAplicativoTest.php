@@ -81,7 +81,7 @@ class AberturaSsAplicativoTest extends TestCase
     {
         app('auth')->forgetGuards();
         $login = app(LoginAplicativo::class);
-        $token = $login->trocarCodigo($login->criarCodigo($u, LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
+        $token = $login->trocarCodigo($login->criarCodigo(tap($u, fn ($u) => $u->forceFill(['permite_app' => true])->save()), LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
         $cabecalhos = ['Authorization' => 'Bearer '.$token, 'Accept' => 'application/json'];
 
         // Com arquivo: multipart (como o app envia); sem arquivo: JSON.

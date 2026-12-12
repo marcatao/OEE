@@ -131,6 +131,7 @@ class AcessoDiretoRotasTest extends TestCase
     {
         foreach ([[[], false], [['solicitante_tecnologia'], true], [['operador'], true]] as [$perfis, $temAcesso]) {
             $u = $this->usuario($perfis, 'app-'.count($perfis).implode($perfis).'@empresa.com');
+            $u->forceFill(['permite_app' => true])->save();
             $token = Str::random(64);
             TokenAplicativo::create(['usuario_id' => $u->id, 'token_hash' => hash('sha256', $token), 'ultimo_uso_em' => now()]);
             foreach ($this->rotasInternas() as [$metodo, $uri, $rota]) {

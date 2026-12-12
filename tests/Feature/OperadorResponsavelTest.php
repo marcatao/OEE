@@ -273,7 +273,7 @@ class OperadorResponsavelTest extends TestCase
     public function test_aplicativo_mostra_lista_e_indica_o_operador(): void
     {
         $login = app(LoginAplicativo::class);
-        $token = $login->trocarCodigo($login->criarCodigo($this->beto, LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
+        $token = $login->trocarCodigo($login->criarCodigo(tap($this->beto, fn ($u) => $u->forceFill(['permite_app' => true])->save()), LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
         $api = fn (string $metodo, string $url, array $dados = []) => $this->json($metodo, '/oee/api/app/'.$url, $dados, ['Authorization' => 'Bearer '.$token]);
         $this->apontar($this->ana);
 
@@ -362,7 +362,7 @@ class OperadorResponsavelTest extends TestCase
     public function test_aplicativo_informa_o_operador_junto_com_o_motivo_e_a_op(): void
     {
         $login = app(LoginAplicativo::class);
-        $token = $login->trocarCodigo($login->criarCodigo($this->beto, LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
+        $token = $login->trocarCodigo($login->criarCodigo(tap($this->beto, fn ($u) => $u->forceFill(['permite_app' => true])->save()), LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
         $api = fn (string $metodo, string $url, array $dados = []) => $this->json($metodo, '/oee/api/app/'.$url, $dados, ['Authorization' => 'Bearer '.$token]);
         $parada = Legenda::create(['codigo' => '10', 'descricao' => 'Quebra', 'tipo' => 'parada', 'cor' => '#d97706']);
         $semMotivo = Legenda::create(['codigo' => '98', 'descricao' => 'Parada sem motivo', 'tipo' => 'parada', 'cor' => '#b42318']);

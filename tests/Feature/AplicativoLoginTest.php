@@ -44,7 +44,7 @@ class AplicativoLoginTest extends TestCase
 
     private function operador(): Usuario
     {
-        $usuario = Usuario::create(['entra_oid' => 'oid-op', 'nome' => 'Operador Teste', 'email' => 'op@alumbra.com.br', 'perfil' => 'operador']);
+        $usuario = Usuario::create(['entra_oid' => 'oid-op', 'nome' => 'Operador Teste', 'email' => 'op@alumbra.com.br', 'perfil' => 'operador', 'permite_app' => true]);
         $usuario->forceFill(['criado_em' => now()->subDays(3)])->save();
 
         return $usuario;
@@ -143,7 +143,7 @@ class AplicativoLoginTest extends TestCase
     private function tokenDireto(Usuario $usuario): string
     {
         $login = app(LoginAplicativo::class);
-        $codigo = $login->criarCodigo($usuario, LoginAplicativo::desafioDe(self::VERIFICADOR));
+        $codigo = $login->criarCodigo(tap($usuario, fn ($u) => $u->forceFill(['permite_app' => true])->save()), LoginAplicativo::desafioDe(self::VERIFICADOR));
 
         return $login->trocarCodigo($codigo, self::VERIFICADOR, null, null)['token'];
     }
@@ -166,5 +166,34 @@ class AplicativoLoginTest extends TestCase
         $velho = TokenAplicativo::create(['usuario_id' => $op->id, 'token_hash' => hash('sha256', $token2), 'ultimo_uso_em' => now()]);
         $velho->forceFill(['criado_em' => now()->subDays(31)])->save();
         $this->getJson('/oee/api/app/eu', ['Authorization' => "Bearer {$token2}"])->assertStatus(401);
+    }
+
+    public function test_sem_permite_mobile_nao_entra_e_desmarcar_desconecta_o_celular(): void
+    {
+        $op = $this->operador();
+        $op->forceFill(['permite_app' => false])->save();
+        $this->loginPeloApp('oid-op')->assertSee('Permite mobile');
+        $this->assertSame(0, TokenAplicativo::count());
+
+        // Com a marca entra; o administrador desmarca no cadastro e o celular sai na hora.
+        $op->forceFill(['permite_app' => true])->save();
+        $token = Str::random(64);
+        $registro = TokenAplicativo::create(['usuario_id' => $op->id, 'token_hash' => hash('sha256', $token), 'ultimo_uso_em' => now()]);
+        $this->getJson('/oee/api/app/eu', ['Authorization' => "Bearer {$token}"])->assertOk();
+
+        $adm = Usuario::create(['entra_oid' => 'adm-ti', 'nome' => 'TI', 'email' => 'ti@alumbra.com.br', 'perfil' => 'admin']);
+        $this->actingAs($adm)->get('/oee/cadastros/logins/usuarios?app=sim')->assertOk()->assertSee('Operador Teste');
+        $this->put("/oee/cadastros/logins/usuarios/{$op->id}", ['ativo' => 1, 'permite_app' => 0, 'perfis' => ['operador']])->assertSessionHas('ok');
+        $this->assertFalse($op->fresh()->permite_app);
+        $this->assertNotNull($registro->fresh()->revogado_em);
+
+        // Token que ficou de outro jeito também é recusado pela API, com o motivo.
+        $token2 = Str::random(64);
+        TokenAplicativo::create(['usuario_id' => $op->id, 'token_hash' => hash('sha256', $token2), 'ultimo_uso_em' => now()]);
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/oee/api/app/eu', ['Authorization' => "Bearer {$token2}"])->assertStatus(401)->assertJsonPath('erro', 'app_nao_liberado');
+
+        $this->actingAs($adm)->put("/oee/cadastros/logins/usuarios/{$op->id}", ['ativo' => 1, 'permite_app' => 1, 'perfis' => ['operador']]);
+        $this->assertTrue($op->fresh()->permite_app);
     }
 }

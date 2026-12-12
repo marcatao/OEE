@@ -44,7 +44,7 @@ class AtualizacaoAplicativoTest extends TestCase
         $u = Usuario::create(['entra_oid' => 'op', 'nome' => 'Operador', 'email' => 'op@alumbra.com.br', 'perfil' => 'operador']);
         $login = app(LoginAplicativo::class);
 
-        return $login->trocarCodigo($login->criarCodigo($u, LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
+        return $login->trocarCodigo($login->criarCodigo(tap($u, fn ($u) => $u->forceFill(['permite_app' => true])->save()), LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
     }
 
     public function test_le_a_versao_do_manifesto_do_apk(): void

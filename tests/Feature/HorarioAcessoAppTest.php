@@ -29,7 +29,7 @@ class HorarioAcessoAppTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->ana = Usuario::create(['entra_oid' => 'ana', 'nome' => 'Ana Operadora', 'email' => 'ana@alumbra.com.br', 'perfil' => 'operador']);
+        $this->ana = Usuario::create(['entra_oid' => 'ana', 'nome' => 'Ana Operadora', 'email' => 'ana@alumbra.com.br', 'perfil' => 'operador', 'permite_app' => true]);
         $this->ana->definirPerfis(['operador']);
         $this->calendario = Calendario::create(['unidade' => 'manutencao', 'nome' => 'Fábrica', 'ano' => 2026, 'ativo' => true]);
         $turnos = [];
@@ -84,7 +84,7 @@ class HorarioAcessoAppTest extends TestCase
     public function test_quem_nao_tem_cadastro_ou_e_administrador_nao_tem_limite(): void
     {
         $this->travar('2026-11-21 23:00');
-        $bia = Usuario::create(['entra_oid' => 'bia', 'nome' => 'Bia', 'email' => 'bia@alumbra.com.br']);
+        $bia = Usuario::create(['entra_oid' => 'bia', 'nome' => 'Bia', 'email' => 'bia@alumbra.com.br', 'permite_app' => true]);
         $bia->definirPerfis(['operador']);
         $this->assertTrue($this->permitido($bia));
 
@@ -94,7 +94,7 @@ class HorarioAcessoAppTest extends TestCase
 
     public function test_mantenedor_segue_o_turno_dele(): void
     {
-        $joao = Usuario::create(['entra_oid' => 'joao', 'nome' => 'João', 'email' => 'joao@alumbra.com.br']);
+        $joao = Usuario::create(['entra_oid' => 'joao', 'nome' => 'João', 'email' => 'joao@alumbra.com.br', 'permite_app' => true]);
         $joao->definirPerfis(['mantenedor_producao']);
         Mantenedor::create(['usuario_id' => $joao->id, 'nome' => 'João', 'unidade' => 'manutencao', 'ativo' => true,
             'calendario_id' => $this->calendario->id, 'intervalo_min' => 60] + JornadaSemanal::colunasDosTurnos([2 => [1 => ['22:00', '06:00']]]));
@@ -109,7 +109,7 @@ class HorarioAcessoAppTest extends TestCase
     {
         $this->travar('2026-11-17 10:00');
         $login = app(LoginAplicativo::class);
-        $token = $login->trocarCodigo($login->criarCodigo($this->ana, LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
+        $token = $login->trocarCodigo($login->criarCodigo(tap($this->ana, fn ($u) => $u->forceFill(['permite_app' => true])->save()), LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
         $this->json('GET', '/oee/api/app/eu', [], ['Authorization' => 'Bearer '.$token])->assertOk()
             ->assertJsonPath('horario_acesso.limitado', true)->assertJsonPath('horario_acesso.permitido', true);
 
@@ -122,7 +122,7 @@ class HorarioAcessoAppTest extends TestCase
             ->assertJsonPath('erro', 'sessao_expirada');
 
         $this->travar('2026-11-17 20:00');
-        $resultado = $login->trocarCodigo($login->criarCodigo($this->ana, LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null);
+        $resultado = $login->trocarCodigo($login->criarCodigo(tap($this->ana, fn ($u) => $u->forceFill(['permite_app' => true])->save()), LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null);
         $this->assertSame('fora_do_horario', $resultado['erro']);
     }
 }

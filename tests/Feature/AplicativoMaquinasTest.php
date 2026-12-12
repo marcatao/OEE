@@ -66,7 +66,7 @@ class AplicativoMaquinasTest extends TestCase
 
         $operador = Usuario::create(['entra_oid' => 'op', 'nome' => 'Operador', 'email' => 'op@alumbra.com.br', 'perfil' => 'operador']);
         $login = app(LoginAplicativo::class);
-        $this->token = $login->trocarCodigo($login->criarCodigo($operador, LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
+        $this->token = $login->trocarCodigo($login->criarCodigo(tap($operador, fn ($u) => $u->forceFill(['permite_app' => true])->save()), LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
     }
 
     /** Fixa o relógio em HOJE, no horário local informado (a tela da máquina mostra só o dia de hoje). */
@@ -270,7 +270,7 @@ class AplicativoMaquinasTest extends TestCase
         $mantenedor = Usuario::create(['entra_oid' => 'mant', 'nome' => 'Mantenedor', 'email' => 'mant@alumbra.com.br']);
         $mantenedor->definirPerfis(['mantenedor_producao']);
         $login = app(LoginAplicativo::class);
-        $token = $login->trocarCodigo($login->criarCodigo($mantenedor->fresh(), LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null);
+        $token = $login->trocarCodigo($login->criarCodigo(tap($mantenedor->fresh(), fn ($u) => $u->forceFill(['permite_app' => true])->save()), LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null);
 
         $this->assertFalse($token['usuario']->temPerfil('operador'));
         app('auth')->forgetGuards();

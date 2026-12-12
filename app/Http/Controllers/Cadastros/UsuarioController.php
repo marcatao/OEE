@@ -36,6 +36,7 @@ class UsuarioController extends Controller
                 ->orWhere('usuario_protheus', 'like', "%{$busca}%")
                 ->orWhere('id_protheus', 'like', "%{$busca}%")))
             ->when(in_array($request->query('situacao'), ['ativo', 'bloqueado'], true), fn ($q) => $q->where('ativo', $request->query('situacao') === 'ativo'))
+            ->when(in_array($request->query('app'), ['sim', 'nao'], true), fn ($q) => $q->where('permite_app', $request->query('app') === 'sim'))
             ->when($perfil === 'sem_acesso', fn ($q) => $q->where('perfil', 'sem_acesso'))
             ->when(array_key_exists((string) $perfil, Usuario::perfisDisponiveis()), fn ($q) => $q->where(fn ($w) => $w
                 ->whereExists(fn ($e) => $e->from('usuario_perfis')->whereColumn('usuario_perfis.usuario_id', 'usuarios.id')->where('perfil', $perfil))
@@ -103,6 +104,8 @@ class UsuarioController extends Controller
             'perfis' => ['array'],
             'perfis.*' => [Rule::in(array_keys(Usuario::perfisDisponiveis()))],
             'ativo' => ['required', 'boolean'],
+            // "Permite mobile": só quem tem a marca entra e usa o aplicativo Android.
+            'permite_app' => ['nullable', 'boolean'],
             'grupos' => ['array'],
             'grupos.*' => ['integer', Rule::exists('grupos', 'id')],
             // Páginas liberadas direto para o usuário (além dos perfis e dos grupos).
@@ -131,6 +134,7 @@ class UsuarioController extends Controller
         DB::transaction(function () use ($usuario, $dados, $perfis, $request) {
             $usuario->update([
                 'ativo' => $dados['ativo'],
+                'permite_app' => (bool) ($dados['permite_app'] ?? false),
                 // Login do Protheus em maiúsculas, como ele grava; vazio = sem ligação.
                 'usuario_protheus' => ($v = strtoupper(trim((string) ($dados['usuario_protheus'] ?? '')))) !== '' ? $v : null,
                 'id_protheus' => ($v = trim((string) ($dados['id_protheus'] ?? ''))) !== '' ? $v : null,
@@ -141,6 +145,10 @@ class UsuarioController extends Controller
             $manuais = Grupo::whereNull('entra_id')->whereIn('id', $dados['grupos'] ?? [])->pluck('id')->all();
             $usuario->grupos()->sync(array_merge($doEntra, $manuais));
             $usuario->definirPermissoesDiretas($dados['permissoes'] ?? [], $request->user());
+            // Tirou o "Permite mobile": os celulares conectados saem na hora.
+            if (! $usuario->permite_app) {
+                TokenAplicativo::where('usuario_id', $usuario->id)->whereNull('revogado_em')->update(['revogado_em' => now()]);
+            }
         });
 
         return redirect()->route('cadastros.usuarios.index')->with('ok', "Cadastro de {$usuario->nome} atualizado.");

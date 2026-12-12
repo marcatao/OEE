@@ -24,12 +24,13 @@ class AutenticaAplicativo
         if (! $registro) {
             return response()->json(['erro' => 'sessao_expirada', 'mensagem' => 'Entre de novo no aplicativo.'], 401);
         }
-        // Horário de acesso (12/12/2026): operador ou mantenedor fora do turno (com a tolerância) tem a sessão encerrada.
+        // "Permite mobile" desmarcado ou horário de acesso (12/12/2026): operador ou mantenedor fora do turno (com a
+        // tolerância) tem a sessão encerrada.
         $horario = $this->horario->avaliar($registro->usuario);
         if (! $horario['permitido']) {
             $registro->forceFill(['revogado_em' => now()])->save();
 
-            return response()->json(['erro' => 'fora_do_horario', 'mensagem' => $horario['mensagem'],
+            return response()->json(['erro' => $horario['erro'] ?? 'fora_do_horario', 'mensagem' => $horario['mensagem'],
                 'libera_em' => $horario['libera_em']?->toIso8601String()], 401);
         }
         Auth::setUser($registro->usuario);

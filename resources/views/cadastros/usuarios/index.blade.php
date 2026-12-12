@@ -35,6 +35,13 @@
         <option value="bloqueado" @selected(request('situacao') === 'bloqueado')>Inativos (bloqueados)</option>
       </select>
     </label>
+    <label>Aplicativo
+      <select name="app">
+        <option value="">Todos</option>
+        <option value="sim" @selected(request('app') === 'sim')>Permite mobile</option>
+        <option value="nao" @selected(request('app') === 'nao')>Sem o aplicativo</option>
+      </select>
+    </label>
     <button class="botao" type="submit">Filtrar</button>
   </form>
 
@@ -48,7 +55,7 @@
         <td>{{ $usuario->email }}@if ($usuario->usuario_protheus || $usuario->id_protheus)<br><small class="suave">Protheus: {{ $usuario->usuario_protheus ?? '-' }}@if ($usuario->id_protheus) (ID {{ $usuario->id_protheus }})@endif</small>@endif</td>
         <td class="quebra">{{ $usuario->local_escritorio ?? '-' }}</td>
         <td class="quebra">{{ $usuario->departamento ?? '-' }}</td>
-        <td>{{ $usuario->ativo ? 'Ativo' : 'Inativo' }}</td>
+        <td>{{ $usuario->ativo ? 'Ativo' : 'Inativo' }}@if ($usuario->permite_app)<br><span class="etiqueta">Mobile</span>@endif</td>
         <td>@dataHora($usuario->ultimo_login_em)</td>
         <td><a class="botao pequeno" href="{{ route('cadastros.usuarios.edit', $usuario) }}">Editar</a></td>
       </tr>

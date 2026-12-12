@@ -62,7 +62,7 @@ class ConsumoMateriaisAplicativoTest extends TestCase
     {
         $login = app(LoginAplicativo::class);
 
-        return $login->trocarCodigo($login->criarCodigo($usuario, LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
+        return $login->trocarCodigo($login->criarCodigo(tap($usuario, fn ($u) => $u->forceFill(['permite_app' => true])->save()), LoginAplicativo::desafioDe(self::VERIFICADOR)), self::VERIFICADOR, null, null)['token'];
     }
 
     private function api(string $token, string $metodo, string $url, array $dados = [])

@@ -54,6 +54,13 @@
       <label class="opcao"><input type="radio" name="ativo" value="0" @checked(old('ativo', (int) $usuario->ativo) == 0)> <span>Inativo <small>bloqueia a entrada no portal na hora</small></span></label>
     </fieldset>
 
+    <fieldset class="opcoes-linha">
+      <legend>Aplicativo</legend>
+      <input type="hidden" name="permite_app" value="0">
+      <label class="opcao"><input type="checkbox" name="permite_app" value="1" @checked(old('permite_app', (int) $usuario->permite_app) == 1)>
+        <span><strong>Permite mobile</strong><small>só quem tem esta marca entra no aplicativo {{ config('oee.nome') }} no celular; desmarcar desconecta os celulares dele na hora</small></span></label>
+    </fieldset>
+
     <fieldset>
       <legend>Grupos</legend>
       <p class="suave">Grupos marcados <strong>Entra ID</strong>: a inclusão e a exclusão de membros são feitas no Entra ID (a importação copia). Aqui só os grupos criados no portal. Perfis com <strong>pelo grupo</strong> vêm de um grupo do usuário.</p>
