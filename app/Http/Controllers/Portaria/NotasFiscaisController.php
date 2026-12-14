@@ -128,7 +128,7 @@ class NotasFiscaisController extends Controller
         return redirect()->route('portaria.notas')->with('ok', "Saída do motorista {$nota->NOME_MOTORISTA} liberada ({$total} ".($total === 1 ? 'nota de entrada' : 'notas de entrada').').');
     }
 
-    /** Só o Administrador de Tecnologia (rota com perfil:admin_tecnologia): STATUS 9, nada é apagado. */
+    /** Só com 'portaria_remover' (Administrador de Tecnologia): STATUS 9, nada é apagado. */
     public function excluir(Request $request, NotaFiscalPortaria $nota, OperacaoPortaria $operacao): RedirectResponse
     {
         $operacao->excluirNota($nota, (string) $request->input('motivo'), $request->user());

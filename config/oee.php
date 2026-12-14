@@ -93,6 +93,7 @@ return [
         'portaria_frotas_relatorio' => 'Portaria: relatório de frotas',
         'portaria_gestores_relatorio' => 'Portaria: relatório de gestores',
         'portaria_notas_relatorio' => 'Portaria: relatório de notas fiscais',
+        'portaria_remover' => 'Portaria: remover cadastros (desativar/reativar veículo da frota, tirar veículo da lista do gestor, excluir nota fiscal)',
         // Integra (mural da empresa; tabelas REP001–REP005 da Intranet 4). "integra" vale para todo usuário ativo, mesmo sem
         // perfil ('permissoes_todos_ativos'); quem publica e quem modera vem de grupo ou liberação direta.
         'integra' => 'Integra: ver o mural da empresa, curtir e comentar',
@@ -121,6 +122,12 @@ return [
         'seguranca_sessoes' => 'Segurança: sessões ativas (quem está conectado no portal e no app; desconectar)',
     ],
 
+    // Explicação mostrada embaixo da permissão em Segurança › Grupos (e no cadastro do usuário), para o administrador
+    // ver o que ela libera e quem pode tê-la.
+    'permissoes_descricoes' => [
+        'portaria_remover' => 'Remoções na Portaria (pedido do usuário em 14/12/2026): SÓ o Administrador de Tecnologia. Os operadores da portaria e os administradores das outras áreas não removem nem desativam nada cadastrado; nada é apagado do banco (desativado, ou STATUS 9 na nota fiscal) e o histórico continua nos relatórios. Marcar num grupo não libera para quem não tem o perfil Administrador de Tecnologia.',
+    ],
+
     // Permissões que o "*" dos perfis de administrador de área NÃO cobre: só o Administrador de Tecnologia (que pode
     // tudo) ou quem as recebe num grupo ou direto no usuário (`usuario_permissoes`).
     'permissoes_restritas' => ['seguranca_painel', 'seguranca_historico', 'seguranca_paginas', 'seguranca_sessoes', 'integra_moderar',
@@ -147,6 +154,8 @@ return [
         'inventario_ti' => 'admin_tecnologia',
         // Tecnologia › Estoque (10/12/2026): na mesma aba, com a mesma regra.
         'estoque' => 'admin_tecnologia',
+        // Remoções na Portaria (14/12/2026): só o Administrador de Tecnologia.
+        'portaria_remover' => 'admin_tecnologia',
     ],
 
     // Prioridades da solicitação de material (código => descrição), na ordem da lista. "nivel" pinta a prioridade na tela:

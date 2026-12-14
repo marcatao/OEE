@@ -1,5 +1,6 @@
 @php($pessoas ??= \App\Services\Portaria\OperacaoPortaria::pessoas()->get(['id', 'nome', 'setor']))
 @php($podeEditar = auth()->user()?->ehAdmin())
+@php($podeRemover = (bool) auth()->user()?->pode('portaria_remover'))
 <div class="portaria-quadros">
   <section class="cartao">
     <h2>Veículos da frota na empresa <span class="etiqueta">{{ $naEmpresa->count() }}</span></h2>
@@ -18,7 +19,7 @@
             <button class="botao" type="submit">Registrar saída</button>
           </form>
         </details>
-        @if ($podeEditar)@include('portaria._frota-editar', ['v' => $v, 'desativar' => true])@endif
+        @if ($podeEditar)@include('portaria._frota-editar', ['v' => $v, 'desativar' => $podeRemover])@endif
       </article>
     @empty
       <p class="suave">Nenhum veículo na empresa.</p>

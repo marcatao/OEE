@@ -87,7 +87,7 @@
       <div class="grade-opcoes largas">
       @foreach ($catalogo as $chave => $rotulo)
         <label class="opcao"><input type="checkbox" name="permissoes[]" value="{{ $chave }}" @checked(in_array($chave, $diretas, true))>
-          <span>{{ $rotulo }}@if (in_array($chave, $restritas, true)) <small class="erro">dados pessoais</small>@endif</span></label>
+          <span>{{ $rotulo }} @include('partials.permissao-avisos')</span></label>
       @endforeach
       </div>
     </fieldset>

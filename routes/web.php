@@ -258,16 +258,16 @@ Route::middleware('auth')->group(function () {
             ->middleware(['permissao:portaria_frotas', 'perfil:admin_producao,admin_tecnologia,admin_ferramentaria'])->name('frotas.veiculos');
         Route::post('frotas/{veiculo}/editar', [PortariaFrotaController::class, 'editar'])->whereNumber('veiculo')
             ->middleware(['permissao:portaria_frotas', 'perfil:admin_producao,admin_tecnologia,admin_ferramentaria'])->name('frotas.editar');
+        // Remoções (desativar/reativar, tirar da lista, excluir NF): só com 'portaria_remover' (Administrador de Tecnologia).
         Route::post('frotas/{veiculo}/situacao', [PortariaFrotaController::class, 'alternar'])->whereNumber('veiculo')
-            ->middleware(['permissao:portaria_frotas', 'perfil:admin_producao,admin_tecnologia,admin_ferramentaria'])->name('frotas.situacao');
+            ->middleware(['permissao:portaria_frotas', 'permissao:portaria_remover'])->name('frotas.situacao');
         Route::middleware('permissao:portaria_gestores')->group(function () {
             Route::get('gestores', [PortariaGestoresController::class, 'index'])->name('gestores');
             Route::post('gestores', [PortariaGestoresController::class, 'registrar'])->name('gestores.registrar');
             Route::post('gestores/veiculos', [PortariaGestoresController::class, 'cadastrarVeiculo'])->name('gestores.veiculos');
         });
-        // Tirar veículo da lista do gestor: só os administradores (o porteiro não remove nada cadastrado).
         Route::post('gestores/veiculos/desativar', [PortariaGestoresController::class, 'desativarVeiculo'])
-            ->middleware(['permissao:portaria_gestores', 'perfil:admin_producao,admin_tecnologia,admin_ferramentaria'])->name('gestores.veiculos.desativar');
+            ->middleware(['permissao:portaria_gestores', 'permissao:portaria_remover'])->name('gestores.veiculos.desativar');
         Route::middleware('permissao:portaria_notas')->group(function () {
             Route::get('notas-fiscais', [PortariaNotasController::class, 'index'])->name('notas');
             Route::post('notas-fiscais/motoristas', [PortariaNotasController::class, 'cadastrarMotorista'])->name('notas.motoristas');
@@ -278,7 +278,7 @@ Route::middleware('auth')->group(function () {
             Route::post('notas-fiscais/{nota}/saida', [PortariaNotasController::class, 'saida'])->whereNumber('nota')->name('notas.saida');
         });
         Route::post('notas-fiscais/{nota}/excluir', [PortariaNotasController::class, 'excluir'])->whereNumber('nota')
-            ->middleware('perfil:admin_tecnologia')->name('notas.excluir');
+            ->middleware('permissao:portaria_remover')->name('notas.excluir');
         Route::get('relatorios/visitas', [PortariaRelatoriosController::class, 'visitas'])->middleware('permissao:portaria_visitas_relatorio')->name('relatorios.visitas');
         Route::get('relatorios/frotas', [PortariaRelatoriosController::class, 'frotas'])->middleware('permissao:portaria_frotas_relatorio')->name('relatorios.frotas');
         Route::get('relatorios/gestores', [PortariaRelatoriosController::class, 'gestores'])->middleware('permissao:portaria_gestores_relatorio')->name('relatorios.gestores');

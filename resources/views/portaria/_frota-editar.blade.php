@@ -1,7 +1,7 @@
-{{-- Administradores: corrigir nome/placa do veículo da frota (o mesmo registro, com o histórico) e desativar (só na
-     empresa; em serviço, registre o retorno antes). --}}
+{{-- Administradores: corrigir nome/placa do veículo da frota (o mesmo registro, com o histórico). Desativar só com
+     'portaria_remover' (Administrador de Tecnologia) e só na empresa (em serviço, registre o retorno antes). --}}
 <details class="portaria-frota-editar" @if ($errors->hasAny(['nome', 'placa']) && (int) old('veiculo_editado') === (int) $v->ID) open @endif>
-  <summary class="suave">@include('layouts.partials.icone', ['nome' => 'engrenagem']) Corrigir ou desativar</summary>
+  <summary class="suave">@include('layouts.partials.icone', ['nome' => 'engrenagem']) {{ $desativar ? 'Corrigir ou desativar' : 'Corrigir' }}</summary>
   <form method="post" action="{{ route('portaria.frotas.editar', $v->ID) }}">
     @csrf
     <input type="hidden" name="veiculo_editado" value="{{ $v->ID }}">

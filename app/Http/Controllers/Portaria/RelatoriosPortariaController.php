@@ -124,7 +124,7 @@ class RelatoriosPortariaController extends Controller
             'titulo' => $titulo, 'rota' => $rota, 'tipo' => $tipo, 'colunas' => $colunas, 'registros' => $registros,
             'linhas' => $registros->getCollection()->map(fn ($r) => ['modelo' => $r, 'celulas' => $linha($r)]),
             'de' => $de, 'ate' => $ate, 'busca' => $busca,
-            'podeExcluirNota' => $tipo === 'notas' && $request->user()->ehAdminTecnologia(),
+            'podeExcluirNota' => $tipo === 'notas' && $request->user()->pode('portaria_remover'),
         ]);
     }
 

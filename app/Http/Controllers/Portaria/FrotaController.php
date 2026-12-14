@@ -33,7 +33,7 @@ class FrotaController extends Controller
         return view('portaria.frotas', $dados + [
             'pessoas' => OperacaoPortaria::pessoas()->get(['id', 'nome', 'setor']),
             'podeCadastrar' => $request->user()->ehAdmin(),
-            'desativados' => $request->user()->ehAdmin() && $desativados !== []
+            'desativados' => $request->user()->pode('portaria_remover') && $desativados !== []
                 ? VeiculoFrota::whereIntegerInRaw('ID', $desativados)->orderBy('NOME')->get(['ID', 'NOME', 'PLACA']) : collect(),
         ]);
     }

@@ -32,7 +32,7 @@ class GestoresController extends Controller
             'ultimo' => $ultimo,
             'veiculos' => $veiculos,
             'modos' => OperacaoPortaria::MODOS_GESTOR,
-            'podeRemover' => $request->user()->ehAdmin(),
+            'podeRemover' => $request->user()->pode('portaria_remover'),
             'sugestao' => $this->sugestao($aberto ?? $ultimo, $veiculos),
             // Fluxo do dia (fuso local) + quem entrou desde a data de corte e ainda não saiu. Registros sem saída de antes
             // do corte (histórico) ficam só no relatório.

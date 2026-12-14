@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Grupo;
 use App\Models\Portaria\EmpresaVisitante;
 use App\Models\Portaria\Motorista;
 use App\Models\Portaria\MovimentoGestor;
@@ -402,6 +403,18 @@ class PortariaTelasTest extends TestCase
         // Porteiro não corrige nem desativa.
         $this->actingAs($this->porteiro)->post(route('portaria.frotas.editar', $caravan->ID), ['nome' => 'Carnival', 'placa' => 'EAH-3D34'])->assertForbidden();
         $this->post(route('portaria.frotas.situacao', $transit->ID), ['ativar' => 0])->assertForbidden();
+        // Administrador de outra área corrige, mas NÃO remove — nem com 'portaria_remover' num grupo (só o Adm. de TI).
+        $adminProducao = $this->usuario('Admin Produção', ['admin_producao', 'portaria']);
+        $grupo = Grupo::create(['nome' => 'Portaria remoções', 'ativo' => true]);
+        $grupo->definirPermissoes(['portaria_remover']);
+        DB::table('grupo_usuario')->insert(['grupo_id' => $grupo->id, 'usuario_id' => $adminProducao->id]);
+        $this->assertFalse($adminProducao->fresh()->pode('portaria_remover'));
+        $this->actingAs($adminProducao)->post(route('portaria.frotas.situacao', $transit->ID), ['ativar' => 0])->assertForbidden();
+        $this->get(route('portaria.frotas'))->assertSee('Corrigir')->assertDontSee('Desativar veículo');
+        // A permissão aparece nos Grupos com a descrição e o perfil exigido.
+        $this->actingAs($admin)->get(route('cadastros.grupos.edit', $grupo))->assertOk()
+            ->assertSee('Portaria: remover cadastros')->assertSee('só com o perfil Administrador de Tecnologia')->assertSee('Remoções na Portaria');
+        $this->get(route('portaria.frotas'))->assertSee('Desativar veículo');
 
         // Correção: o MESMO registro (ID e saídas ficam), placa Mercosul aceita; placa inválida ou de outro veículo recusada.
         $this->actingAs($admin)->post(route('portaria.frotas.editar', $caravan->ID), ['nome' => 'Carnival', 'placa' => 'placa ruim'])->assertSessionHasErrors('placa');
