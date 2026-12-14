@@ -127,56 +127,115 @@ class PortariaTelasTest extends TestCase
     {
         $this->actingAs($this->porteiro);
         $gestor = $this->funcionario->id;
+        $entrada = ['gestor_id' => $gestor, 'acao' => 'entrada'];
+        $saida = ['gestor_id' => $gestor, 'acao' => 'saida'];
 
         // A pé: grava como no sistema antigo ("ACESSO S/" + "VEÍCULO").
-        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor])->assertSessionHasErrors('modo');
-        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'modo' => 'sem_veiculo'])->assertRedirect();
+        $this->post(route('portaria.gestores.registrar'), $entrada)->assertSessionHasErrors('modo');
+        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'modo' => 'sem_veiculo'])->assertSessionHasErrors('gestor_id'); // sem a ação
+        $this->post(route('portaria.gestores.registrar'), $entrada + ['modo' => 'sem_veiculo'])->assertRedirect();
         $m = MovimentoGestor::firstOrFail();
         $this->assertSame([0, 'ACESSO S/', 'VEÍCULO'], [(int) $m->STATUS, $m->VEICULO_IN, $m->PLACA_IN]);
         $this->get(route('portaria.gestores', ['gestor' => $gestor]))->assertOk()
-            ->assertSee('Na empresa')->assertSee('Registrar saída')->assertSee('Sem veículo (a pé)');
+            ->assertSee('Na empresa')->assertSee('Registrar saída')->assertSee('Sem veículo (a pé)')->assertSee('name="acao" value="saida"', false);
 
         $this->travel(2)->minutes();
+        // Já está na empresa: uma segunda entrada (tela desatualizada) é recusada e não vira saída.
+        $this->post(route('portaria.gestores.registrar'), $entrada + ['modo' => 'sem_veiculo'])->assertSessionHasErrors('gestor_id');
+        $this->assertSame([1, 0], [MovimentoGestor::count(), (int) $m->fresh()->STATUS]);
         // Sai de carona com outro funcionário (escolhido na lista; não pode ser ele mesmo).
-        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'modo' => 'carona', 'carona_id' => $gestor])->assertSessionHasErrors('carona_id');
-        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'modo' => 'carona', 'carona_id' => $this->outroFuncionario->id])->assertRedirect();
+        $this->post(route('portaria.gestores.registrar'), $saida + ['modo' => 'carona', 'carona_id' => $gestor])->assertSessionHasErrors('carona_id');
+        $this->post(route('portaria.gestores.registrar'), $saida + ['modo' => 'carona', 'carona_id' => $this->outroFuncionario->id])->assertRedirect();
         $m->refresh();
         $this->assertSame([1, 'CARONA C/', 'EDER LAITANO'], [(int) $m->STATUS, $m->VEICULO_OUT, $m->PLACA_OUT]);
         $this->assertSame('Carona com EDER LAITANO', OperacaoPortaria::transporteGestor($m->VEICULO_OUT, $m->PLACA_OUT));
+        // Já saiu: uma segunda saída é recusada e não vira entrada.
+        $this->post(route('portaria.gestores.registrar'), $saida + ['modo' => 'sem_veiculo'])->assertSessionHasErrors('gestor_id');
+        $this->assertSame(1, MovimentoGestor::count());
+        $this->get(route('portaria.gestores', ['gestor' => $gestor]))->assertSee('name="acao" value="entrada"', false);
 
         $this->travel(2)->minutes();
         // Veículo próprio: só os cadastrados; o cadastro confere a placa e não repete.
-        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'modo' => 'veiculo'])->assertSessionHasErrors('veiculo_gestor_id');
+        $this->post(route('portaria.gestores.registrar'), $entrada + ['modo' => 'veiculo'])->assertSessionHasErrors('veiculo_gestor_id');
         $this->post(route('portaria.gestores.veiculos'), ['gestor_id' => $gestor, 'novo_veiculo' => 'Corolla prata', 'nova_placa' => 'placa ruim'])->assertSessionHasErrors('nova_placa');
         $this->post(route('portaria.gestores.veiculos'), ['gestor_id' => $gestor, 'novo_veiculo' => 'Corolla prata', 'nova_placa' => 'xyz9a87'])->assertRedirect();
         $this->post(route('portaria.gestores.veiculos'), ['gestor_id' => $gestor, 'novo_veiculo' => 'Outro', 'nova_placa' => 'XYZ-9A87'])->assertSessionHasErrors('nova_placa');
         $corolla = VeiculoGestor::firstOrFail();
-        // Clique duplo: o segundo não vira saída (só avisa).
-        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $this->outroFuncionario->id, 'modo' => 'sem_veiculo'])->assertRedirect();
-        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $this->outroFuncionario->id, 'modo' => 'sem_veiculo'])->assertSessionHasErrors('gestor_id');
-        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'modo' => 'veiculo', 'veiculo_gestor_id' => $corolla->id])->assertRedirect();
+        // Clique duplo em "Registrar entrada": o segundo é recusado (já está na empresa), nunca vira saída.
+        $outro = ['gestor_id' => $this->outroFuncionario->id, 'acao' => 'entrada', 'modo' => 'sem_veiculo'];
+        $this->post(route('portaria.gestores.registrar'), $outro)->assertRedirect();
+        $this->post(route('portaria.gestores.registrar'), $outro)->assertSessionHasErrors('gestor_id');
+        $this->assertSame(0, (int) MovimentoGestor::where('ID_FUNC', $this->outroFuncionario->id)->value('STATUS'));
+        $this->post(route('portaria.gestores.registrar'), $entrada + ['modo' => 'veiculo', 'veiculo_gestor_id' => $corolla->id])->assertRedirect();
         $novo = MovimentoGestor::orderByDesc('ID')->first();
         $this->assertSame(['COROLLA PRATA', 'XYZ9A87'], [$novo->VEICULO_IN, $novo->PLACA_IN]);
         // Na saída, o mesmo veículo já vem marcado.
         $this->get(route('portaria.gestores', ['gestor' => $gestor]))->assertSee('value="'.$corolla->id.'" required data-rotulo="Veículo do gestor" checked', false);
     }
 
-    public function test_gestor_veiculo_usado_antes_entra_no_cadastro_e_registro_antigo_aberto_nao_conta(): void
+    public function test_gestor_com_entrada_antiga_sem_saida_registra_a_saida_antes_de_entrar(): void
     {
         $gestor = $this->outroFuncionario->id;
-        // Histórico: entrada de 2022 sem saída, com placa válida.
-        MovimentoGestor::create(['ID_FUNC' => $gestor, 'VEICULO_IN' => 'HILUX', 'PLACA_IN' => 'ABC-1234', 'DT_IN' => now()->subDays(400), 'STATUS' => 0]);
+        // Histórico: entrada de 400 dias atrás sem saída, com placa válida.
+        $antigo = MovimentoGestor::create(['ID_FUNC' => $gestor, 'VEICULO_IN' => 'HILUX', 'PLACA_IN' => 'ABC-1234', 'DT_IN' => now()->subDays(400), 'STATUS' => 0]);
 
         $this->actingAs($this->porteiro)->get(route('portaria.gestores', ['gestor' => $gestor]))->assertOk()
-            ->assertSee('Fora da empresa')->assertSee('Registrar entrada')->assertSee('usado antes')
-            ->assertDontSee('Na empresa</span> desde', false);
+            ->assertSee('Na empresa</span> desde', false)->assertSee('Registrar saída')->assertSee('A saída desta entrada nunca foi registrada')
+            ->assertSee('usado antes');
         $this->get(route('portaria.gestores'))->assertDontSee('HILUX'); // fluxo do dia sem o registro antigo
 
-        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'modo' => 'veiculo', 'veiculo_gestor_id' => 'h:ABC1234'])->assertRedirect();
-        $this->assertSame(2, MovimentoGestor::count()); // entrada nova (o antigo não foi tratado como saída)
+        // Toda entrada precisa da saída: nova entrada recusada enquanto a antiga está aberta.
+        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'acao' => 'entrada', 'modo' => 'veiculo', 'veiculo_gestor_id' => 'h:ABC1234'])
+            ->assertSessionHasErrors('gestor_id');
+        $this->assertSame(1, MovimentoGestor::count());
+        $this->assertSame(0, VeiculoGestor::count()); // nada gravado antes de conferir a ação
+
+        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'acao' => 'saida', 'modo' => 'veiculo', 'veiculo_gestor_id' => 'h:ABC1234'])->assertRedirect();
+        $this->assertSame(1, (int) $antigo->fresh()->STATUS);
         $this->assertSame('historico', VeiculoGestor::where('usuario_id', $gestor)->value('origem'));
-        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'modo' => 'veiculo', 'veiculo_gestor_id' => 'h:ZZZ9999'])
+
+        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'acao' => 'entrada', 'modo' => 'veiculo', 'veiculo_gestor_id' => 'h:ZZZ9999'])
             ->assertSessionHasErrors('veiculo_gestor_id');
+        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'acao' => 'entrada', 'modo' => 'sem_veiculo'])->assertRedirect();
+        $this->assertSame(2, MovimentoGestor::count());
+    }
+
+    public function test_visitas_busca_ao_digitar_e_na_empresa_pela_ordem_de_chegada(): void
+    {
+        $this->actingAs($this->porteiro);
+        $this->post(route('portaria.visitas.empresas'), ['empresa_nome' => 'Coca Cola'])->assertRedirect();
+        $empresa = EmpresaVisitante::where('NOME', 'COCA COLA')->firstOrFail();
+        $this->post(route('portaria.visitas.visitantes'), ['nome' => 'Ana Lucas', 'rg' => '11.111.111-1', 'empresa_id' => $empresa->ID])->assertRedirect();
+        $ana = Visitante::where('NOME', 'ANA LUCAS')->firstOrFail();
+        $this->post(route('portaria.visitas.visitantes'), ['nome' => 'Bia Lucas', 'rg' => '22.222.222-2', 'empresa_id' => $empresa->ID])->assertRedirect();
+        $bia = Visitante::where('NOME', 'BIA LUCAS')->firstOrFail();
+
+        // Tela: campo de busca sem botões "Buscar" e "Escolher"; a lista vem ao digitar e cada linha é o link.
+        $this->get(route('portaria.visitas'))->assertOk()->assertSee('data-busca-digitar', false)
+            ->assertDontSee('>Buscar</button>', false)->assertDontSee('Escolher');
+        $this->get(route('portaria.visitas.visitantes.buscar', ['busca' => 'l']))->assertOk()->assertSee('pelo menos 2');
+        $this->get(route('portaria.visitas.visitantes.buscar', ['busca' => 'coca']))->assertOk()
+            ->assertSee('ANA LUCAS')->assertSee('BIA LUCAS')->assertSee('data-busca-item', false)
+            ->assertSee(route('portaria.visitas', ['visitante' => $ana->ID]), false)->assertDontSee('Escolher');
+        $this->get(route('portaria.visitas.visitantes.buscar', ['busca' => '222222']))->assertOk()->assertSee('BIA LUCAS')->assertDontSee('ANA LUCAS');
+        // Escolhido: topo compacto com "Trocar visitante" e o formulário da entrada.
+        $this->get(route('portaria.visitas', ['visitante' => $ana->ID]))->assertOk()->assertSee('Trocar visitante')->assertSee('Registrar entrada');
+
+        $this->post(route('portaria.visitas.entrada'), ['visitante_id' => $ana->ID, 'responsavel_id' => $this->funcionario->id, 'motivo' => 'Reunião'])->assertRedirect();
+        $this->travel(5)->minutes();
+        $this->post(route('portaria.visitas.entrada'), ['visitante_id' => $bia->ID, 'responsavel_id' => $this->funcionario->id, 'motivo' => 'Reunião'])->assertRedirect();
+        // Quem está na empresa aparece marcado na busca.
+        $this->get(route('portaria.visitas.visitantes.buscar', ['busca' => 'ana']))->assertSee('Na empresa desde');
+
+        // Padrão: quem entrou por último primeiro; "antigos" = ordem de chegada.
+        $this->get(route('portaria.visitas', ['parcial' => 1]))->assertSeeInOrder(['BIA LUCAS', 'ANA LUCAS']);
+        $this->get(route('portaria.visitas', ['parcial' => 1, 'ordem' => 'antigos']))->assertSeeInOrder(['ANA LUCAS', 'BIA LUCAS']);
+        $this->get(route('portaria.visitas', ['parcial' => 1, 'ordem' => 'qualquer']))->assertSeeInOrder(['BIA LUCAS', 'ANA LUCAS']);
+        $this->get(route('portaria.visitas', ['ordem' => 'antigos']))->assertOk()->assertSee('Ordenar')
+            ->assertSee(route('portaria.visitas', ['parcial' => 1, 'ordem' => 'antigos']));
+        // A saída volta para a lista na mesma ordem.
+        $visita = Visita::where('ID_VISITANTE', $ana->ID)->first();
+        $this->post(route('portaria.visitas.saida', $visita->ID), ['ordem' => 'antigos'])->assertRedirect(route('portaria.visitas', ['ordem' => 'antigos']));
     }
 
     public function test_notas_so_pela_chave_fornecedor_pelo_cnpj_visita_do_motorista_e_exclusao_so_do_admin_de_ti(): void

@@ -19,7 +19,7 @@
           <span class="etiqueta alerta">Na empresa desde @dataHora($dentro)</span>
         </div>
       @else
-        <a class="portaria-motorista" href="{{ route('portaria.notas', ['motorista' => $m->id]) }}" data-motorista>
+        <a class="portaria-motorista" href="{{ route('portaria.notas', ['motorista' => $m->id]) }}" data-motorista data-busca-item>
           <span class="portaria-motorista-nome">{{ $m->nome }}</span>
           <span class="portaria-motorista-rg">RG {{ $m->rg }}</span>
           <span class="portaria-motorista-ir" aria-hidden="true">@include('layouts.partials.icone', ['nome' => 'seta'])</span>

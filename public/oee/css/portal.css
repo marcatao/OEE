@@ -2478,3 +2478,11 @@ body.tv-ti .tv-avatar-mini { width:1.8em; height:1.8em; font-size:.7em; }
 /* Produção › Operadores (12/12/2026) */
 .pessoa-linha { display:inline-flex; gap:.6rem; align-items:center; }
 .aviso-texto { color:var(--alerta); }
+/* Portaria › Visitas: empresa na linha da busca e ordem da lista "Na empresa agora" (botão escondido). */
+.portaria-motorista-empresa { color:var(--suave); flex:0 1 14rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.portaria-ordem { position:relative; }
+.portaria-ordem > summary { list-style:none; cursor:pointer; }
+.portaria-ordem > summary::-webkit-details-marker { display:none; }
+.portaria-ordem > fieldset { position:absolute; right:0; top:calc(100% + .35rem); z-index:20; min-width:17rem; margin:0; padding:.6rem .8rem;
+  display:flex; flex-direction:column; gap:.4rem; background:var(--cartao); border:1px solid var(--borda-forte); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.25); }
+.portaria-ordem legend { font-weight:700; font-size:.85rem; padding:0; margin-bottom:.2rem; float:left; }

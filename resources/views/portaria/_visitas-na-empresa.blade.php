@@ -17,6 +17,7 @@
         <td>
           <form method="post" action="{{ route('portaria.visitas.saida', $v->ID) }}" onsubmit="return confirm(@js('Registrar a saída de '.($v->visitante?->NOME ?? 'visitante').' agora?'))">
             @csrf
+            @if (request('ordem'))<input type="hidden" name="ordem" value="{{ request('ordem') }}">@endif
             <button class="botao pequeno" type="submit">Saída</button>
           </form>
         </td>

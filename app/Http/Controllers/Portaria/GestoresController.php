@@ -44,7 +44,7 @@ class GestoresController extends Controller
 
     public function registrar(Request $request, OperacaoPortaria $operacao): RedirectResponse
     {
-        $movimento = $operacao->movimentoGestor($request->input('gestor_id'), $request->only(['modo', 'veiculo_gestor_id', 'carona_id']), $request->user());
+        $movimento = $operacao->movimentoGestor($request->input('gestor_id'), $request->only(['acao', 'modo', 'veiculo_gestor_id', 'carona_id']), $request->user());
         $nome = Usuario::whereKey($movimento->ID_FUNC)->value('nome');
         $entrada = (int) $movimento->STATUS === 0;
         $como = OperacaoPortaria::transporteGestor($entrada ? $movimento->VEICULO_IN : $movimento->VEICULO_OUT, $entrada ? $movimento->PLACA_IN : $movimento->PLACA_OUT);

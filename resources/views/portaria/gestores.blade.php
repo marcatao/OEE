@@ -30,14 +30,20 @@
   @if ($aberto)
     <p><span class="etiqueta sinc-sucesso">Na empresa</span> desde @dataHora($aberto->DT_IN)
       <small class="suave">({{ $Op::duracao($aberto->DT_IN) }})</small> — entrou: {{ $Op::transporteGestor($aberto->VEICULO_IN, $aberto->PLACA_IN) }}.</p>
+    @if (\Illuminate\Support\Carbon::parse($aberto->DT_IN, 'UTC')->lt(now()->subHours($Op::HORAS_GESTOR_ABERTO)))
+      <p class="texto-alerta">A saída desta entrada nunca foi registrada. Toda entrada precisa da saída: registre a saída antes de uma nova entrada.</p>
+    @endif
   @else
     <p><span class="etiqueta">Fora da empresa</span>
       @if ($ultimo && ! $Op::vazia($ultimo->DT_OUT)) — última saída @dataHora($ultimo->DT_OUT) ({{ $Op::transporteGestor($ultimo->VEICULO_OUT, $ultimo->PLACA_OUT) }}).@endif</p>
   @endif
 
+  @error('gestor_id')<p class="aviso erro" role="alert">{{ $message }}</p>@enderror
   <form method="post" action="{{ route('portaria.gestores.registrar') }}" data-gestor-portaria>
     @csrf
     <input type="hidden" name="gestor_id" value="{{ $gestor->id }}">
+    {{-- A ação que a tela mostrou: o servidor recusa entrada de quem já está na empresa e saída de quem já saiu. --}}
+    <input type="hidden" name="acao" value="{{ $aberto ? 'saida' : 'entrada' }}">
     <fieldset>
       <legend>Como está {{ $aberto ? 'saindo' : 'entrando' }}?</legend>
       <div class="portaria-modos">
@@ -80,7 +86,7 @@
     </fieldset>
 
     <div class="acoes">
-      <button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'check']) {{ $aberto ? 'Registrar saída' : 'Registrar entrada' }}</button>
+      <button class="botao" type="submit" data-registrar>@include('layouts.partials.icone', ['nome' => 'check']) <span>{{ $aberto ? 'Registrar saída' : 'Registrar entrada' }}</span></button>
     </div>
   </form>
 
@@ -139,6 +145,12 @@
   }
   form.addEventListener('change', function (e) { if (e.target.name === 'modo') mostrar(); });
   mostrar();
+  // Depois de passar pela validação, trava o botão: um clique só (sem entrada ou saída repetida).
+  var botao = form.querySelector('[data-registrar]'), texto = botao.querySelector('span').textContent;
+  form.addEventListener('submit', function (e) {
+    setTimeout(function () { if (e.defaultPrevented) return; botao.disabled = true; botao.querySelector('span').textContent = 'Registrando…'; }, 0);
+  });
+  window.addEventListener('pageshow', function () { botao.disabled = false; botao.querySelector('span').textContent = texto; });
 })();
 </script>
 @endsection

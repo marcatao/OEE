@@ -236,6 +236,7 @@ Route::middleware('auth')->group(function () {
             Route::get('visitas', [PortariaVisitasController::class, 'index'])->name('visitas');
             Route::post('visitas/empresas', [PortariaVisitasController::class, 'cadastrarEmpresa'])->name('visitas.empresas');
             Route::post('visitas/visitantes', [PortariaVisitasController::class, 'cadastrarVisitante'])->name('visitas.visitantes');
+            Route::get('visitas/visitantes/buscar', [PortariaVisitasController::class, 'buscar'])->name('visitas.visitantes.buscar');
             Route::post('visitas/entrada', [PortariaVisitasController::class, 'entrada'])->name('visitas.entrada');
             Route::post('visitas/{visita}/saida', [PortariaVisitasController::class, 'saida'])->whereNumber('visita')->name('visitas.saida');
         });

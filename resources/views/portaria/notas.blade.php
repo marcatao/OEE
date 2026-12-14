@@ -19,7 +19,7 @@
     <p class="suave">Entrada de nota fiscal: <strong>1.</strong> digite o RG, o nome ou a placa e clique no motorista;
       <strong>2.</strong> leia a <strong>chave da NF-e</strong> de cada nota (número, CNPJ e fornecedor vêm sozinhos);
       <strong>3.</strong> escolha o responsável pela visita e registre. O motorista também entra em <strong>Visitas</strong>: a saída é dada lá ou no Fluxo do dia.</p>
-    <form method="get" action="{{ route('portaria.notas') }}" class="portaria-busca-motorista" role="search" data-busca-motoristas="{{ route('portaria.notas.motoristas.buscar') }}">
+    <form method="get" action="{{ route('portaria.notas') }}" class="portaria-busca-motorista" role="search" data-busca-digitar="{{ route('portaria.notas.motoristas.buscar') }}">
       <label class="portaria-busca">Motorista
         <input type="search" name="busca" value="{{ $busca }}" placeholder="RG, nome ou placa" autofocus autocomplete="off" spellcheck="false"
           maxlength="50" aria-controls="resultado-motoristas" aria-describedby="resultado-motoristas" data-busca-campo></label>
@@ -263,65 +263,8 @@
   corpo.querySelectorAll('[data-chave-nfe]').forEach(function (c) { if (c.value) ler(c); });
 })();
 </script>
+@include('portaria._busca-ao-digitar')
 <script>
-// Busca do motorista ao digitar: espera a pessoa parar (250 ms), cancela a busca anterior e troca só a lista.
-// Setas ↑/↓ andam pela lista, Enter escolhe (com um só resultado, Enter no campo já escolhe), Esc volta ao campo.
-(function () {
-  var form = document.querySelector('[data-busca-motoristas]');
-  if (!form || !window.fetch) return;
-  var campo = form.querySelector('[data-busca-campo]'), saida = document.querySelector('[data-busca-resultado]');
-  var url = form.dataset.buscaMotoristas, espera = null, pedido = null, ultimo = campo.value.trim();
-
-  function itens() { return Array.prototype.slice.call(saida.querySelectorAll('[data-motorista]')); }
-  async function buscar(termo) {
-    if (pedido) pedido.abort();
-    pedido = new AbortController();
-    saida.setAttribute('aria-busy', 'true');
-    try {
-      var r = await fetch(url + '?busca=' + encodeURIComponent(termo), { signal: pedido.signal, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-      if (!r.ok) throw new Error(String(r.status));
-      saida.innerHTML = await r.text();
-      history.replaceState(null, '', termo ? '?busca=' + encodeURIComponent(termo) : location.pathname);
-    } catch (e) {
-      if (e.name === 'AbortError') return;
-      saida.innerHTML = '<p class="texto-alerta">Não foi possível buscar agora. Confira a rede e digite de novo.</p>';
-    } finally { saida.removeAttribute('aria-busy'); }
-  }
-  campo.addEventListener('input', function () {
-    var termo = campo.value.trim();
-    if (termo === ultimo) return;
-    ultimo = termo;
-    clearTimeout(espera);
-    espera = setTimeout(function () { buscar(termo); }, termo.length < 2 ? 0 : 250);
-  });
-  // Enter no campo: escolhe se só há um motorista; com vários, vai para a lista (nunca escolhe "o primeiro" por engano).
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var lista = itens();
-    if (lista.length === 1) lista[0].click(); else if (lista.length) lista[0].focus();
-  });
-  campo.addEventListener('keydown', function (e) {
-    if (e.key === 'ArrowDown' && itens().length) { e.preventDefault(); itens()[0].focus(); }
-  });
-  saida.addEventListener('keydown', function (e) {
-    var lista = itens(), i = lista.indexOf(document.activeElement);
-    if (i < 0) return;
-    if (e.key === 'ArrowDown') { e.preventDefault(); (lista[i + 1] || lista[i]).focus(); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); (i === 0 ? campo : lista[i - 1]).focus(); }
-    else if (e.key === 'Escape') { e.preventDefault(); campo.focus(); }
-  });
-  // Clique escolhe: um clique só (o segundo não abre de novo).
-  saida.addEventListener('click', function (e) {
-    var item = e.target.closest('[data-motorista]');
-    if (!item) return;
-    if (item.dataset.indo) { e.preventDefault(); return; }
-    item.dataset.indo = '1';
-    item.classList.add('escolhido');
-  });
-  campo.focus();
-  var fim = campo.value.length; campo.setSelectionRange(fim, fim);
-})();
-
 // Registrar entrada: depois de passar pela validação, trava o botão (sem envio duplo) e mostra que está gravando.
 (function () {
   var form = document.querySelector('form[data-notas-portaria]');

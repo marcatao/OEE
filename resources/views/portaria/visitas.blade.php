@@ -7,38 +7,26 @@
   <p class="trilha">Portaria</p>
   <div class="titulo-com-acao">
     <h1>Visitas</h1>
-    <a class="botao secundario" href="{{ route('portaria.visitas', ['cadastrar' => 1]) }}">@include('layouts.partials.icone', ['nome' => 'mais']) <span>Cadastrar visitante novo</span></a>
+    @unless ($selecionado)
+      <a class="botao secundario" href="{{ route('portaria.visitas', ['cadastrar' => 1]) }}">@include('layouts.partials.icone', ['nome' => 'mais']) <span>Cadastrar visitante novo</span></a>
+    @endunless
   </div>
-  <p class="suave">Busque o visitante pelo documento, nome ou empresa, escolha e registre a entrada. A saída fica na lista
-    <strong>Na empresa agora</strong>, abaixo.</p>
-
-  <form method="get" action="{{ route('portaria.visitas') }}" class="filtros" novalidate>
-    <label class="portaria-busca">Buscar visitante
-      <input type="search" name="busca" value="{{ $busca }}" placeholder="RG, nome ou empresa" autofocus minlength="2" autocomplete="off"></label>
-    <button class="botao" type="submit">Buscar</button>
-  </form>
-
-  @if ($busca !== '')
-    @if ($resultados->isEmpty())
-      <p class="texto-alerta">Nenhum visitante encontrado para "{{ $busca }}".
-        <a href="{{ route('portaria.visitas', ['cadastrar' => 1]) }}">Cadastrar visitante novo</a>.</p>
-    @else
-      <div class="rolagem" tabindex="0" role="region" aria-label="Visitantes encontrados">
-      <table class="tabela">
-        <thead><tr><th>Visitante</th><th>Documento</th><th>Empresa</th><th></th></tr></thead>
-        <tbody>
-        @foreach ($resultados as $v)
-          <tr>
-            <td><strong>{{ $v->NOME }}</strong></td>
-            <td>{{ $v->RG }}</td>
-            <td>{{ $v->empresa?->NOME ?? '—' }}</td>
-            <td><a class="botao pequeno" href="{{ route('portaria.visitas', ['visitante' => $v->ID]) }}">Escolher</a></td>
-          </tr>
-        @endforeach
-        </tbody>
-      </table>
-      </div>
-    @endif
+  @if ($selecionado)
+    {{-- Visitante escolhido: a caixa fica compacta e o foco vai para a entrada. --}}
+    <p class="portaria-escolhido">Visitante <strong>{{ $selecionado->NOME ?: '(sem nome)' }}</strong>
+      <span class="suave">{{ $selecionado->empresa?->NOME }}</span>
+      <a class="botao secundario pequeno" href="{{ route('portaria.visitas') }}">Trocar visitante</a></p>
+  @else
+    <p class="suave">Digite o documento, o nome ou a empresa e clique no visitante para registrar a entrada. A saída fica na
+      lista <strong>Na empresa agora</strong>, abaixo.</p>
+    <form method="get" action="{{ route('portaria.visitas') }}" class="portaria-busca-motorista" role="search" data-busca-digitar="{{ route('portaria.visitas.visitantes.buscar') }}">
+      <label class="portaria-busca">Visitante
+        <input type="search" name="busca" value="{{ $busca }}" placeholder="RG, nome ou empresa" autofocus autocomplete="off" spellcheck="false"
+          maxlength="50" aria-controls="resultado-visitantes" aria-describedby="resultado-visitantes" data-busca-campo></label>
+    </form>
+    <div id="resultado-visitantes" class="portaria-resultado-busca" aria-live="polite" data-busca-resultado>
+      @include('portaria._visitas-visitantes')
+    </div>
   @endif
 </section>
 
@@ -131,12 +119,44 @@
 <section class="cartao">
   <div class="titulo-com-acao">
     <h2>Na empresa agora</h2>
-    <small class="suave">atualiza sozinho a cada minuto</small>
+    {{-- Ordem de chegada: escondida num botão; padrão = quem entrou por último primeiro. --}}
+    <details class="portaria-ordem" data-ordem-visitas>
+      <summary class="botao secundario pequeno" title="Ordenar pela chegada">@include('layouts.partials.icone', ['nome' => 'filtro']) <span>Ordenar</span></summary>
+      <fieldset>
+        <legend>Ordem de chegada</legend>
+        @foreach ($ordens as $valor => $rotulo)
+          <label class="opcao"><input type="radio" name="ordem_visitas" value="{{ $valor }}" @checked($ordem === $valor)> <span>{{ $rotulo }}</span></label>
+        @endforeach
+      </fieldset>
+    </details>
   </div>
-  <div data-atualizar-parcial="{{ route('portaria.visitas', ['parcial' => 1]) }}">
+  <p class="suave portaria-busca-dica">Atualiza sozinho a cada minuto · <span data-ordem-texto>{{ $ordens[$ordem] }}</span>.</p>
+  <div data-atualizar-parcial="{{ route('portaria.visitas', ['parcial' => 1, 'ordem' => $ordem]) }}">
     @include('portaria._visitas-na-empresa')
   </div>
 </section>
 
 @include('portaria._atualizar')
+@include('portaria._busca-ao-digitar')
+<script>
+// Ordem da lista "Na empresa agora": troca só a lista (sem recarregar) e guarda a escolha no endereço.
+(function () {
+  var caixa = document.querySelector('[data-ordem-visitas]'), area = document.querySelector('[data-atualizar-parcial]');
+  if (!caixa || !area || !window.fetch) return;
+  var base = @js(route('portaria.visitas', ['parcial' => 1])), textos = @js($ordens);
+  caixa.addEventListener('change', async function (e) {
+    var ordem = e.target.value, url = base + '&ordem=' + encodeURIComponent(ordem);
+    area.dataset.atualizarParcial = url;
+    document.querySelector('[data-ordem-texto]').textContent = textos[ordem];
+    var endereco = new URL(location.href);
+    if (ordem === @js(array_key_first($ordens))) endereco.searchParams.delete('ordem'); else endereco.searchParams.set('ordem', ordem);
+    history.replaceState(null, '', endereco);
+    caixa.open = false;
+    try {
+      var r = await fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+      if (r.ok) { area.innerHTML = await r.text(); if (window.OeeValidacao) window.OeeValidacao.prepararFormularios(area); }
+    } catch (erro) { /* sem rede: a próxima atualização automática já vem na ordem nova */ }
+  });
+})();
+</script>
 @endsection

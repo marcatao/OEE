@@ -304,8 +304,11 @@ class OperacaoPortaria
 
     private const APLICATIVO = ['TÁXI/APLICATIVO', '-'];
 
-    /** Registro aberto há mais que isso (ex.: entrada de 2017 sem saída) não conta como "na empresa". */
+    /** Registro aberto há mais que isso fica fora do "Fluxo do dia" (mas continua exigindo a saída: ver gestorNaEmpresa). */
     public const HORAS_GESTOR_ABERTO = 24;
+
+    /** Ações que o porteiro escolhe na tela (a tela manda a que mostrou; o servidor confere com a situação real). */
+    public const ACOES_GESTOR = ['entrada' => 'Entrada', 'saida' => 'Saída'];
 
     /** Texto amigável do que foi gravado em VEICULO/PLACA (telas e relatórios). */
     public static function transporteGestor(?string $veiculo, ?string $placa): string
@@ -328,11 +331,14 @@ class OperacaoPortaria
         return trim($veiculo.' '.$placa);
     }
 
-    /** Registro em aberto (na empresa) do gestor nas últimas 24 h; os antigos sem saída do histórico não contam. */
+    /**
+     * Registro em aberto (entrada sem saída) do gestor, de QUALQUER data (pedido do usuário em 14/12/2026: para cada
+     * entrada tem de existir a saída registrada; gestor na empresa não entra de novo e quem saiu não sai de novo).
+     */
     public function gestorNaEmpresa(int $gestorId): ?MovimentoGestor
     {
-        return MovimentoGestor::where('ID_FUNC', $gestorId)->where('STATUS', 0)
-            ->where('DT_IN', '>=', now()->subHours(self::HORAS_GESTOR_ABERTO))->orderByDesc('DT_IN')->orderByDesc('ID')->first();
+        return MovimentoGestor::where('ID_FUNC', $gestorId)->where('STATUS', 0)->whereNotNull('DT_IN')
+            ->orderByDesc('DT_IN')->orderByDesc('ID')->first();
     }
 
     /** Último registro do gestor (para sugerir o mesmo modo e veículo). */
@@ -398,18 +404,27 @@ class OperacaoPortaria
     }
 
     /**
-     * Entrada ou saída do gestor, conforme ele está fora ou na empresa. $dados: modo (MODOS_GESTOR) + veiculo_gestor_id
-     * (modo veiculo: id do cadastro ou "h:<placa>" de um usado antes) ou carona_id (modo carona: funcionário).
+     * Entrada ou saída do gestor. $dados: acao (ACOES_GESTOR, a que a tela mostrou: entrada só de quem está FORA, saída
+     * só de quem está NA EMPRESA — nunca duas entradas nem duas saídas seguidas, mesmo com a tela desatualizada ou clique
+     * repetido) + modo (MODOS_GESTOR) + veiculo_gestor_id (modo veiculo: id do cadastro ou "h:<placa>" de um usado antes)
+     * ou carona_id (modo carona: funcionário).
      */
     public function movimentoGestor(mixed $gestorId, array $dados, Usuario $por): MovimentoGestor
     {
         $gestor = $this->pessoa($gestorId, 'gestor_id', 'gestor');
+        $acao = (string) ($dados['acao'] ?? '');
+        if (! array_key_exists($acao, self::ACOES_GESTOR)) {
+            throw ValidationException::withMessages(['gestor_id' => 'Escolha o gestor de novo e registre a entrada ou a saída.']);
+        }
+        $this->conferirAcaoGestor($gestor, $acao, $this->gestorNaEmpresa($gestor->id));
         [$veiculo, $placa] = $this->transporteEscolhido($gestor, $dados, $por);
 
-        return DB::transaction(function () use ($gestor, $veiculo, $placa, $por) {
+        return DB::transaction(function () use ($gestor, $veiculo, $placa, $por, $acao) {
             Usuario::whereKey($gestor->id)->lockForUpdate()->first();
             $texto = self::transporteGestor($veiculo, $placa);
-            if ($aberto = $this->gestorNaEmpresa($gestor->id)) {
+            $aberto = $this->gestorNaEmpresa($gestor->id);
+            $this->conferirAcaoGestor($gestor, $acao, $aberto);
+            if ($aberto) {
                 // Clique duplo em "Registrar entrada" viraria entrada + saída: no primeiro minuto não registra a saída.
                 if (Carbon::parse($aberto->DT_IN, 'UTC')->gt(now()->subMinute())) {
                     throw ValidationException::withMessages(['gestor_id' => "A entrada de {$gestor->nome} foi registrada há menos de 1 minuto. Para a saída, aguarde e tente de novo."]);
@@ -434,6 +449,19 @@ class OperacaoPortaria
 
             return $movimento;
         });
+    }
+
+    /** Entrada só de quem está fora; saída só de quem está na empresa (a mensagem diz o que já foi registrado). */
+    private function conferirAcaoGestor(Usuario $gestor, string $acao, ?MovimentoGestor $aberto): void
+    {
+        if ($acao === 'entrada' && $aberto) {
+            throw ValidationException::withMessages(['gestor_id' => "{$gestor->nome} já está na empresa (entrada em ".$this->hora($aberto->DT_IN).'): registre a saída antes de uma nova entrada.']);
+        }
+        if ($acao === 'saida' && ! $aberto) {
+            $ultimo = $this->ultimoGestor($gestor->id);
+            $quando = $ultimo && ! self::vazia($ultimo->DT_OUT) ? ' (saída em '.$this->hora($ultimo->DT_OUT).')' : '';
+            throw ValidationException::withMessages(['gestor_id' => "{$gestor->nome} já saiu da empresa{$quando}: registre a entrada antes de uma nova saída."]);
+        }
     }
 
     /** @return array{0: string, 1: ?string} VEICULO e PLACA a gravar, só de escolhas (nada digitado). */
