@@ -54,11 +54,9 @@ Há dois formatos de banner. Mande um ou outro para cada linha.
 - A lista de hoje (`public/dados/codigos-catalogo.json`) foi tirada automaticamente das tabelas do Catálogo Geral. Ela não tem as linhas cujo catálogo não traz tabela de códigos, como VDI, Vivax, EV Charger, comando e proteção, sensores e outras.
 - Com a planilha, a busca passa a abrir a linha do produto, e não só a página do catálogo.
 
-## Decisões pendentes (TI / Comercial)
+## Decisões (TI / Comercial)
 
-- **Quem recebe os leads.** Os contatos já ficam gravados em `site_contatos`, mas ainda não há tela para consultar. Sugestões, a decidir:
-  - uma tela no portal (`/oee`) com filtros por perfil e período e exportação para planilha;
-  - e/ou um aviso por e-mail ou pelo Teams para o comercial a cada contato novo.
+- ~~**Quem recebe os leads.**~~ **Concluído em 14/12/2026** (decisão do usuário): os contatos ficam gravados em `site_contatos`.
 - ~~**De onde vem o site daqui para a frente.**~~ **Decidido em 14/12/2026:** o site é mantido só no repositório do
   portal (OEE), que é o que está em produção. O repositório Site-Novo fica intacto e não é mais usado, e o script de
   cópia `copiar-site-novo.ps1` foi travado.
