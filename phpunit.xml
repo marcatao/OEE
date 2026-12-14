@@ -28,6 +28,7 @@
         <env name="DB_URL" value=""/>
         <env name="COMPRAS_MURO_CONEXAO" value="sqlite"/>
         <env name="MAIL_MAILER" value="array"/>
+        <env name="BIBLIOTECA_BUSCA_WEB" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

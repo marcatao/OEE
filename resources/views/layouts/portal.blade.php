@@ -38,6 +38,9 @@
         @if ($u->pode('igualdade_salarial'))
           @include('layouts.partials.menu-link', ['rota' => 'igualdade-salarial', 'rotulo' => 'Igualdade salarial', 'icone' => 'balanca', 'ativo' => 'igualdade-salarial'])
         @endif
+        @if ($u->pode('biblioteca'))
+          @include('layouts.partials.menu-link', ['rota' => 'biblioteca.index', 'rotulo' => 'Biblioteca', 'icone' => 'livro', 'ativo' => 'biblioteca.*'])
+        @endif
 
         {{-- Seções recolhíveis: o título abre e fecha a lista (o navegador lembra). A seção da página atual fica aberta. --}}
         @if ($u->pode('dashboard_maquina') || $u->pode('timeline') || $u->pode('producao_hora'))
@@ -276,6 +279,7 @@
                 @include('layouts.partials.menu-link', ['rota' => 'admin.smtp', 'rotulo' => 'SMTP (e-mail)', 'icone' => 'envelope', 'ativo' => 'admin.smtp*'])
                 @include('layouts.partials.menu-link', ['rota' => 'admin.portaria.importar', 'rotulo' => 'Importar Portaria', 'icone' => 'atualizar', 'ativo' => 'admin.portaria.*'])
                 @include('layouts.partials.menu-link', ['rota' => 'admin.integra.importar', 'rotulo' => 'Importar Integra', 'icone' => 'atualizar', 'ativo' => 'admin.integra.*'])
+                @include('layouts.partials.menu-link', ['rota' => 'admin.biblioteca.importar', 'rotulo' => 'Importar Biblioteca', 'icone' => 'atualizar', 'ativo' => 'admin.biblioteca.*'])
               @endif
             </div>
           </div>

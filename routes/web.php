@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\CalendarioController;
 use App\Http\Controllers\Admin\CentroCustoController;
 use App\Http\Controllers\Admin\DispositivoIotController;
 use App\Http\Controllers\Admin\EstruturaController;
+use App\Http\Controllers\Admin\ImportacaoBibliotecaController;
 use App\Http\Controllers\Admin\ImportacaoIntegraController;
 use App\Http\Controllers\Admin\ImportacaoPortariaController;
 use App\Http\Controllers\Admin\LegendaController;
@@ -17,6 +18,8 @@ use App\Http\Controllers\ApontamentoEstadoController;
 use App\Http\Controllers\ApontamentoProducaoController;
 use App\Http\Controllers\AssistenteController;
 use App\Http\Controllers\AutenticacaoController;
+use App\Http\Controllers\BibliotecaController;
+use App\Http\Controllers\BibliotecaGestaoController;
 use App\Http\Controllers\BoasVindasController;
 use App\Http\Controllers\Cadastros\AcessoController;
 use App\Http\Controllers\Cadastros\AcessoPaginaController;
@@ -77,6 +80,7 @@ use App\Http\Controllers\Tecnologia\PainelTiController;
 use App\Http\Controllers\TimelineController;
 use App\Http\Controllers\Webmaster\ContatoController as WebmasterContatoController;
 use App\Http\Controllers\Webmaster\TrabalheConoscoController as WebmasterTrabalheController;
+use App\Services\Biblioteca\GestaoBiblioteca;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PortalController::class, 'inicio'])->name('inicio');
@@ -167,6 +171,34 @@ Route::middleware('auth')->group(function () {
     // Igualdade salarial (14/12/2026; permissão `igualdade_salarial`: todo usuário ATIVO, mesmo sem perfil): o PDF do
     // Relatório de Transparência e Igualdade Salarial do site, aberto dentro do portal.
     Route::get('igualdade-salarial', IgualdadeSalarialController::class)->middleware('permissao:igualdade_salarial')->name('igualdade-salarial');
+
+    // Biblioteca (14/12/2026; permissão `biblioteca`: todo usuário ATIVO, mesmo sem perfil): acervo com busca, situação
+    // de cada livro, reservas ("Quero ler") e os empréstimos de cada um. Gestão (cadastrar, emprestar, prorrogar,
+    // devolver, cadastros de apoio): `biblioteca_gerenciar`, que EXIGE o perfil Gestão de RH. Regras em
+    // App\Services\Biblioteca\GestaoBiblioteca.
+    Route::middleware('permissao:biblioteca')->prefix('biblioteca')->name('biblioteca.')->group(function () {
+        Route::get('/', [BibliotecaController::class, 'index'])->name('index');
+        Route::get('livros/{livro}', [BibliotecaController::class, 'livro'])->whereNumber('livro')->name('livro');
+        Route::get('capas/{livro}', [BibliotecaController::class, 'capa'])->whereNumber('livro')->name('capa');
+        Route::post('livros/{livro}/reservar', [BibliotecaController::class, 'reservar'])->whereNumber('livro')->middleware('throttle:30,1')->name('reservar');
+        Route::delete('reservas/{reserva}', [BibliotecaController::class, 'cancelarReserva'])->whereNumber('reserva')->name('reservas.cancelar');
+    });
+    Route::middleware('permissao:biblioteca_gerenciar')->prefix('biblioteca/gestao')->name('biblioteca.gestao.')->group(function () {
+        Route::get('/', [BibliotecaGestaoController::class, 'painel'])->name('painel');
+        Route::get('emprestimos', [BibliotecaGestaoController::class, 'emprestimos'])->name('emprestimos');
+        Route::get('livros/novo', [BibliotecaGestaoController::class, 'criar'])->name('livros.criar');
+        Route::post('livros', [BibliotecaGestaoController::class, 'store'])->name('livros.store');
+        Route::get('livros/{livro}/editar', [BibliotecaGestaoController::class, 'editar'])->whereNumber('livro')->name('livros.editar');
+        Route::put('livros/{livro}', [BibliotecaGestaoController::class, 'update'])->whereNumber('livro')->name('livros.update');
+        Route::post('livros/{livro}/situacao', [BibliotecaGestaoController::class, 'situacao'])->whereNumber('livro')->name('livros.situacao');
+        Route::post('livros/{livro}/capa-web', [BibliotecaGestaoController::class, 'capaWeb'])->whereNumber('livro')->middleware('throttle:30,1')->name('livros.capa-web');
+        Route::get('web', [BibliotecaGestaoController::class, 'buscarNaWeb'])->middleware('throttle:30,1')->name('web');
+        Route::post('emprestimos', [BibliotecaGestaoController::class, 'emprestar'])->name('emprestar');
+        Route::post('emprestimos/{emprestimo}/prorrogar', [BibliotecaGestaoController::class, 'prorrogar'])->whereNumber('emprestimo')->name('prorrogar');
+        Route::post('emprestimos/{emprestimo}/devolver', [BibliotecaGestaoController::class, 'devolver'])->whereNumber('emprestimo')->name('devolver');
+        Route::get('cadastros/{tipo}', [BibliotecaGestaoController::class, 'cadastros'])->whereIn('tipo', array_keys(GestaoBiblioteca::APOIO))->name('cadastros');
+        Route::post('cadastros/{tipo}', [BibliotecaGestaoController::class, 'salvarCadastro'])->whereIn('tipo', array_keys(GestaoBiblioteca::APOIO))->name('cadastros.salvar');
+    });
 
     // Sugestões e melhorias (12/12/2026; permissão `sugestoes`: todo usuário ATIVO, mesmo sem perfil). Responder =
     // `sugestoes_gerenciar` (restrita). Regras em SugestoesMelhorias.
@@ -624,6 +656,9 @@ Route::middleware('auth')->group(function () {
         Route::post('portaria/importar/etapa', [ImportacaoPortariaController::class, 'etapa'])->name('portaria.importar.etapa');
         Route::post('portaria/de-para/planilha', [ImportacaoPortariaController::class, 'carregarPlanilha'])->name('portaria.de-para.planilha');
         Route::post('portaria/de-para', [ImportacaoPortariaController::class, 'salvarDePara'])->name('portaria.de-para.salvar');
+        // Biblioteca: importação da Intranet antiga (INF_BIBLI_*, em etapas, JSON) e das capas.
+        Route::get('biblioteca/importar', [ImportacaoBibliotecaController::class, 'index'])->name('biblioteca.importar');
+        Route::post('biblioteca/importar/etapa', [ImportacaoBibliotecaController::class, 'etapa'])->name('biblioteca.importar.etapa');
         // Integra: importação do histórico da Intranet 4 (em etapas, JSON) e De-Para dos grupos (público das postagens).
         Route::get('integra/importar', [ImportacaoIntegraController::class, 'index'])->name('integra.importar');
         Route::post('integra/importar/etapa', [ImportacaoIntegraController::class, 'etapa'])->name('integra.importar.etapa');

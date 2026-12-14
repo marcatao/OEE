@@ -67,8 +67,9 @@ class PublicacaoIntegra
      * vazio, que pode estar aberto no editor), com a imagem, o assunto (criado se não existir) e o público Todos, e
      * publica na hora — o sino avisa todo mundo como qualquer postagem nova. `autorizado` = o módulo já conferiu a
      * permissão dele (ex.: Gestão de RH no Cardápio): vale só para ESTA postagem, que depois segue as regras do Integra.
+     * Sem imagem (Biblioteca: livro novo sem capa, 14/12/2026) = só o texto.
      */
-    public function publicarAutomatica(Usuario $u, string $titulo, string $textoHtml, UploadedFile $imagem, string $assunto,
+    public function publicarAutomatica(Usuario $u, string $titulo, string $textoHtml, ?UploadedFile $imagem, string $assunto,
         string $modulo, ?string $ip = null, bool $autorizado = false): Postagem
     {
         $this->exigir($autorizado || $this->acesso->podePublicar($u));
@@ -81,8 +82,11 @@ class PublicacaoIntegra
             $this->evento($u, $p, 'criar', ['modulo' => $modulo], $ip);
             $this->postagemAutorizada = $autorizado ? (int) $p->ID_POST : null;
             try {
-                $img = $this->enviarImagem($u, $p, $imagem);
-                $html = $textoHtml.'<p><img src="'.e(route('integra.imagem', $img->id)).'" alt="'.e($titulo).'"></p>';
+                $html = $textoHtml;
+                if ($imagem !== null) {
+                    $img = $this->enviarImagem($u, $p, $imagem);
+                    $html .= '<p><img src="'.e(route('integra.imagem', $img->id)).'" alt="'.e($titulo).'"></p>';
+                }
                 $this->salvar($u, $p, ['titulo' => $titulo, 'mensagem' => $html, 'tag' => (int) $tag->ID_TAG, 'todos' => true], $ip);
 
                 return $this->publicar($u, $p->fresh(), null, $ip);

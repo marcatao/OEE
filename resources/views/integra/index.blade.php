@@ -75,6 +75,12 @@
           <span class="integra-atalho-texto"><strong>Igualdade salarial</strong><small>Relatório de transparência</small></span>
         </a>
       @endif
+      @if ($u->pode('biblioteca'))
+        <a class="integra-atalho" href="{{ route('biblioteca.index') }}" title="Acervo da biblioteca da empresa: busque, veja os disponíveis e reserve">
+          <span class="integra-atalho-icone">@include('layouts.partials.icone', ['nome' => 'livro'])</span>
+          <span class="integra-atalho-texto"><strong>Biblioteca</strong><small>Busque e reserve livros</small></span>
+        </a>
+      @endif
     </nav>
   </div>
 

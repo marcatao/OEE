@@ -107,6 +107,10 @@ return [
         'cardapio_gerenciar' => 'Cardápio: trocar o cardápio da semana, as opções de prato e ver os pedidos do dia',
         // Igualdade salarial (14/12/2026): todo usuário ativo vê o Relatório de Transparência e Igualdade Salarial (Lei 14.611/2023).
         'igualdade_salarial' => 'Igualdade salarial: ver o Relatório de Transparência e Igualdade Salarial',
+        // Biblioteca (14/12/2026): todo usuário ativo consulta o acervo e reserva; cadastrar, emprestar e devolver é só da
+        // gestão da biblioteca (perfil Gestão de RH).
+        'biblioteca' => 'Biblioteca: consultar o acervo, ver os livros disponíveis, reservar e acompanhar os seus empréstimos',
+        'biblioteca_gerenciar' => 'Biblioteca: cadastrar livros, emprestar, prorrogar e devolver (gestão da biblioteca)',
         // Sugestões e melhorias (12/12/2026): todo usuário ativo envia e acompanha as suas; quem gerencia vê todas e responde.
         'sugestoes' => 'Sugestões e melhorias: enviar ideias, melhorias e problemas e acompanhar as respostas',
         'sugestoes_gerenciar' => 'Sugestões e melhorias: ver todas, mudar a situação e responder (aviso no sino a cada nova)',
@@ -139,7 +143,7 @@ return [
 
     // Permissões de TODO usuário ATIVO, mesmo sem perfil (o resto do portal continua fechado para ele): o mural da
     // empresa (Integra) é para todos. Usuario::pode().
-    'permissoes_todos_ativos' => ['integra', 'cardapio', 'sugestoes', 'igualdade_salarial'],
+    'permissoes_todos_ativos' => ['integra', 'cardapio', 'sugestoes', 'igualdade_salarial', 'biblioteca'],
 
     // "Início" da Produção (o antigo painel da página inicial: OEE de hoje, máquinas, OPs, assistente; pedido do usuário
     // em 10/12/2026, a página inicial do portal passou a ser o Integra): abre para quem tem qualquer uma destas.
@@ -160,6 +164,8 @@ return [
         'estoque' => 'admin_tecnologia',
         // Remoções na Portaria (14/12/2026): só o Administrador de Tecnologia.
         'portaria_remover' => 'admin_tecnologia',
+        // Gestão da biblioteca (14/12/2026): só a Gestão de RH ("somente gestores de RH").
+        'biblioteca_gerenciar' => 'gestao_rh',
     ],
 
     // Prioridades da solicitação de material (código => descrição), na ordem da lista. "nivel" pinta a prioridade na tela:
@@ -309,10 +315,10 @@ return [
         'gestao_rh' => [
             'rotulo' => 'Gestão de RH',
             'area' => 'rh',
-            'descricao' => 'Cuida do Cardápio (troca o cardápio da semana, as opções de prato e vê os pedidos) e do Integra: cria postagens e edita, exclui e fixa qualquer uma (moderação).',
+            'descricao' => 'Cuida do Cardápio (troca o cardápio da semana, as opções de prato e vê os pedidos), da Biblioteca (cadastra livros, empresta, prorroga e devolve) e do Integra: cria postagens e edita, exclui e fixa qualquer uma (moderação).',
             'unidades' => [],
             // Integra: publicar e moderar (pedido do usuário em 14/12/2026, "edição e postagens no Integra").
-            'permissoes' => ['cardapio_gerenciar', 'integra_publicar', 'integra_moderar'],
+            'permissoes' => ['cardapio_gerenciar', 'integra_publicar', 'integra_moderar', 'biblioteca_gerenciar'],
         ],
         // ----- Webmaster (fora das três áreas: o site público não tem unidade; pedido do usuário em 14/12/2026) -----
         'webmaster' => [

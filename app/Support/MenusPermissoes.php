@@ -16,7 +16,7 @@ final class MenusPermissoes
     public static function menuDa(string $chave): string
     {
         return match (true) {
-            str_starts_with($chave, 'integra'), str_starts_with($chave, 'cardapio'), str_starts_with($chave, 'sugestoes'),
+            str_starts_with($chave, 'integra'), str_starts_with($chave, 'cardapio'), str_starts_with($chave, 'sugestoes'), str_starts_with($chave, 'biblioteca'),
             in_array($chave, ['igualdade_salarial', 'assistente'], true) => 'integra',
             in_array($chave, ['dashboard_maquina', 'timeline', 'producao_hora'], true) => 'dashboards',
             str_starts_with($chave, 'faturamento_') => 'faturamento',

@@ -7,6 +7,7 @@ use App\Models\Manutencao\HistoricoOs;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Usuario;
 use App\Services\Aplicativo\OrdensServicoAplicativo;
+use App\Services\Biblioteca\GestaoBiblioteca;
 use App\Services\Cardapio\CardapioSemanal;
 use App\Services\Integra\HtmlPostagem;
 use App\Services\Integra\MuralIntegra;
@@ -120,6 +121,23 @@ class NotificacoesUsuario
                     $a['fechado'] ? 'Lista de pratos de hoje fechada' : 'Pedidos de prato para hoje',
                     $a['total'].' '.($a['total'] === 1 ? 'pedido' : 'pedidos').': '.$resumo,
                     route('cardapio.index').'#pedidos-light', null);
+            }
+        }
+
+        // Biblioteca (14/12/2026): o leitor vê a reserva que ficou disponível para ele e a devolução chegando ou atrasada;
+        // a gestão (Gestão de RH) vê cada reserva esperando.
+        if ($u->pode('biblioteca')) {
+            $biblioteca = app(GestaoBiblioteca::class);
+            foreach ($this->fonte(fn () => $biblioteca->avisosDoLeitor($u)) as $a) {
+                $itens[] = $this->item($a['id'], 'biblioteca', $a['titulo'], $a['texto'], route('biblioteca.livro', $a['livro']), $a['quando'], $a['urgente']);
+            }
+            if ($biblioteca->podeGerenciar($u)) {
+                foreach ($this->fonte(fn () => $biblioteca->reservasPendentes()) as $r) {
+                    $itens[] = $this->item('bib-reserva-gestao-'.$r->id, 'biblioteca', 'Reserva de livro',
+                        ($r->usuario?->nome ?? 'Alguém').' quer ler "'.Str::limit((string) $r->livro?->titulo, 60).'"'
+                        .($r->livro?->disponivel() ? ' — está disponível: separe para entregar.' : ' — está emprestado (fila).'),
+                        route('biblioteca.livro', $r->livro_id), $r->criado_em);
+                }
             }
         }
 

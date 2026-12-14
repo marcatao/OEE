@@ -855,6 +855,40 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`oee.permissoes_todos_ativos`). Mostra num `<iframe>` (mesma origem; a CSP tem `object-src 'none'`) o PDF do site
   `IgualdadeSalarialController::PDF` (`/arquivos/documentos/relatorio-de-transparencia-e-igualdade-salarial.pdf`, diretório
   virtual do IIS) + "Abrir em tela cheia" e "Baixar PDF"; relatório novo = trocar o arquivo no site.
+- **Biblioteca** (pedido do usuário em 14/12/2026; menu logo abaixo da Igualdade salarial + atalho no Integra; ícone
+  `livro`; rotas `biblioteca.*`, `BibliotecaController` (acervo, ficha, capa, reservas) e `BibliotecaGestaoController`
+  (`biblioteca.gestao.*`: Balcão, Empréstimos, Novo livro, Cadastros), telas `biblioteca.*`, JS `public/oee/js/biblioteca.js`,
+  CSS `.bib-*` + cores `--bib-capa-*`): a "Biblioteca Claudio Barberini" da Intranet antiga (`INTRANET/BIBLIOTECA`, PHP
+  antigo; a Intranet 5 só listava e mandava e-mail de reserva). Permissão `biblioteca` de TODO usuário ativo (consulta,
+  busca, reserva, "Meus livros"); `biblioteca_gerenciar` (cadastrar, emprestar, prorrogar, devolver) EXIGE o perfil
+  `gestao_rh` (`permissoes_exigem_perfil`: nem o Administrador de Tecnologia sem o perfil). Sem unidade. Tabelas NOVAS
+  `biblioteca_livros` (`codigo` = CD_LIVRO da etiqueta, único; `ativo` false = fora do acervo com motivo),
+  `biblioteca_autores|editoras|categorias|localizacoes|doadores` (= INF_BIBLI_AUTOR/EDITORA/CATEGORIA/CAMINHO/DOADOR;
+  desativados, nunca excluídos; no cadastro do livro vêm pelo NOME, o que não existe é criado), `biblioteca_emprestimos`
+  (= INF_BIBLI_MOVIMENTO; um em aberto por livro, livro travado na transação) e `biblioteca_reservas` (fila "Quero ler").
+  Regra ÚNICA de gravação `App\Services\Biblioteca\GestaoBiblioteca`; prazos em `RegrasBiblioteca` (da Intranet:
+  15 dias, devolução em dia útil — aprimorado: também pula feriado —, 1 prorrogação de +15 dias a partir da prevista,
+  não prorroga atrasado nem com outra pessoa na fila; multa = R$ 1,00 no 1º dia de atraso + R$ 0,20 por dia seguinte, com
+  dias abonados — a Intranet cobrava já no dia da devolução). Disponível = no acervo e sem empréstimo em aberto.
+  **Busca** = regra única `BuscaAcervo` (índice montado em PHP, em cache até `esquecer()`; sem acento, começo de palavra,
+  erro de digitação por levenshtein, todas as palavras em qualquer campo, relevância por campo, número/ISBN direto, "talvez"
+  com alguma palavra); a tela troca só o resultado (`?parcial=1`). **Capa**: disco privado `biblioteca/capas/`
+  (compactada pela `AnexosSolicitacao::compactarImagem`), rota `biblioteca.capa`; sem foto = capa "desenhada" com título.
+  `CapaLivroWeb` busca capa e dados (Google Books, chave opcional `BIBLIOTECA_GOOGLE_BOOKS_CHAVE` — sem chave o Google
+  costuma devolver 429 —, e Open Library) e só baixa de `biblioteca.hosts_capas` (também nos redirecionamentos);
+  `BIBLIOTECA_BUSCA_WEB=false` nos testes. Livro NOVO cadastrado no portal = postagem "Livro novo na biblioteca" no
+  Integra (`PublicacaoIntegra::publicarAutomatica`, que aceita postagem sem imagem; assunto "Biblioteca", público Todos,
+  `autorizado: true`), com a capa; sem capa o portal tenta achar na web antes. Sino (`NotificacoesUsuario`, tipo
+  `biblioteca`): leitor = reserva disponível para ele (1º da fila), devolução em até 2 dias ou atrasada; gestão = cada
+  reserva esperando. **Importação** (Segurança › Importar Biblioteca, `perfil:admin_tecnologia`, rotas
+  `admin.biblioteca.*`, `ImportacaoBibliotecaController`; comando `biblioteca:importar` [--sem-web] [--conferir]):
+  regra única `ImportadorBiblioteca`, em etapas com estado no cache e trava `biblioteca-importar`, conexão `intranet` (só
+  leitura); nunca duplica (cadastros por `intranet_id`, livros pelo `codigo`, empréstimos pelo CD_MOVIMENTO); pessoas pelo
+  De-Para da Portaria (`portaria_de_para_usuarios`; sem De-Para = "Intranet nº CD_FUNC"); DN_STATUS diferente de
+  DISPONIVEL/emprestado/reservado = fora do acervo com o status como motivo; CD_STS A/P = em aberto (P = prorrogado), I =
+  devolvido; NR_ATRASO = dias abonados; dois em aberto do mesmo livro = o mais antigo encerrado na saída do mais novo;
+  capas `{CD_LIVRO}.jpg|png|gif` de `biblioteca.pasta_capas_origem` (`C:\INTRANET\BIBLIOTECA\Uploads\CAPADELIVRO`) e, se
+  marcado, as que faltarem buscadas na web (`biblioteca:buscar-capas` faz o mesmo depois).
 - **Webmaster** (pedido do usuário em 14/12/2026; seção "Webmaster" do menu, um item por PÁGINA do site — começou por
   Contato e Trabalhe conosco; rotas `webmaster.*`, controladores `App\Http\Controllers\Webmaster`, telas
   `resources/views/webmaster`, CSS `.wm-*`): perfil **`webmaster`** (área própria no cadastro do usuário; CHECK refeito)

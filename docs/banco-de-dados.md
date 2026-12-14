@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **143** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **151** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -216,6 +216,122 @@ erDiagram
         nvarchar(1000) erro
         datetime criado_em
         datetime concluida_em
+    }
+    biblioteca_autores {
+        bigint id PK
+        nvarchar(200) nome
+        bit ativo
+        int intranet_id
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    biblioteca_categorias {
+        bigint id PK
+        nvarchar(200) nome
+        bit ativo
+        int intranet_id
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    biblioteca_doadores {
+        bigint id PK
+        nvarchar(200) nome
+        bit ativo
+        int intranet_id
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    biblioteca_editoras {
+        bigint id PK
+        nvarchar(200) nome
+        bit ativo
+        int intranet_id
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    biblioteca_emprestimos {
+        bigint id PK
+        bigint livro_id FK
+        bigint usuario_id FK
+        int intranet_cd_func
+        int intranet_id
+        datetime saida_em
+        date devolucao_prevista
+        tinyint prorrogacoes
+        datetime devolvido_em
+        int dias_atraso
+        int dias_abonados
+        decimal(8, multa
+        nvarchar(500) observacao
+        nvarchar(500) observacao_devolucao
+        nvarchar(120) bibliotecaria
+        bigint emprestado_por_id FK
+        bigint devolvido_por_id FK
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    biblioteca_livros {
+        bigint id PK
+        int codigo UK
+        nvarchar(300) titulo
+        nvarchar(300) subtitulo
+        bigint autor_id FK
+        bigint editora_id FK
+        bigint categoria_id FK
+        bigint localizacao_id FK
+        bigint doador_id FK
+        nvarchar(20) isbn
+        smallint ano
+        smallint paginas
+        nvarchar(max) sinopse
+        nvarchar(300) capa
+        nvarchar(20) capa_origem
+        datetime capa_buscada_em
+        bit ativo
+        nvarchar(200) motivo_indisponivel
+        nvarchar(50) situacao_intranet
+        nvarchar(20) origem
+        bigint id_post
+        datetime cadastrado_em
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    biblioteca_localizacoes {
+        bigint id PK
+        nvarchar(200) nome
+        bit ativo
+        int intranet_id
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    biblioteca_reservas {
+        bigint id PK
+        bigint livro_id FK
+        bigint usuario_id FK
+        nvarchar(20) situacao
+        nvarchar(300) observacao
+        datetime atendida_em
+        bigint emprestimo_id FK
+        datetime cancelada_em
+        bigint cancelada_por_id FK
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
     }
     calendario_dias {
         bigint id PK
@@ -2043,6 +2159,19 @@ erDiagram
     usuarios ||--o{ assistente_conversas : "usuario_id"
     assistente_conversas ||--o{ assistente_perguntas : "conversa_id"
     usuarios ||--o{ assistente_perguntas : "usuario_id"
+    biblioteca_livros ||--o{ biblioteca_emprestimos : "livro_id"
+    usuarios |o--o{ biblioteca_emprestimos : "usuario_id"
+    usuarios |o--o{ biblioteca_emprestimos : "emprestado_por_id"
+    usuarios |o--o{ biblioteca_emprestimos : "devolvido_por_id"
+    biblioteca_autores |o--o{ biblioteca_livros : "autor_id"
+    biblioteca_editoras |o--o{ biblioteca_livros : "editora_id"
+    biblioteca_categorias |o--o{ biblioteca_livros : "categoria_id"
+    biblioteca_localizacoes |o--o{ biblioteca_livros : "localizacao_id"
+    biblioteca_doadores |o--o{ biblioteca_livros : "doador_id"
+    biblioteca_livros ||--o{ biblioteca_reservas : "livro_id"
+    usuarios ||--o{ biblioteca_reservas : "usuario_id"
+    biblioteca_emprestimos |o--o{ biblioteca_reservas : "emprestimo_id"
+    usuarios |o--o{ biblioteca_reservas : "cancelada_por_id"
     calendarios ||--o{ calendario_dias : "calendario_id"
     usuarios ||--o{ cardapio_pedidos_light : "usuario_id"
     cardapio_opcoes_light ||--o{ cardapio_pedidos_light : "opcao_id"
@@ -2302,6 +2431,14 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`apontamentos_estado`](#apontamentos_estado) | Sistema | `id` | 21 | 8 |
 | [`assistente_conversas`](#assistente_conversas) | Sistema | `id` | 6 | 1 |
 | [`assistente_perguntas`](#assistente_perguntas) | Sistema | `id` | 16 | 2 |
+| [`biblioteca_autores`](#biblioteca_autores) | Sistema | `id` | 8 | 2 |
+| [`biblioteca_categorias`](#biblioteca_categorias) | Sistema | `id` | 8 | 2 |
+| [`biblioteca_doadores`](#biblioteca_doadores) | Sistema | `id` | 8 | 2 |
+| [`biblioteca_editoras`](#biblioteca_editoras) | Sistema | `id` | 8 | 2 |
+| [`biblioteca_emprestimos`](#biblioteca_emprestimos) | Sistema | `id` | 21 | 6 |
+| [`biblioteca_livros`](#biblioteca_livros) | Sistema | `id` | 26 | 7 |
+| [`biblioteca_localizacoes`](#biblioteca_localizacoes) | Sistema | `id` | 8 | 2 |
+| [`biblioteca_reservas`](#biblioteca_reservas) | Sistema | `id` | 13 | 6 |
 | [`cache`](#cache) | Infra | `key` | 3 | 0 |
 | [`cache_locks`](#cache_locks) | Infra | `key` | 3 | 0 |
 | [`calendario_dias`](#calendario_dias) | Sistema | `id` | 9 | 3 |
@@ -2757,6 +2894,178 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `concluida_em` | `datetime` | sim |  |  |
 
 **Índices:** `assistente_perguntas_usuario_id_criado_em_index` (usuario_id, criado_em)
+
+### biblioteca_autores
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `nome` | `nvarchar(200)` | não |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `intranet_id` | `int` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `biblioteca_autores_nome_index` (nome) · `biblioteca_autores_intranet_id_index` (intranet_id)
+
+### biblioteca_categorias
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `nome` | `nvarchar(200)` | não |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `intranet_id` | `int` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `biblioteca_categorias_nome_index` (nome) · `biblioteca_categorias_intranet_id_index` (intranet_id)
+
+### biblioteca_doadores
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `nome` | `nvarchar(200)` | não |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `intranet_id` | `int` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `biblioteca_doadores_nome_index` (nome) · `biblioteca_doadores_intranet_id_index` (intranet_id)
+
+### biblioteca_editoras
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `nome` | `nvarchar(200)` | não |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `intranet_id` | `int` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `biblioteca_editoras_nome_index` (nome) · `biblioteca_editoras_intranet_id_index` (intranet_id)
+
+### biblioteca_emprestimos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `livro_id` | `bigint` | não |  | FK → `biblioteca_livros.id` |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `intranet_cd_func` | `int` | sim |  |  |
+| `intranet_id` | `int` | sim |  |  |
+| `saida_em` | `datetime` | não |  |  |
+| `devolucao_prevista` | `date` | não |  |  |
+| `prorrogacoes` | `tinyint` | não | `'0'` |  |
+| `devolvido_em` | `datetime` | sim |  |  |
+| `dias_atraso` | `int` | não | `'0'` |  |
+| `dias_abonados` | `int` | não | `'0'` |  |
+| `multa` | `decimal(8,` | sim | `'0'` |  |
+| `observacao` | `nvarchar(500)` | sim |  |  |
+| `observacao_devolucao` | `nvarchar(500)` | sim |  |  |
+| `bibliotecaria` | `nvarchar(120)` | sim |  |  |
+| `emprestado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `devolvido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `biblioteca_emprestimos_livro_id_devolvido_em_index` (livro_id, devolvido_em) · `biblioteca_emprestimos_usuario_id_devolvido_em_index` (usuario_id, devolvido_em) · `biblioteca_emprestimos_intranet_id_index` (intranet_id)
+
+### biblioteca_livros
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `codigo` | `int` | não |  |  |
+| `titulo` | `nvarchar(300)` | não |  |  |
+| `subtitulo` | `nvarchar(300)` | sim |  |  |
+| `autor_id` | `bigint` | sim |  | FK → `biblioteca_autores.id` |
+| `editora_id` | `bigint` | sim |  | FK → `biblioteca_editoras.id` |
+| `categoria_id` | `bigint` | sim |  | FK → `biblioteca_categorias.id` |
+| `localizacao_id` | `bigint` | sim |  | FK → `biblioteca_localizacoes.id` |
+| `doador_id` | `bigint` | sim |  | FK → `biblioteca_doadores.id` |
+| `isbn` | `nvarchar(20)` | sim |  |  |
+| `ano` | `smallint` | sim |  |  |
+| `paginas` | `smallint` | sim |  |  |
+| `sinopse` | `nvarchar(max)` | sim |  |  |
+| `capa` | `nvarchar(300)` | sim |  |  |
+| `capa_origem` | `nvarchar(20)` | sim |  |  |
+| `capa_buscada_em` | `datetime` | sim |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `motivo_indisponivel` | `nvarchar(200)` | sim |  |  |
+| `situacao_intranet` | `nvarchar(50)` | sim |  |  |
+| `origem` | `nvarchar(20)` | não | `'portal'` |  |
+| `id_post` | `bigint` | sim |  |  |
+| `cadastrado_em` | `datetime` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `biblioteca_livros_codigo_unique` único (codigo) · `biblioteca_livros_titulo_index` (titulo) · `biblioteca_livros_isbn_index` (isbn)
+
+### biblioteca_localizacoes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `nome` | `nvarchar(200)` | não |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `intranet_id` | `int` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `biblioteca_localizacoes_nome_index` (nome) · `biblioteca_localizacoes_intranet_id_index` (intranet_id)
+
+### biblioteca_reservas
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `livro_id` | `bigint` | não |  | FK → `biblioteca_livros.id` |
+| `usuario_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `situacao` | `nvarchar(20)` | não | `'aguardando'` |  |
+| `observacao` | `nvarchar(300)` | sim |  |  |
+| `atendida_em` | `datetime` | sim |  |  |
+| `emprestimo_id` | `bigint` | sim |  | FK → `biblioteca_emprestimos.id` |
+| `cancelada_em` | `datetime` | sim |  |  |
+| `cancelada_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `biblioteca_reservas_livro_id_situacao_index` (livro_id, situacao) · `biblioteca_reservas_usuario_id_situacao_index` (usuario_id, situacao)
 
 ### cache
 
