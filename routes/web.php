@@ -252,10 +252,15 @@ Route::middleware('auth')->group(function () {
         // Veículo novo na frota: só os administradores.
         Route::post('frotas/veiculos', [PortariaFrotaController::class, 'cadastrar'])
             ->middleware(['permissao:portaria_frotas', 'perfil:admin_producao,admin_tecnologia,admin_ferramentaria'])->name('frotas.veiculos');
+        Route::post('frotas/{veiculo}/editar', [PortariaFrotaController::class, 'editar'])->whereNumber('veiculo')
+            ->middleware(['permissao:portaria_frotas', 'perfil:admin_producao,admin_tecnologia,admin_ferramentaria'])->name('frotas.editar');
+        Route::post('frotas/{veiculo}/situacao', [PortariaFrotaController::class, 'alternar'])->whereNumber('veiculo')
+            ->middleware(['permissao:portaria_frotas', 'perfil:admin_producao,admin_tecnologia,admin_ferramentaria'])->name('frotas.situacao');
         Route::middleware('permissao:portaria_gestores')->group(function () {
             Route::get('gestores', [PortariaGestoresController::class, 'index'])->name('gestores');
             Route::post('gestores', [PortariaGestoresController::class, 'registrar'])->name('gestores.registrar');
             Route::post('gestores/veiculos', [PortariaGestoresController::class, 'cadastrarVeiculo'])->name('gestores.veiculos');
+            Route::post('gestores/veiculos/desativar', [PortariaGestoresController::class, 'desativarVeiculo'])->name('gestores.veiculos.desativar');
         });
         Route::middleware('permissao:portaria_notas')->group(function () {
             Route::get('notas-fiscais', [PortariaNotasController::class, 'index'])->name('notas');

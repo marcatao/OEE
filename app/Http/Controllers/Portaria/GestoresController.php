@@ -63,6 +63,15 @@ class GestoresController extends Controller
             ->with('ok', "Veículo {$item->veiculo} {$item->placa} cadastrado para o gestor.");
     }
 
+    /** Tira o veículo da lista do gestor (desativa; o "usado antes" não volta pelo histórico). */
+    public function desativarVeiculo(Request $request, OperacaoPortaria $operacao): RedirectResponse
+    {
+        $item = $operacao->desativarVeiculoGestor($request->input('gestor_id'), (string) $request->input('chave'), $request->user());
+
+        return redirect()->route('portaria.gestores', ['gestor' => $item->usuario_id])
+            ->with('ok', "Veículo {$item->veiculo} {$item->placa} tirado da lista do gestor.");
+    }
+
     /** Modo e veículo já marcados: os do registro aberto (na saída) ou do último (na entrada). */
     private function sugestao(?MovimentoGestor $base, array $veiculos): array
     {

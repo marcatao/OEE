@@ -669,7 +669,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (clique duplo); **entrada/saída sem repetir** (pedido do usuário em 14/12/2026): o formulário manda a `acao` que a tela
   mostrou (`OperacaoPortaria::ACOES_GESTOR`) e `movimentoGestor` confere com a situação real — entrada só de quem está
   fora, saída só de quem está na empresa; o registro aberto conta desde a DATA DE CORTE 14/12/2026 (`OperacaoPortaria::CORTE_GESTORES`,
-  `gestorNaEmpresa`; os abertos de antes são ignorados; o de mais de 24 h ganha aviso e aparece no fluxo do dia), placa antiga e Mercosul,
+  `gestorNaEmpresa`; os abertos de antes são ignorados; o de mais de 24 h ganha aviso e aparece no fluxo do dia), "×" tira o veículo da lista do gestor (`desativarVeiculoGestor`: o cadastrado fica inativo, o "usado antes" entra no cadastro já inativo e não volta pelo histórico; cadastrar a placa de novo reativa); **Frota** (14/12/2026): administradores corrigem nome/placa no MESMO registro (`editarVeiculo`) e desativam/reativam (`alternarVeiculoFrota`, tabela NOVA `portaria_frota_desativados`, a PORT004 não muda; desativado sai dos quadros e não sai em serviço; em serviço não desativa), placa antiga e Mercosul,
   placa antiga e Mercosul, NF pela chave de 44 dígitos (leitor do DANFE, DV conferido, número e CNPJ tirados da
   chave, várias NFs por entrada), registro de quem deu entrada e saída numa tabela própria (as PORT não mudam),
   relatórios no padrão do portal (mês atual, filtros salvos, paginação, permanência, totais, CSV) e consultas no

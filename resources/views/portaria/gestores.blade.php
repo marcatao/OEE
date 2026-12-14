@@ -61,11 +61,17 @@
       @if ($veiculos)
         <div class="portaria-modos">
           @foreach ($veiculos as $v)
-            <label class="opcao portaria-modo">
-              <input type="radio" name="veiculo_gestor_id" value="{{ $v['chave'] }}" required data-rotulo="Veículo do gestor" @checked($veiculoMarcado === $v['chave'])>
-              <span>{{ $v['veiculo'] }} <span class="placa">{{ $v['placa'] }}</span>
-                @if ($v['historico'])<small class="suave">usado antes — entra no cadastro</small>@endif</span>
-            </label>
+            <div class="portaria-veiculo-gestor">
+              <label class="opcao portaria-modo">
+                <input type="radio" name="veiculo_gestor_id" value="{{ $v['chave'] }}" required data-rotulo="Veículo do gestor" @checked($veiculoMarcado === $v['chave'])>
+                <span>{{ $v['veiculo'] }} <span class="placa">{{ $v['placa'] }}</span>
+                  @if ($v['historico'])<small class="suave">usado antes — entra no cadastro</small>@endif</span>
+              </label>
+              {{-- Tira da lista (desativa; nada apagado). Envia o formulário escondido "tirar-veiculo", não o da entrada/saída. --}}
+              <button class="portaria-tirar-veiculo" type="submit" form="tirar-veiculo" name="chave" value="{{ $v['chave'] }}" formnovalidate
+                title="Tirar {{ $v['veiculo'] }} {{ $v['placa'] }} da lista" aria-label="Tirar {{ $v['veiculo'] }} {{ $v['placa'] }} da lista"
+                data-confirmar="{{ 'Tirar '.$v['veiculo'].' '.$v['placa'].' da lista de '.$gestor->nome.'? Ele não aparece mais para escolher (cadastrar a mesma placa de novo volta).' }}">&times;</button>
+            </div>
           @endforeach
         </div>
       @else
@@ -88,6 +94,11 @@
     <div class="acoes">
       <button class="botao" type="submit" data-registrar>@include('layouts.partials.icone', ['nome' => 'check']) <span>{{ $aberto ? 'Registrar saída' : 'Registrar entrada' }}</span></button>
     </div>
+  </form>
+
+  <form id="tirar-veiculo" method="post" action="{{ route('portaria.gestores.veiculos.desativar') }}" hidden novalidate>
+    @csrf
+    <input type="hidden" name="gestor_id" value="{{ $gestor->id }}">
   </form>
 
   <details class="portaria-empresa" @if ($errors->hasAny(['novo_veiculo', 'nova_placa'])) open @endif>
@@ -144,6 +155,10 @@
     });
   }
   form.addEventListener('change', function (e) { if (e.target.name === 'modo') mostrar(); });
+  // "×" do veículo: confirma antes de tirar da lista.
+  form.querySelectorAll('.portaria-tirar-veiculo').forEach(function (b) {
+    b.addEventListener('click', function (e) { if (!confirm(b.dataset.confirmar)) e.preventDefault(); });
+  });
   mostrar();
   // Depois de passar pela validação, trava o botão: um clique só (sem entrada ou saída repetida).
   var botao = form.querySelector('[data-registrar]'), texto = botao.querySelector('span').textContent;

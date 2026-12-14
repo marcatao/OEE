@@ -15,7 +15,10 @@ class FrotaController extends Controller
 {
     public function index(Request $request): View
     {
-        $veiculos = VeiculoFrota::orderBy('NOME')->get(['ID', 'NOME', 'PLACA', 'STATUS']);
+        // Desativados saem dos quadros (ficam só na lista dos administradores, para reativar).
+        $desativados = OperacaoPortaria::idsFrotaDesativados();
+        $veiculos = VeiculoFrota::when($desativados !== [], fn ($q) => $q->whereIntegerNotInRaw('ID', $desativados))
+            ->orderBy('NOME')->get(['ID', 'NOME', 'PLACA', 'STATUS'])->keyBy(fn ($v) => (int) $v->ID);
         $abertas = SaidaFrota::with('motorista')->where('STATUS', 0)->orderByDesc('ID')->get()->unique('ID_VEICULO')->keyBy(fn ($s) => (int) $s->ID_VEICULO);
         $emServico = $veiculos->filter(fn ($v) => (int) $v->STATUS !== 0 || $abertas->has((int) $v->ID));
         $dados = [
@@ -30,6 +33,8 @@ class FrotaController extends Controller
         return view('portaria.frotas', $dados + [
             'pessoas' => OperacaoPortaria::pessoas()->get(['id', 'nome', 'setor']),
             'podeCadastrar' => $request->user()->ehAdmin(),
+            'desativados' => $request->user()->ehAdmin() && $desativados !== []
+                ? VeiculoFrota::whereIntegerInRaw('ID', $desativados)->orderBy('NOME')->get(['ID', 'NOME', 'PLACA']) : collect(),
         ]);
     }
 
@@ -52,6 +57,24 @@ class FrotaController extends Controller
         $veiculo = $operacao->cadastrarVeiculo($request->only(['nome', 'placa', 'foto']), $request->user());
 
         return redirect()->route('portaria.frotas')->with('ok', "Veículo {$veiculo->NOME} ({$veiculo->PLACA}) cadastrado na frota.");
+    }
+
+    /** Corrige nome e placa (administradores): o mesmo registro, com o histórico. */
+    public function editar(Request $request, VeiculoFrota $veiculo, OperacaoPortaria $operacao): RedirectResponse
+    {
+        $antes = "{$veiculo->NOME} ({$veiculo->PLACA})";
+        $veiculo = $operacao->editarVeiculo($veiculo, $request->only(['nome', 'placa']), $request->user());
+
+        return redirect()->route('portaria.frotas')->with('ok', "Veículo {$antes} corrigido para {$veiculo->NOME} ({$veiculo->PLACA}).");
+    }
+
+    /** Desativa ou reativa (administradores). */
+    public function alternar(Request $request, VeiculoFrota $veiculo, OperacaoPortaria $operacao): RedirectResponse
+    {
+        $ativar = $request->boolean('ativar');
+        $operacao->alternarVeiculoFrota($veiculo, $ativar, $request->user());
+
+        return redirect()->route('portaria.frotas')->with('ok', "Veículo {$veiculo->NOME} ({$veiculo->PLACA}) ".($ativar ? 'reativado' : 'desativado').' na frota.');
     }
 
     /** Foto do veículo (guardada em base64 na PORT004). */

@@ -252,6 +252,9 @@ class OperacaoPortaria
 
         return DB::transaction(function () use ($veiculo, $motorista, $por) {
             $veiculo = VeiculoFrota::whereKey($veiculo->ID)->lockForUpdate()->firstOrFail();
+            if (self::frotaDesativada((int) $veiculo->ID)) {
+                throw ValidationException::withMessages(['veiculo' => "{$veiculo->NOME} ({$veiculo->PLACA}) está desativado na frota."]);
+            }
             if ((int) $veiculo->STATUS !== 0 || $this->saidaAbertaVeiculo((int) $veiculo->ID)) {
                 throw ValidationException::withMessages(['veiculo' => "{$veiculo->NOME} ({$veiculo->PLACA}) já está em serviço: registre o retorno antes."]);
             }
@@ -281,6 +284,69 @@ class OperacaoPortaria
             $this->evento('PORT004', (int) $veiculo->ID, 'retorno', $por, $saida ? "saída {$saida->ID}" : 'sem saída aberta no histórico');
 
             return $saida;
+        });
+    }
+
+    /** Ids dos veículos da frota desativados (tabela portaria_frota_desativados; a PORT004 não muda). */
+    public static function idsFrotaDesativados(): array
+    {
+        return DB::table('portaria_frota_desativados')->pluck('veiculo_id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    public static function frotaDesativada(int $veiculoId): bool
+    {
+        return DB::table('portaria_frota_desativados')->where('veiculo_id', $veiculoId)->exists();
+    }
+
+    /**
+     * Corrige o nome e a placa do veículo da frota (administradores; pedido do usuário em 14/12/2026): o MESMO registro
+     * (ID e histórico ficam), placa antiga ou Mercosul conferida e sem repetir a de outro veículo.
+     */
+    public function editarVeiculo(VeiculoFrota $veiculo, array $dados, Usuario $por): VeiculoFrota
+    {
+        $nome = mb_strtoupper(preg_replace('/\s+/', ' ', trim((string) ($dados['nome'] ?? ''))));
+        $placa = CadastroMotoristas::formatarPlaca(trim((string) ($dados['placa'] ?? '')));
+        $erros = [];
+        if ($nome === '' || mb_strlen($nome) > self::TAMANHO) {
+            $erros['nome'] = 'Informe o veículo (até '.self::TAMANHO.' caracteres).';
+        }
+        if (! CadastroMotoristas::placaValida($placa)) {
+            $erros['placa'] = 'Placa inválida: use ABC1234 ou ABC1D23.';
+        } elseif (VeiculoFrota::where('ID', '<>', (int) $veiculo->ID)->get(['PLACA'])->contains(fn ($v) => CadastroMotoristas::normalizar($v->PLACA) === CadastroMotoristas::normalizar($placa))) {
+            $erros['placa'] = 'Já existe outro veículo da frota com esta placa.';
+        }
+        if ($erros) {
+            throw ValidationException::withMessages($erros);
+        }
+
+        return DB::transaction(function () use ($veiculo, $nome, $placa, $por) {
+            $veiculo = VeiculoFrota::whereKey($veiculo->ID)->lockForUpdate()->firstOrFail();
+            $antes = "{$veiculo->NOME} {$veiculo->PLACA}";
+            $veiculo->update(['NOME' => $nome, 'PLACA' => $placa, 'RESPONSAVEL' => $por->id, 'DT_ULT_ALT' => now()]);
+            $this->evento('PORT004', (int) $veiculo->ID, 'edicao', $por, "{$antes} → {$nome} {$placa}");
+
+            return $veiculo;
+        });
+    }
+
+    /** Desativa (sai dos quadros, não sai mais em serviço) ou reativa o veículo da frota. Em serviço não desativa. */
+    public function alternarVeiculoFrota(VeiculoFrota $veiculo, bool $ativar, Usuario $por): void
+    {
+        DB::transaction(function () use ($veiculo, $ativar, $por) {
+            $veiculo = VeiculoFrota::whereKey($veiculo->ID)->lockForUpdate()->firstOrFail();
+            $desativado = self::frotaDesativada((int) $veiculo->ID);
+            if ($ativar === ! $desativado) {
+                return; // já está como pedido (clique repetido)
+            }
+            if ($ativar) {
+                DB::table('portaria_frota_desativados')->where('veiculo_id', (int) $veiculo->ID)->delete();
+            } else {
+                if ((int) $veiculo->STATUS !== 0 || $this->saidaAbertaVeiculo((int) $veiculo->ID)) {
+                    throw ValidationException::withMessages(['veiculo' => "{$veiculo->NOME} ({$veiculo->PLACA}) está em serviço: registre o retorno antes de desativar."]);
+                }
+                DB::table('portaria_frota_desativados')->insert(['veiculo_id' => (int) $veiculo->ID, 'desativado_em' => now(), 'desativado_por_id' => $por->id]);
+            }
+            $this->evento('PORT004', (int) $veiculo->ID, $ativar ? 'reativacao' : 'desativacao', $por, "{$veiculo->NOME} {$veiculo->PLACA}");
         });
     }
 
@@ -370,9 +436,12 @@ class OperacaoPortaria
     {
         $lista = [];
         $placas = [];
-        foreach (VeiculoGestor::where('usuario_id', $gestorId)->where('ativo', true)->orderBy('veiculo')->get() as $v) {
-            $lista[] = ['chave' => (string) $v->id, 'veiculo' => $v->veiculo, 'placa' => $v->placa, 'historico' => false];
+        // Desativados (cadastrados ou "usados antes" tirados da lista) também bloqueiam a placa no histórico.
+        foreach (VeiculoGestor::where('usuario_id', $gestorId)->orderBy('veiculo')->get() as $v) {
             $placas[$v->placa_normalizada] = true;
+            if ($v->ativo) {
+                $lista[] = ['chave' => (string) $v->id, 'veiculo' => $v->veiculo, 'placa' => $v->placa, 'historico' => false];
+            }
         }
         $usados = MovimentoGestor::where('ID_FUNC', $gestorId)->orderByDesc('DT_IN')->limit(200)->get(['VEICULO_IN', 'PLACA_IN', 'VEICULO_OUT', 'PLACA_OUT']);
         foreach ($usados as $m) {
@@ -412,6 +481,35 @@ class OperacaoPortaria
         $item->criado_por_id ??= $por->id;
         $item->save();
         $this->evento('PORT006', 0, 'cadastro', $por, "veículo do gestor {$gestor->nome}: {$veiculo} {$placa}");
+
+        return $item;
+    }
+
+    /**
+     * Tira um veículo da lista do gestor (pedido do usuário em 14/12/2026): o cadastrado é desativado; o "usado antes"
+     * (chave "h:<placa>") entra no cadastro já DESATIVADO, para não voltar pelo histórico. Nada é apagado; cadastrar a
+     * mesma placa de novo reativa.
+     */
+    public function desativarVeiculoGestor(mixed $gestorId, string $chave, Usuario $por): VeiculoGestor
+    {
+        $gestor = $this->pessoa($gestorId, 'gestor_id', 'gestor');
+        if (str_starts_with($chave, 'h:')) {
+            $usado = collect($this->veiculosDoGestor($gestor->id))->firstWhere('chave', $chave);
+            if (! $usado) {
+                throw ValidationException::withMessages(['veiculo_gestor_id' => 'Este veículo não está na lista do gestor.']);
+            }
+            $item = VeiculoGestor::firstOrNew(['usuario_id' => $gestor->id, 'placa_normalizada' => CadastroMotoristas::normalizar($usado['placa'])]);
+            $item->fill(['veiculo' => $usado['veiculo'], 'placa' => $usado['placa'], 'origem' => 'historico']);
+            $item->criado_por_id ??= $por->id;
+        } else {
+            $item = VeiculoGestor::where('usuario_id', $gestor->id)->where('ativo', true)->find((int) $chave);
+            if (! $item) {
+                throw ValidationException::withMessages(['veiculo_gestor_id' => 'Este veículo não está na lista do gestor.']);
+            }
+        }
+        $item->ativo = false;
+        $item->save();
+        $this->evento('PORT006', 0, 'desativacao', $por, "veículo do gestor {$gestor->nome}: {$item->veiculo} {$item->placa}");
 
         return $item;
     }

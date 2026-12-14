@@ -385,6 +385,72 @@ class PortariaTelasTest extends TestCase
         $this->get(route('integra.index'))->assertDontSee('data-bloco="portaria"', false);
     }
 
+    public function test_frota_corrige_nome_e_placa_mercosul_e_desativa_so_pelos_administradores(): void
+    {
+        $admin = $this->usuario('Admin TI', ['admin_tecnologia', 'portaria']);
+        $this->actingAs($admin);
+        foreach ([['Caravan', 'DFP-3333'], ['Transit', 'FIC-1197'], ['Transit', 'FBZ-5352'], ['Strada', 'ABC1234']] as [$nome, $placa]) {
+            $this->post(route('portaria.frotas.veiculos'), ['nome' => $nome, 'placa' => $placa])->assertRedirect();
+        }
+        $caravan = VeiculoFrota::where('NOME', 'CARAVAN')->firstOrFail();
+        $transit = VeiculoFrota::where('PLACA', 'FIC-1197')->firstOrFail();
+        $strada = VeiculoFrota::where('NOME', 'STRADA')->firstOrFail();
+        $this->post(route('portaria.frotas.saida', $caravan->ID), ['motorista_id' => $this->funcionario->id])->assertRedirect();
+        $this->travel(1)->minutes();
+        $this->post(route('portaria.frotas.retorno', $caravan->ID))->assertRedirect();
+
+        // Porteiro não corrige nem desativa.
+        $this->actingAs($this->porteiro)->post(route('portaria.frotas.editar', $caravan->ID), ['nome' => 'Carnival', 'placa' => 'EAH-3D34'])->assertForbidden();
+        $this->post(route('portaria.frotas.situacao', $transit->ID), ['ativar' => 0])->assertForbidden();
+
+        // Correção: o MESMO registro (ID e saídas ficam), placa Mercosul aceita; placa inválida ou de outro veículo recusada.
+        $this->actingAs($admin)->post(route('portaria.frotas.editar', $caravan->ID), ['nome' => 'Carnival', 'placa' => 'placa ruim'])->assertSessionHasErrors('placa');
+        $this->post(route('portaria.frotas.editar', $caravan->ID), ['nome' => 'Carnival', 'placa' => 'abc-1234'])->assertSessionHasErrors('placa');
+        $this->post(route('portaria.frotas.editar', $caravan->ID), ['nome' => 'Carnival', 'placa' => 'EAH-3D34'])->assertRedirect();
+        $this->assertSame(['CARNIVAL', 'EAH-3D34'], [$caravan->fresh()->NOME, $caravan->fresh()->PLACA]);
+        $this->assertSame(4, VeiculoFrota::count());
+        $this->assertSame(1, SaidaFrota::where('ID_VEICULO', $caravan->ID)->count());
+
+        // Desativar: sai dos quadros e não sai mais em serviço; em serviço não desativa; reativar volta.
+        $this->post(route('portaria.frotas.saida', $strada->ID), ['motorista_id' => $this->outroFuncionario->id])->assertRedirect();
+        $this->post(route('portaria.frotas.situacao', $strada->ID), ['ativar' => 0])->assertSessionHasErrors('veiculo');
+        $this->post(route('portaria.frotas.situacao', $transit->ID), ['ativar' => 0])->assertRedirect();
+        $this->post(route('portaria.frotas.situacao', $transit->ID), ['ativar' => 0])->assertRedirect(); // clique repetido
+        $this->assertSame(1, DB::table('portaria_frota_desativados')->count());
+        $this->get(route('portaria.frotas', ['parcial' => 1]))->assertDontSee('FIC-1197')->assertSee('FBZ-5352')->assertSee('EAH-3D34');
+        $this->get(route('portaria.frotas'))->assertSee('Veículos desativados')->assertSee('FIC-1197');
+        $this->post(route('portaria.frotas.saida', $transit->ID), ['motorista_id' => $this->funcionario->id])->assertSessionHasErrors('veiculo');
+        $this->post(route('portaria.frotas.situacao', $transit->ID), ['ativar' => 1])->assertRedirect();
+        $this->get(route('portaria.frotas', ['parcial' => 1]))->assertSee('FIC-1197');
+        $this->assertSame(['edicao', 'desativacao', 'reativacao'], DB::table('portaria_eventos')->where('tabela', 'PORT004')
+            ->whereIn('acao', ['edicao', 'desativacao', 'reativacao'])->orderBy('id')->pluck('acao')->all());
+    }
+
+    public function test_gestor_veiculo_tirado_da_lista_nao_volta_pelo_historico(): void
+    {
+        $gestor = $this->funcionario->id;
+        MovimentoGestor::create(['ID_FUNC' => $gestor, 'VEICULO_IN' => 'OMEGA', 'PLACA_IN' => 'DUU6762', 'DT_IN' => now()->subDays(30),
+            'DT_OUT' => now()->subDays(30), 'STATUS' => 1]);
+        $this->actingAs($this->porteiro)->post(route('portaria.gestores.veiculos'), ['gestor_id' => $gestor, 'novo_veiculo' => 'Citroen', 'nova_placa' => 'FUN3D09'])->assertRedirect();
+        $citroen = VeiculoGestor::firstOrFail();
+        $this->get(route('portaria.gestores', ['gestor' => $gestor]))->assertSee('OMEGA')->assertSee('CITROEN')->assertSee('form="tirar-veiculo"', false);
+
+        // "Usado antes": entra no cadastro já desativado e some da lista.
+        $this->post(route('portaria.gestores.veiculos.desativar'), ['gestor_id' => $gestor, 'chave' => 'h:DUU6762'])->assertRedirect();
+        $this->assertFalse(VeiculoGestor::where('placa_normalizada', 'DUU6762')->value('ativo'));
+        // Cadastrado: desativado.
+        $this->post(route('portaria.gestores.veiculos.desativar'), ['gestor_id' => $gestor, 'chave' => (string) $citroen->id])->assertRedirect();
+        $this->assertFalse($citroen->fresh()->ativo);
+        $this->get(route('portaria.gestores', ['gestor' => $gestor]))->assertDontSee('value="h:DUU6762"', false)->assertDontSee('value="'.$citroen->id.'" required', false);
+        $this->post(route('portaria.gestores.veiculos.desativar'), ['gestor_id' => $gestor, 'chave' => (string) $citroen->id])->assertSessionHasErrors('veiculo_gestor_id');
+        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'acao' => 'entrada', 'modo' => 'veiculo', 'veiculo_gestor_id' => 'h:DUU6762'])
+            ->assertSessionHasErrors('veiculo_gestor_id');
+        // Cadastrar a mesma placa de novo reativa.
+        $this->post(route('portaria.gestores.veiculos'), ['gestor_id' => $gestor, 'novo_veiculo' => 'Citroen C3', 'nova_placa' => 'FUN3D09'])->assertRedirect();
+        $this->assertTrue($citroen->fresh()->ativo);
+        $this->assertSame(2, VeiculoGestor::count());
+    }
+
     public function test_duracao_e_data_vazia_da_intranet(): void
     {
         $this->assertTrue(OperacaoPortaria::vazia('1900-01-01 00:00:00'));

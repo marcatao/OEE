@@ -12,7 +12,7 @@
 
   @if ($podeCadastrar)
   {{-- Cadastro recolhido no topo; abre sozinho só quando voltou com erro. --}}
-  <details class="portaria-cadastro-topo" @if ($errors->hasAny(['nome', 'placa'])) open @endif>
+  <details class="portaria-cadastro-topo" @if ($errors->hasAny(['nome', 'placa']) && ! old('veiculo_editado')) open @endif>
     <summary><strong>Cadastrar veículo na frota</strong> <small class="suave">(administradores)</small></summary>
     <form method="post" action="{{ route('portaria.frotas.veiculos') }}" class="campos">
       @csrf
@@ -21,6 +21,18 @@
       <div class="largo"><button class="botao" type="submit">Cadastrar veículo</button></div>
     </form>
   </details>
+  @if ($desativados->isNotEmpty())
+  <details class="portaria-cadastro-topo">
+    <summary><strong>Veículos desativados</strong> <span class="etiqueta">{{ $desativados->count() }}</span> <small class="suave">(fora dos quadros; o histórico continua nos relatórios)</small></summary>
+    <ul class="portaria-desativados">
+      @foreach ($desativados as $d)
+        <li><span>{{ $d->NOME }} <span class="placa">{{ $d->PLACA }}</span></span>
+          <form method="post" action="{{ route('portaria.frotas.situacao', $d->ID) }}">@csrf<input type="hidden" name="ativar" value="1">
+            <button class="botao secundario pequeno" type="submit">Reativar</button></form></li>
+      @endforeach
+    </ul>
+  </details>
+  @endif
   @endif
 </section>
 
