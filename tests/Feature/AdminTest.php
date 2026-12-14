@@ -94,7 +94,12 @@ class AdminTest extends TestCase
         $grupo = Grupo::create(['nome' => 'Supervisores']);
 
         $this->actingAs($admin)->get("/oee/cadastros/logins/usuarios/{$maria->id}/editar")->assertOk()->assertSee('Supervisores')
-            ->assertSee('Administrador de Produção')->assertSee('Mantenedor de Tecnologia');
+            ->assertSee('Administrador de Produção')->assertSee('Mantenedor de Tecnologia')
+            // 14/12/2026: Situação no topo (campo do formulário pelo atributo form); Grupos e Páginas recolhidos, com
+            // busca e filtro, páginas agrupadas pelos menus; os campos continuam grupos[] e permissoes[].
+            ->assertSeeInOrder(['Situação', 'Perfis'])->assertSee('name="ativo" value="1" form="form-usuario"', false)
+            ->assertSee('data-selecao', false)->assertSee('name="grupos[]"', false)->assertSee('name="permissoes[]"', false)
+            ->assertSee('data-menu="Ordens de serviço"', false)->assertSee('data-menu="Segurança"', false);
         $this->put("/oee/cadastros/logins/usuarios/{$maria->id}", ['perfis' => ['operador', 'mantenedor_tecnologia'], 'ativo' => '1', 'grupos' => [$grupo->id]])
             ->assertRedirect('/oee/cadastros/logins/usuarios')->assertSessionHas('ok');
 

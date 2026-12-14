@@ -42,6 +42,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   revoga o token; o id da sessão nunca vai para a tela, só o SHA-256). Permissões `seguranca_painel|historico|paginas|
   sessoes` são RESTRITAS (`oee.permissoes_restritas`): o `*` dos administradores de área NÃO as cobre; só o Administrador
   de Tecnologia ou quem as recebe num grupo ou DIRETO no usuário. Usuários e Grupos continuam `perfil:admin_tecnologia`.
+  **Edição do usuário** (14/12/2026): Situação no topo (campo do form pelo atributo `form`); Grupos e Páginas recolhidos
+  (`[data-selecao]`, item 10 de `componentes.js`: busca, filtro Selecionados/Não/Todos, marcados no topo), páginas agrupadas
+  pelos menus (`App\Support\MenusPermissoes`: página nova de outro menu que não Produção = acrescente lá).
   **Liberação direta por usuário**: `usuario_permissoes` (Segurança › Usuários, "Páginas liberadas só para este usuário";
   `Usuario::permissoesDiretas`/`definirPermissoesDiretas`; `permissoes()` = grupos ativos + diretas; exige perfil, como
   os grupos). Middleware `RegistrarAcessoPagina` (grupo web) grava em `acessos_paginas` todo GET HTML 200 de usuário

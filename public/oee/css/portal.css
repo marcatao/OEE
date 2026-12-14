@@ -2591,3 +2591,17 @@ body.tv-ti .tv-avatar-mini { width:1.8em; height:1.8em; font-size:.7em; }
 .portaria-em-maos { display:inline-flex; gap:.5rem; align-items:center; border:1px solid var(--borda-campo); border-radius:10px; padding:.55rem .8rem; margin:.2rem 0 .8rem; cursor:pointer; }
 .portaria-em-maos:has(input:checked) { border-color:var(--primaria); background:var(--primaria-suave); }
 .portaria-em-maos input { width:1.1rem; height:1.1rem; }
+
+/* Edição do usuário (14/12/2026): Situação no topo e listas recolhidas de Grupos e Páginas ([data-selecao]). */
+.dados-curtos .usuario-situacao dd { display:flex; flex-wrap:wrap; gap:.25rem 1rem; }
+.dados-curtos .usuario-situacao .opcao { padding:.15rem 0; }
+.selecao { border:1px solid var(--borda); border-radius:10px; padding:.2rem 1rem; background:var(--cartao); }
+.selecao[open] { padding-bottom:1rem; }
+.selecao > summary { cursor:pointer; padding:.7rem 0; list-style-position:inside; }
+.selecao-ferramentas { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:center; margin:.25rem 0 .75rem; }
+.selecao-ferramentas input[type=search] { flex:1 1 18rem; max-width:28rem; }
+.selecao-filtro { display:flex; flex-wrap:wrap; gap:.25rem .9rem; font-size:.9rem; }
+.selecao-filtro label { display:inline-flex; align-items:center; gap:.3rem; cursor:pointer; }
+.selecao-grupo { border-top:1px solid var(--borda); padding:.35rem 0; }
+.selecao-grupo > summary { cursor:pointer; font-weight:650; padding:.35rem 0; }
+.selecao [hidden] { display:none !important; }
