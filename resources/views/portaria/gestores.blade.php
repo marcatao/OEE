@@ -67,10 +67,12 @@
                 <span>{{ $v['veiculo'] }} <span class="placa">{{ $v['placa'] }}</span>
                   @if ($v['historico'])<small class="suave">usado antes — entra no cadastro</small>@endif</span>
               </label>
-              {{-- Tira da lista (desativa; nada apagado). Envia o formulário escondido "tirar-veiculo", não o da entrada/saída. --}}
+              {{-- Só administradores: tira da lista (desativa; nada apagado). Envia o formulário escondido "tirar-veiculo". --}}
+              @if ($podeRemover)
               <button class="portaria-tirar-veiculo" type="submit" form="tirar-veiculo" name="chave" value="{{ $v['chave'] }}" formnovalidate
                 title="Tirar {{ $v['veiculo'] }} {{ $v['placa'] }} da lista" aria-label="Tirar {{ $v['veiculo'] }} {{ $v['placa'] }} da lista"
                 data-confirmar="{{ 'Tirar '.$v['veiculo'].' '.$v['placa'].' da lista de '.$gestor->nome.'? Ele não aparece mais para escolher (cadastrar a mesma placa de novo volta).' }}">&times;</button>
+              @endif
             </div>
           @endforeach
         </div>
@@ -96,10 +98,12 @@
     </div>
   </form>
 
+  @if ($podeRemover)
   <form id="tirar-veiculo" method="post" action="{{ route('portaria.gestores.veiculos.desativar') }}" hidden novalidate>
     @csrf
     <input type="hidden" name="gestor_id" value="{{ $gestor->id }}">
   </form>
+  @endif
 
   <details class="portaria-empresa" @if ($errors->hasAny(['novo_veiculo', 'nova_placa'])) open @endif>
     <summary>Veículo novo do gestor? Cadastrar</summary>

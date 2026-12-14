@@ -433,7 +433,12 @@ class PortariaTelasTest extends TestCase
             'DT_OUT' => now()->subDays(30), 'STATUS' => 1]);
         $this->actingAs($this->porteiro)->post(route('portaria.gestores.veiculos'), ['gestor_id' => $gestor, 'novo_veiculo' => 'Citroen', 'nova_placa' => 'FUN3D09'])->assertRedirect();
         $citroen = VeiculoGestor::firstOrFail();
-        $this->get(route('portaria.gestores', ['gestor' => $gestor]))->assertSee('OMEGA')->assertSee('CITROEN')->assertSee('form="tirar-veiculo"', false);
+        // O porteiro não remove nada cadastrado: sem o "×" e a rota recusa.
+        $this->get(route('portaria.gestores', ['gestor' => $gestor]))->assertSee('OMEGA')->assertSee('CITROEN')->assertDontSee('form="tirar-veiculo"', false);
+        $this->post(route('portaria.gestores.veiculos.desativar'), ['gestor_id' => $gestor, 'chave' => 'h:DUU6762'])->assertForbidden();
+        $this->assertSame(1, VeiculoGestor::count());
+        $this->actingAs($this->usuario('Admin TI', ['admin_tecnologia', 'portaria']));
+        $this->get(route('portaria.gestores', ['gestor' => $gestor]))->assertSee('form="tirar-veiculo"', false);
 
         // "Usado antes": entra no cadastro já desativado e some da lista.
         $this->post(route('portaria.gestores.veiculos.desativar'), ['gestor_id' => $gestor, 'chave' => 'h:DUU6762'])->assertRedirect();

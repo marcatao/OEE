@@ -264,8 +264,10 @@ Route::middleware('auth')->group(function () {
             Route::get('gestores', [PortariaGestoresController::class, 'index'])->name('gestores');
             Route::post('gestores', [PortariaGestoresController::class, 'registrar'])->name('gestores.registrar');
             Route::post('gestores/veiculos', [PortariaGestoresController::class, 'cadastrarVeiculo'])->name('gestores.veiculos');
-            Route::post('gestores/veiculos/desativar', [PortariaGestoresController::class, 'desativarVeiculo'])->name('gestores.veiculos.desativar');
         });
+        // Tirar veículo da lista do gestor: só os administradores (o porteiro não remove nada cadastrado).
+        Route::post('gestores/veiculos/desativar', [PortariaGestoresController::class, 'desativarVeiculo'])
+            ->middleware(['permissao:portaria_gestores', 'perfil:admin_producao,admin_tecnologia,admin_ferramentaria'])->name('gestores.veiculos.desativar');
         Route::middleware('permissao:portaria_notas')->group(function () {
             Route::get('notas-fiscais', [PortariaNotasController::class, 'index'])->name('notas');
             Route::post('notas-fiscais/motoristas', [PortariaNotasController::class, 'cadastrarMotorista'])->name('notas.motoristas');
