@@ -1347,6 +1347,11 @@ a.pm-cartao:hover { border-color:var(--primaria); border-top-color:var(--estado)
 .ss-passo { display:inline-flex; align-items:center; justify-content:center; width:1.6rem; height:1.6rem; border-radius:50%;
   background:var(--primaria); color:var(--primaria-texto); font-size:.85rem; font-weight:700; }
 .ss-ajuda { margin:.1rem 0 .75rem; font-size:.88rem; }
+.ss-chamado-para { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .9rem; margin-bottom:1rem; padding:.75rem 1rem; border:2px solid var(--primaria); border-left-width:6px; border-radius:8px; background:var(--primaria-suave); }
+.ss-chamado-para label { font-weight:700; color:var(--primaria-escura); margin:0; }
+.ss-chamado-para select { flex:1 1 18rem; max-width:28rem; font-weight:600; border:2px solid var(--primaria); }
+.ss-chamado-para small { flex-basis:100%; color:var(--texto); }
+.ss-alerta[hidden] { display:none; }
 .ss-recurso { display:inline-flex; gap:.25rem; padding:.25rem; margin-bottom:.75rem; border:1px solid var(--borda); border-radius:999px; background:var(--fundo); }
 .ss-recurso[hidden] { display:none; }
 .campos > [hidden] { display:none; }

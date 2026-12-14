@@ -52,7 +52,8 @@ fun revisaoDe(j: JSONObject): RevisaoSs {
         campos = CamposSs(
             unidade = s.texto("unidade"),
             areaId = s.optInt("area_executante_id").takeIf { it > 0 },
-            recursoTipo = r?.optString("tipo", "maquina") ?: "maquina",
+            // 0.27.0+: "chamado_para" (inclui "geral"); portal antigo: o tipo do recurso.
+            recursoTipo = s.texto("chamado_para") ?: r?.optString("tipo", "maquina") ?: "maquina",
             recursoId = r?.takeIf { !it.isNull("id") }?.optInt("id"),
             componenteId = s.optInt("componente_id").takeIf { !s.isNull("componente_id") && it > 0 },
             localId = s.optInt("local_id").takeIf { !s.isNull("local_id") && it > 0 },

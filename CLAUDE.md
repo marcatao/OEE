@@ -481,6 +481,15 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   para o cronômetro e o app). Prazo vencido = sino (`NotificacoesUsuario`, tipo `componente`) para os mantenedores da OS
   e os administradores da unidade. **Tipo de hora do mantenedor**: `os_mantenedores.tipo_hora` homem | maquina
   (`Mantenedor::TIPOS_HORA`, os antigos = homem pelo padrão da coluna); o box separa hora homem × hora máquina.
+- **"O chamado é para:"** (pedido do usuário em 14/12/2026; regra ÚNICA no CÓDIGO `App\Support\RecursosChamado`, portal,
+  validação e API do app 0.29.0+ `chamado_para`): select próprio com realce, obrigatório e vazio (Tecnologia já vem com
+  item de TI), campo `recurso` (maquina | ativo | ferramenta | item_ti | geral). Manutenção: máquina/componentes, ativo,
+  serviço geral; Ferramentaria: ferramenta/molde (SÓ nela), máquina/componentes, serviço geral; Tecnologia: item de TI e
+  serviço geral (sem máquina, sem "Oferece risco à integridade" — gravado Não). A escolha descarta os campos das outras;
+  "maquina" exige máquina OU componente; "geral" = só local + CC. Sem `recurso` (app antigo) vale o que veio preenchido;
+  a opção que a SS já é continua aceita na revisão (`doChamado`). Item de TI = `AcessoOs::rotuloItemTi` (Tipo + Modelo +
+  "de <responsável>" + "(está com você)"), busca por `buscaItemTi` (`data-busca-extra` na opção do `data-busca`).
+  Os antigos `oee.os_unidades_ferramenta|ativo|item_ti` saíram do config (use `RecursosChamado::unidadesDo`).
 - **Abertura de SS**: em etapas (unidade → área executante → máquina/CC → o que precisa → descrição); a unidade só
   lista as liberadas ao login (`SolicitacaoController::unidadesPermitidas`) e filtra áreas e máquinas; recurso = MÁQUINA ou FERRAMENTA/MOLDE (SH4, `ferramenta_id` na SS e na OS, só nas unidades de
   `oee.os_unidades_ferramenta` = Manutenção e Ferramentaria, da mesma unidade; nunca os dois; `AcessoOs::ferramentas()`); flags "máquina

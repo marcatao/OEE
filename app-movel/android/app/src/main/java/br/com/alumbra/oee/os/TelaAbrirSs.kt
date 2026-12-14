@@ -15,6 +15,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -282,18 +285,29 @@ fun ConteudoAbrirSs(
         }
 
         Etapa(2, "Onde") {
-            if (e.tiposRecurso.size > 1) {
-                Text("O chamado é para", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    e.tiposRecurso.forEach { t -> Chip(t.rotulo, e.tipoRecurso == t) { e.escolherTipoRecurso(t) } }
+            // "O chamado é para:" (0.27.0, a mesma regra do portal): campo próprio, com realce, obrigatório; os campos de
+            // baixo mudam com a escolha. "Serviço geral" = só local + centro de custo.
+            if (e.tiposRecurso.size > 1 || (e.tiposRecurso.isNotEmpty() && f.chamadoPara != null)) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+                ) {
+                    Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                        CampoEscolha("O chamado é para:", e.tipoRecurso?.rotulo, { aberto = "tipo_recurso" }, obrigatorio = true,
+                            erro = faltas["tipo_recurso"], vazio = "Escolha")
+                    }
                 }
             }
             val r = e.recurso
-            CampoEscolha(
-                e.tipoRecurso.rotulo, r?.let { "${it.codigo} — ${it.nome}" }, { aberto = "recurso" },
-                obrigatorio = e.tipoRecurso != TipoRecurso.MAQUINA, erro = faltas["recurso"], detalhe = r?.detalhe,
-                vazio = if (e.tipoRecurso == TipoRecurso.MAQUINA) "Sem máquina (serviço geral)" else "Escolha",
-            )
+            if (e.temCampoRecurso) {
+                val maquina = e.tipoRecurso == TipoRecurso.MAQUINA
+                CampoEscolha(
+                    if (maquina) "Máquina" else e.tipoRecurso!!.rotulo, r?.let { "${it.codigo} — ${it.nome}" }, { aberto = "recurso" },
+                    obrigatorio = !maquina, erro = faltas["recurso"], detalhe = r?.detalhe,
+                    vazio = if (maquina) (if (f.chamadoPara != null) "Sem máquina (só o componente)" else "Sem máquina (serviço geral)") else "Escolha",
+                )
+            }
             // Máquina de outra unidade/área (ex.: SS automática do IoT): fica, só com aviso (a mesma regra do portal).
             e.avisoMaquina?.let { Aviso(it, Situacao.ALERTA) }
             if (e.tipoRecurso == TipoRecurso.MAQUINA && e.componentes.isNotEmpty()) {
@@ -341,8 +355,10 @@ fun ConteudoAbrirSs(
                 f.prioridades.forEach { p -> Chip(p.rotulo, e.prioridade == p.valor) { e.prioridade = p.valor } }
             }
             Alerta("Máquina parada", "O problema parou a máquina ou o equipamento.", e.maquinaParada) { e.maquinaParada = it }
-            Alerta("Oferece risco à integridade", "Risco para pessoas, para o meio ambiente ou de dano ao equipamento.", e.riscoIntegridade) {
-                e.riscoIntegridade = it
+            if (!e.semRisco) {
+                Alerta("Oferece risco à integridade", "Risco para pessoas, para o meio ambiente ou de dano ao equipamento.", e.riscoIntegridade) {
+                    e.riscoIntegridade = it
+                }
             }
         }
 
@@ -409,13 +425,21 @@ fun ConteudoAbrirSs(
         "area" -> SeletorBusca("Área executante", e.areas.map { ItemBusca(it.id.toString(), it.nome) }, e.area?.id?.toString(),
             aoEscolher = { i -> e.area = e.areas.firstOrNull { it.id.toString() == i?.id }; aberto = null }, aoFechar = { aberto = null },
             dica = "Buscar área…")
+        "tipo_recurso" -> SeletorBusca(
+            "O chamado é para:", e.tiposRecurso.map { ItemBusca(it.chave, it.rotulo) }, e.tipoRecurso?.chave,
+            aoEscolher = { i -> e.escolherTipoRecurso(e.tiposRecurso.firstOrNull { it.chave == i?.id }); aberto = null },
+            aoFechar = { aberto = null },
+        )
         "recurso" -> SeletorBusca(
-            e.tipoRecurso.rotulo,
-            e.itensRecurso.map { ItemBusca(it.id.toString(), "${it.codigo} — ${it.nome}", it.detalhe ?: it.centroCusto?.let { cc -> "CC $cc" }) },
+            if (e.tipoRecurso == TipoRecurso.MAQUINA) "Máquina" else e.tipoRecurso?.rotulo.orEmpty(),
+            e.itensRecurso.map {
+                val sub = it.detalhe ?: it.centroCusto?.let { cc -> "CC $cc" }
+                ItemBusca(it.id.toString(), "${it.codigo} — ${it.nome}", sub, busca = listOfNotNull("${it.codigo} — ${it.nome}", sub, it.busca).joinToString(" "))
+            },
             e.recurso?.id?.toString(),
             aoEscolher = { i -> e.escolherRecurso(e.itensRecurso.firstOrNull { it.id.toString() == i?.id }); aberto = null },
             aoFechar = { aberto = null },
-            opcaoVazia = if (e.tipoRecurso == TipoRecurso.MAQUINA) "Sem máquina (serviço geral)" else null,
+            opcaoVazia = if (e.tipoRecurso == TipoRecurso.MAQUINA) (if (f.chamadoPara != null) "Sem máquina (só o componente)" else "Sem máquina (serviço geral)") else null,
         )
         "componente" -> SeletorBusca(
             "Componente",

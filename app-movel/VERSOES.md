@@ -1,5 +1,18 @@
 # Versões do aplicativo
 
+## 0.29.0 (build 49)
+
+- MUDANÇA — **Abrir SS: "O chamado é para:"** (a mesma regra do portal): campo próprio, com realce, obrigatório e vazio
+  (na Tecnologia já vem "Item do inventário de TI"). Cada unidade com as suas opções — Manutenção: Máquina / Componentes
+  da máquina, Ativo / Equipamento na fábrica (não produtivo) e Serviço geral; Ferramentaria: Ferramenta / molde,
+  Máquina / Componentes da máquina e Serviço geral; Tecnologia: Item do inventário de TI e Serviço geral (sem máquina e
+  sem "Oferece risco à integridade"). Os campos de baixo mudam com a escolha; "Serviço geral" = só local e centro de
+  custo; em "Máquina / Componentes" é preciso a máquina ou o componente.
+- MUDANÇA — Item de TI aparece como **Tipo + Modelo + "de <responsável>"** ("(está com você)" quando é seu) e a busca
+  acha pelo patrimônio, descrição e responsável.
+- MUDANÇA — **Cores das situações da OS** iguais às do portal: Aberta vermelho claro, Ag. solicitante roxo claro,
+  Ag. avaliação azul e Encerrada marrom.
+
 ## 0.28.1 (build 48)
 
 - MUDANÇA — **"Prato light" virou "Opções de prato"**: o cartão do Início mostra o **Prato de hoje** (até as 08:30) e

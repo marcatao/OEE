@@ -25,7 +25,8 @@ class EstadoAbrirSs(val form: FormularioSs) {
     var unidade by mutableStateOf<String?>(form.unidades.singleOrNull()?.valor)
         private set
     var area by mutableStateOf<AreaForm?>(null)
-    var tipoRecurso by mutableStateOf(TipoRecurso.MAQUINA)
+    /** "O chamado é para:" (0.27.0): null = ainda não escolhido (obrigatório); Tecnologia começa no item de TI. */
+    var tipoRecurso by mutableStateOf<TipoRecurso?>(if (form.chamadoPara == null) TipoRecurso.MAQUINA else null)
         private set
     var recurso by mutableStateOf<RecursoForm?>(null)
         private set
@@ -68,7 +69,13 @@ class EstadoAbrirSs(val form: FormularioSs) {
 
     val areas: List<AreaForm> get() = form.areasDa(unidade)
     val tiposRecurso: List<TipoRecurso> get() = form.tiposDeRecurso(unidade)
-    val itensRecurso: List<RecursoForm> get() = form.itensDe(tipoRecurso, unidade)
+    val itensRecurso: List<RecursoForm> get() = tipoRecurso?.let { form.itensDe(it, unidade) }.orEmpty()
+
+    /** O tipo escolhido tem lista própria (máquina, ativo, ferramenta, item de TI)? "Serviço geral" não tem. */
+    val temCampoRecurso: Boolean get() = tipoRecurso != null && tipoRecurso != TipoRecurso.GERAL
+
+    /** "Oferece risco à integridade" não vale nesta unidade (Tecnologia). */
+    val semRisco: Boolean get() = form.semRisco(unidade)
     val componentes: List<RecursoForm> get() = if (tipoRecurso == TipoRecurso.MAQUINA) form.componentesDa(unidade) else emptyList()
     val locais: List<RecursoForm> get() = form.locaisDa(unidade)
 
@@ -82,7 +89,8 @@ class EstadoAbrirSs(val form: FormularioSs) {
     fun escolherUnidade(nova: String?) {
         unidade = nova
         area = areas.singleOrNull() ?: area?.takeIf { a -> areas.any { it.id == a.id } }
-        if (tipoRecurso !in tiposRecurso) tipoRecurso = TipoRecurso.MAQUINA
+        if (tipoRecurso !in tiposRecurso) tipoRecurso = form.recursoPadrao(unidade)?.takeIf { it in tiposRecurso }
+        if (semRisco) riscoIntegridade = false
         recurso = recurso?.takeIf { r -> itensRecurso.any { it.id == r.id } }
         componente = componente?.takeIf { c -> componentes.any { it.id == c.id } }
         local = local?.takeIf { l -> locais.any { it.id == l.id } }
@@ -99,7 +107,9 @@ class EstadoAbrirSs(val form: FormularioSs) {
 
     private fun ccDoRecurso(): String? = recurso?.takeIf { tipoRecurso != TipoRecurso.MAQUINA }?.centroCusto?.takeIf { it.isNotBlank() }
 
-    fun escolherTipoRecurso(novo: TipoRecurso) {
+    private fun precisaEscolha(t: TipoRecurso?) = t == TipoRecurso.ATIVO || t == TipoRecurso.FERRAMENTA || t == TipoRecurso.ITEM_TI
+
+    fun escolherTipoRecurso(novo: TipoRecurso?) {
         if (novo == tipoRecurso) return
         tipoRecurso = novo
         recurso = null
@@ -185,7 +195,12 @@ class EstadoAbrirSs(val form: FormularioSs) {
         if (unidade == null) put("unidade", "Escolha a unidade.")
         if (unidade != null && area == null) put("area", if (areas.isEmpty()) "Nenhuma área executante nesta unidade." else "Escolha a área executante.")
         if (solicitante == null) put("solicitante", "Escolha o solicitante.")
-        if (tipoRecurso != TipoRecurso.MAQUINA && recurso == null) put("recurso", "Escolha o ${tipoRecurso.rotulo.lowercase()}.")
+        if (unidade != null && tipoRecurso == null && tiposRecurso.isNotEmpty()) put("tipo_recurso", "Escolha para o que é o chamado.")
+        if (precisaEscolha(tipoRecurso) && recurso == null) put("recurso", "Escolha: ${tipoRecurso!!.rotulo.lowercase()}.")
+        // Portal novo: em "Máquina / Componentes da máquina" é preciso a máquina OU o componente (sem eles = "Serviço geral").
+        if (form.chamadoPara != null && tipoRecurso == TipoRecurso.MAQUINA && recurso == null && componente == null) {
+            put("recurso", "Escolha a máquina ou o componente (sem eles, use \"Serviço geral\").")
+        }
         if (ccEfetivo.isNullOrBlank()) put("centro_custo", "Escolha o centro de custo.")
         if (titulo.isBlank()) put("titulo", "Escreva um título resumido.")
         if (descricao.isBlank()) put("descricao", "Descreva o problema ou o serviço.")
@@ -197,7 +212,8 @@ class EstadoAbrirSs(val form: FormularioSs) {
         put("unidade", unidade.orEmpty())
         put("area_executante_id", area?.id?.toString().orEmpty())
         solicitante?.let { put("solicitante_id", it.id.toString()) }
-        recurso?.let { put(tipoRecurso.campo, it.id.toString()) }
+        tipoRecurso?.let { t -> if (form.chamadoPara != null) put("recurso", t.chave) }
+        recurso?.let { r -> tipoRecurso?.campo?.takeIf { it.isNotEmpty() }?.let { put(it, r.id.toString()) } }
         // Sempre enviado (vazio = sem componente): na revisão, tirar o componente também vale.
         put("componente_id", componente?.takeIf { tipoRecurso == TipoRecurso.MAQUINA }?.id?.toString().orEmpty())
         // Sempre enviado (vazio = sem local específico): na revisão, tirar o local também vale.
@@ -207,7 +223,7 @@ class EstadoAbrirSs(val form: FormularioSs) {
         put("tipo", tipo)
         put("prioridade", prioridade)
         put("maquina_parada", if (maquinaParada) "1" else "0")
-        put("risco_integridade", if (riscoIntegridade) "1" else "0")
+        put("risco_integridade", if (riscoIntegridade && !semRisco) "1" else "0")
         put("descricao", descricao.trim())
     }
 }

@@ -7,7 +7,7 @@
   <p class="trilha">Ordens de serviço › <a href="{{ route('os.cadastros.ativos') }}">Ativos</a></p>
   <div class="titulo-com-acao">
     <h1>{{ $a->exists ? $a->codigo.' — '.$a->descricao : 'Novo ativo' }}</h1>
-    @if ($a->exists && $a->ativo && $podeAbrirSs && in_array($a->unidade, [...config('oee.os_unidades_ativo'), 'ambos'], true))
+    @if ($a->exists && $a->ativo && $podeAbrirSs && in_array($a->unidade, [...\App\Support\RecursosChamado::unidadesDo('ativo'), 'ambos'], true))
       <a class="botao secundario" href="{{ route('os.solicitacoes.create', ['ativo' => $a->id]) }}">Abrir SS para este ativo</a>
     @endif
   </div>

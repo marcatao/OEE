@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\CentroCusto;
+use App\Models\InventarioTi\ItemTi;
+use App\Models\InventarioTi\TipoItemTi;
 use App\Models\Linha;
 use App\Models\Manutencao\AnexoInteracaoOs;
 use App\Models\Manutencao\ApontamentoHoras;
@@ -27,6 +29,7 @@ use App\Services\Manutencao\PainelManutencao;
 use App\Services\Notificacoes\NotificacoesUsuario;
 use App\Support\AcessoOs;
 use App\Support\JornadaSemanal;
+use App\Support\RecursosChamado;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -102,32 +105,72 @@ class OrdensServicoTest extends TestCase
         return SolicitacaoServico::latest('id')->firstOrFail();
     }
 
-    public function test_chamado_para_ferramenta_molde_na_manutencao_e_ferramentaria(): void
+    public function test_chamado_para_ferramenta_molde_so_na_ferramentaria(): void
     {
-        $molde = \App\Models\Ferramenta::forceCreate(['h4_filial' => '', 'h4_codigo' => 'M123', 'h4_descri' => 'MOLDE TAMPA 28MM', 'unidade' => 'manutencao']);
-        $doFerr = \App\Models\Ferramenta::forceCreate(['h4_filial' => '', 'h4_codigo' => 'F900', 'h4_descri' => 'ESTAMPO', 'unidade' => 'ferramentaria']);
-        $sol = $this->usuario(['solicitante_manutencao', 'solicitante_tecnologia'], 'sol-molde@empresa.com');
-        $this->actingAs($sol)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Ferramenta / molde')->assertSee('M123')
-            ->assertDontSee('F900'); // não é solicitante da Ferramentaria
+        $ferr = AreaExecutante::create(['codigo' => 'MOL', 'nome' => 'Moldes', 'unidade' => 'ferramentaria']);
+        $daManut = \App\Models\Ferramenta::forceCreate(['h4_filial' => '', 'h4_codigo' => 'M123', 'h4_descri' => 'MOLDE TAMPA 28MM', 'unidade' => 'manutencao']);
+        $molde = \App\Models\Ferramenta::forceCreate(['h4_filial' => '', 'h4_codigo' => 'F900', 'h4_descri' => 'ESTAMPO', 'unidade' => 'ferramentaria']);
+        $sol = $this->usuario(['solicitante_manutencao', 'solicitante_ferramentaria'], 'sol-molde@empresa.com');
+        $this->actingAs($sol)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Ferramenta / molde')->assertSee('F900')
+            ->assertDontSee('M123'); // ferramenta da Manutenção não abre chamado
 
-        $base = ['unidade' => 'manutencao', 'titulo' => 'Molde vazando', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
+        $base = ['unidade' => 'ferramentaria', 'titulo' => 'Molde vazando', 'tipo' => 'corretiva', 'area_executante_id' => $ferr->id,
             'prioridade' => 'alta', 'descricao' => 'Rebarba na cavidade 3', 'centro_custo' => '1001'];
-        $ss = $this->abrirSs($sol, $base + ['maquina_id' => null, 'ferramenta_id' => $molde->id]);
+        $ss = $this->abrirSs($sol, $base + ['recurso' => 'ferramenta', 'maquina_id' => null, 'ferramenta_id' => $molde->id]);
         $this->assertSame([null, $molde->id], [$ss->maquina_id, (int) $ss->ferramenta_id]);
-        $this->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('Ferramenta/molde')->assertSee('MOLDE TAMPA 28MM');
+        $this->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('Ferramenta/molde')->assertSee('ESTAMPO');
 
-        // Máquina e ferramenta juntas, ferramenta de outra unidade, ou na Tecnologia: recusado.
-        $this->post('/oee/ordens-de-servico/solicitacoes', $base + ['maquina_id' => $this->injetora->id, 'ferramenta_id' => $molde->id])->assertSessionHasErrors('ferramenta_id');
-        $this->post('/oee/ordens-de-servico/solicitacoes', $base + ['ferramenta_id' => $doFerr->id])->assertSessionHasErrors('ferramenta_id');
-        $this->post('/oee/ordens-de-servico/solicitacoes', ['unidade' => 'tecnologia', 'area_executante_id' => $this->ti->id, 'ferramenta_id' => $molde->id] + $base)
-            ->assertSessionHasErrors('ferramenta_id');
+        // Ferramenta sem escolher, na Manutenção ou de outra unidade: recusado.
+        $this->post('/oee/ordens-de-servico/solicitacoes', $base + ['recurso' => 'ferramenta'])->assertSessionHasErrors('ferramenta_id');
+        $this->post('/oee/ordens-de-servico/solicitacoes', ['unidade' => 'manutencao', 'area_executante_id' => $this->mecanica->id, 'recurso' => 'ferramenta', 'ferramenta_id' => $daManut->id] + $base)
+            ->assertSessionHasErrors('recurso');
+        $this->post('/oee/ordens-de-servico/solicitacoes', ['unidade' => 'manutencao', 'area_executante_id' => $this->mecanica->id, 'ferramenta_id' => $daManut->id] + $base)
+            ->assertSessionHasErrors('ferramenta_id'); // app antigo, sem "recurso"
+        $this->post('/oee/ordens-de-servico/solicitacoes', $base + ['ferramenta_id' => $daManut->id])->assertSessionHasErrors('ferramenta_id');
 
         // Aprovada: a OS leva a ferramenta.
-        $os = app(FluxoOrdemServico::class)->aprovar($ss->fresh(), $this->usuario(['admin_producao'], 'adm-molde@empresa.com'));
+        $os = app(FluxoOrdemServico::class)->aprovar($ss->fresh(), $this->usuario(['admin_ferramentaria'], 'adm-molde@empresa.com'));
         $this->assertSame($molde->id, (int) $os->ferramenta_id);
-        $this->actingAs($this->usuario(['admin_producao'], 'adm2-molde@empresa.com'))->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()
-            ->assertSee('Ferramenta/molde')->assertSee('M123');
-        $this->get('/oee/ordens-de-servico/ordens')->assertOk()->assertSee('MOLDE TAMPA 28MM');
+        $this->actingAs($this->usuario(['admin_ferramentaria'], 'adm2-molde@empresa.com'))->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()
+            ->assertSee('Ferramenta/molde')->assertSee('F900');
+    }
+
+    public function test_o_chamado_e_para_muda_com_a_unidade(): void
+    {
+        $sol = $this->usuario(['solicitante_manutencao', 'solicitante_tecnologia'], 'sol-para@empresa.com', '2002');
+        $resp = $this->usuario(['operador'], 'dono-note@empresa.com');
+        $tipo = TipoItemTi::forceCreate(['unidade' => 'tecnologia', 'categoria' => 'hardware', 'nome' => 'Notebook', 'ativo' => true]);
+        $item = ItemTi::forceCreate(['unidade' => 'tecnologia', 'categoria' => 'hardware', 'tipo_id' => $tipo->id, 'patrimonio' => 'PAT-4455',
+            'descricao' => 'Notebook do RH', 'modelo' => 'Latitude 5440', 'situacao' => 'em_uso', 'responsavel_id' => $resp->id, 'centro_custo' => '2002']);
+        $meu = ItemTi::forceCreate(['unidade' => 'tecnologia', 'categoria' => 'hardware', 'tipo_id' => $tipo->id, 'patrimonio' => 'PAT-1',
+            'descricao' => 'Meu note', 'modelo' => 'ThinkPad', 'situacao' => 'em_uso', 'responsavel_id' => $sol->id]);
+
+        $this->actingAs($sol)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()
+            ->assertSee('O chamado é para:')->assertSee('Máquina / Componentes da máquina')->assertSee('Ativo / Equipamento na fábrica (não produtivo)')
+            ->assertSee('Serviço geral')->assertSee('Item do inventário de TI')
+            ->assertSee('Notebook Latitude 5440 de Dono-note')->assertSee('Notebook ThinkPad de Sol-para (está com você)')
+            ->assertSee('data-busca-extra="PAT-4455', false);
+
+        $base = ['titulo' => 'x', 'tipo' => 'corretiva', 'prioridade' => 'baixa', 'descricao' => 'x'];
+        // Serviço geral: só local + centro de custo; máquina enviada junto é descartada.
+        $ss = $this->abrirSs($sol, $base + ['unidade' => 'manutencao', 'recurso' => 'geral', 'maquina_id' => $this->injetora->id, 'centro_custo' => '2002']);
+        $this->assertNull($ss->maquina_id);
+        $this->assertSame('2002', $ss->centro_custo);
+        // Máquina / componentes sem máquina nem componente: recusado (é "Serviço geral").
+        $this->post('/oee/ordens-de-servico/solicitacoes', $base + ['unidade' => 'manutencao', 'area_executante_id' => $this->mecanica->id, 'recurso' => 'maquina', 'maquina_id' => ''])
+            ->assertSessionHasErrors('maquina_id');
+        // Tecnologia: sem máquina, item obrigatório, sem risco à integridade.
+        $ti = ['unidade' => 'tecnologia', 'area_executante_id' => $this->ti->id, 'maquina_id' => ''];
+        $todas = Maquina::forceCreate(['codigo' => 'TOD-01', 'nome' => 'Máquina de todas', 'ativo' => true, 'unidade' => 'ambos', 'centro_custo' => '1001']);
+        $this->post('/oee/ordens-de-servico/solicitacoes', ['recurso' => 'maquina', 'maquina_id' => $todas->id] + $base + $ti)->assertSessionHasErrors('recurso');
+        $this->post('/oee/ordens-de-servico/solicitacoes', ['maquina_id' => $todas->id] + $base + $ti)->assertSessionHasErrors('maquina_id');
+        $this->post('/oee/ordens-de-servico/solicitacoes', $base + $ti + ['recurso' => 'item_ti'])->assertSessionHasErrors('item_ti_id');
+        $ss = $this->abrirSs($sol, $base + $ti + ['recurso' => 'item_ti', 'item_ti_id' => $item->id, 'risco_integridade' => '1']);
+        $this->assertSame([$item->id, false, '2002'], [(int) $ss->item_ti_id, (bool) $ss->risco_integridade, $ss->centro_custo]);
+        $this->assertSame('item_ti', RecursosChamado::doChamado($ss));
+        $this->assertSame([], array_diff(['item_ti', 'geral'], RecursosChamado::daUnidade('tecnologia')));
+        $this->assertSame('item_ti', RecursosChamado::padrao('tecnologia'));
+        $this->assertNotNull($meu);
     }
 
     public function test_maquina_inativa_do_protheus_liberada_para_ss_aparece_para_abrir_chamado(): void
@@ -585,7 +628,10 @@ class OrdensServicoTest extends TestCase
         // Máquina de outra área é recusada; a de "Todas" vale para qualquer área.
         $this->post('/oee/ordens-de-servico/solicitacoes', ['titulo' => 'x', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
             'maquina_id' => $servidor->id, 'prioridade' => 'baixa', 'descricao' => 'x'])->assertSessionHasErrors('maquina_id');
-        $this->abrirSs($ambos2, ['area_executante_id' => $this->ti->id, 'maquina_id' => $ambos->id]);
+        $this->abrirSs($ambos2, ['area_executante_id' => $this->mecanica->id, 'maquina_id' => $ambos->id]);
+        // Na Tecnologia não existe chamado para máquina (14/12/2026, "O chamado é para"), nem a de "Todas".
+        $this->post('/oee/ordens-de-servico/solicitacoes', ['titulo' => 'x', 'tipo' => 'corretiva', 'area_executante_id' => $this->ti->id,
+            'maquina_id' => $ambos->id, 'prioridade' => 'baixa', 'descricao' => 'x'])->assertSessionHasErrors('maquina_id');
         // Quem só solicita para a Manutenção nem recebe as máquinas da Tecnologia.
         $this->actingAs($soManutencao)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('INJ-01')->assertDontSee('SRV-01');
     }

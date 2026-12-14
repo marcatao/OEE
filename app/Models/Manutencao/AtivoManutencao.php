@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Ativo NÃO produtivo da manutenção (ar-condicionado, compressor, empilhadeira, portão…): cadastrado só no portal
- * (Ordens de serviço › Ativos) para abrir SS/OS para ele no lugar da máquina, nas unidades de `oee.os_unidades_ativo`
+ * (Ordens de serviço › Ativos) para abrir SS/OS para ele no lugar da máquina, nas unidades do `RecursosChamado`
  * (Manutenção). Desativado, nunca excluído.
  */
 class AtivoManutencao extends Model

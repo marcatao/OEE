@@ -115,6 +115,42 @@ class CapturasAbrirSsTest {
     }
 
     @Test
+    fun regras_do_chamado_para() {
+        // Portal novo (0.27.0+): opções de cada unidade, Tecnologia começa no item de TI e sem "risco à integridade".
+        val cp = br.com.alumbra.oee.os.ChamadoPara(
+            porUnidade = mapOf("manutencao" to listOf("maquina", "ativo", "geral"), "tecnologia" to listOf("item_ti", "geral")),
+            padrao = mapOf("tecnologia" to "item_ti"), semRisco = listOf("tecnologia"),
+        )
+        val e = EstadoAbrirSs(form(listOf("manutencao", "tecnologia")).copy(chamadoPara = cp))
+        assertNull(e.tipoRecurso)
+        e.escolherUnidade("manutencao")
+        assertEquals(listOf(TipoRecurso.MAQUINA, TipoRecurso.ATIVO, TipoRecurso.GERAL), e.tiposRecurso)
+        assertNull(e.tipoRecurso) // vazio e obrigatório
+        e.area = e.areas.first(); e.titulo = "x"; e.descricao = "y"
+        assertEquals(setOf("tipo_recurso"), e.faltas().keys)
+        // Máquina / componentes sem máquina nem componente: falta.
+        e.escolherTipoRecurso(TipoRecurso.MAQUINA)
+        assertEquals(setOf("recurso"), e.faltas().keys)
+        e.escolherComponente(e.componentes.first())
+        assertTrue(e.faltas().isEmpty())
+        assertEquals("maquina", e.campos()["recurso"])
+        // Serviço geral: só local + CC; nada de máquina/componente.
+        e.escolherTipoRecurso(TipoRecurso.GERAL)
+        assertTrue(e.faltas().isEmpty())
+        val c = e.campos()
+        assertEquals(listOf("geral", "", null), listOf(c["recurso"], c["componente_id"], c["maquina_id"]))
+        // Tecnologia (vindo de "Máquina", que não existe lá): item de TI já escolhido como tipo, sem risco.
+        e.escolherTipoRecurso(TipoRecurso.MAQUINA)
+        e.riscoIntegridade = true
+        e.escolherUnidade("tecnologia")
+        assertEquals(TipoRecurso.ITEM_TI, e.tipoRecurso)
+        assertEquals(listOf(TipoRecurso.ITEM_TI, TipoRecurso.GERAL), e.tiposRecurso)
+        assertTrue(e.semRisco)
+        assertEquals("0", e.campos()["risco_integridade"])
+        assertTrue("recurso" in e.faltas().keys)
+    }
+
+    @Test
     fun regras_do_local() {
         val e = EstadoAbrirSs(form())
         // Padrão: sem local específico (enviado vazio); só os locais da unidade e os de "Todas".

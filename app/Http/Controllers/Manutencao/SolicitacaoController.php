@@ -21,6 +21,7 @@ use App\Services\Manutencao\FluxoOrdemServico;
 use App\Services\Manutencao\SolicitantesUnidade;
 use App\Support\AcessoOs;
 use App\Support\CentrosCustoLista;
+use App\Support\RecursosChamado;
 use App\Support\UnidadePadraoTela;
 use App\Support\Unidades;
 use Carbon\CarbonImmutable;
@@ -463,11 +464,11 @@ class SolicitacaoController extends Controller
             'unidadesSs' => $this->unidadesPermitidas($request, $ss),
             'maquinas' => $maquinas,
             'avisoMaquina' => $ss->exists ? self::avisoMaquina($ss->maquina, $ss->areaExecutante, $ss->unidade) : null,
-            // Ferramentas/moldes: só nas unidades de oee.os_unidades_ferramenta (a tela filtra pela unidade escolhida).
+            // Ferramentas/moldes: só nas unidades do RecursosChamado (a tela filtra pela unidade escolhida).
             'ferramentas' => AcessoOs::ferramentas(),
-            // Itens do inventário de TI: só nas unidades de oee.os_unidades_item_ti (Tecnologia).
+            // Itens do inventário de TI: só nas unidades do RecursosChamado (Tecnologia).
             'itensTi' => AcessoOs::itensTi(),
-            // Ativos não produtivos (ar-condicionado…): só nas unidades de oee.os_unidades_ativo (Manutenção).
+            // Ativos não produtivos (ar-condicionado…): só nas unidades do RecursosChamado (Manutenção).
             'ativos' => AcessoOs::ativosManutencao(),
             // Componentes ("submáquinas"): todos os ativos das unidades do usuário, sem filtrar pela máquina (09/12/2026).
             'componentes' => AcessoOs::componentes(),
@@ -525,6 +526,7 @@ class SolicitacaoController extends Controller
             'descricao' => ['required', 'string', 'max:2000'],
             'apontamento_estado_id' => ['nullable', 'integer', Rule::exists('apontamentos_estado', 'id')],
             'ordem_producao_id' => ['nullable', 'integer', Rule::exists('ordens_producao', 'id')],
+            'recurso' => ['nullable', Rule::in(array_keys(RecursosChamado::ROTULOS))],
         ], [
             'titulo.required' => 'Escreva um título resumido.',
             'area_executante_id.required' => 'Escolha a área executante (quem vai fazer o serviço).',
@@ -532,6 +534,27 @@ class SolicitacaoController extends Controller
         ]);
         $dados['maquina_parada'] = (bool) ($dados['maquina_parada'] ?? false);
         $dados['risco_integridade'] = (bool) ($dados['risco_integridade'] ?? false);
+        // "O chamado é para:" (14/12/2026, RecursosChamado): a escolha manda — o que não é dela é descartado e o campo
+        // dela é obrigatório. Sem o campo (app antigo), vale o que veio preenchido.
+        $recurso = (string) ($dados['recurso'] ?? '');
+        unset($dados['recurso']);
+        if ($recurso !== '') {
+            foreach (['maquina' => ['maquina_id', 'componente_id'], 'ativo' => ['ativo_manutencao_id'], 'ferramenta' => ['ferramenta_id'], 'item_ti' => ['item_ti_id']] as $opcao => $camposDela) {
+                if ($opcao !== $recurso) {
+                    foreach ($camposDela as $campo) {
+                        $dados[$campo] = null;
+                    }
+                }
+            }
+            $obrigatorio = ['ativo' => ['ativo_manutencao_id', 'Escolha o ativo.'], 'ferramenta' => ['ferramenta_id', 'Escolha a ferramenta/molde.'],
+                'item_ti' => ['item_ti_id', 'Escolha o item do inventário de TI.']][$recurso] ?? null;
+            if ($obrigatorio && empty($dados[$obrigatorio[0]])) {
+                throw ValidationException::withMessages([$obrigatorio[0] => $obrigatorio[1]]);
+            }
+            if ($recurso === 'maquina' && empty($dados['maquina_id']) && empty($dados['componente_id'])) {
+                throw ValidationException::withMessages(['maquina_id' => 'Escolha a máquina ou o componente (sem eles, use "Serviço geral").']);
+            }
+        }
         if (filled($dados['unidade'] ?? null) && ! in_array($dados['unidade'], $this->unidadesPermitidas($request, $ss), true)) {
             throw ValidationException::withMessages(['unidade' => 'Escolha uma das unidades liberadas para você.']);
         }
@@ -566,6 +589,17 @@ class SolicitacaoController extends Controller
         if ($maquina && ! $maquinaDaSs && ! in_array($maquina->unidade, [$unidade, 'ambos'], true)) {
             throw ValidationException::withMessages(['maquina_id' => 'Esta máquina não é da unidade escolhida.']);
         }
+        // Cada unidade só com as opções dela (a que a SS já é continua aceita na revisão).
+        if ($recurso !== '' && ! RecursosChamado::aceita($unidade, $recurso) && $recurso !== RecursosChamado::doChamado($ss)) {
+            throw ValidationException::withMessages(['recurso' => '"'.RecursosChamado::ROTULOS[$recurso].'" não vale para '
+                .(config('oee.unidades')[$unidade] ?? $unidade).'.']);
+        }
+        if ($maquina && ! $maquinaDaSs && ! RecursosChamado::aceita($unidade, 'maquina')) {
+            throw ValidationException::withMessages(['maquina_id' => 'Chamado para máquina não vale para '.(config('oee.unidades')[$unidade] ?? $unidade).'.']);
+        }
+        if (RecursosChamado::semRisco($unidade)) {
+            $dados['risco_integridade'] = false;
+        }
         // Ferramenta/molde no lugar da máquina: só nas unidades que aceitam (Manutenção e Ferramentaria) e da mesma unidade.
         $ferramenta = isset($dados['ferramenta_id']) ? Ferramenta::withoutGlobalScopes()->validas()->find($dados['ferramenta_id']) : null;
         if (isset($dados['ferramenta_id']) && ! $ferramenta) {
@@ -575,8 +609,8 @@ class SolicitacaoController extends Controller
             if ($maquina) {
                 throw ValidationException::withMessages(['ferramenta_id' => 'Escolha a máquina OU a ferramenta/molde, não os dois.']);
             }
-            if (! in_array($unidade, config('oee.os_unidades_ferramenta'), true)) {
-                throw ValidationException::withMessages(['ferramenta_id' => 'Chamado para ferramenta/molde só na Manutenção ou na Ferramentaria.']);
+            if (! RecursosChamado::aceita($unidade, 'ferramenta') && (int) $ss->ferramenta_id !== (int) $ferramenta->id) {
+                throw ValidationException::withMessages(['ferramenta_id' => 'Chamado para ferramenta/molde só na Ferramentaria.']);
             }
             if (! in_array($ferramenta->unidade, [$unidade, 'ambos'], true)) {
                 throw ValidationException::withMessages(['ferramenta_id' => 'Esta ferramenta/molde não é da unidade escolhida.']);
@@ -589,7 +623,7 @@ class SolicitacaoController extends Controller
             if ($maquina || $ferramenta) {
                 throw ValidationException::withMessages(['item_ti_id' => 'Escolha a máquina, a ferramenta OU o item de TI, não mais de um.']);
             }
-            if (! in_array($unidade, config('oee.os_unidades_item_ti'), true)) {
+            if (! RecursosChamado::aceita($unidade, 'item_ti') && (int) $ss->item_ti_id !== (int) $itemTi->id) {
                 throw ValidationException::withMessages(['item_ti_id' => 'Chamado para item do inventário de TI só na Tecnologia.']);
             }
             if (! in_array($itemTi->unidade, [$unidade, 'ambos'], true)) {
@@ -607,7 +641,7 @@ class SolicitacaoController extends Controller
             if ($maquina || $ferramenta || $itemTi) {
                 throw ValidationException::withMessages(['ativo_manutencao_id' => 'Escolha só um: a máquina, a ferramenta, o item de TI OU o ativo.']);
             }
-            if (! in_array($unidade, config('oee.os_unidades_ativo'), true)) {
+            if (! RecursosChamado::aceita($unidade, 'ativo') && (int) $ss->ativo_manutencao_id !== (int) $ativo->id) {
                 throw ValidationException::withMessages(['ativo_manutencao_id' => 'Chamado para ativo não produtivo só na Manutenção.']);
             }
             if (! in_array($ativo->unidade, [$unidade, 'ambos'], true)) {

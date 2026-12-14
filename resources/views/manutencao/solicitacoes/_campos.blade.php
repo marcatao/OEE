@@ -18,7 +18,12 @@
 {{-- A SS revisada que já tinha um local (mesmo desativado depois) continua com ele na lista. --}}
 @php($localDaSs = $ss->local_id && ! $locais->contains('id', (int) $ss->local_id) ? $ss->local : null)
 @php($locais = $localDaSs ? $locais->push($localDaSs) : $locais)
-@php($recursoAtual = old('recurso', old('ferramenta_id', $ss->ferramenta_id) ? 'ferramenta' : (old('item_ti_id', $ss->item_ti_id) ? 'item_ti' : (old('ativo_manutencao_id', $ss->ativo_manutencao_id) ? 'ativo' : 'maquina'))))
+{{-- A SS revisada que já tinha uma ferramenta (de uma unidade que não oferece mais a opção) continua com ela na lista. --}}
+@php($ferramentaDaSs = $ss->ferramenta_id && ! $ferramentas->contains('id', (int) $ss->ferramenta_id) ? $ss->ferramenta : null)
+@php($ferramentas = $ferramentaDaSs ? $ferramentas->push($ferramentaDaSs) : $ferramentas)
+{{-- "O chamado é para:" (14/12/2026, regra única App\Support\RecursosChamado): o da SS; na abertura, o padrão da unidade. --}}
+@php($recursoDaSs = \App\Support\RecursosChamado::doChamado($ss))
+@php($recursoAtual = (string) old('recurso', $recursoDaSs ?: \App\Support\RecursosChamado::padrao($unidadeAtual)))
     <input type="hidden" name="apontamento_estado_id" value="{{ old('apontamento_estado_id', $ss->apontamento_estado_id) }}">
     <input type="hidden" name="ordem_producao_id" value="{{ old('ordem_producao_id', $ss->ordem_producao_id) }}">
 
@@ -59,16 +64,19 @@
 
     <fieldset class="ss-etapa">
       <legend><span class="ss-passo">2</span> Onde</legend>
-      <p class="suave ss-ajuda">Com máquina, o centro de custo vem do cadastro dela. Sem máquina (ou para ferramenta/molde, ativo ou item de TI), informe o centro de custo.
-        O <strong>local</strong> (sala, banheiro…) pode ir sozinho ou junto do que foi escolhido.</p>
-      {{-- O chamado é para: máquina (sempre) ou, nas unidades que aceitam, ferramenta/molde, ativo não produtivo ou item do inventário de TI. --}}
-      <div class="ss-recurso" id="ss-recurso" role="radiogroup" aria-label="O chamado é para" hidden>
-        <label data-unidades="*"><input type="radio" name="recurso" value="maquina" @checked(! in_array($recursoAtual, ['ferramenta', 'item_ti', 'ativo'], true))> Máquina / equipamento</label>
-        <label data-unidades="{{ implode(',', config('oee.os_unidades_ativo')) }}"><input type="radio" name="recurso" value="ativo" @checked($recursoAtual === 'ativo')> Ativo (não produtivo)</label>
-        <label data-unidades="{{ implode(',', config('oee.os_unidades_ferramenta')) }}"><input type="radio" name="recurso" value="ferramenta" @checked($recursoAtual === 'ferramenta')> Ferramenta / molde</label>
-        <label data-unidades="{{ implode(',', config('oee.os_unidades_item_ti')) }}"><input type="radio" name="recurso" value="item_ti" @checked($recursoAtual === 'item_ti')> Item do inventário de TI</label>
+      {{-- O chamado é para: as opções da unidade escolhida (RecursosChamado::POR_UNIDADE); os campos de baixo mudam com ela.
+           Com máquina, o centro de custo vem do cadastro dela; nos outros casos, informe (ou vem do item/ativo/local). --}}
+      <div class="ss-chamado-para">
+        <label for="ss-recurso">O chamado é para:</label>
+        <select name="recurso" id="ss-recurso" required data-rotulo="O chamado é para" data-padrao='@json(\App\Support\RecursosChamado::PADRAO)' data-sem-risco="{{ implode(',', \App\Support\RecursosChamado::SEM_RISCO) }}">
+          <option value="">Escolha…</option>
+          @foreach (\App\Support\RecursosChamado::ROTULOS as $valor => $rotulo)
+            <option value="{{ $valor }}" data-unidades="{{ implode(',', \App\Support\RecursosChamado::unidadesDo($valor)) }}" @if ($valor === $recursoDaSs) data-fixa="1" @endif @selected($recursoAtual === $valor)>{{ $rotulo }}</option>
+          @endforeach
+        </select>
+        <small id="ss-recurso-info" class="suave">Escolha primeiro a unidade.</small>
       </div>
-      <div class="campos ss-campos alinhar-topo">
+      <div class="campos ss-campos alinhar-topo" id="ss-onde-campos">
         <label class="largo-2" id="ss-ativo-campo" hidden>Ativo (não produtivo)
           <select name="ativo_manutencao_id" id="ss-ativo" data-busca="Buscar ativo por código, descrição, tipo ou local…" data-rotulo="Ativo">
             <option value="">Escolha o ativo…</option>
@@ -79,10 +87,10 @@
           <small id="ss-ativo-info" class="suave"></small>
         </label>
         <label class="largo-2" id="ss-item-campo" hidden>Item do inventário de TI
-          <select name="item_ti_id" id="ss-item" data-busca="Buscar item por patrimônio ou descrição…">
+          <select name="item_ti_id" id="ss-item" data-busca="Buscar item por patrimônio, descrição ou responsável…">
             <option value="">Escolha o item…</option>
             @foreach ($itensTi as $it)
-              <option value="{{ $it->id }}" data-unidade="{{ $it->unidade }}" data-cc="{{ trim((string) $it->centro_custo) }}" @selected((int) old('item_ti_id', $ss->item_ti_id) === $it->id)>{{ $it->codigo() }} — {{ $it->descricao }}{{ (int) $it->responsavel_id === (int) auth()->id() ? ' (está com você)' : '' }}</option>
+              <option value="{{ $it->id }}" data-unidade="{{ $it->unidade }}" data-cc="{{ trim((string) $it->centro_custo) }}" data-busca-extra="{{ \App\Support\AcessoOs::buscaItemTi($it) }}" @selected((int) old('item_ti_id', $ss->item_ti_id) === $it->id)>{{ \App\Support\AcessoOs::rotuloItemTi($it) }}</option>
             @endforeach
           </select>
           <small id="ss-item-info" class="suave"></small>
@@ -96,9 +104,9 @@
           </select>
           <small id="ss-ferramenta-info" class="suave"></small>
         </label>
-        <label class="largo-2" id="ss-maquina-campo">Máquina / equipamento
+        <label class="largo-2" id="ss-maquina-campo">Máquina
           <select name="maquina_id" id="ss-maquina" data-busca="Buscar máquina por código ou nome…">
-            <option value="" data-cc="">Sem máquina (serviço geral)</option>
+            <option value="" data-cc="">Sem máquina (só o componente)</option>
             @foreach ($maquinas as $m)
               <option value="{{ $m->id }}" data-cc="{{ trim((string) $m->centro_custo) }}" data-unidade="{{ $m->unidade }}" @if ($m->fixa) data-fixa="1" @endif @selected((int) old('maquina_id', $ss->maquina_id) === (int) $m->id)>{{ $m->codigo }} — {{ $m->nome }}{{ $m->ativo ? '' : ' (inativa)' }}{{ $m->de_outra_unidade ? ' (de outra unidade: '.(config('oee.unidades')[$m->unidade] ?? $m->unidade).')' : '' }}</option>
             @endforeach
@@ -106,7 +114,7 @@
           <small id="ss-maquina-info" class="suave"></small>
           @if (! empty($avisoMaquina))<small class="aviso-maquina-ss" role="status">{{ $avisoMaquina }}</small>@endif
         </label>
-        {{-- Componente ("submáquina", 09/12/2026): só no recurso Máquina / equipamento, com ou sem a máquina; lista TODOS os
+        {{-- Componente ("submáquina", 09/12/2026): só em "Máquina / Componentes da máquina", com ou sem a máquina; lista TODOS os
              componentes ativos da unidade (não filtra pela máquina) e mostra onde cada um está hoje. --}}
         <label class="largo-2" id="ss-componente-campo">Componente
           <select name="componente_id" id="ss-componente" data-busca="Buscar componente por código ou descrição…" data-rotulo="Componente">
@@ -230,32 +238,56 @@
     var filtrarComponentes = filtro(componente);
     var filtrarAreas = filtro(area), filtrarMaquinas = filtro(maquina), filtrarFerramentas = filtro(ferramenta), filtrarItens = filtro(itemTi), filtrarAtivos = filtro(ativoSel);
 
-    // Máquina OU ferramenta/molde OU item de TI OU ativo (cada um só nas unidades que aceitam): o campo que não vale fica escondido e vazio.
+    // "O chamado é para:" (14/12/2026, RecursosChamado): só as opções da unidade (a que a SS já é fica sempre); trocar de
+    // unidade volta ao padrão dela (Tecnologia = item de TI) ou ao vazio. Cada opção mostra só os campos dela; local e
+    // centro de custo valem para todas. "Serviço geral" = só local + centro de custo.
+    var recursoInfo = document.getElementById('ss-recurso-info');
+    var opcoesRecurso = Array.prototype.slice.call(recurso.options).filter(function (o) { return o.value !== ''; });
+    var padraoRecurso = JSON.parse(recurso.dataset.padrao || '{}'), semRisco = (recurso.dataset.semRisco || '').split(',');
+    var risco = document.querySelector('.ss-alerta-risco');
+    function opcoesDaUnidade(un, inicio) {
+      var atual = recurso.value;
+      opcoesRecurso.forEach(function (o) { if (o.parentNode) o.remove(); });
+      var cabem = opcoesRecurso.filter(function (o) { return o.dataset.fixa || (un && o.dataset.unidades.split(',').indexOf(un) >= 0); });
+      cabem.forEach(function (o) { recurso.add(o); });
+      var continua = cabem.some(function (o) { return o.value === atual; });
+      var padrao = padraoRecurso[un] && cabem.some(function (o) { return o.value === padraoRecurso[un]; }) ? padraoRecurso[un] : '';
+      recurso.value = continua ? atual : padrao;
+      recurso.disabled = !un;
+      recurso.options[0].textContent = un ? 'Escolha…' : 'Escolha primeiro a unidade';
+    }
     function aplicarRecurso(inicio) {
-      var un = unidade.value, nFerr = filtrarFerramentas(un, inicio), nItens = filtrarItens(un, inicio), nAtivos = filtrarAtivos(un, inicio), disponiveis = 0;
-      recurso.querySelectorAll('label').forEach(function (l) {
-        var cabe = l.dataset.unidades === '*' || (un && l.dataset.unidades.split(',').indexOf(un) >= 0);
-        l.hidden = !cabe;
-        if (cabe) disponiveis++;
-        else if (l.querySelector('input').checked) recurso.querySelector('input[value="maquina"]').checked = true;
-      });
-      recurso.hidden = disponiveis < 2;
-      var escolhido = recurso.querySelector('input:checked').value;
+      var un = unidade.value;
+      opcoesDaUnidade(un, inicio);
+      var nFerr = filtrarFerramentas(un, inicio), nItens = filtrarItens(un, inicio), nAtivos = filtrarAtivos(un, inicio);
+      var escolhido = recurso.value;
+      recursoInfo.textContent = !un ? 'Escolha primeiro a unidade.' : (escolhido ? '' : 'Obrigatório: os campos de baixo mudam conforme a escolha.');
       Object.keys(campos).forEach(function (k) {
         campos[k].hidden = k !== escolhido;
         if (k !== 'maquina') selects[k].required = k === escolhido;
         if (k !== escolhido && selects[k].value) { selects[k].value = ''; selects[k].dispatchEvent(new Event('change')); }
       });
-      ferramentaInfo.textContent = escolhido === 'ferramenta' ? (nFerr ? nFerr + ' ferramenta(s)/molde(s) desta unidade.' : 'Nenhuma ferramenta/molde cadastrada nesta unidade.') : '';
+      ferramentaInfo.textContent = escolhido === 'ferramenta' ? (nFerr ? nFerr + ' ferramenta(s)/molde(s) desta unidade.' : 'Nenhuma ferramenta/molde desta unidade (no cadastro da ferramenta, a unidade precisa ser esta ou "Todas").') : '';
       itemInfo.textContent = escolhido === 'item_ti' ? (nItens ? nItens + ' item(ns) do inventário desta unidade. Os que estão com você aparecem primeiro.' : 'Nenhum item do inventário nesta unidade.') : '';
-      // Componente: só com "Máquina / equipamento" (com ou sem a máquina), todos os da unidade.
+      // Componente: só em "Máquina / Componentes da máquina" (com ou sem a máquina), todos os da unidade.
       var nComp = filtrarComponentes(un, inicio);
       componenteCampo.hidden = escolhido !== 'maquina';
       if (escolhido !== 'maquina' && componente.value) { componente.value = ''; componente.dispatchEvent(new Event('change')); }
       componenteInfo.textContent = escolhido === 'maquina' && un ? (nComp ? nComp + ' componente(s) desta unidade. Pode escolher com ou sem a máquina.' : 'Nenhum componente cadastrado nesta unidade.') : '';
       ativoInfo.textContent = escolhido === 'ativo' ? (nAtivos ? nAtivos + ' ativo(s) desta unidade (ar-condicionado, compressor…).' : 'Nenhum ativo cadastrado nesta unidade (Ordens de serviço › Ativos).') : '';
+      exigirMaquina();
+      // "Oferece risco à integridade" não vale para a Tecnologia (escondido e desmarcado).
+      var semR = un && semRisco.indexOf(un) >= 0;
+      if (risco) {
+        risco.hidden = semR;
+        var caixa = risco.querySelector('input');
+        if (semR && caixa.checked) { caixa.checked = false; caixa.dispatchEvent(new Event('change')); }
+      }
     }
-    recurso.querySelectorAll('input').forEach(function (r) { r.addEventListener('change', function () { aplicarRecurso(false); }); });
+    // Em "Máquina / Componentes da máquina" é preciso a máquina OU o componente (sem os dois = "Serviço geral").
+    function exigirMaquina() { maquina.required = recurso.value === 'maquina' && !componente.value; }
+    componente.addEventListener('change', exigirMaquina);
+    recurso.addEventListener('change', function () { aplicarRecurso(false); });
     // Ativo com centro de custo: sugere o dele (pode trocar).
     ativoSel.addEventListener('change', function () {
       var ccAtivo = ativoSel.selectedOptions[0] ? ativoSel.selectedOptions[0].dataset.cc : '';
@@ -292,7 +324,7 @@
       area.disabled = !un;
       area.options[0].textContent = un ? 'Escolha a área…' : 'Escolha primeiro a unidade';
       areaInfo.textContent = un && !nAreas ? 'Nenhuma área executante cadastrada nesta unidade.' : '';
-      semMaquina.textContent = un ? 'Sem máquina (serviço geral)' : 'Escolha primeiro a unidade';
+      semMaquina.textContent = un ? 'Sem máquina (só o componente)' : 'Escolha primeiro a unidade';
       maquinaInfo.textContent = un ? (nMaquinas ? nMaquinas + ' máquina(s) desta unidade.' : 'Nenhuma máquina cadastrada nesta unidade.') : '';
       if (!inicio && nAreas === 1) { area.value = area.options[1].value; }
     }
@@ -362,7 +394,7 @@
       t.focus();
     });
     [unidade, maquina, localSel].forEach(function (el) { el.addEventListener('change', aplicarSugestoes); });
-    recurso.querySelectorAll('input').forEach(function (r) { r.addEventListener('change', aplicarSugestoes); });
+    recurso.addEventListener('change', aplicarSugestoes);
     aplicarSugestoes();
   })();
 </script>

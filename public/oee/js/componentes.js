@@ -99,7 +99,7 @@
         li.setAttribute('role', 'option');
         li.textContent = op.textContent;
         li.dataset.valor = op.value;
-        li.dataset.texto = semAcento(op.textContent + ' ' + op.value);
+        li.dataset.texto = semAcento(op.textContent + ' ' + op.value + ' ' + (op.dataset.buscaExtra || '')); // data-busca-extra: termos a mais (ex.: patrimônio)
         if (op.selected) li.classList.add('selecionado');
         li.addEventListener('mousedown', function (e) { e.preventDefault(); escolher(op.value); });
         lista.appendChild(li);
