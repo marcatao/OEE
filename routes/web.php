@@ -253,6 +253,9 @@ Route::middleware('auth')->group(function () {
     // "Como chegamos neste número" (Dashboard por máquina e gráfico da Produção por hora): calculado só ao clicar.
     Route::get('producao/dashboard/{maquina}/detalhe', [DashboardController::class, 'detalhe'])
         ->middleware('permissao:dashboard_maquina,producao_hora')->name('dashboard.maquina.detalhe');
+    // Conferência ciclo a ciclo de um apontamento real (IOT001): edição do apontamento e "como chegamos neste número".
+    Route::get('producao/dashboard/apontamentos/{apontamento}/ciclos', [DashboardController::class, 'ciclosApontamento'])
+        ->whereNumber('apontamento')->middleware('permissao:dashboard_maquina,producao_hora,apontamentos')->name('dashboard.apontamento.ciclos');
     // Dashboards › Produção por hora: peças por hora do turno, máquina a máquina (com OP, produto e meta).
     Route::middleware('permissao:producao_hora')->group(function () {
         Route::get('dashboards/producao-por-hora', ProducaoPorHoraController::class)->name('producao-hora');

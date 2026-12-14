@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Produção > Dashboard por máquina: panorama de todas as máquinas ativas com IoT ativo e painel de uma máquina.
@@ -95,6 +96,58 @@ class DashboardController extends Controller
      * clicar). `item` = DetalheCalculoMaquina::ITENS; `hora` (ISO) + `dia` (AAAA-MM-DD) para uma hora da Produção por
      * hora; `legenda` (id) para o tempo de uma legenda. Responde só o pedaço de HTML do quadro.
      */
+    /**
+     * Conferência ciclo a ciclo de UM apontamento real (CiclosIot::doApontamento): cada mudança do contador com a hora
+     * exata, o intervalo, o ciclo por peça e a classificação; `?todas=1` lista também as leituras sem mudança e
+     * `?formato=csv` baixa tudo. Só de máquina que o usuário enxerga (404).
+     */
+    public function ciclosApontamento(Request $request, ApontamentoEstado $apontamento, CiclosIot $ciclosIot): View|StreamedResponse
+    {
+        abort_unless(Maquina::whereKey($apontamento->maquina_id)->exists(), 404);
+        $csv = $request->query('formato') === 'csv';
+        $todas = $csv || $request->boolean('todas');
+        $dados = $ciclosIot->doApontamento($apontamento, $todas);
+        if ($csv) {
+            return $this->csvCiclos($apontamento, $dados);
+        }
+
+        return view('dashboard._ciclos-apontamento', ['a' => $apontamento, 'c' => $dados, 'todas' => $todas,
+            'voltar' => $this->voltarSeguro($request->query('voltar'))]);
+    }
+
+    /** "Voltar" do quadro: só para o próprio detalhe do Dashboard (nunca um endereço de fora). */
+    private function voltarSeguro(mixed $url): ?string
+    {
+        $url = is_string($url) ? $url : '';
+        $base = route('dashboard.maquina.detalhe', ['maquina' => 0]);
+        $prefixo = substr($base, 0, (int) strrpos($base, '/0/'));
+
+        return $url !== '' && str_starts_with($url, $prefixo.'/') && str_contains($url, '/detalhe') ? $url : null;
+    }
+
+    private function csvCiclos(ApontamentoEstado $a, array $c): StreamedResponse
+    {
+        $fuso = HorarioApontamento::fuso();
+        $nomes = ['normal' => 'Ciclo normal', 'micro' => 'Microparada', 'parada' => 'Parada grande'];
+        $arquivo = 'ciclos-apontamento-'.$a->id.'.csv';
+
+        return response()->streamDownload(function () use ($c, $fuso, $nomes) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Data e hora', 'ts_unix', 'Contador', 'Mudou', 'Pulsos (ciclos)', 'Intervalo (s)', 'Ciclo por peça (s)', 'Classificação'], ';');
+            foreach ($c['leituras_lista'] ?? [] as $l) {
+                fputcsv($out, [
+                    CarbonImmutable::createFromTimestamp($l['ts'], $fuso)->format('d/m/Y H:i:s'), $l['ts'],
+                    str_replace('.', ',', (string) $l['valor']), $l['mudou'] ? 'sim' : 'não',
+                    $l['mudou'] ? $l['pecas'] : '', $l['mudou'] ? ($l['intervalo'] ?? '') : '',
+                    $l['mudou'] && $l['por_peca'] !== null ? str_replace('.', ',', (string) $l['por_peca']) : '',
+                    $l['mudou'] ? $nomes[$l['nivel']] : '',
+                ], ';');
+            }
+            fclose($out);
+        }, $arquivo, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
     public function detalhe(Request $request, Maquina $maquina, DetalheCalculoMaquina $detalhe): View
     {
         $dados = $request->validate([

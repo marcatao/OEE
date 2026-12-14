@@ -7,7 +7,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
 
 - O **Entra ID só autentica** a entrada (`app/Services/EntraId.php`). O usuário é cadastrado no banco no primeiro
   login (`usuarios`, chave `entra_oid`, nunca o e-mail) e nasce **sem acesso** (sem perfil não vê nada: tela "Sem perfil cadastrado", `unidadesVisiveis()` = []); só os e-mails de `config('oee.admins')`
-  (padrão `marcato@alumbra.com.br`) nascem `admin`. Todo login vai para `registros_login`. Importação de todas as contas do Entra ID
+  (padrão `marcato@alumbra.com.br`) nascem `admin`. Todo login vai para `registros_login`. **Sair** (pedido do usuário
+  em 14/12/2026) encerra SÓ a sessão do portal e volta para `/intranet` (→ tela de entrada); NÃO chama o logout da
+  Microsoft (a tela "Escolha uma conta" não aparece; a conta continua conectada no navegador). Importação de todas as contas do Entra ID
   (`App\Services\ImportadorUsuariosEntra`, botão em Segurança › Usuários e `usuarios:importar-entra` diário; permissão de
   APLICATIVO `User.Read.All`): só membros habilitados, novos nascem INATIVOS (bloqueados) e sem perfil; nunca altera quem existe.
 - Três áreas (unidades): **Manutenção** (produção), **Tecnologia** e **Ferramentaria**. Acesso por **perfis** (vários
@@ -42,6 +44,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   revoga o token; o id da sessão nunca vai para a tela, só o SHA-256). Permissões `seguranca_painel|historico|paginas|
   sessoes` são RESTRITAS (`oee.permissoes_restritas`): o `*` dos administradores de área NÃO as cobre; só o Administrador
   de Tecnologia ou quem as recebe num grupo ou DIRETO no usuário. Usuários e Grupos continuam `perfil:admin_tecnologia`.
+  **Edição do usuário** (14/12/2026): Situação no topo (campo do form pelo atributo `form`); Grupos e Páginas recolhidos
+  (`[data-selecao]`, item 10 de `componentes.js`: busca, filtro Selecionados/Não/Todos, marcados no topo), páginas agrupadas
+  pelos menus (`App\Support\MenusPermissoes`: página nova de outro menu que não Produção = acrescente lá).
   **Liberação direta por usuário**: `usuario_permissoes` (Segurança › Usuários, "Páginas liberadas só para este usuário";
   `Usuario::permissoesDiretas`/`definirPermissoesDiretas`; `permissoes()` = grupos ativos + diretas; exige perfil, como
   os grupos). Middleware `RegistrarAcessoPagina` (grupo web) grava em `acessos_paginas` todo GET HTML 200 de usuário
@@ -478,6 +483,15 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   para o cronômetro e o app). Prazo vencido = sino (`NotificacoesUsuario`, tipo `componente`) para os mantenedores da OS
   e os administradores da unidade. **Tipo de hora do mantenedor**: `os_mantenedores.tipo_hora` homem | maquina
   (`Mantenedor::TIPOS_HORA`, os antigos = homem pelo padrão da coluna); o box separa hora homem × hora máquina.
+- **"O chamado é para:"** (pedido do usuário em 14/12/2026; regra ÚNICA no CÓDIGO `App\Support\RecursosChamado`, portal,
+  validação e API do app 0.29.0+ `chamado_para`): select próprio com realce, obrigatório e vazio (Tecnologia já vem com
+  item de TI), campo `recurso` (maquina | ativo | ferramenta | item_ti | geral). Manutenção: máquina/componentes, ativo,
+  serviço geral; Ferramentaria: ferramenta/molde (SÓ nela), máquina/componentes, serviço geral; Tecnologia: item de TI e
+  serviço geral (sem máquina, sem "Oferece risco à integridade" — gravado Não). A escolha descarta os campos das outras;
+  "maquina" exige máquina OU componente; "geral" = só local + CC. Sem `recurso` (app antigo) vale o que veio preenchido;
+  a opção que a SS já é continua aceita na revisão (`doChamado`). Item de TI = `AcessoOs::rotuloItemTi` (Tipo + Modelo +
+  "de <responsável>" + "(está com você)"), busca por `buscaItemTi` (`data-busca-extra` na opção do `data-busca`).
+  Os antigos `oee.os_unidades_ferramenta|ativo|item_ti` saíram do config (use `RecursosChamado::unidadesDo`).
 - **Abertura de SS**: em etapas (unidade → área executante → máquina/CC → o que precisa → descrição); a unidade só
   lista as liberadas ao login (`SolicitacaoController::unidadesPermitidas`) e filtra áreas e máquinas; recurso = MÁQUINA ou FERRAMENTA/MOLDE (SH4, `ferramenta_id` na SS e na OS, só nas unidades de
   `oee.os_unidades_ferramenta` = Manutenção e Ferramentaria, da mesma unidade; nunca os dois; `AcessoOs::ferramentas()`); flags "máquina
@@ -543,7 +557,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `dashboard.maquina.detalhe`, `permissao:dashboard_maquina,producao_hora`, HTML parcial `dashboard._detalhe`; JS
   `[data-detalhe-url]`, item 7 de `componentes.js`). Regra única `App\Services\DetalheCalculoMaquina`, com os MESMOS
   blocos e contas do `PanoramaMaquinas` (`pecasNoBloco`/`fimDoBloco` públicos) e da `MetaPorHora`: mudou a conta do
-  cartão, o detalhe acompanha. A lista do Dashboard (cartões que já são links) e a Timeline não mudaram o clique. Tabelas do detalhe com o tempo EM SEGUNDOS (`Formato::segundos`) e "Peças do IoT" com a conta (ciclos × cavidades × parte no período); a edição do apontamento real mostra os ciclos registrados × cavidades = peças e o ciclo médio (14/12/2026).
+  cartão, o detalhe acompanha. A lista do Dashboard (cartões que já são links) e a Timeline não mudaram o clique. Tabelas do detalhe com o tempo EM SEGUNDOS (`Formato::segundos`) e "Peças do IoT" com a conta (ciclos × cavidades × parte no período); a edição do apontamento real mostra os ciclos registrados × cavidades = peças e o ciclo médio (14/12/2026). **Conferência ciclo a ciclo** (mesmo dia): "Ver os ciclos um a um" na edição do apontamento e "Ciclos" em cada linha do detalhe abrem o quadro `dashboard._ciclos-apontamento` (rota `dashboard.apontamento.ciclos`, `permissao:dashboard_maquina,producao_hora,apontamentos`, máquina não visível = 404; regra `CiclosIot::doApontamento`, mesma janela do integrador: início a fim INCLUSIVE, origem = dispositivo/canal gravados no apontamento ou o 1º canal de produção): cada mudança do contador com a data e HORA EXATA do aparelho (ts_unix), contador, pulsos, peças, intervalo, ciclo por peça e classificação normal/micro/parada grande; compara com os `ciclos` gravados; `?todas=1` = também as leituras sem mudança (até `LIMITE_LEITURAS`), `?formato=csv` baixa tudo.
   Panorama pelos APONTAMENTOS REAIS (`App\Services\PanoramaMaquinas`, sobre a `Timeline`): situação agora, OP,
   produto, molde e cavidades, tempos por tipo e disponibilidade (partial `dashboard._cartao-maquina`) + a timeline da máquina no período do filtro (todas as legendas; `timelineMaquina`) + engrenagem para o cadastro da máquina (só `ehAdmin()`) + o cartão da Produção por hora da máquina (partial `dashboard.producao-hora._maquina`, o mesmo da tela Produção por hora; turno de hoje ou do último dia do período). Legenda do tipo
   `desligada` = "Fora de turno": nunca conta como parada (nem na disponibilidade). Legenda com **Exibir em dashboards**
@@ -609,7 +623,15 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   item antigo sem `descricao_id` pode manter a dele). Atributos
   livres do item (nome + valor, `ti_item_atributos`, `ItemTi::gravarAtributos`, busca da lista procura neles). Ao assinar
   o comodatário informa cargo, nacionalidade, RG, CPF (dígitos conferidos) e endereço (`conteudo.comodatario`, só no
-  termo; o próximo termo dele já vem preenchido); o responsável assina no
+  termo; o próximo termo dele já vem preenchido); **Dados para documentos** (14/12/2026): seção recolhida no cadastro do usuário
+  (Segurança › Usuários, `#dados-documentos`; tabela `usuario_documentos`, `App\Models\UsuarioDocumentos`, RG/CPF/endereço
+  CRIPTOGRAFADOS pela APP_KEY, dado pessoal) — na GERAÇÃO o termo congela em `conteudo` a qualificação do comodatário
+  (`UsuarioDocumentos::paraTermo` + cargo do usuário), o RG das testemunhas (`ti_termo_testemunhas.rg`) e o TEXTO do
+  contrato (`conteudo.contrato`, `TermosResponsabilidade::contratoAtual|contratoDo`; termo antigo sem ele = texto atual):
+  mudar cadastro ou modelo depois não muda o termo. Dado que falta = linha em branco sem rótulo (`.termo-lacuna`) e aviso
+  só para quem gera (`faltasDocumentos`, link para a seção); o formulário de assinatura vem preenchido (o que ele confirma
+  completa o congelado). Impressão = UMA folha A4 (`@page termo`, tema claro forçado, assinaturas em 2 colunas). Fonte
+  pelo Protheus (SRA) ainda NÃO existe: depende de o usuário confirmar a chave de ligação usuário ↔ funcionário. o responsável assina no
   portal (celular ou computador, quadro `[data-assinatura]` de `componentes.js`; PNG conferido por `App\Support\AssinaturaPng`,
   o mesmo do app). Aviso no topo de todas as telas
   (`inventario-ti._aviso-termos`) e "Meus equipamentos": rotas só com login (SO_LOGIN; quem recebe pode não ter perfil;
@@ -833,6 +855,71 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`oee.permissoes_todos_ativos`). Mostra num `<iframe>` (mesma origem; a CSP tem `object-src 'none'`) o PDF do site
   `IgualdadeSalarialController::PDF` (`/arquivos/documentos/relatorio-de-transparencia-e-igualdade-salarial.pdf`, diretório
   virtual do IIS) + "Abrir em tela cheia" e "Baixar PDF"; relatório novo = trocar o arquivo no site.
+- **Biblioteca** (pedido do usuário em 14/12/2026; menu logo abaixo da Igualdade salarial + atalho no Integra; ícone
+  `livro`; rotas `biblioteca.*`, `BibliotecaController` (acervo, ficha, capa, reservas) e `BibliotecaGestaoController`
+  (`biblioteca.gestao.*`: Balcão, Empréstimos, Novo livro, Cadastros), telas `biblioteca.*`, JS `public/oee/js/biblioteca.js`,
+  CSS `.bib-*` + cores `--bib-capa-*`): a "Biblioteca Claudio Barberini" da Intranet antiga (`INTRANET/BIBLIOTECA`, PHP
+  antigo; a Intranet 5 só listava e mandava e-mail de reserva). Permissão `biblioteca` de TODO usuário ativo (consulta,
+  busca, reserva, "Meus livros"); `biblioteca_gerenciar` (cadastrar, emprestar, prorrogar, devolver) EXIGE o perfil
+  `gestao_rh` (`permissoes_exigem_perfil`: nem o Administrador de Tecnologia sem o perfil). Sem unidade. Tabelas NOVAS
+  `biblioteca_livros` (`codigo` = CD_LIVRO da etiqueta, único; `ativo` false = fora do acervo com motivo),
+  `biblioteca_autores|editoras|categorias|localizacoes|doadores` (= INF_BIBLI_AUTOR/EDITORA/CATEGORIA/CAMINHO/DOADOR;
+  desativados, nunca excluídos; no cadastro do livro vêm pelo NOME, o que não existe é criado), `biblioteca_emprestimos`
+  (= INF_BIBLI_MOVIMENTO; um em aberto por livro, livro travado na transação) e `biblioteca_reservas` (fila "Quero ler").
+  Regra ÚNICA de gravação `App\Services\Biblioteca\GestaoBiblioteca`; prazos em `RegrasBiblioteca` (da Intranet:
+  15 dias, devolução em dia útil — aprimorado: também pula feriado —, 1 prorrogação de +15 dias a partir da prevista,
+  não prorroga atrasado nem com outra pessoa na fila; multa = R$ 1,00 no 1º dia de atraso + R$ 0,20 por dia seguinte, com
+  dias abonados — a Intranet cobrava já no dia da devolução). Disponível = no acervo e sem empréstimo em aberto.
+  **Busca** = regra única `BuscaAcervo` (índice montado em PHP, em cache até `esquecer()`; sem acento, começo de palavra,
+  erro de digitação por levenshtein, todas as palavras em qualquer campo, relevância por campo, número/ISBN direto, "talvez"
+  com alguma palavra); a tela troca só o resultado (`?parcial=1`). **Capa**: disco privado `biblioteca/capas/`
+  (compactada pela `AnexosSolicitacao::compactarImagem`), rota `biblioteca.capa`; sem foto = capa "desenhada" com título.
+  `CapaLivroWeb` busca capa e dados (Google Books, chave opcional `BIBLIOTECA_GOOGLE_BOOKS_CHAVE` — sem chave o Google
+  costuma devolver 429 —, e Open Library) e só baixa de `biblioteca.hosts_capas` (também nos redirecionamentos);
+  `BIBLIOTECA_BUSCA_WEB=false` nos testes. Livro NOVO cadastrado no portal = postagem "Livro novo na biblioteca" no
+  Integra (`PublicacaoIntegra::publicarAutomatica`, que aceita postagem sem imagem; assunto "Biblioteca", público Todos,
+  `autorizado: true`), com a capa; sem capa o portal tenta achar na web antes. Sino (`NotificacoesUsuario`, tipo
+  `biblioteca`): leitor = reserva disponível para ele (1º da fila), devolução em até 2 dias ou atrasada; gestão = cada
+  reserva esperando. **Importação** (Segurança › Importar Biblioteca, `perfil:admin_tecnologia`, rotas
+  `admin.biblioteca.*`, `ImportacaoBibliotecaController`; comando `biblioteca:importar` [--sem-web] [--conferir]):
+  regra única `ImportadorBiblioteca`, em etapas com estado no cache e trava `biblioteca-importar`, conexão `intranet` (só
+  leitura); nunca duplica (cadastros por `intranet_id`, livros pelo `codigo`, empréstimos pelo CD_MOVIMENTO); pessoas pelo
+  De-Para da Portaria (`portaria_de_para_usuarios`; sem De-Para = "Intranet nº CD_FUNC"); DN_STATUS diferente de
+  DISPONIVEL/emprestado/reservado = fora do acervo com o status como motivo; CD_STS A/P = em aberto (P = prorrogado), I =
+  devolvido; NR_ATRASO = dias abonados; dois em aberto do mesmo livro = o mais antigo encerrado na saída do mais novo;
+  capas `{CD_LIVRO}.jpg|png|gif` de `biblioteca.pasta_capas_origem` (`C:\INTRANET\BIBLIOTECA\Uploads\CAPADELIVRO`) e, se
+  marcado, as que faltarem buscadas na web (`biblioteca:buscar-capas` faz o mesmo depois).
+- **Webmaster** (pedido do usuário em 14/12/2026; seção "Webmaster" do menu, um item por PÁGINA do site — começou por
+  Contato e Trabalhe conosco; rotas `webmaster.*`, controladores `App\Http\Controllers\Webmaster`, telas
+  `resources/views/webmaster`, CSS `.wm-*`): perfil **`webmaster`** (área própria no cadastro do usuário; CHECK refeito)
+  com `webmaster_contato` e `webmaster_trabalhe`, RESTRITAS (contatos e currículos = dados pessoais; o `*` dos
+  administradores de área não cobre). **O que vem do banco entra no site ao servir** (os HTML das páginas não guardam
+  assuntos nem vagas): `App\Services\Site\SiteDinamico` muda o HTML
+  (`SiteController::html`; cache `CHAVE` 5 min, `esquecer()` a cada mudança; erro = página original) — JSON
+  `#portal-site-dados` + `public/js/portal-formularios.js` (troca a lista "objetivo" do site e CAPTURA o envio do
+  `#form`, que antes ia para o gerenciador), miolo do bloco `data-page="trabalhe"` (com ou sem `hidden`) =
+  `site.trabalhe-conosco`, chamada no rodapé antes de `.legal`, `public/css/portal-site.css` (variáveis do site).
+  Formulários do site sem sessão: `GET /site-api/formulario` (token assinado, `ProtecaoFormulario`: mín. 3 s, máx. 12 h;
+  o JS espera e reenvia), campo armadilha `website` (finge sucesso), limite por IP (`site-contato` 5/10 min,
+  `site-curriculo` 4/10 min, no AppServiceProvider), validação em português no serviço (422 `{erros: {campo}, itens}`).
+  Contato = `POST /contato/enviar` (perfil "Você é", página de origem, assunto por id ou pelo texto); currículo =
+  `POST /site-api/curriculo`. **Contato** (`App\Services\Site\ContatosSite`): a base de leads `site_contatos` (criada
+  antes, em 2027_02_14; o atendimento só ACRESCENTOU colunas; `assunto` = texto, `criado_em` = recebido; mensagens antigas
+  sem `assunto_id` não viram e-mail), assuntos `site_assuntos_contato` (nasceram
+  os 9 do site; ordem, desativar = sai do site, excluir = `excluido_em`, nada apagado) e quem recebe
+  (`site_destinatarios`, regra única `DestinatariosSite`: usuários do portal e/ou e-mails; origem assunto | oportunidade
+  | curriculos = banco de talentos); mensagens em `site_contatos` (situação, responsável, anotações e resposta por e-mail
+  em `site_eventos`). **Trabalhe conosco** (`App\Services\Site\TrabalheConosco`): vagas `site_oportunidades` (rascunho |
+  publicada | encerrada, prazo `publicar_ate` local; vaga sem destinatário = banco de talentos) e `site_curriculos`
+  (PDF/DOC/DOCX até 10 MB conferido pelos PRIMEIROS BYTES, disco local privado `curriculos/AAAA/MM/`, download com
+  `nosniff`). **LGPD** (decisão do usuário em 14/12/2026, como promete o aviso do site): currículo com mais de
+  `TrabalheConosco::DIAS_LGPD` (90) dias é APAGADO de vez (arquivo, histórico e linha) por `site:limpar-curriculos`
+  (agendador diário 03:41, `apagarVencidos`; só no comando, nunca em migração); a tela mostra a data. Aviso por e-mail NUNCA na requisição do site: `site:enviar-avisos` (agendador, 1 min; `AvisosSite`: reply-to =
+  quem escreveu, currículo anexado, `TENTATIVAS`, sem SMTP espera sem gastar tentativa). **SMTP** (Segurança › SMTP,
+  `admin.smtp*`, `perfil:admin_tecnologia`): regra ÚNICA de e-mail `App\Services\Email\ServidorSmtp` (`smtp_configuracao`,
+  senha `encrypted`, nunca volta para a tela; `Mail::build` na hora; "Enviar teste"); e-mail novo no portal = por ele
+  (`enviar(para, assunto, view, dados, responderPara, anexos)`, layout `emails.layout`). Testes: `WebmasterTest` e o
+  `Tests\Concerns\SmtpFalso`.
 - **Tour de boas-vindas** (pedido do usuário em 12/12/2026: "wizard ensinando onde são os módulos, onde sair, onde trocar a
   foto, onde abrir chamado"): regra ÚNICA `App\Services\BoasVindas\TourBoasVindas` (`deveMostrar` + `passos`, que mudam
   com o acesso: com/sem menu, abre SS ou não), partial `layouts.partials.boas-vindas` (incluído no fim do
@@ -895,6 +982,11 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   do portal; a muro do Protheus não muda) + os arquivos dos anexos; desvincula apontamentos reais e movimentações de
   estoque (saldo não muda). SS de TI cuja OS é de outra unidade fica. Cadastros nunca. Exceção autorizada à regra de
   dados intocáveis: só roda à mão, nunca em migração.
+- **Plantas e linhas** (14/12/2026): lista de baixo em árvore recolhível Planta → Edificação → Linhas, "Editar" em
+  janela (`[data-abrir-dialogo]`, item 11 de `componentes.js`; as mesmas rotas de atualização). Comando
+  `estrutura:limpar` (pedido do usuário: dados de teste; sem `--confirmar` só LISTA plantas, edificações, linhas, máquinas e
+  locais vinculados; com ele apaga as três e deixa máquinas sem linha e locais sem edificação) — regra em
+  `App\Services\LimpezaEstrutura`. Exceção autorizada à regra de dados intocáveis: só à mão, nunca em migração.
 - **Painel de TI para a TV** (Tecnologia › Painel de TI (TV), pedido do usuário em 11/12/2026, TV de 55"): rota
   `painel-ti` (`/oee/tecnologia/painel`, `permissao:painel_ti`; `Tecnologia\PainelTiController`), regra única
   `App\Services\Tecnologia\PainelTi` (`podeVer`: a permissão E enxergar a Tecnologia — o `*` de administrador de outra
@@ -994,11 +1086,24 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   retorno não for `/oee/auth/callback`). Endereços públicos do portal, do app (`/oee/api/app`), do integrador
   (`/oee/api/iot`) e do Entra ID NÃO mudaram. Testes chamam o portal com `/oee/...` (`EnderecoPublicoTest`,
   `SitePublicoTest`). Rota nova do portal: em `routes/web.php` (o prefixo é automático); do site: `routes/site.php`.
-  **Atualizar o site** (11/12/2026): mudou no Site-Novo → `scripts/windows/copiar-site-novo.ps1` (troca
-  `/sitealumbra/sitenovo/` por `/`, páginas em `resources/site`, estáticos e `sitemap.xml` em `public/`, nunca apaga) +
-  commit e push aqui; o `scripts/windows/atualizar-oee-remoto.ps1` (roda da máquina do usuário) leva junto pelo `git pull` (arquivo do site alterado
+  **O site é mantido SÓ AQUI** (decisão do usuário em 14/12/2026): TODA mudança do site é feita neste repositório; o
+  repositório `Lucasxnd/Site-Novo` fica INTACTO (não é mais a origem, nunca escreva nele) e o gerenciador do site não
+  publica. O `scripts/windows/copiar-site-novo.ps1` (cópia antiga Site-Novo → aqui) está TRAVADO: sobrescreveria as
+  mudanças feitas aqui; só roda com `-ForcarSobrescrever` e com pedido expresso do usuário. O
+  `scripts/windows/atualizar-oee-remoto.ps1` (roda da máquina do usuário) leva junto pelo `git pull` (arquivo do site alterado
   direto no servidor é copiado para `C:\OEE-backups\site` e volta ao do git antes do pull). Nunca edite o site só no
   servidor.
+  **Ajustes de 14/12/2026** (documento do usuário "Projeto site novo – reestruturação TI"; pendências em
+  `docs/site-publico/PENDENCIAS-DEZ-2026.md`): feitos AQUI. Trocas
+  iguais nas ~100 páginas (o HTML de cada uma repete o site inteiro). Banner de ponta a ponta, menu "Produtos por linha"
+  (`megaLinhasHTML` no `04-extras.js`, das linhas de `P`), janela do produto até 1180 px, seção "Lançamentos" na página
+  inicial, imagens com `loading=lazy` (`applyImages`), css/js com `?v=` automático (`SiteController::comVersao`, cache de
+  7 dias no `web.config`), LinkedIn no lugar do ícone do site. **Contato = base de leads**: campo "Você é" (perfil) e
+  `POST /contato/enviar` grava em `site_contatos` (`App\Models\Site\ContatoSite::PERFIS`); antes o formulário não
+  enviava (sem gerenciador). Desde o Webmaster (mesmo dia) a rota é do `Site\FormulariosSiteController` e a regra única é
+  `ContatosSite::receber` (ver **Webmaster**); o `ContatoSiteController` saiu. Busca por
+  código: `public/dados/codigos-catalogo.json` (Ref. + EAN + página, tirados do Catálogo Geral; abre o PDF na página).
+  CSS novo no FIM de `public/css/site.css` (bloco "Ajustes de dez/2026").
 - Nunca deixe em `public/` arquivos de diagnóstico como `phpinfo()`: o portal é público.
 - A pasta `php8.3/` (PHP do servidor, php.ini e DLLs do SQL Server) fica versionada de propósito, para a equipe
   compartilhar a configuração do PHP. Nunca coloque segredos nela.

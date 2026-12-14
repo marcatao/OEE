@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ApontamentoEstado;
 use App\Models\DispositivoIot;
 use App\Models\Maquina;
 use Carbon\CarbonImmutable;
@@ -26,6 +27,9 @@ class CiclosIot
 
     /** Macro parada usada quando o cadastro não tem (segundos). */
     public const MACRO_PADRAO = 300.0;
+
+    /** Máximo de leituras listadas uma a uma na conferência de um apontamento ("todas as leituras"). */
+    public const LIMITE_LEITURAS = 5000;
 
     /** @return array{dispositivo: DispositivoIot, canal: string}|null 1º canal de produção com dispositivo e canal válidos */
     public function origem(Maquina $maquina): ?array
@@ -55,10 +59,84 @@ class CiclosIot
         if ($origem === null) {
             return ['erro' => 'A máquina não tem canal de produção com dispositivo IoT no cadastro.'] + $base + self::calcular([], $inicio, $fim, null, null);
         }
+        $leituras = $this->ler($origem, $inicio - self::HORAS_ANTES * 3600, $fim);
+        if ($leituras === null) {
+            return ['erro' => self::erroLeitura()] + $base + self::calcular([], $inicio, $fim, null, null);
+        }
+
+        return $base + self::calcular($leituras, $inicio, $fim, $maquina->microParadaSegundos(), $maquina->macroParadaSegundos());
+    }
+
+    /**
+     * Conferência de UM apontamento real, ciclo a ciclo (pedido do usuário em 14/12/2026): as mudanças do contador
+     * de `inicio` a `fim` INCLUSIVE (o em aberto até agora) — a mesma janela em que o Integrador MQTT soma os pulsos
+     * gravados em `ciclos` —, cada uma com a hora exata (ts_unix do aparelho), o intervalo, o ciclo por peça e a
+     * classificação (normal, micro, parada grande). Origem: o dispositivo e o canal que o integrador gravou no
+     * apontamento; sem eles, o 1º canal de produção da máquina. Com `$todas`, também as leituras SEM mudança.
+     *
+     * @return array<string, mixed>
+     */
+    public function doApontamento(ApontamentoEstado $a, bool $todas = false): array
+    {
+        $maquina = Maquina::withoutGlobalScopes()->findOrFail($a->maquina_id);
+        $inicio = $a->inicio->getTimestamp();
+        $fim = ($a->fim ?? now())->getTimestamp() + 1; // fim inclusive
+        $origem = null;
+        if ($a->iot_dispositivo_id !== null && in_array((string) $a->iot_canal, config('oee.iot_canais'), true)
+            && ($d = DispositivoIot::withoutGlobalScopes()->find($a->iot_dispositivo_id))) {
+            $origem = ['dispositivo' => $d, 'canal' => (string) $a->iot_canal];
+        }
+        $origem ??= $this->origem($maquina);
+        $base = ['origem' => $origem, 'erro' => null, 'tabela' => self::tabela(), 'maquina' => $maquina,
+            'inicio' => $inicio, 'fim' => $fim - 1, 'aberto' => $a->fim === null, 'leituras_lista' => null, 'leituras_cortadas' => false];
+        if ($origem === null) {
+            return ['erro' => 'O apontamento não tem dispositivo IoT de origem e a máquina não tem canal de produção com dispositivo no cadastro.']
+                + $base + self::calcular([], $inicio, $fim, null, null);
+        }
+        $leituras = $this->ler($origem, $inicio - self::HORAS_ANTES * 3600, $fim);
+        if ($leituras === null) {
+            return ['erro' => self::erroLeitura()] + $base + self::calcular([], $inicio, $fim, null, null);
+        }
+        $calc = self::calcular($leituras, $inicio, $fim, $maquina->microParadaSegundos(), $maquina->macroParadaSegundos());
+        if ($todas) {
+            [$base['leituras_lista'], $base['leituras_cortadas']] = self::leiturasComMudancas($leituras, $calc['ciclos'], $inicio, $fim);
+        }
+
+        return $base + $calc;
+    }
+
+    /**
+     * Leituras dentro de [inicio, fim) em ordem, cada uma com o ciclo dela quando o contador mudou (as mesmas linhas de
+     * `calcular`); no máximo LIMITE_LEITURAS.
+     *
+     * @return array{0: list<array<string, mixed>>, 1: bool}
+     */
+    public static function leiturasComMudancas(array $leituras, array $ciclos, int $inicio, int $fim): array
+    {
+        $lista = [];
+        $k = 0;
+        $anterior = null;
+        foreach ($leituras as [$ts, $valor]) {
+            $mudou = $anterior !== null && abs($valor - $anterior) > 1e-9;
+            if ($ts >= $inicio && $ts < $fim) {
+                if (count($lista) >= self::LIMITE_LEITURAS) {
+                    return [$lista, true];
+                }
+                $lista[] = $mudou && isset($ciclos[$k]) ? $ciclos[$k++] + ['mudou' => true] : ['ts' => $ts, 'valor' => $valor, 'mudou' => false];
+            }
+            $anterior = $valor;
+        }
+
+        return [$lista, false];
+    }
+
+    /** @return list<array{0: int, 1: float}>|null null = sem acesso à tabela do IoT */
+    private function ler(array $origem, int $desde, int $ate): ?array
+    {
         try {
-            $leituras = DB::connection(config('oee.iot_leituras.conexao'))->table(self::tabela())
+            return DB::connection(config('oee.iot_leituras.conexao'))->table(self::tabela())
                 ->where('device_id', (string) $origem['dispositivo']->codigo)
-                ->where('ts_unix', '>=', $inicio - self::HORAS_ANTES * 3600)->where('ts_unix', '<', $fim)
+                ->where('ts_unix', '>=', $desde)->where('ts_unix', '<', $ate)
                 ->whereNotNull($origem['canal'])
                 ->orderBy('ts_unix')->orderBy('id')
                 ->get(['ts_unix', $origem['canal'].' as valor'])
@@ -66,11 +144,14 @@ class CiclosIot
         } catch (Throwable $e) {
             report($e);
 
-            return ['erro' => 'Não foi possível ler a tabela '.self::tabela().' do IoT. O login do portal no SQL Server precisa '
-                .'de permissão de leitura (SELECT) nela (script em database/scripts/permissao_leitura_iot001.sql).'] + $base + self::calcular([], $inicio, $fim, null, null);
+            return null;
         }
+    }
 
-        return $base + self::calcular($leituras, $inicio, $fim, $maquina->microParadaSegundos(), $maquina->macroParadaSegundos());
+    private static function erroLeitura(): string
+    {
+        return 'Não foi possível ler a tabela '.self::tabela().' do IoT. O login do portal no SQL Server precisa '
+            .'de permissão de leitura (SELECT) nela (script em database/scripts/permissao_leitura_iot001.sql).';
     }
 
     /**

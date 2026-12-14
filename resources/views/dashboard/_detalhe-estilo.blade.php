@@ -24,6 +24,22 @@
     .dc-tabela td.num, .dc-tabela th.num { text-align:right; white-space:nowrap; }
     .dc-tabela tr.dc-fora td { color:var(--suave); }
     .dc-tabela tfoot td { font-weight:700; border-top:2px solid var(--borda-forte); }
+    .dc-acoes { white-space:nowrap; }
+    .dc-acoes > * + * { margin-left:.6rem; }
+    /* Conferência ciclo a ciclo de um apontamento (dashboard._ciclos-apontamento). */
+    .cic-topo-acoes { display:flex; gap:.5rem; flex-shrink:0; }
+    .cic-fonte, .cic-limites { font-size:.85rem; margin:.1rem 0 .8rem; }
+    .cic-legenda { margin-bottom:.2rem; }
+    .cic-alternar { display:flex; flex-wrap:wrap; gap:.5rem; margin:.4rem 0 .8rem; }
+    .cic-rolagem { max-height:55vh; overflow:auto; }
+    .cic-tabela thead th { position:sticky; top:0; background:var(--cartao); z-index:1; }
+    .cic-tabela time { font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .cic-nivel { display:inline-flex; align-items:center; gap:.4rem; white-space:nowrap; }
+    .cic-tabela tr.cic-micro td { background:color-mix(in srgb, var(--alerta) 10%, transparent); }
+    .cic-tabela tr.cic-parada td { background:color-mix(in srgb, var(--erro) 10%, transparent); }
+    .cic-tabela tr.cic-sem-mudanca td { color:var(--suave); font-size:.85rem; }
+    .apontamento-ciclos { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+    .apontamento-ciclos .botao { margin-left:auto; }
     .dc-carregando { padding:2rem; text-align:center; color:var(--suave); }
   </style>
 @endonce

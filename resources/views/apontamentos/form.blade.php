@@ -21,8 +21,16 @@
         · {{ \App\Support\Formato::inteiro((int) $apontamento->ciclos) }} × {{ (int) ($apontamento->cavidades ?? 1) }} {{ (int) ($apontamento->cavidades ?? 1) === 1 ? 'cavidade' : 'cavidades' }}
         = <strong>{{ \App\Support\Formato::inteiro((int) ($apontamento->pecas ?? (int) $apontamento->ciclos * (int) ($apontamento->cavidades ?? 1))) }} peças</strong>
         @if ($cicloSeg !== null) · ciclo médio {{ \App\Support\Segundos::ciclo($cicloSeg) }}@endif</span>
+      <button type="button" class="botao secundario pequeno" data-detalhe-url="{{ route('dashboard.apontamento.ciclos', $apontamento) }}">Ver os ciclos um a um</button>
+    </p>
+  @elseif ($apontamento->exists && $apontamento->automaticoIot())
+    <p class="aviso info apontamento-ciclos">
+      @include('layouts.partials.icone', ['nome' => 'iot'])
+      <span>Apontamento do IoT sem ciclos gravados.</span>
+      <button type="button" class="botao secundario pequeno" data-detalhe-url="{{ route('dashboard.apontamento.ciclos', $apontamento) }}">Ver as leituras do IoT</button>
     </p>
   @endif
+  @if ($apontamento->exists)@include('dashboard._detalhe-estilo')@endif
 
   <form method="post" class="formulario-vertical"
         action="{{ $apontamento->exists ? route('apontamentos.update', $apontamento) : route('apontamentos.store') }}">

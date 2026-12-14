@@ -7,7 +7,7 @@
     <th>Legenda</th><th>OP</th><th>Início</th><th>Fim</th><th class="num">Tempo no período</th>
     @if ($colunas === 'meta')<th class="num">Meta (pç/min)</th><th class="num">Peças na meta</th><th class="num">Peças do IoT</th>@endif
     @if ($colunas === 'pecas')<th class="num">Ciclos × cav.</th><th class="num">Peças do apontamento</th><th class="num">Parte no período</th><th class="num">Peças no período</th>@endif
-    @if ($podeAbrir)<th></th>@endif
+    <th></th>
   </tr></thead>
   <tbody>
   @forelse ($linhas as $l)
@@ -29,7 +29,8 @@
         <td class="num">{{ $l['pecasApontamento'] > 0 ? Formato::pct($l['pecasBloco'] / $l['pecasApontamento'], 1) : '—' }}</td>
         <td class="num"><strong>{{ $q1($l['pecasBloco']) }}</strong></td>
       @endif
-      @if ($podeAbrir)<td><a href="{{ route('apontamentos.edit', $a) }}" target="_blank" rel="noopener">Abrir</a></td>@endif
+      <td class="dc-acoes">@if ($l['ciclos'] !== null || $a->automaticoIot())@php($urlCic = route('dashboard.apontamento.ciclos', ['apontamento' => $a, 'voltar' => request()->fullUrl()]))<a href="{{ $urlCic }}" data-detalhe-url="{{ $urlCic }}" title="Ver os ciclos do IoT um a um, com a hora exata">Ciclos</a>@endif
+        @if ($podeAbrir)<a href="{{ route('apontamentos.edit', $a) }}" target="_blank" rel="noopener">Abrir</a>@endif</td>
     </tr>
   @empty
     <tr><td colspan="10" class="suave">Nenhum registro em {{ mb_strtolower($periodo->rotulo()) }}.</td></tr>
@@ -41,7 +42,7 @@
       <td class="num">{{ $tempoS(array_sum(array_column($linhas, 'segundos'))) }}</td>
       @if ($colunas === 'meta')<td></td><td class="num">{{ $q1(array_sum(array_map(fn ($l) => $l['naMeta'] ?? 0, $linhas))) }}</td><td class="num">{{ $q1(array_sum(array_column($linhas, 'pecasBloco'))) }}</td>@endif
       @if ($colunas === 'pecas')<td></td><td></td><td></td><td class="num">{{ $q1(array_sum(array_column($linhas, 'pecasBloco'))) }}</td>@endif
-      @if ($podeAbrir)<td></td>@endif
+      <td></td>
     </tr></tfoot>
   @endif
 </table>

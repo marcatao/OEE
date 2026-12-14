@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Legenda;
 use App\Models\Linha;
 use App\Models\Maquina;
 use App\Models\Planta;
@@ -69,6 +70,46 @@ class CiclosIotDashboardTest extends TestCase
         $this->get(route('dashboard.maquina', ['maquina' => $this->maquina, 'periodo' => 'hoje', 'ciclos_dia' => $ontem->format('Y-m-d')]))
             ->assertOk()->assertSee('Ciclos da máquina — '.CarbonImmutable::now(config('oee.fuso_exibicao'))->format('d/m/Y'))
             ->assertSee('Nenhuma mudança do contador');
+    }
+
+    public function test_conferencia_ciclo_a_ciclo_do_apontamento_com_a_hora_exata(): void
+    {
+        $this->criarIot001();
+        $dia = CarbonImmutable::now(config('oee.fuso_exibicao'))->subDay()->setTime(8, 0);
+        $t = $dia->getTimestamp();
+        $linhas = [];
+        // 100 → 101 (10 s) → 101 sem mudar → 103 (+2 pulsos, 20 s) → parada → 104 (600 s) → 105 depois do fim
+        foreach ([0 => 100, 10 => 101, 15 => 101, 30 => 103, 630 => 104, 700 => 105] as $s => $v) {
+            $linhas[] = ['device_id' => 'IOT-T1', 'ts_unix' => $t + $s, 'chd1_value' => $v];
+        }
+        DB::table('iot001')->insert($linhas);
+        $leg = Legenda::create(['codigo' => '2', 'descricao' => 'Produção normal', 'tipo' => 'produzindo', 'cor' => '#2e7d32']);
+        $id = DB::table('apontamentos_estado')->insertGetId(['maquina_id' => $this->maquina->id, 'legenda_id' => $leg->id,
+            'inicio' => $dia->addSeconds(5)->utc()->format('Y-m-d H:i:s'), 'fim' => $dia->addSeconds(630)->utc()->format('Y-m-d H:i:s'),
+            'ciclos' => 4, 'cavidades' => 2, 'observacao' => '[IoT] teste']);
+
+        $r = $this->get(route('dashboard.apontamento.ciclos', $id))->assertOk()
+            ->assertSee('Ciclos do apontamento — conferência')
+            ->assertSee($dia->addSeconds(10)->format('d/m/Y H:i:s'))   // hora exata de cada mudança
+            ->assertSee($dia->addSeconds(30)->format('d/m/Y H:i:s'))
+            ->assertSee($dia->addSeconds(630)->format('d/m/Y H:i:s'))  // fim inclusive
+            ->assertDontSee($dia->addSeconds(700)->format('d/m/Y H:i:s'))
+            ->assertSee('Parada grande')->assertSee('Microparada')->assertSee('10,0 s')->assertSee('10 min 00 s')
+            ->assertSee('= 4 × 2 cavidades')->assertDontSee('leitura sem mudança');
+        $this->assertSame(3, substr_count($r->getContent(), '<tr class="cic-'));
+        // Todas as leituras: a de 08:00:15 aparece sem mudança.
+        $this->get(route('dashboard.apontamento.ciclos', ['apontamento' => $id, 'todas' => 1]))->assertOk()
+            ->assertSee($dia->addSeconds(15)->format('d/m/Y H:i:s'))->assertSee('leitura sem mudança');
+        $csv = $this->get(route('dashboard.apontamento.ciclos', ['apontamento' => $id, 'formato' => 'csv']))->assertOk()->streamedContent();
+        $this->assertStringContainsString('"'.$dia->addSeconds(30)->format('d/m/Y H:i:s').'";'.($t + 30).';103;sim;2;20;10;Microparada', $csv);
+
+        // A edição do apontamento abre o quadro.
+        $this->get(route('apontamentos.edit', $id))->assertOk()->assertSee('Ver os ciclos um a um')
+            ->assertSee(route('dashboard.apontamento.ciclos', $id), false);
+        // Máquina que o usuário não enxerga: 404.
+        $outro = Usuario::create(['entra_oid' => 'oid-b', 'nome' => 'Bia', 'email' => 'bia@empresa.com', 'perfil' => 'operador']);
+        $this->maquina->update(['unidade' => 'ferramentaria']);
+        $this->actingAs($outro->fresh())->get(route('dashboard.apontamento.ciclos', $id))->assertNotFound();
     }
 
     public function test_sem_acesso_a_iot001_avisa_sem_quebrar_a_tela(): void
