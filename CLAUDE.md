@@ -876,7 +876,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   em `site_eventos`). **Trabalhe conosco** (`App\Services\Site\TrabalheConosco`): vagas `site_oportunidades` (rascunho |
   publicada | encerrada, prazo `publicar_ate` local; vaga sem destinatário = banco de talentos) e `site_curriculos`
   (PDF/DOC/DOCX até 10 MB conferido pelos PRIMEIROS BYTES, disco local privado `curriculos/AAAA/MM/`, download com
-  `nosniff`). Aviso por e-mail NUNCA na requisição do site: `site:enviar-avisos` (agendador, 1 min; `AvisosSite`: reply-to =
+  `nosniff`). **LGPD** (decisão do usuário em 14/12/2026, como promete o aviso do site): currículo com mais de
+  `TrabalheConosco::DIAS_LGPD` (90) dias é APAGADO de vez (arquivo, histórico e linha) por `site:limpar-curriculos`
+  (agendador diário 03:41, `apagarVencidos`; só no comando, nunca em migração); a tela mostra a data. Aviso por e-mail NUNCA na requisição do site: `site:enviar-avisos` (agendador, 1 min; `AvisosSite`: reply-to =
   quem escreveu, currículo anexado, `TENTATIVAS`, sem SMTP espera sem gastar tentativa). **SMTP** (Segurança › SMTP,
   `admin.smtp*`, `perfil:admin_tecnologia`): regra ÚNICA de e-mail `App\Services\Email\ServidorSmtp` (`smtp_configuracao`,
   senha `encrypted`, nunca volta para a tela; `Mail::build` na hora; "Enviar teste"); e-mail novo no portal = por ele

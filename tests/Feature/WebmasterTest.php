@@ -14,6 +14,7 @@ use App\Services\Site\AvisosSite;
 use App\Services\Site\DestinatariosSite;
 use App\Services\Site\ProtecaoFormulario;
 use App\Services\Site\SiteDinamico;
+use App\Services\Site\TrabalheConosco;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -391,6 +392,24 @@ class WebmasterTest extends TestCase
 
         $this->actingAs($this->webmaster)->patch(route('webmaster.trabalhe.curriculos.atualizar', $c), ['situacao' => 'selecionado'])->assertRedirect();
         $this->assertSame('selecionado', $c->fresh()->situacao);
+    }
+
+    public function test_lgpd_apaga_curriculos_com_mais_de_90_dias(): void
+    {
+        $this->post('/site-api/curriculo', $this->curriculo())->assertOk();
+        $this->post('/site-api/curriculo', $this->curriculo(['email' => 'novo@exemplo.com', 'token' => $this->token()]))->assertOk();
+        [$velho, $novo] = Curriculo::query()->orderBy('id')->get()->all();
+        app(TrabalheConosco::class)->anotar($velho, $this->webmaster, 'Entrevista marcada.');
+        DB::table('site_curriculos')->where('id', $velho->id)->update(['recebido_em' => now()->subDays(91)]);
+
+        $this->actingAs($this->webmaster)->get(route('webmaster.trabalhe.curriculos'))->assertSee('Apaga na próxima madrugada');
+        $this->artisan('site:limpar-curriculos')->assertSuccessful();
+
+        $this->assertNull(Curriculo::find($velho->id));
+        Storage::disk('local')->assertMissing($velho->arquivo);
+        $this->assertSame(0, DB::table('site_eventos')->where('registro', 'curriculo')->where('registro_id', $velho->id)->count());
+        $this->assertNotNull(Curriculo::find($novo->id));
+        Storage::disk('local')->assertExists($novo->arquivo);
     }
 
     public function test_acesso_so_com_perfil_webmaster_ou_liberacao(): void

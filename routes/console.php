@@ -27,6 +27,7 @@ use App\Services\Protheus\AgendaSincronizacoes;
 use App\Services\Protheus\SincronizadorProtheus;
 use App\Services\Seguranca\PainelAcessos;
 use App\Services\Site\AvisosSite;
+use App\Services\Site\TrabalheConosco;
 use App\Services\SituacaoMaquina;
 use App\Services\Teams\GatilhosTeams;
 use App\Services\TurnoDaMaquina;
@@ -494,6 +495,13 @@ Artisan::command('site:enviar-avisos', function (AvisosSite $avisos) {
         .($r['aguardando_smtp'] ? ' (aguardando o SMTP)' : '').'.');
 })->purpose('Envia por e-mail os contatos e currículos recebidos pelo site');
 Schedule::command('site:enviar-avisos')->everyMinute()->withoutOverlapping(15)->runInBackground();
+
+// LGPD do Trabalhe conosco (decisão do usuário em 14/12/2026, como promete o aviso do site): currículos recebidos há mais
+// de 90 dias são APAGADOS de vez (arquivo, histórico e linha). Só aqui, nunca em migração.
+Artisan::command('site:limpar-curriculos', function (TrabalheConosco $trabalhe) {
+    $this->info('Currículos apagados pela LGPD (mais de '.TrabalheConosco::DIAS_LGPD.' dias): '.$trabalhe->apagarVencidos().'.');
+})->purpose('Apaga os currículos do site recebidos há mais de 90 dias (LGPD)');
+Schedule::command('site:limpar-curriculos')->dailyAt('03:41')->withoutOverlapping()->runInBackground();
 
 // Publicação AUTOMÁTICA do aplicativo (pedido do usuário em 10/12/2026): o APK gerado (Gradle assembleRelease copia para
 // app-movel/apk/oee-alumbra.apk) chega ao servidor com o código; se o build for maior que todos os publicados em

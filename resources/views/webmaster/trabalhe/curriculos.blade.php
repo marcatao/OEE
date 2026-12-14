@@ -69,6 +69,8 @@
                 <span class="etiqueta wm-{{ TC::SELOS[$c->situacao] ?? 'neutro' }}">{{ TC::SITUACOES[$c->situacao] ?? $c->situacao }}</span>
                 <small class="suave" title="@dataHora($c->recebido_em)">{{ \App\Support\UnidadePadraoTela::ha($c->recebido_em) }}</small>
                 <small class="suave">{{ $c->responsavel?->nome ?? 'Sem responsável' }}</small>
+                @php($dias = (int) now()->diffInDays(TC::apagarEm($c), false))
+                @if ($dias <= 15)<small class="wm-aviso-falha" title="LGPD: apagado em {{ TC::apagarEm($c)->format('d/m/Y') }}">{{ $dias <= 0 ? 'Apaga na próxima madrugada' : 'Apaga em '.$dias.' d' }}</small>@endif
               </span>
             </a>
             <a class="botao secundario pequeno wm-baixar" href="{{ route('webmaster.trabalhe.curriculos.arquivo', $c) }}"

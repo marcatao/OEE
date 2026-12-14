@@ -39,6 +39,9 @@ class TrabalheConosco
 
     public const MENSAGEM_MAX = 1000;
 
+    /** LGPD: o currículo é apagado de vez (arquivo, histórico e linha) depois destes dias (site:limpar-curriculos). */
+    public const DIAS_LGPD = 90;
+
     /** Áreas sugeridas no banco de talentos (texto livre no banco; a lista só ajuda quem preenche). */
     public const AREAS = ['Administrativo', 'Comercial e vendas', 'Engenharia', 'Financeiro', 'Logística e expedição',
         'Manutenção', 'Marketing', 'Produção', 'Qualidade', 'Recursos humanos', 'Tecnologia da informação', 'Outra'];
@@ -327,6 +330,41 @@ class TrabalheConosco
     {
         return EventoSite::create(['registro' => EventoSite::CURRICULO, 'registro_id' => $c->id, 'tipo' => $tipo,
             'texto' => $texto, 'usuario_id' => $por?->id]);
+    }
+
+    /** Dia (local) em que o currículo é apagado pela LGPD. */
+    public static function apagarEm(Curriculo $c): Carbon
+    {
+        return $c->recebido_em->copy()->addDays(self::DIAS_LGPD)->timezone(config('oee.fuso_exibicao'));
+    }
+
+    /**
+     * LGPD (aviso do site: "período máximo de 90 dias, depois a documentação é descartada"; decisão do usuário em
+     * 14/12/2026): APAGA de vez os currículos recebidos há mais de DIAS_LGPD dias — o arquivo, o histórico e a linha.
+     * Só pelo comando `site:limpar-curriculos` (agendador diário), nunca em migração. Devolve quantos apagou.
+     */
+    public function apagarVencidos(int $lote = 200): int
+    {
+        $limite = now()->subDays(self::DIAS_LGPD);
+        $total = 0;
+        do {
+            $vencidos = Curriculo::query()->where('recebido_em', '<', $limite)->orderBy('id')->limit($lote)->get(['id', 'arquivo']);
+            foreach ($vencidos as $c) {
+                if ($c->arquivo !== '' && Storage::disk('local')->exists($c->arquivo)) {
+                    Storage::disk('local')->delete($c->arquivo);
+                }
+            }
+            $ids = $vencidos->pluck('id')->map(fn ($i) => (int) $i)->all();
+            if ($ids !== []) {
+                DB::transaction(function () use ($ids) {
+                    EventoSite::query()->where('registro', EventoSite::CURRICULO)->whereIntegerInRaw('registro_id', $ids)->delete();
+                    Curriculo::query()->whereIntegerInRaw('id', $ids)->delete();
+                });
+            }
+            $total += count($ids);
+        } while (count($ids) === $lote);
+
+        return $total;
     }
 
     public function arquivoExiste(Curriculo $c): bool

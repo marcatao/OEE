@@ -91,7 +91,7 @@
           <dt>Aberto pela 1ª vez</dt>
           <dd>@dataHora($c->lido_em)</dd>
           <dt>LGPD</dt>
-          <dd>Consentimento para este processo e vagas futuras por até 90 dias (até {{ $c->recebido_em->copy()->addDays(90)->timezone(config('oee.fuso_exibicao'))->format('d/m/Y') }}).</dd>
+          <dd>Consentimento por até {{ TC::DIAS_LGPD }} dias: o currículo (arquivo e histórico) é <strong>apagado automaticamente em {{ TC::apagarEm($c)->format('d/m/Y') }}</strong>.</dd>
           <dt>Origem</dt>
           <dd><span title="{{ $c->navegador }}">IP {{ $c->ip ?: '—' }}</span></dd>
         </dl>
