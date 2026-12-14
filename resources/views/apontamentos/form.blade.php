@@ -11,6 +11,19 @@
 
   @if ($errors->any())<p class="aviso erro" role="alert">{{ $errors->first() }}</p>@endif
 
+  @if ($apontamento->exists && $apontamento->ciclos !== null)
+    {{-- Ciclos registrados pelo IoT neste apontamento (pedido do usuário em 14/12/2026: conferir a contagem ao editar). --}}
+    @php($cicloSeg = $E::cicloEmSegundos($apontamento->ciclo_medio_ms, $apontamento->ciclo_medio))
+    <p class="aviso info apontamento-ciclos" data-ciclos-apontamento>
+      @include('layouts.partials.icone', ['nome' => 'iot'])
+      <span><strong>{{ \App\Support\Formato::inteiro((int) $apontamento->ciclos) }} {{ (int) $apontamento->ciclos === 1 ? 'ciclo registrado' : 'ciclos registrados' }}</strong>
+        pelo IoT neste apontamento
+        · {{ \App\Support\Formato::inteiro((int) $apontamento->ciclos) }} × {{ (int) ($apontamento->cavidades ?? 1) }} {{ (int) ($apontamento->cavidades ?? 1) === 1 ? 'cavidade' : 'cavidades' }}
+        = <strong>{{ \App\Support\Formato::inteiro((int) ($apontamento->pecas ?? (int) $apontamento->ciclos * (int) ($apontamento->cavidades ?? 1))) }} peças</strong>
+        @if ($cicloSeg !== null) · ciclo médio {{ \App\Support\Segundos::ciclo($cicloSeg) }}@endif</span>
+    </p>
+  @endif
+
   <form method="post" class="formulario-vertical"
         action="{{ $apontamento->exists ? route('apontamentos.update', $apontamento) : route('apontamentos.store') }}">
     @csrf

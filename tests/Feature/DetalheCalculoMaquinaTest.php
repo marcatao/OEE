@@ -98,6 +98,16 @@ class DetalheCalculoMaquinaTest extends TestCase
         return $u->fresh();
     }
 
+    public function test_edicao_do_apontamento_mostra_os_ciclos_registrados(): void
+    {
+        $this->actingAs($this->usuario(['apontamentos']));
+        $comCiclos = DB::table('apontamentos_estado')->where('ciclos', 600)->value('id');
+        $this->get(route('apontamentos.edit', (int) $comCiclos))->assertOk()
+            ->assertSee('600 ciclos registrados')->assertSee('600 × 4 cavidades')->assertSee('2.400 peças');
+        $semCiclos = DB::table('apontamentos_estado')->whereNull('ciclos')->value('id');
+        $this->get(route('apontamentos.edit', (int) $semCiclos))->assertOk()->assertDontSee('data-ciclos-apontamento', false);
+    }
+
     private function detalhe(string $item, array $extra = [])
     {
         return $this->get(route('dashboard.maquina.detalhe', ['maquina' => $this->maquina, 'item' => $item, 'periodo' => 'ontem'] + $extra));
@@ -132,7 +142,7 @@ class DetalheCalculoMaquinaTest extends TestCase
         $this->detalhe('legenda', ['legenda' => $this->parada->id])->assertOk()->assertSee('Legenda 31')->assertSee('30 min');
         $this->detalhe('disponibilidade')->assertOk()->assertSee('80,0%');
         $this->detalhe('performance')->assertOk()->assertSee('2.400 ÷ 3.000')->assertSee('80,0%')
-            ->assertSee('Fora da performance (OP sem meta)')->assertSee('50,00 × 60,0 min');
+            ->assertSee('Fora da performance (OP sem meta)')->assertSee('50,00 × 60,00 min')->assertSee('59 min 59 s')->assertSee('2.400,0<small class="suave"> = 600 ciclos × 4 cav.', false);
         $this->detalhe('pecas')->assertOk()->assertSee('3.900 peças')->assertSee('600 × 4');
         // Qualidade: (3.900 − 100) ÷ 3.900; a perda excluída não conta.
         $this->detalhe('qualidade')->assertOk()->assertSee('97,4%')->assertSee('(3.900 − 100) ÷ 3.900')->assertDontSee('>900<', false);

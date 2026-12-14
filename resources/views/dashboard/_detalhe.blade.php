@@ -13,6 +13,7 @@
   $q1 = fn ($v) => number_format((float) $v, 1, ',', '.'); // peças repartidas pelo tempo: uma casa
   $q2 = fn ($v) => number_format((float) $v, 2, ',', '.');
   $tempo = fn (int|float $s) => Formato::minutos($s / 60);
+  $tempoS = fn (int|float $s) => Formato::segundos($s); // tabelas: com os segundos, para conferir os apontamentos
   $hm = fn ($d) => $d->format($d->isSameDay(now($fuso)) ? 'H:i:s' : 'd/m H:i:s');
   $titulo = DetalheCalculoMaquina::titulo($item);
   if ($item === 'legenda') {
@@ -59,9 +60,9 @@
         <td>@if ($a->ordemProducao)@include('partials.link-op', ['op' => $a->ordemProducao])@else<span class="suave">—</span>@endif</td>
         <td>{{ $hm($l['inicio']) }}</td>
         <td>{{ $l['fim'] ? $hm($l['fim']) : 'em aberto' }}</td>
-        <td class="num">{{ $tempo($l['duracao']) }}</td>
+        <td class="num">{{ $tempoS($l['duracao']) }}</td>
         <td class="num">{{ Formato::inteiro((int) ($a->pecas ?? 0)) }}@if ($a->ciclos !== null)<small class="suave"> ({{ Formato::inteiro($a->ciclos) }} ciclos × {{ $a->cavidades ?? 1 }} cav.)</small>@endif</td>
-        <td class="num">{{ $tempo($l['sobreposto']) }}</td>
+        <td class="num">{{ $tempoS($l['sobreposto']) }}</td>
         <td class="num">{{ Formato::pct($l['sobreposto'] / max(1, $l['duracao']), 1) }}</td>
         <td class="num"><strong>{{ $q1($l['pecas']) }}</strong></td>
         @if ($podeAbrir)<td><a href="{{ route('apontamentos.edit', $a) }}" target="_blank" rel="noopener">Abrir</a></td>@endif
@@ -148,7 +149,8 @@
       @endif
       <p><strong>Peças na meta</strong> de cada apontamento produzindo = meta da OP em peças por minuto (item MO da estrutura, a
         vigente na época do apontamento) × minutos produzindo dele dentro do período. <strong>Peças do IoT</strong> = peças do
-        mesmo apontamento produzindo × a parte dele que cai no período.</p>
+        mesmo apontamento produzindo (ciclos do contador × cavidades ativas do molde) × a parte dele que cai no período
+        (quando o apontamento passa do período).</p>
     </div>
     @include('dashboard._detalhe-linhas', ['linhas' => $comMeta, 'colunas' => 'meta'])
     @if ($semMeta)

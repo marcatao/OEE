@@ -543,7 +543,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `dashboard.maquina.detalhe`, `permissao:dashboard_maquina,producao_hora`, HTML parcial `dashboard._detalhe`; JS
   `[data-detalhe-url]`, item 7 de `componentes.js`). Regra única `App\Services\DetalheCalculoMaquina`, com os MESMOS
   blocos e contas do `PanoramaMaquinas` (`pecasNoBloco`/`fimDoBloco` públicos) e da `MetaPorHora`: mudou a conta do
-  cartão, o detalhe acompanha. A lista do Dashboard (cartões que já são links) e a Timeline não mudaram o clique.
+  cartão, o detalhe acompanha. A lista do Dashboard (cartões que já são links) e a Timeline não mudaram o clique. Tabelas do detalhe com o tempo EM SEGUNDOS (`Formato::segundos`) e "Peças do IoT" com a conta (ciclos × cavidades × parte no período); a edição do apontamento real mostra os ciclos registrados × cavidades = peças e o ciclo médio (14/12/2026).
   Panorama pelos APONTAMENTOS REAIS (`App\Services\PanoramaMaquinas`, sobre a `Timeline`): situação agora, OP,
   produto, molde e cavidades, tempos por tipo e disponibilidade (partial `dashboard._cartao-maquina`) + a timeline da máquina no período do filtro (todas as legendas; `timelineMaquina`) + engrenagem para o cadastro da máquina (só `ehAdmin()`) + o cartão da Produção por hora da máquina (partial `dashboard.producao-hora._maquina`, o mesmo da tela Produção por hora; turno de hoje ou do último dia do período). Legenda do tipo
   `desligada` = "Fora de turno": nunca conta como parada (nem na disponibilidade). Legenda com **Exibir em dashboards**
@@ -630,7 +630,11 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`portaria`, área própria no cadastro de usuários): `portaria_visitas|frotas|gestores|notas` — o operador SÓ registra
   entrada e saída, não edita cadastro nem movimento; a saída grava o horário do clique e o que não teve saída continua
   visível. Relatórios (`portaria_*_relatorio`) só por grupo/direto. Excluir NF (STATUS 9, nunca apagar) só o
-  Administrador de Tecnologia. Fornecedor da NF: segue o que já foi digitado (lista) e, se não existir, cadastra
+  Administrador de Tecnologia. **Toda remoção na Portaria** (excluir NF, desativar/reativar veículo da frota, tirar veículo
+  da lista do gestor; pedido do usuário em 14/12/2026) = permissão `portaria_remover`, que EXIGE o perfil `admin_tecnologia`
+  (`permissoes_exigem_perfil`): operadores e administradores das outras áreas nunca removem, nem por grupo. A explicação
+  aparece em Segurança › Grupos e no cadastro do usuário (`oee.permissoes_descricoes` + `partials.permissao-avisos`, que
+  também mostra "só com o perfil …" de toda permissão de `permissoes_exigem_perfil`). Fornecedor da NF: segue o que já foi digitado (lista) e, se não existir, cadastra
   (sem vínculo com SA2). **Importação do histórico** (Segurança › Importar Portaria, `perfil:admin_tecnologia`,
   `App\Services\Portaria\ImportadorPortaria`, em etapas JSON como a sincronização, trava `portaria-importar`): lê a
   conexão `intranet` (só leitura; `INTRANET_DB_*`, padrão = servidor/usuário do portal, banco INTRANET), mantém o ID da
@@ -669,7 +673,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (clique duplo); **entrada/saída sem repetir** (pedido do usuário em 14/12/2026): o formulário manda a `acao` que a tela
   mostrou (`OperacaoPortaria::ACOES_GESTOR`) e `movimentoGestor` confere com a situação real — entrada só de quem está
   fora, saída só de quem está na empresa; o registro aberto conta desde a DATA DE CORTE 14/12/2026 (`OperacaoPortaria::CORTE_GESTORES`,
-  `gestorNaEmpresa`; os abertos de antes são ignorados; o de mais de 24 h ganha aviso e aparece no fluxo do dia), "×" tira o veículo da lista do gestor (`desativarVeiculoGestor`: o cadastrado fica inativo, o "usado antes" entra no cadastro já inativo e não volta pelo histórico; cadastrar a placa de novo reativa); **Frota** (14/12/2026): administradores corrigem nome/placa no MESMO registro (`editarVeiculo`) e desativam/reativam (`alternarVeiculoFrota`, tabela NOVA `portaria_frota_desativados`, a PORT004 não muda; desativado sai dos quadros e não sai em serviço; em serviço não desativa), placa antiga e Mercosul,
+  `gestorNaEmpresa`; os abertos de antes são ignorados; o de mais de 24 h ganha aviso e aparece no fluxo do dia), "×" (SÓ com a permissão `portaria_remover`) tira o veículo da lista do gestor (`desativarVeiculoGestor`: o cadastrado fica inativo, o "usado antes" entra no cadastro já inativo e não volta pelo histórico; cadastrar a placa de novo reativa); **Frota** (14/12/2026): administradores corrigem nome/placa no MESMO registro (`editarVeiculo`) e desativam/reativam só com `portaria_remover` (`alternarVeiculoFrota`, tabela NOVA `portaria_frota_desativados`, a PORT004 não muda; desativado sai dos quadros e não sai em serviço; em serviço não desativa), placa antiga e Mercosul,
   placa antiga e Mercosul, NF pela chave de 44 dígitos (leitor do DANFE, DV conferido, número e CNPJ tirados da
   chave, várias NFs por entrada), registro de quem deu entrada e saída numa tabela própria (as PORT não mudam),
   relatórios no padrão do portal (mês atual, filtros salvos, paginação, permanência, totais, CSV) e consultas no

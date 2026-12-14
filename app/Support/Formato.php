@@ -86,4 +86,18 @@ final class Formato
 
         return $h > 0 ? "{$h} h ".str_pad((string) $m, 2, '0', STR_PAD_LEFT).' min' : "{$m} min";
     }
+
+    /** Duração com os segundos ("38 s", "1 min 14 s", "1 h 19 min 38 s"): para conferir apontamentos. */
+    public static function segundos(int|float $segundos): string
+    {
+        $total = max(0, (int) round($segundos));
+        $h = intdiv($total, 3600);
+        $m = intdiv($total % 3600, 60);
+        $s = $total % 60;
+        if ($h > 0) {
+            return "{$h} h ".str_pad((string) $m, 2, '0', STR_PAD_LEFT).' min '.str_pad((string) $s, 2, '0', STR_PAD_LEFT).' s';
+        }
+
+        return $m > 0 ? "{$m} min ".str_pad((string) $s, 2, '0', STR_PAD_LEFT).' s' : "{$s} s";
+    }
 }

@@ -17,11 +17,11 @@
       <td>@if ($l['op'])@include('partials.link-op', ['op' => $l['op']])@else<span class="suave">sem OP</span>@endif</td>
       <td>{{ $hm($l['inicio']) }}</td>
       <td>{{ $l['aberto'] && $l['fim']->greaterThanOrEqualTo(now()->subMinute()) ? 'agora (em aberto)' : $hm($l['fim']) }}@if ($l['cortado'])<small class="suave" title="O apontamento passa do período: conta só a parte dentro dele"> · cortado</small>@endif</td>
-      <td class="num">{{ $tempo($l['segundos']) }}</td>
+      <td class="num">{{ $tempoS($l['segundos']) }}</td>
       @if ($colunas === 'meta')
         <td class="num">{{ $l['meta'] === null ? 'sem meta' : $q2($l['meta']) }}</td>
-        <td class="num">@if ($l['naMeta'] !== null){{ $q1($l['naMeta']) }}<small class="suave"> = {{ $q2($l['meta']) }} × {{ $q1($l['segundosMeta'] / 60) }} min</small>@else<span class="suave">{{ $l['tipo'] === 'produzindo' ? '—' : 'não produzindo' }}</span>@endif</td>
-        <td class="num">{{ $q1($l['pecasBloco']) }}</td>
+        <td class="num">@if ($l['naMeta'] !== null){{ $q1($l['naMeta']) }}<small class="suave"> = {{ $q2($l['meta']) }} × {{ $q2($l['segundosMeta'] / 60) }} min</small>@else<span class="suave">{{ $l['tipo'] === 'produzindo' ? '—' : 'não produzindo' }}</span>@endif</td>
+        <td class="num">{{ $q1($l['pecasBloco']) }}@if ($l['ciclos'] !== null)<small class="suave"> = {{ Formato::inteiro($l['ciclos']) }} ciclos × {{ $l['cavidades'] ?? 1 }} cav.@if ($l['pecasApontamento'] > 0 && abs($l['pecasBloco'] - $l['pecasApontamento']) > 0.05) × {{ Formato::pct($l['pecasBloco'] / $l['pecasApontamento'], 1) }}@endif</small>@endif</td>
       @endif
       @if ($colunas === 'pecas')
         <td class="num">@if ($l['ciclos'] !== null){{ Formato::inteiro($l['ciclos']) }} × {{ $l['cavidades'] ?? 1 }}@else — @endif</td>
@@ -38,7 +38,7 @@
   @if ($linhas)
     <tfoot><tr>
       <td colspan="4">Total ({{ count($linhas) }})</td>
-      <td class="num">{{ $tempo(array_sum(array_column($linhas, 'segundos'))) }}</td>
+      <td class="num">{{ $tempoS(array_sum(array_column($linhas, 'segundos'))) }}</td>
       @if ($colunas === 'meta')<td></td><td class="num">{{ $q1(array_sum(array_map(fn ($l) => $l['naMeta'] ?? 0, $linhas))) }}</td><td class="num">{{ $q1(array_sum(array_column($linhas, 'pecasBloco'))) }}</td>@endif
       @if ($colunas === 'pecas')<td></td><td></td><td></td><td class="num">{{ $q1(array_sum(array_column($linhas, 'pecasBloco'))) }}</td>@endif
       @if ($podeAbrir)<td></td>@endif
