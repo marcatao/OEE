@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Manutencao;
 use App\Http\Controllers\Controller;
 use App\Models\CentroCusto;
 use App\Models\Compras\PedidoCompra;
+use App\Models\InventarioTi\ItemTi;
 use App\Models\Manutencao\AreaExecutante;
 use App\Models\Manutencao\ComponenteOs;
 use App\Models\Manutencao\Mantenedor;
@@ -56,6 +57,8 @@ class OrdemServicoController extends Controller
             'status' => (string) $request->input('status', 'em_aberto'),
             'tipo' => (string) $request->input('tipo', ''),
             'maquina' => $request->integer('maquina') ?: null,
+            // Item do inventário de TI (14/12/2026; link "OS abertas" do inventário): vale também para os chips.
+            'item_ti' => $request->integer('item_ti') ?: null,
             'responsavel' => $request->integer('responsavel') ?: null,
             'busca' => trim((string) $request->input('busca', '')),
             'unidade' => UnidadePadraoTela::escolhida($u, self::TELA, $unidades, $request->query('unidade')),
@@ -74,7 +77,8 @@ class OrdemServicoController extends Controller
         $base = fn () => AcessoOs::filtrar(OrdemServico::query(), $u)
             ->when($porUnidade, fn ($q) => $q->where('ordens_servico.unidade', $f['unidade']))
             ->when($de, fn ($q) => $q->where('ordens_servico.criado_em', '>=', $de->startOfDay()->utc()))
-            ->when($ate, fn ($q) => $q->where('ordens_servico.criado_em', '<', $ate->addDay()->startOfDay()->utc()));
+            ->when($ate, fn ($q) => $q->where('ordens_servico.criado_em', '<', $ate->addDay()->startOfDay()->utc()))
+            ->when($f['item_ti'], fn ($q, $i) => $q->where('ordens_servico.item_ti_id', $i));
         $consulta = $base()
             ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao', 'local', 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(),
                 'responsavel' => fn ($q) => $q->withoutGlobalScopes()->with('usuario'), 'mantenedores.usuario', 'solicitante']);
@@ -104,6 +108,7 @@ class OrdemServicoController extends Controller
         return view('manutencao.ordens.index', [
             'ordens' => $consulta->paginate(30)->withQueryString(),
             'f' => $f,
+            'itemFiltro' => $f['item_ti'] ? ItemTi::withoutGlobalScopes()->find($f['item_ti']) : null,
             'totais' => $totais,
             'maquinas' => AcessoOs::maquinasParaChamado(),
             'mantenedores' => AcessoOs::mantenedores(),

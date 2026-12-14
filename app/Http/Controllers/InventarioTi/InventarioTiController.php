@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\InventarioTi;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Manutencao\OrdemServicoController;
 use App\Models\InventarioTi\AtribuicaoLicenca;
 use App\Models\InventarioTi\AtributoItemTi;
 use App\Models\InventarioTi\DescricaoItemTi;
@@ -47,7 +48,9 @@ class InventarioTiController extends Controller
             ->when($f['responsavel'], fn ($q, $r) => $q->where('responsavel_id', $r))
             ->when($f['busca'] !== '', fn ($q) => $this->buscar($q, $f['busca']));
 
-        $consulta = $base()->with(['tipo', 'responsavel']);
+        // "OS abertas" (14/12/2026): as OS do item ainda em andamento (as mesmas do chip "Em aberto" da lista de OS).
+        $consulta = $base()->with(['tipo', 'responsavel'])->withCount(['ordensServico as os_abertas_count' => fn ($q) => $q->withoutGlobalScopes()
+            ->whereIn('status', OrdemServicoController::EM_ABERTO)]);
         if ($f['situacao'] === 'vencendo') {
             $consulta->ativos()->where(fn ($q) => $q->whereBetween('garantia_ate', [today(), today()->addDays(30)])
                 ->orWhereBetween('vencimento', [today(), today()->addDays(30)]));

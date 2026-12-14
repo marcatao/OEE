@@ -9,6 +9,7 @@ use App\Models\InventarioTi\ItemTi;
 use App\Models\InventarioTi\TermoResponsabilidade;
 use App\Models\InventarioTi\TipoItemTi;
 use App\Models\Manutencao\AreaExecutante;
+use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Usuario;
 use App\Services\Manutencao\FluxoOrdemServico;
@@ -90,6 +91,30 @@ class InventarioTiTest extends TestCase
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         return ItemTi::withoutGlobalScopes()->latest('id')->firstOrFail();
+    }
+
+    public function test_coluna_os_abertas_e_lista_de_os_filtrada_pelo_item(): void
+    {
+        $item = $this->cadastrar();
+        $outro = $this->cadastrar(['patrimonio' => 'ti-0002']);
+        $area = AreaExecutante::firstOrCreate(['codigo' => 'TI'], ['nome' => 'Suporte', 'unidade' => 'tecnologia']);
+        $os = fn (ItemTi $i, string $status) => OrdemServico::withoutGlobalScopes()->create(['unidade' => 'tecnologia',
+            'tipo' => 'corretiva', 'area_executante_id' => $area->id, 'prioridade' => 'baixa', 'descricao' => 'x', 'status' => $status, 'item_ti_id' => $i->id]);
+        $aberta = $os($item, 'aberta');
+        $os($item, 'em_execucao');
+        $encerrada = $os($item, 'encerrada');
+        $os($outro, 'aberta');
+
+        $lista = $this->actingAs($this->admin)->get('/oee/tecnologia/inventario')->assertOk()->assertSee('OS abertas');
+        $contagem = collect($lista->viewData('itens')->items())->mapWithKeys(fn ($i) => [(int) $i->id => (int) $i->os_abertas_count]);
+        $this->assertSame([2, 1], [$contagem[(int) $item->id], $contagem[(int) $outro->id]]);
+        // O número abre a lista de OS só desse item (os chips também contam só as dele).
+        $ids = fn (string $q) => collect($this->get('/oee/ordens-de-servico/ordens?unidade=todas&item_ti='.$item->id.$q)->assertOk()
+            ->assertSee('Só as OS do item de TI')->viewData('ordens')->items())->pluck('id')->map(fn ($i) => (int) $i)->sort()->values()->all();
+        $this->assertCount(2, $ids('&status=em_aberto'));
+        $this->assertContains((int) $encerrada->id, $ids('&status='));
+        $this->assertNotContains((int) $encerrada->id, $ids('&status=em_aberto'));
+        $this->assertContains((int) $aberta->id, $ids('&status=em_aberto'));
     }
 
     public function test_cadastro_gera_historico_e_termo_que_o_responsavel_assina_pelo_portal(): void

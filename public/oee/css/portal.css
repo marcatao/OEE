@@ -676,6 +676,11 @@ fieldset > p.suave:first-of-type { margin-top:.25rem; }
 .os-totais a { display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .7rem; border:1px solid var(--borda); border-radius:999px; text-decoration:none; color:var(--texto); font-size:.88rem; background:var(--cartao); }
 .os-totais a.ativo { border-color:var(--primaria); box-shadow:inset 0 0 0 1px var(--primaria); }
 /* Lista de SS (14/12/2026): chips à esquerda e o período de abertura no espaço à direita. */
+.estoque-acoes { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:flex-end; }
+.estoque-consumo .estoque-consumo-total td { border-top:2px solid var(--borda-forte); background:var(--fundo); }
+.estoque-consumo .estoque-consumo-produto td:first-child { padding-left:1.6rem; color:var(--suave); }
+.estoque-consumo tfoot th { border-top:2px solid var(--borda-forte); }
+@media print { .estoque-consumo-cc { break-inside:avoid; page-break-inside:avoid; } .estoque-consumo .estoque-consumo-total td { background:#fff; } }
 .os-totais-linha { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:.5rem 1rem; }
 .os-totais-linha .os-totais { margin-bottom:0; }
 .os-periodo { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-end; margin-top:1rem; }

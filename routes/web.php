@@ -496,6 +496,7 @@ Route::middleware('auth')->group(function () {
     Route::get('tecnologia/painel', PainelTiController::class)->middleware('permissao:painel_ti')->name('painel-ti');
     Route::middleware('permissao:estoque')->prefix('tecnologia/estoque')->name('estoque.')->group(function () {
         Route::get('/', [EstoqueController::class, 'index'])->name('index');
+        Route::get('relatorio', [EstoqueController::class, 'relatorio'])->name('relatorio');
         Route::middleware('perfil:admin_producao,admin_tecnologia,admin_ferramentaria')->group(function () {
             Route::get('novo', [EstoqueController::class, 'form'])->name('create');
             Route::post('/', [EstoqueController::class, 'salvar'])->name('store');

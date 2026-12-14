@@ -79,10 +79,43 @@ class EstoqueTest extends TestCase
         $this->assertCount(1, $this->get('/oee/tecnologia/estoque?zerados=1')->viewData('produtos'));
         $this->get("/oee/tecnologia/estoque/{$p->id}")->assertOk()->assertSee('Histórico de movimentações')->assertSee('NF 1234')
             ->assertSee('Ajuste manual')->assertSee('Inventário');
-        // Desativar: sai da aba Ativos.
+        // Desativar (na edição): sai de "Ativos"; em "Todos" (padrão) fica, sempre abaixo dos ativos.
         $this->put("/oee/tecnologia/estoque/{$p->id}", $this->campos(['quantidade' => 0, 'quantidade_lida' => 0, 'ativo' => '0']))->assertSessionHasNoErrors();
-        $this->assertCount(0, $this->get('/oee/tecnologia/estoque')->viewData('produtos'));
+        $this->assertCount(0, $this->get('/oee/tecnologia/estoque?situacao=ativos')->viewData('produtos'));
         $this->assertCount(1, $this->get('/oee/tecnologia/estoque?situacao=inativos')->viewData('produtos'));
+        $this->post('/oee/tecnologia/estoque', $this->campos(['descricao' => 'ZZ CABO']))->assertSessionHasNoErrors();
+        $this->assertSame(['ZZ CABO', 'TONER IMPRESSORA BROTHER MODELO X'],
+            collect($this->get('/oee/tecnologia/estoque')->assertSee('>Editar</a>', false)->assertSee('name="situacao"', false)->viewData('produtos')->items())->pluck('descricao')->all());
+    }
+
+    public function test_relatorio_de_consumo_por_centro_de_custo(): void
+    {
+        CentroCusto::create(['ctt_custo' => '1001', 'ctt_desc01' => 'INJECAO']);
+        $mov = app(MovimentacaoEstoque::class);
+        $toner = $mov->cadastrar(new ProdutoEstoque(['descricao' => 'TONER', 'centro_custo' => '3003', 'valor_unitario' => 100]), 10, $this->adminTi);
+        $cabo = $mov->cadastrar(new ProdutoEstoque(['descricao' => 'CABO', 'centro_custo' => '3003', 'valor_unitario' => 10]), 10, $this->adminTi);
+        $area = AreaExecutante::create(['codigo' => 'TI', 'nome' => 'TI', 'unidade' => 'tecnologia']);
+        $os = fn (string $cc) => OrdemServico::withoutGlobalScopes()->create(['unidade' => 'tecnologia', 'tipo' => 'corretiva', 'area_executante_id' => $area->id,
+            'prioridade' => 'baixa', 'descricao' => 'x', 'status' => 'aberta', 'centro_custo' => $cc]);
+        $injecao = $os('1001');
+        $ti = $os('3003');
+        $mov->saidaOs($toner, 2, $injecao, $this->adminTi);
+        $mov->saidaOs($cabo->fresh(), 3, $injecao, $this->adminTi);
+        $mov->devolucaoOs($cabo->fresh(), 1, $injecao, $this->adminTi, 'Sobrou');
+        $mov->saidaOs($cabo->fresh(), 1, $ti, $this->adminTi);
+
+        $r = $this->actingAs($this->adminTi)->get('/oee/tecnologia/estoque/relatorio')->assertOk()
+            ->assertSee('Consumo do estoque por centro de custo')->assertSee('Imprimir / salvar em PDF');
+        $d = $r->viewData('dados');
+        // Do maior para o menor gasto: Injeção (2 toner = 200 + 2 cabos = 20) e depois TI (1 cabo = 10).
+        $this->assertSame(['1001', '3003'], array_column($d['centros'], 'codigo'));
+        $this->assertSame([220.0, 10.0], array_column($d['centros'], 'valor'));
+        $this->assertSame([['TONER', 2], ['CABO', 2]], array_map(fn ($p) => [$p['produto'], $p['quantidade']], $d['centros'][0]['produtos']));
+        $this->assertSame([5, 230.0], [$d['quantidade'], $d['valor']]);
+        $r->assertSee('INJECAO');
+        // Período sem consumo.
+        $this->get('/oee/tecnologia/estoque/relatorio?de=2020-01-01&ate=2020-01-31')->assertSee('Nenhum consumo do estoque');
+        $this->get('/oee/tecnologia/estoque')->assertSee(route('estoque.relatorio'), false);
     }
 
     public function test_saida_por_os_nunca_passa_do_disponivel_e_devolucao_volta(): void

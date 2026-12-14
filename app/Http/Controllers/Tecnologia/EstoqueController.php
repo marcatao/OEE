@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Estoque\MovimentoEstoque;
 use App\Models\Estoque\ProdutoEstoque;
 use App\Services\Estoque\MovimentacaoEstoque;
+use App\Services\Estoque\RelatorioConsumoEstoque;
 use App\Support\AcessoOs;
 use App\Support\Unidades;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -25,19 +27,21 @@ class EstoqueController extends Controller
 
     public function index(Request $request): View
     {
-        $situacao = (string) $request->input('situacao', '');
+        // Situação (14/12/2026): Todos (padrão), Ativos ou Inativos; os inativos ficam sempre abaixo dos ativos.
+        $situacao = in_array($request->input('situacao'), ['ativos', 'inativos'], true) ? (string) $request->input('situacao') : '';
         $busca = trim((string) $request->input('busca', ''));
         $zerados = $request->boolean('zerados');
         [$unidades, $unidade] = AcessoOs::filtroUnidade($request->user(), $request->query('unidade'));
         $daUnidade = fn ($q) => $q->when($unidade !== '', fn ($w) => $w->whereIn('unidade', [$unidade, 'ambos']));
         $consulta = ProdutoEstoque::tap($daUnidade)
-            ->when($situacao === 'inativos', fn ($q) => $q->where('ativo', false), fn ($q) => $q->where('ativo', true))
+            ->when($situacao === 'inativos', fn ($q) => $q->where('ativo', false))
+            ->when($situacao === 'ativos', fn ($q) => $q->where('ativo', true))
             ->when($zerados, fn ($q) => $q->where('quantidade', 0))
             ->when($busca !== '', fn ($q) => $q->where(fn ($w) => $w->where('descricao', 'like', "%{$busca}%")
                 ->orWhere('marca', 'like', "%{$busca}%")->orWhere('centro_custo', 'like', "%{$busca}%")));
 
         return view('estoque.index', [
-            'produtos' => $consulta->orderBy('descricao')->orderBy('id')->paginate(50)->withQueryString(),
+            'produtos' => $consulta->orderByDesc('ativo')->orderBy('descricao')->orderBy('id')->paginate(50)->withQueryString(),
             'situacao' => $situacao, 'busca' => $busca, 'zerados' => $zerados,
             'totais' => [
                 'ativos' => ProdutoEstoque::tap($daUnidade)->where('ativo', true)->count(),
@@ -47,6 +51,28 @@ class EstoqueController extends Controller
             'centros' => $this->centros(),
             'unidades' => $unidades, 'unidade' => $unidade,
             'podeCadastrar' => $request->user()->areasAdministradas() !== [],
+        ]);
+    }
+
+    /**
+     * Relatório de consumo por centro de custo (14/12/2026): página pronta para imprimir ou salvar em PDF pelo navegador
+     * (A4, sem menu). Período padrão = mês atual; unidade = as do login.
+     */
+    public function relatorio(Request $request, RelatorioConsumoEstoque $relatorio): View
+    {
+        $fuso = config('oee.fuso_exibicao');
+        $hoje = CarbonImmutable::now($fuso);
+        $data = fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && strtotime($v) ? CarbonImmutable::parse($v, $fuso) : null;
+        $de = ($data($request->query('de')) ?? $hoje->startOfMonth())->startOfDay();
+        $ate = ($data($request->query('ate')) ?? $hoje)->startOfDay();
+        if ($ate < $de) {
+            [$de, $ate] = [$ate, $de];
+        }
+        [$unidades, $unidade] = AcessoOs::filtroUnidade($request->user(), $request->query('unidade'));
+
+        return view('estoque.relatorio', [
+            'de' => $de, 'ate' => $ate, 'unidades' => $unidades, 'unidade' => $unidade,
+            'dados' => $relatorio->porCentroCusto($de->utc(), $ate->addDay()->utc(), $unidade ?: null, $unidades),
         ]);
     }
 
