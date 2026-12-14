@@ -33,6 +33,7 @@ use App\Http\Controllers\Faturamento\EtapaPedidoController;
 use App\Http\Controllers\Faturamento\PedidoVendaController;
 use App\Http\Controllers\Faturamento\TipoOperacaoPedidoController;
 use App\Http\Controllers\FerramentaController;
+use App\Http\Controllers\IgualdadeSalarialController;
 use App\Http\Controllers\IntegraController;
 use App\Http\Controllers\InventarioTi\InventarioTiController;
 use App\Http\Controllers\InventarioTi\TermoResponsabilidadeController;
@@ -154,12 +155,15 @@ Route::middleware('auth')->group(function () {
         Route::get('imagens/{cardapio}', [CardapioController::class, 'imagem'])->whereNumber('cardapio')->name('imagem');
         Route::post('light', [CardapioController::class, 'pedir'])->middleware('throttle:30,1')->name('light.pedir');
         Route::delete('light', [CardapioController::class, 'cancelar'])->middleware('throttle:30,1')->name('light.cancelar');
-        Route::middleware('permissao:cardapio_gerenciar,integra_publicar,integra_moderar')->group(function () {
-            Route::post('/', [CardapioController::class, 'trocar'])->middleware('throttle:20,1')->name('trocar');
-            Route::post('opcoes', [CardapioController::class, 'criarOpcao'])->name('opcoes.criar');
-            Route::patch('opcoes/{opcao}', [CardapioController::class, 'alternarOpcao'])->whereNumber('opcao')->name('opcoes.alternar');
-        });
+        // Quem gerencia: conferido SÓ no CardapioSemanal::podeGerenciar (403 com o motivo), a mesma regra da tela.
+        Route::post('/', [CardapioController::class, 'trocar'])->middleware('throttle:20,1')->name('trocar');
+        Route::post('opcoes', [CardapioController::class, 'criarOpcao'])->name('opcoes.criar');
+        Route::patch('opcoes/{opcao}', [CardapioController::class, 'alternarOpcao'])->whereNumber('opcao')->name('opcoes.alternar');
     });
+
+    // Igualdade salarial (14/12/2026; permissão `igualdade_salarial`: todo usuário ATIVO, mesmo sem perfil): o PDF do
+    // Relatório de Transparência e Igualdade Salarial do site, aberto dentro do portal.
+    Route::get('igualdade-salarial', IgualdadeSalarialController::class)->middleware('permissao:igualdade_salarial')->name('igualdade-salarial');
 
     // Sugestões e melhorias (12/12/2026; permissão `sugestoes`: todo usuário ATIVO, mesmo sem perfil). Responder =
     // `sugestoes_gerenciar` (restrita). Regras em SugestoesMelhorias.

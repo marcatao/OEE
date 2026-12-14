@@ -31,6 +31,9 @@
         @if ($u->pode('cardapio'))
           @include('layouts.partials.menu-link', ['rota' => 'cardapio.index', 'rotulo' => 'Cardápio', 'icone' => 'cardapio', 'ativo' => 'cardapio.*'])
         @endif
+        @if ($u->pode('igualdade_salarial'))
+          @include('layouts.partials.menu-link', ['rota' => 'igualdade-salarial', 'rotulo' => 'Igualdade salarial', 'icone' => 'balanca', 'ativo' => 'igualdade-salarial'])
+        @endif
 
         {{-- Seções recolhíveis: o título abre e fecha a lista (o navegador lembra). A seção da página atual fica aberta. --}}
         @if ($u->pode('dashboard_maquina') || $u->pode('timeline') || $u->pode('producao_hora'))

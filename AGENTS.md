@@ -669,7 +669,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (clique duplo); **entrada/saída sem repetir** (pedido do usuário em 14/12/2026): o formulário manda a `acao` que a tela
   mostrou (`OperacaoPortaria::ACOES_GESTOR`) e `movimentoGestor` confere com a situação real — entrada só de quem está
   fora, saída só de quem está na empresa; o registro aberto conta desde a DATA DE CORTE 14/12/2026 (`OperacaoPortaria::CORTE_GESTORES`,
-  `gestorNaEmpresa`; os abertos de antes são ignorados; o de mais de 24 h ganha aviso e aparece no fluxo do dia), placa antiga e Mercosul,
+  `gestorNaEmpresa`; os abertos de antes são ignorados; o de mais de 24 h ganha aviso e aparece no fluxo do dia), "×" tira o veículo da lista do gestor (`desativarVeiculoGestor`: o cadastrado fica inativo, o "usado antes" entra no cadastro já inativo e não volta pelo histórico; cadastrar a placa de novo reativa); **Frota** (14/12/2026): administradores corrigem nome/placa no MESMO registro (`editarVeiculo`) e desativam/reativam (`alternarVeiculoFrota`, tabela NOVA `portaria_frota_desativados`, a PORT004 não muda; desativado sai dos quadros e não sai em serviço; em serviço não desativa), placa antiga e Mercosul,
   placa antiga e Mercosul, NF pela chave de 44 dígitos (leitor do DANFE, DV conferido, número e CNPJ tirados da
   chave, várias NFs por entrada), registro de quem deu entrada e saída numa tabela própria (as PORT não mudam),
   relatórios no padrão do portal (mês atual, filtros salvos, paginação, permanência, totais, CSV) e consultas no
@@ -803,12 +803,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Todos, publicada na hora → o sino avisa todos). **Prato light**: opções em `cardapio_opcoes_light` (nascem Omelete,
   Omelete de frios, Filé de frango; quem publica inclui/desativa, nunca exclui); UM pedido por pessoa e dia LOCAL em
   `cardapio_pedidos_light` (`dia` texto AAAA-MM-DD; trocar/cancelar = `cancelado_em`) só até `oee.cardapio.light_ate`
-  (08:30 desde 14/12/2026, `CARDAPIO_LIGHT_ATE`; o app lê o horário da API, campo `ate`); lista do dia (com impressão) para quem publica; aviso no sino (`NotificacoesUsuario`,
+  (08:30 desde 14/12/2026, constante `CardapioSemanal::LIGHT_ATE` no CÓDIGO — o `config:cache` do servidor guardava o antigo; portal, Integra, tour e API leem dela; o app lê da API, campo `ate`); lista do dia (com impressão) para quem publica; aviso no sino (`NotificacoesUsuario`,
   tipo `cardapio`, id muda a cada pedido) para quem postou o cardápio MAIS RECENTE.
   **Gestão de RH** (perfil `gestao_rh`, área própria "Gestão de RH" no cadastro do usuário; pedido do usuário em
   14/12/2026): permissão `cardapio_gerenciar` (também por grupo/direto) troca o cardápio, as opções do prato light e vê
   os pedidos, SEM publicar no Integra (`CardapioSemanal::podeGerenciar` = `cardapio_gerenciar` OU quem publica no
-  Integra; rotas `permissao:cardapio_gerenciar,integra_publicar,integra_moderar`); a postagem do cardápio sai pelo
+  Integra; as rotas de gestão só têm `permissao:cardapio` e quem gerencia é conferido SÓ no `CardapioSemanal`, 403 com o motivo); a postagem do cardápio sai pelo
   `publicarAutomatica(..., autorizado: true)`, que libera SÓ aquela postagem (`postagemAutorizada`) — depois ela segue
   as regras do Integra.
   **Integra como rede social** (mesmo pedido): cartão no estilo Instagram (`integra._postagem`): pessoa + tempo
@@ -818,6 +818,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `[data-imprimir]`), ações em ícones (coração/comentário/olho), título + texto recolhido com "ver mais", #assunto e
   "Ver os N comentários"; feed com 38rem. Sino: postagem nova, comentário E agora CURTIDA de outra pessoa nas postagens
   do usuário (`MuralIntegra::curtidasNovas`, some quando o autor abre a postagem: `integra_leituras.curtidas_lidas_em`).
+- **Igualdade salarial** (pedido do usuário em 14/12/2026; menu logo abaixo do Cardápio + atalho no Integra, abaixo do
+  cartão do cardápio; ícone `balanca`): rota `igualdade-salarial` (`IgualdadeSalarialController`, tela
+  `igualdade-salarial.index`, CSS `.igualdade-*`), permissão `igualdade_salarial` de TODO usuário ativo
+  (`oee.permissoes_todos_ativos`). Mostra num `<iframe>` (mesma origem; a CSP tem `object-src 'none'`) o PDF do site
+  `IgualdadeSalarialController::PDF` (`/arquivos/documentos/relatorio-de-transparencia-e-igualdade-salarial.pdf`, diretório
+  virtual do IIS) + "Abrir em tela cheia" e "Baixar PDF"; relatório novo = trocar o arquivo no site.
 - **Tour de boas-vindas** (pedido do usuário em 12/12/2026: "wizard ensinando onde são os módulos, onde sair, onde trocar a
   foto, onde abrir chamado"): regra ÚNICA `App\Services\BoasVindas\TourBoasVindas` (`deveMostrar` + `passos`, que mudam
   com o acesso: com/sem menu, abre SS ou não), partial `layouts.partials.boas-vindas` (incluído no fim do

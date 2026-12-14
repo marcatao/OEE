@@ -16,14 +16,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Cardápio (pedido do usuário em 12/12/2026) — regra ÚNICA do módulo:
  * - o cardápio da semana é uma imagem; quem publica no Integra (`integra_publicar`/`integra_moderar`) troca. Cada
  *   troca grava uma linha nova (a mais recente é a da tela) e publica no Integra a postagem "Cardápio" (público Todos,
  *   assunto "Cardápio"): o sino avisa todo mundo;
- * - prato light: cada pessoa faz UM pedido por dia, escolhendo uma opção ativa, até `oee.cardapio.light_ate` (08:30,
+ * - prato light: cada pessoa faz UM pedido por dia, escolhendo uma opção ativa, até `LIGHT_ATE` (08:30,
  *   horário local); até lá pode trocar ou cancelar. A lista do dia fica para quem publica, e quem postou o cardápio
  *   mais recente recebe o aviso no sino (NotificacoesUsuario).
  */
@@ -36,6 +35,12 @@ class CardapioSemanal
     public const TIPOS = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
 
     public const OBSERVACAO_MAX = 200;
+
+    /**
+     * Pedidos de prato light de cada dia até este horário (local; 08:30 desde 14/12/2026, pedido do usuário). Fica no
+     * código, não no config: o config:cache do servidor guardava o horário antigo.
+     */
+    public const LIGHT_ATE = '08:30';
 
     public function __construct(private readonly AcessoIntegra $acesso, private readonly PublicacaoIntegra $publicacao) {}
 
@@ -116,7 +121,7 @@ class CardapioSemanal
 
     public function horaLimite(): string
     {
-        return (string) config('oee.cardapio.light_ate', '08:30');
+        return self::LIGHT_ATE;
     }
 
     /** Pedidos de hoje ainda abertos (antes do horário limite, horário local)? */
@@ -254,8 +259,6 @@ class CardapioSemanal
 
     private function exigir(bool $pode): void
     {
-        if (! $pode) {
-            throw new NotFoundHttpException;
-        }
+        abort_unless($pode, 403, 'Só a Gestão de RH ou quem publica no Integra cuida do cardápio. Fale com um administrador.');
     }
 }

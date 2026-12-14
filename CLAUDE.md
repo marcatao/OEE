@@ -803,12 +803,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Todos, publicada na hora → o sino avisa todos). **Prato light**: opções em `cardapio_opcoes_light` (nascem Omelete,
   Omelete de frios, Filé de frango; quem publica inclui/desativa, nunca exclui); UM pedido por pessoa e dia LOCAL em
   `cardapio_pedidos_light` (`dia` texto AAAA-MM-DD; trocar/cancelar = `cancelado_em`) só até `oee.cardapio.light_ate`
-  (08:30 desde 14/12/2026, `CARDAPIO_LIGHT_ATE`; o app lê o horário da API, campo `ate`); lista do dia (com impressão) para quem publica; aviso no sino (`NotificacoesUsuario`,
+  (08:30 desde 14/12/2026, constante `CardapioSemanal::LIGHT_ATE` no CÓDIGO — o `config:cache` do servidor guardava o antigo; portal, Integra, tour e API leem dela; o app lê da API, campo `ate`); lista do dia (com impressão) para quem publica; aviso no sino (`NotificacoesUsuario`,
   tipo `cardapio`, id muda a cada pedido) para quem postou o cardápio MAIS RECENTE.
   **Gestão de RH** (perfil `gestao_rh`, área própria "Gestão de RH" no cadastro do usuário; pedido do usuário em
   14/12/2026): permissão `cardapio_gerenciar` (também por grupo/direto) troca o cardápio, as opções do prato light e vê
   os pedidos, SEM publicar no Integra (`CardapioSemanal::podeGerenciar` = `cardapio_gerenciar` OU quem publica no
-  Integra; rotas `permissao:cardapio_gerenciar,integra_publicar,integra_moderar`); a postagem do cardápio sai pelo
+  Integra; as rotas de gestão só têm `permissao:cardapio` e quem gerencia é conferido SÓ no `CardapioSemanal`, 403 com o motivo); a postagem do cardápio sai pelo
   `publicarAutomatica(..., autorizado: true)`, que libera SÓ aquela postagem (`postagemAutorizada`) — depois ela segue
   as regras do Integra.
   **Integra como rede social** (mesmo pedido): cartão no estilo Instagram (`integra._postagem`): pessoa + tempo
@@ -818,6 +818,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `[data-imprimir]`), ações em ícones (coração/comentário/olho), título + texto recolhido com "ver mais", #assunto e
   "Ver os N comentários"; feed com 38rem. Sino: postagem nova, comentário E agora CURTIDA de outra pessoa nas postagens
   do usuário (`MuralIntegra::curtidasNovas`, some quando o autor abre a postagem: `integra_leituras.curtidas_lidas_em`).
+- **Igualdade salarial** (pedido do usuário em 14/12/2026; menu logo abaixo do Cardápio + atalho no Integra, abaixo do
+  cartão do cardápio; ícone `balanca`): rota `igualdade-salarial` (`IgualdadeSalarialController`, tela
+  `igualdade-salarial.index`, CSS `.igualdade-*`), permissão `igualdade_salarial` de TODO usuário ativo
+  (`oee.permissoes_todos_ativos`). Mostra num `<iframe>` (mesma origem; a CSP tem `object-src 'none'`) o PDF do site
+  `IgualdadeSalarialController::PDF` (`/arquivos/documentos/relatorio-de-transparencia-e-igualdade-salarial.pdf`, diretório
+  virtual do IIS) + "Abrir em tela cheia" e "Baixar PDF"; relatório novo = trocar o arquivo no site.
 - **Tour de boas-vindas** (pedido do usuário em 12/12/2026: "wizard ensinando onde são os módulos, onde sair, onde trocar a
   foto, onde abrir chamado"): regra ÚNICA `App\Services\BoasVindas\TourBoasVindas` (`deveMostrar` + `passos`, que mudam
   com o acesso: com/sem menu, abre SS ou não), partial `layouts.partials.boas-vindas` (incluído no fim do

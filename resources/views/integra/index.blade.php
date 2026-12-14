@@ -86,7 +86,15 @@
         @include('layouts.partials.icone', ['nome' => 'cardapio'])
       @endif
       <span><strong>Cardápio da semana{{ $cardapio ? ' · '.$cardapio->periodo() : '' }}</strong>
-        <small>Veja o cardápio e peça o seu prato light até as {{ config('oee.cardapio.light_ate', '08:30') }}.</small></span>
+        <small>Veja o cardápio e peça o seu prato light até as {{ \App\Services\Cardapio\CardapioSemanal::LIGHT_ATE }}.</small></span>
+    </a>
+  @endif
+  @if ($u->pode('igualdade_salarial'))
+    {{-- Igualdade salarial (14/12/2026): atalho para o relatório, no mesmo formato do cartão do cardápio. --}}
+    <a class="integra-cardapio" href="{{ route('igualdade-salarial') }}">
+      @include('layouts.partials.icone', ['nome' => 'balanca'])
+      <span><strong>Igualdade salarial</strong>
+        <small>Veja o Relatório de Transparência e Igualdade Salarial da Alumbra.</small></span>
     </a>
   @endif
   <div class="integra-feed" aria-label="Postagens" data-feed>

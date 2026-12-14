@@ -130,6 +130,20 @@ class CardapioTest extends TestCase
         $this->assertFalse(app(AcessoIntegra::class)->podeEditar($rh->fresh(), $post->fresh()));
     }
 
+    public function test_gestao_do_cardapio_por_liberacao_direta_e_aviso_para_quem_nao_gerencia(): void
+    {
+        // Liberação direta (ou grupo) de `cardapio_gerenciar`: a mesma regra única do CardapioSemanal::podeGerenciar.
+        $rh = $this->usuario('rh2', ['operador'], ['cardapio_gerenciar']);
+        $this->actingAs($rh)->post('/oee/cardapio', ['imagem' => UploadedFile::fake()->image('c.jpg', 600, 400), 'semana' => '2026-12-14'])
+            ->assertRedirect(route('cardapio.index'))->assertSessionHasNoErrors();
+        $opcao = OpcaoLight::query()->firstOrFail();
+        $this->patch('/oee/cardapio/opcoes/'.$opcao->id)->assertRedirect();
+
+        // Quem não gerencia recebe o motivo (não o "Seus grupos não dão acesso").
+        $this->actingAs($this->beto)->post('/oee/cardapio/opcoes', ['nome' => 'X'])->assertForbidden()->assertSee('Gestão de RH');
+        $this->patch('/oee/cardapio/opcoes/'.$opcao->id)->assertForbidden();
+    }
+
     public function test_pedido_de_prato_light_ate_as_oito_e_meia_com_troca_e_cancelamento(): void
     {
         $this->assertSame(['Omelete', 'Omelete de frios', 'Filé de frango'], OpcaoLight::orderBy('ordem')->pluck('nome')->all());
@@ -160,7 +174,7 @@ class CardapioTest extends TestCase
         $this->assertTrue(OpcaoLight::where('nome', 'Peixe grelhado')->value('ativo'));
 
         $this->actingAs($this->ana)->post('/oee/cardapio/light', ['opcao_id' => $omelete->id])->assertSessionHasErrors('opcao_id');
-        $this->patch('/oee/cardapio/opcoes/'.$omelete->id)->assertRedirect(route('aguardando'));
+        $this->patch('/oee/cardapio/opcoes/'.$omelete->id)->assertForbidden(); // sem perfil: abre o cardápio, mas só quem gerencia mexe nas opções
     }
 
     public function test_lista_e_aviso_dos_pedidos_para_quem_postou_o_cardapio(): void

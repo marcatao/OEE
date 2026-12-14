@@ -3,6 +3,7 @@
 namespace App\Services\BoasVindas;
 
 use App\Models\Usuario;
+use App\Services\Cardapio\CardapioSemanal;
 use Illuminate\Http\Request;
 
 /**
@@ -62,7 +63,7 @@ class TourBoasVindas
         if ($u->pode('cardapio')) {
             $passos[] = $this->passo('cardapio', 'Cardápio da semana', [
                 'O cardápio do refeitório fica sempre aqui (e no atalho no topo do Integra).',
-                'Quer o prato light? Peça no mesmo lugar até as '.config('oee.cardapio.light_ate', '08:30').' de cada dia.',
+                'Quer o prato light? Peça no mesmo lugar até as '.CardapioSemanal::LIGHT_ATE.' de cada dia.',
             ], [$link('cardapio.index'), '.integra-cardapio']);
         }
 

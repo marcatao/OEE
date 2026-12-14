@@ -104,6 +104,8 @@ return [
         // Gestão do cardápio (14/12/2026): perfil Gestão de RH (ou grupo/direto) troca a imagem, as opções do prato light e
         // vê a lista de pedidos, sem precisar publicar no Integra.
         'cardapio_gerenciar' => 'Cardápio: trocar o cardápio da semana, as opções do prato light e ver os pedidos do dia',
+        // Igualdade salarial (14/12/2026): todo usuário ativo vê o Relatório de Transparência e Igualdade Salarial (Lei 14.611/2023).
+        'igualdade_salarial' => 'Igualdade salarial: ver o Relatório de Transparência e Igualdade Salarial',
         // Sugestões e melhorias (12/12/2026): todo usuário ativo envia e acompanha as suas; quem gerencia vê todas e responde.
         'sugestoes' => 'Sugestões e melhorias: enviar ideias, melhorias e problemas e acompanhar as respostas',
         'sugestoes_gerenciar' => 'Sugestões e melhorias: ver todas, mudar a situação e responder (aviso no sino a cada nova)',
@@ -126,12 +128,7 @@ return [
 
     // Permissões de TODO usuário ATIVO, mesmo sem perfil (o resto do portal continua fechado para ele): o mural da
     // empresa (Integra) é para todos. Usuario::pode().
-    'permissoes_todos_ativos' => ['integra', 'cardapio', 'sugestoes'],
-
-    // Cardápio (12/12/2026): pedidos de prato light de cada dia até este horário (local; 08:30 desde 14/12/2026, pedido do usuário).
-    'cardapio' => [
-        'light_ate' => env('CARDAPIO_LIGHT_ATE', '08:30'),
-    ],
+    'permissoes_todos_ativos' => ['integra', 'cardapio', 'sugestoes', 'igualdade_salarial'],
 
     // "Início" da Produção (o antigo painel da página inicial: OEE de hoje, máquinas, OPs, assistente; pedido do usuário
     // em 10/12/2026, a página inicial do portal passou a ser o Integra): abre para quem tem qualquer uma destas.
