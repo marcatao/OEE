@@ -74,81 +74,105 @@
   </div>
 </section>
 
-@forelse ($plantas as $planta)
-  <section class="cartao">
-    <form method="post" action="{{ route('admin.estrutura.plantas.update', $planta) }}" class="filtros" style="margin:0">
-      @csrf @method('put')
-      <label><span>Planta <code>{{ $planta->codigo }}</code></span><input name="nome" required maxlength="120" value="{{ $planta->nome }}"></label>
-      @include('partials.campo-unidade', ['registro' => $planta])
-      <label>Situação
-        <select name="ativo"><option value="1" @selected($planta->ativo)>Ativa</option><option value="0" @selected(! $planta->ativo)>Inativa</option></select>
-      </label>
-      <button class="botao secundario" type="submit">Salvar planta</button>
-    </form>
-
-    @php
-      $grupos = $planta->edificacoes->map(fn ($ed) => ['edificacao' => $ed, 'linhas' => $planta->linhas->where('edificacao_id', $ed->id)]);
-      $soltas = $planta->linhas->filter(fn ($l) => ! $l->edificacao_id || ! $planta->edificacoes->contains('id', (int) $l->edificacao_id));
-      if ($soltas->isNotEmpty() || $grupos->isEmpty()) { $grupos->push(['edificacao' => null, 'linhas' => $soltas]); }
-    @endphp
-    @foreach ($grupos as $g)
-      @php($ed = $g['edificacao'])
-      <div class="estrutura-edificacao">
-        @if ($ed)
-          <form method="post" action="{{ route('admin.estrutura.edificacoes.update', $ed) }}" class="filtros" style="margin:0">
-            @csrf @method('put')
-            <label><span>Edificação <code>{{ $ed->codigo }}</code></span><input name="nome" required maxlength="120" value="{{ $ed->nome }}" aria-label="Nome da edificação"></label>
-            @include('partials.campo-unidade', ['registro' => $ed])
-            <label>Situação
-              <select name="ativo"><option value="1" @selected($ed->ativo)>Ativa</option><option value="0" @selected(! $ed->ativo)>Inativa</option></select>
-            </label>
-            <button class="botao secundario" type="submit">Salvar edificação</button>
-          </form>
-        @else
-          <h3 class="estrutura-sem-edificacao">{{ $planta->edificacoes->isEmpty() ? 'Linhas da planta' : 'Linhas sem edificação' }}
-            @if ($planta->edificacoes->isNotEmpty())<small class="suave">escolha a edificação de cada linha e salve</small>@endif</h3>
-        @endif
-
-        <div class="rolagem" style="margin-top:.75rem">
-        <table class="tabela tabela-form">
-          <thead><tr><th>Código</th><th>Linha</th><th>Edificação</th><th>Unidade</th><th class="num">Máquinas</th><th>Situação</th><th></th></tr></thead>
-          <tbody>
-          @forelse ($g['linhas'] as $linha)
-            <tr>
-              <td><code>{{ $linha->codigo }}</code>
-                <form method="post" action="{{ route('admin.estrutura.linhas.update', $linha) }}" id="linha-{{ $linha->id }}" hidden>
-                  @csrf @method('put')
-                </form>
-              </td>
-              <td style="min-width:14rem"><input name="nome" required maxlength="120" value="{{ $linha->nome }}" aria-label="Nome da linha" form="linha-{{ $linha->id }}"></td>
-              <td><select name="edificacao_id" aria-label="Edificação da linha" form="linha-{{ $linha->id }}">
-                <option value="">Sem edificação</option>
-                @foreach ($planta->edificacoes as $opcao)
-                  @if ($opcao->ativo || (int) $opcao->id === (int) $linha->edificacao_id)
-                    <option value="{{ $opcao->id }}" @selected((int) $opcao->id === (int) $linha->edificacao_id)>{{ $opcao->nome }}{{ $opcao->ativo ? '' : ' (inativa)' }}</option>
-                  @endif
-                @endforeach
-              </select></td>
-              <td>@include('partials.campo-unidade', ['registro' => $linha, 'form' => 'linha-'.$linha->id, 'semRotulo' => true])</td>
-              <td class="num">{{ $linha->maquinas_count }}</td>
-              <td><select name="ativo" aria-label="Situação da linha" form="linha-{{ $linha->id }}"><option value="1" @selected($linha->ativo)>Ativa</option><option value="0" @selected(! $linha->ativo)>Inativa</option></select></td>
-              <td class="acoes-linha"><button class="botao secundario pequeno" type="submit" form="linha-{{ $linha->id }}">Salvar</button></td>
-            </tr>
-          @empty
-            <tr><td colspan="7" class="suave">{{ $ed ? 'Nenhuma linha nesta edificação.' : 'Nenhuma linha nesta planta.' }}</td></tr>
-          @endforelse
-          </tbody>
-        </table>
-        </div>
-      </div>
-    @endforeach
-  </section>
-@empty
+{{-- Lista hierárquica e recolhível (14/12/2026): Planta → Edificação → Linhas; cada nível com "Editar" (janela). --}}
+@php
+  $dialogo = fn (string $id) => 'editar-'.$id;
+@endphp
+@if ($plantas->isEmpty())
   <section class="cartao vazio">
     @include('layouts.partials.icone', ['nome' => 'estrutura'])
     <p>Nenhuma planta cadastrada ainda. Comece pela planta, depois as edificações e as linhas.</p>
   </section>
-@endforelse
+@else
+<section class="cartao">
+  <h2>Estrutura cadastrada</h2>
+  <p class="suave">Clique numa planta ou edificação para abrir; "Editar" muda o nome, a unidade e a situação.</p>
+  @foreach ($plantas as $planta)
+    @php
+      $grupos = $planta->edificacoes->map(fn ($ed) => ['edificacao' => $ed, 'linhas' => $planta->linhas->where('edificacao_id', $ed->id)]);
+      $soltas = $planta->linhas->filter(fn ($l) => ! $l->edificacao_id || ! $planta->edificacoes->contains('id', (int) $l->edificacao_id));
+      if ($soltas->isNotEmpty()) { $grupos->push(['edificacao' => null, 'linhas' => $soltas]); }
+    @endphp
+    <details class="arvore-no arvore-planta" @if ($loop->first) open @endif>
+      <summary>
+        <span class="arvore-titulo"><code>{{ $planta->codigo }}</code> <strong>{{ $planta->nome }}</strong>
+          <span class="etiqueta unidade-{{ $planta->unidade }}">{{ $planta->rotuloUnidade() }}</span>@unless ($planta->ativo)<span class="etiqueta os-cancelada">inativa</span>@endunless</span>
+        <small class="suave">{{ $planta->edificacoes->count() }} edificação(ões) · {{ $planta->linhas->count() }} linha(s) · {{ $planta->linhas->sum('maquinas_count') }} máquina(s)</small>
+        <button type="button" class="botao pequeno secundario" data-abrir-dialogo="{{ $dialogo('planta-'.$planta->id) }}">Editar</button>
+      </summary>
+      @foreach ($grupos as $g)
+        @php($ed = $g['edificacao'])
+        <details class="arvore-no arvore-edificacao" open>
+          <summary>
+            <span class="arvore-titulo">@if ($ed)<code>{{ $ed->codigo }}</code> <strong>{{ $ed->nome }}</strong>
+              <span class="etiqueta unidade-{{ $ed->unidade }}">{{ $ed->rotuloUnidade() }}</span>@unless ($ed->ativo)<span class="etiqueta os-cancelada">inativa</span>@endunless
+              @else<strong>Linhas sem edificação</strong>@endif</span>
+            <small class="suave">{{ $g['linhas']->count() }} linha(s) · {{ $g['linhas']->sum('maquinas_count') }} máquina(s)</small>
+            @if ($ed)<button type="button" class="botao pequeno secundario" data-abrir-dialogo="{{ $dialogo('edificacao-'.$ed->id) }}">Editar</button>@endif
+          </summary>
+          <ul class="arvore-linhas">
+            @forelse ($g['linhas'] as $linha)
+              <li>
+                <span class="arvore-titulo"><code>{{ $linha->codigo }}</code> {{ $linha->nome }}
+                  <span class="etiqueta unidade-{{ $linha->unidade }}">{{ $linha->rotuloUnidade() }}</span>@unless ($linha->ativo)<span class="etiqueta os-cancelada">inativa</span>@endunless</span>
+                <small class="suave">{{ $linha->maquinas_count }} máquina(s)</small>
+                <button type="button" class="botao pequeno secundario" data-abrir-dialogo="{{ $dialogo('linha-'.$linha->id) }}">Editar</button>
+              </li>
+            @empty
+              <li class="suave">Nenhuma linha {{ $ed ? 'nesta edificação' : 'nesta planta' }}.</li>
+            @endforelse
+          </ul>
+        </details>
+      @endforeach
+      @if ($grupos->isEmpty())<p class="suave arvore-vazio">Nenhuma edificação nem linha nesta planta.</p>@endif
+    </details>
+  @endforeach
+</section>
+
+{{-- Janelas de edição (uma por registro). --}}
+@foreach ($plantas as $planta)
+  <dialog class="dialogo" id="{{ $dialogo('planta-'.$planta->id) }}">
+    <form method="post" action="{{ route('admin.estrutura.plantas.update', $planta) }}">@csrf @method('put')
+      <h2>Planta <code>{{ $planta->codigo }}</code></h2>
+      <label>Nome <input name="nome" required maxlength="120" value="{{ $planta->nome }}"></label>
+      @include('partials.campo-unidade', ['registro' => $planta])
+      <label>Situação <select name="ativo"><option value="1" @selected($planta->ativo)>Ativa</option><option value="0" @selected(! $planta->ativo)>Inativa</option></select></label>
+      <div class="acoes"><button class="botao" type="submit">Salvar</button><button class="botao secundario" type="button" data-fechar-dialogo>Cancelar</button></div>
+    </form>
+  </dialog>
+  @foreach ($planta->edificacoes as $ed)
+    <dialog class="dialogo" id="{{ $dialogo('edificacao-'.$ed->id) }}">
+      <form method="post" action="{{ route('admin.estrutura.edificacoes.update', $ed) }}">@csrf @method('put')
+        <h2>Edificação <code>{{ $ed->codigo }}</code> <small class="suave">{{ $planta->nome }}</small></h2>
+        <label>Nome <input name="nome" required maxlength="120" value="{{ $ed->nome }}"></label>
+        @include('partials.campo-unidade', ['registro' => $ed])
+        <label>Situação <select name="ativo"><option value="1" @selected($ed->ativo)>Ativa</option><option value="0" @selected(! $ed->ativo)>Inativa</option></select></label>
+        <div class="acoes"><button class="botao" type="submit">Salvar</button><button class="botao secundario" type="button" data-fechar-dialogo>Cancelar</button></div>
+      </form>
+    </dialog>
+  @endforeach
+  @foreach ($planta->linhas as $linha)
+    <dialog class="dialogo" id="{{ $dialogo('linha-'.$linha->id) }}">
+      <form method="post" action="{{ route('admin.estrutura.linhas.update', $linha) }}">@csrf @method('put')
+        <h2>Linha <code>{{ $linha->codigo }}</code> <small class="suave">{{ $planta->nome }}</small></h2>
+        <label>Nome <input name="nome" required maxlength="120" value="{{ $linha->nome }}"></label>
+        <label>Edificação
+          <select name="edificacao_id">
+            <option value="">Sem edificação</option>
+            @foreach ($planta->edificacoes as $opcao)
+              @if ($opcao->ativo || (int) $opcao->id === (int) $linha->edificacao_id)
+                <option value="{{ $opcao->id }}" @selected((int) $opcao->id === (int) $linha->edificacao_id)>{{ $opcao->nome }}{{ $opcao->ativo ? '' : ' (inativa)' }}</option>
+              @endif
+            @endforeach
+          </select></label>
+        @include('partials.campo-unidade', ['registro' => $linha])
+        <label>Situação <select name="ativo"><option value="1" @selected($linha->ativo)>Ativa</option><option value="0" @selected(! $linha->ativo)>Inativa</option></select></label>
+        <div class="acoes"><button class="botao" type="submit">Salvar</button><button class="botao secundario" type="button" data-fechar-dialogo>Cancelar</button></div>
+      </form>
+    </dialog>
+  @endforeach
+@endforeach
+@endif
 
 <script>
   // Nova linha: só as edificações da planta escolhida.

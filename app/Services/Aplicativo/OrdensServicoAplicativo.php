@@ -27,6 +27,7 @@ use App\Services\Manutencao\SolicitantesUnidade;
 use App\Services\Manutencao\SsAutomatica;
 use App\Support\AcessoOs;
 use App\Support\AssinaturaPng;
+use App\Support\RecursosChamado;
 use App\Support\Unidades;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -219,6 +220,8 @@ class OrdensServicoAplicativo
                 'unidade' => $ss->unidade,
                 'area_executante_id' => (int) $ss->area_executante_id,
                 'recurso' => $recurso,
+                // "O chamado é para" da SS (app 0.27.0+; inclui "geral" = serviço geral, sem máquina nem componente).
+                'chamado_para' => RecursosChamado::doChamado($ss),
                 // Componente ("submáquina") escolhido na SS (09/12/2026; app 0.20.0+), só com o recurso máquina.
                 'componente_id' => $ss->componente_id ? (int) $ss->componente_id : null,
                 // Local escolhido na SS (09/12/2026; app 0.21.0+). App antigo não envia `local_id`: o portal mantém o da SS.
@@ -285,12 +288,14 @@ class OrdensServicoAplicativo
                 // A máquina que a SS já tem: fica na lista mesmo de outra unidade (a tela não a tira ao filtrar).
                 'fixa' => (bool) $mq->fixa,
             ])->values()->all(),
-            // Recursos no lugar da máquina, cada um só nas unidades que o aceitam (como o portal).
+            // Recursos no lugar da máquina, cada um só nas unidades que o aceitam (apps antigos, até a 0.26.x).
             'recursos' => [
-                'ferramenta' => array_values(config('oee.os_unidades_ferramenta')),
-                'ativo' => array_values(config('oee.os_unidades_ativo')),
-                'item_ti' => array_values(config('oee.os_unidades_item_ti')),
+                'ferramenta' => RecursosChamado::unidadesDo('ferramenta'),
+                'ativo' => RecursosChamado::unidadesDo('ativo'),
+                'item_ti' => RecursosChamado::unidadesDo('item_ti'),
             ],
+            // "O chamado é para:" (app 0.27.0+): opções por unidade, padrão e unidades sem "risco à integridade".
+            'chamado_para' => RecursosChamado::paraApi(),
             'ferramentas' => AcessoOs::ferramentas()->map(fn ($f) => [
                 'id' => $f->id, 'codigo' => $f->codigo(), 'descricao' => trim((string) $f->h4_descri), 'unidade' => $f->unidade,
             ])->values()->all(),
@@ -301,6 +306,7 @@ class OrdensServicoAplicativo
             'itens_ti' => AcessoOs::itensTi()->map(fn ($i) => [
                 'id' => $i->id, 'codigo' => $i->codigo(), 'descricao' => $i->descricao, 'unidade' => $i->unidade,
                 'centro_custo' => trim((string) $i->centro_custo) ?: null, 'comigo' => (int) $i->responsavel_id === (int) $u->id,
+                'rotulo' => AcessoOs::rotuloItemTi($i, $u), 'busca' => AcessoOs::buscaItemTi($i),
             ])->values()->all(),
             // Componentes ("submáquinas", 09/12/2026): TODOS os ativos da unidade, sem filtrar pela máquina, com onde cada
             // um está hoje; só no recurso máquina (com ou sem a máquina).

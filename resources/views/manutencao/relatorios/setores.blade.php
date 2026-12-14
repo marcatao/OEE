@@ -18,15 +18,22 @@
     <span>Impresso em <span data-impresso-em>{{ now(HorasManutencao::fuso())->format('d/m/Y H:i') }}</span></span>
   </div>
   <p class="trilha nao-imprimir">Ordens de serviço › Relatórios</p>
-  <h1>Horas por setor — {{ $mes->translatedFormat('F/Y') }}</h1>
+  <h1>Horas por setor — {{ $mes->translatedFormat('F/Y') }}@if ($unidade !== '') — {{ config('oee.unidades')[$unidade] ?? $unidade }}@endif</h1>
   <p class="suave">Horas apontadas por setor (centro de custo da OS) × média mensal dos {{ RelatorioHorasManutencao::MESES_MEDIA }} meses anteriores.
     Diferença de {{ RelatorioHorasManutencao::LIMITE_INCOMUM * 100 }}% ou mais = <span class="incomum">Incomum</span> (justifique); abaixo = <span class="aceitavel">Aceitável</span>.</p>
   @include('manutencao._erros')
   <form method="get" class="filtros nao-imprimir">
     <label>Mês <input type="month" name="mes" value="{{ $mes->format('Y-m') }}"></label>
+    @if (count($unidades) > 1)
+      <label>Unidade
+        <select name="unidade">
+          <option value="">Todas as minhas</option>
+          @foreach ($unidades as $un)<option value="{{ $un }}" @selected($unidade === $un)>{{ config('oee.unidades')[$un] ?? $un }}</option>@endforeach
+        </select></label>
+    @endif
     <button class="botao secundario" type="submit">Ver</button>
     <button class="botao secundario" type="button" onclick="window.print()">Imprimir</button>
-    <a class="botao secundario" href="{{ route('os.relatorios.setores.planilha', ['mes' => $mes->format('Y-m')]) }}">Exportar planilha</a>
+    <a class="botao secundario" href="{{ route('os.relatorios.setores.planilha', array_filter(['mes' => $mes->format('Y-m'), 'unidade' => $unidade])) }}">Exportar planilha</a>
   </form>
 
   @if ($porUnidade->isEmpty())

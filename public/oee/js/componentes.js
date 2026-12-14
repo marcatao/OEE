@@ -99,7 +99,7 @@
         li.setAttribute('role', 'option');
         li.textContent = op.textContent;
         li.dataset.valor = op.value;
-        li.dataset.texto = semAcento(op.textContent + ' ' + op.value);
+        li.dataset.texto = semAcento(op.textContent + ' ' + op.value + ' ' + (op.dataset.buscaExtra || '')); // data-busca-extra: termos a mais (ex.: patrimônio)
         if (op.selected) li.classList.add('selecionado');
         li.addEventListener('mousedown', function (e) { e.preventDefault(); escolher(op.value); });
         lista.appendChild(li);
@@ -990,4 +990,80 @@
     if (img && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrirAmpliar(img); }
   });
   document.querySelectorAll('img[data-ampliar]').forEach(function (img) { if (!img.hasAttribute('tabindex')) img.tabIndex = 0; });
+})();
+
+
+/*
+ * 10) [data-selecao] — lista recolhida de marcar vários (edição do usuário: Grupos e Páginas; 14/12/2026): o <summary>
+ *    mostra "N selecionados" ([data-selecao-resumo]); dentro, busca ([data-selecao-busca], sem acento e sem diferença de
+ *    maiúsculas, também pelo nome do menu: data-texto do item), filtro Selecionados | Não selecionados | Todos
+ *    ([data-selecao-filtro]) e os marcados sempre no topo de cada lista ([data-selecao-lista]). Grupos de menu
+ *    ([data-selecao-grupo]) mostram "N de M" e abrem sozinhos durante a busca. Não muda os campos enviados.
+ */
+(function () {
+  function normal(t) { return (t || '').toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+  function montar(raiz) {
+    var busca = raiz.querySelector('[data-selecao-busca]');
+    var resumo = raiz.querySelector('[data-selecao-resumo]');
+    var vazio = raiz.querySelector('[data-selecao-vazio]');
+    var itens = Array.prototype.slice.call(raiz.querySelectorAll('[data-selecao-item]'));
+    itens.forEach(function (it, i) { it._ordem = i; it._texto = normal(it.dataset.texto || it.textContent); });
+    var marcado = function (it) { var c = it.querySelector('input[type=checkbox]'); return c && c.checked; };
+    var singular = (resumo && /selecionada/.test(resumo.textContent)) ? ['selecionada', 'selecionadas'] : ['selecionado', 'selecionados'];
+    function aplicar() {
+      var termo = normal(busca ? busca.value.trim() : '');
+      var filtro = (raiz.querySelector('[data-selecao-filtro]:checked') || {}).value || '';
+      var visiveis = 0, total = 0;
+      itens.forEach(function (it) {
+        var m = marcado(it); if (m) total++;
+        var ok = (!termo || it._texto.indexOf(termo) >= 0) && (filtro === '' || (filtro === 'sim' ? m : !m));
+        it.hidden = !ok; if (ok) visiveis++;
+      });
+      // Marcados no topo de cada lista, mantendo a ordem original entre eles.
+      raiz.querySelectorAll('[data-selecao-lista]').forEach(function (lista) {
+        Array.prototype.slice.call(lista.querySelectorAll('[data-selecao-item]'))
+          .sort(function (a, b) { return (marcado(b) - marcado(a)) || (a._ordem - b._ordem); })
+          .forEach(function (it) { lista.appendChild(it); });
+      });
+      raiz.querySelectorAll('[data-selecao-grupo]').forEach(function (g) {
+        var dele = g.querySelectorAll('[data-selecao-item]');
+        var vis = 0, sel = 0;
+        dele.forEach(function (it) { if (!it.hidden) vis++; if (marcado(it)) sel++; });
+        g.hidden = vis === 0;
+        var cont = g.querySelector('[data-selecao-contagem]');
+        if (cont) cont.textContent = sel ? '(' + sel + ' de ' + dele.length + ')' : '(' + dele.length + ')';
+        if (termo || filtro === 'sim') g.open = vis > 0;
+        else if (raiz._buscando) g.open = sel > 0; // ao limpar a busca: abertos só os menus com páginas marcadas
+      });
+      raiz._buscando = !!(termo || filtro === 'sim');
+      if (resumo) resumo.textContent = total + ' ' + (total === 1 ? singular[0] : singular[1]);
+      if (vazio) vazio.hidden = visiveis > 0;
+    }
+    raiz.addEventListener('change', aplicar);
+    if (busca) {
+      busca.addEventListener('input', aplicar);
+      busca.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); }); // não envia o formulário
+    }
+    aplicar();
+  }
+  document.querySelectorAll('[data-selecao]').forEach(montar);
+})();
+
+
+/*
+ * 11) [data-abrir-dialogo="id"] — abre o <dialog id="id"> (ex.: "Editar" de Plantas e linhas; 14/12/2026); dentro dele,
+ *     [data-fechar-dialogo] fecha. Clique no botão dentro de um <summary> não abre/fecha o <details>.
+ */
+(function () {
+  document.addEventListener('click', function (e) {
+    var abrir = e.target.closest('[data-abrir-dialogo]');
+    if (abrir) {
+      e.preventDefault();
+      var d = document.getElementById(abrir.dataset.abrirDialogo);
+      if (d && typeof d.showModal === 'function') d.showModal();
+      return;
+    }
+    var fechar = e.target.closest('[data-fechar-dialogo]');
+    if (fechar) { var dl = fechar.closest('dialog'); if (dl) dl.close(); }
+  });
 })();

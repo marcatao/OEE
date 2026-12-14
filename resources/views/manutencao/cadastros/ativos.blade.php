@@ -50,7 +50,7 @@
         <td><span class="etiqueta unidade-{{ $a->unidade }}">{{ $a->rotuloUnidade() }}</span></td>
         <td class="acoes-linha">
           <a class="botao pequeno secundario" href="{{ route('os.cadastros.ativos.edit', $a) }}">Editar</a>
-          @if ($podeAbrirSs && $a->ativo && in_array($a->unidade, [...config('oee.os_unidades_ativo'), 'ambos'], true))
+          @if ($podeAbrirSs && $a->ativo && in_array($a->unidade, [...\App\Support\RecursosChamado::unidadesDo('ativo'), 'ambos'], true))
             <a class="botao pequeno secundario" href="{{ route('os.solicitacoes.create', ['ativo' => $a->id]) }}">Abrir SS</a>
           @endif
         </td>

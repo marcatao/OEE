@@ -14,6 +14,7 @@ use App\Services\HorarioApontamento;
 use App\Services\ImportadorGruposEntra;
 use App\Services\ImportadorUsuariosEntra;
 use App\Services\InfoBanco;
+use App\Services\LimpezaEstrutura;
 use App\Services\Manutencao\AtivosQueSaoLocais;
 use App\Services\Manutencao\GeradorPreventivas;
 use App\Services\Manutencao\LimpezaChamadosUnidade;
@@ -305,6 +306,37 @@ Artisan::command('os:preencher-solicitante-preventivas {--confirmar : Grava de v
     }
     $this->info($gerador->preencherSolicitantes().' OS preventiva(s) com o solicitante preenchido.');
 })->purpose('Preenche o solicitante das OS preventivas antigas com o responsável do plano');
+
+// Apaga TODAS as plantas, edificações e linhas (pedido do usuário em 14/12/2026: dados de teste). Sem --confirmar só
+// LISTA o que seria apagado e as máquinas/locais que ficam soltos (sem linha / sem edificação). Faça backup antes.
+Artisan::command('estrutura:limpar {--confirmar : Apaga de verdade}', function () {
+    $limpeza = new LimpezaEstrutura;
+    $sim = fn ($v) => $v ? 'ativa' : 'inativa';
+    $p = $limpeza->plano();
+    $this->info('Plantas que serão APAGADAS: '.count($p['plantas']));
+    $this->table(['Código', 'Nome', 'Unidade', 'Situação'], array_map(fn ($r) => [$r->codigo, $r->nome, $r->unidade, $sim($r->ativo)], $p['plantas']));
+    $this->info('Edificações que serão APAGADAS: '.count($p['edificacoes']));
+    $this->table(['Código', 'Nome', 'Planta', 'Situação'], array_map(fn ($r) => [$r->codigo, $r->nome, $r->planta, $sim($r->ativo)], $p['edificacoes']));
+    $this->info('Linhas que serão APAGADAS: '.count($p['linhas']));
+    $this->table(['Código', 'Nome', 'Planta', 'Edificação', 'Situação'], array_map(fn ($r) => [$r->codigo, $r->nome, $r->planta, $r->edificacao ?? '—', $sim($r->ativo)], $p['linhas']));
+    $this->info('Máquinas vinculadas (NÃO são apagadas; ficam SEM linha): '.count($p['maquinas']));
+    $this->table(['Código', 'Nome', 'Unidade', 'Situação', 'Linha atual'], array_map(fn ($r) => [$r->codigo, $r->nome, $r->unidade, $sim($r->ativo), $r->linha], $p['maquinas']));
+    $this->info('Locais vinculados (NÃO são apagados; ficam SEM edificação): '.count($p['locais']));
+    $this->table(['Código', 'Nome', 'Edificação atual'], array_map(fn ($r) => [$r->codigo, $r->nome, $r->edificacao], $p['locais']));
+    if (! $this->option('confirmar')) {
+        $this->warn('Nada foi apagado. Para apagar: php artisan estrutura:limpar --confirmar (faça backup do banco antes).');
+
+        return 0;
+    }
+    if (! $this->confirm('Apagar DEFINITIVAMENTE todas as plantas, edificações e linhas listadas? Não dá para desfazer.', false)) {
+        $this->line('Cancelado. Nada foi apagado.');
+
+        return 1;
+    }
+    $r = $limpeza->executar();
+    $this->info("Pronto: {$r['plantas']} planta(s), {$r['edificacoes']} edificação(ões) e {$r['linhas']} linha(s) apagadas; "
+        ."{$r['maquinas_sem_linha']} máquina(s) sem linha e {$r['locais_sem_edificacao']} local(is) sem edificação.");
+})->purpose('Apaga todas as plantas, edificações e linhas (dados de teste); sem --confirmar só lista');
 
 // Limpa TODOS os chamados (SS e OS, com interações, avaliações, horas, anexos...) de UMA unidade — só a Tecnologia.
 // Pedido do usuário em 11/12/2026 (começar a Tecnologia em produção com o ambiente limpo; Manutenção e Ferramentaria

@@ -15,12 +15,17 @@
     <div><dt>Centro de custo</dt><dd>{{ $usuario->local_escritorio ?? '-' }}</dd></div>
     <div><dt>Departamento</dt><dd>{{ $usuario->departamento ?? '-' }}</dd></div>
     <div><dt>Gerente responsável</dt><dd>{{ $usuario->gerente_nome ?? '-' }}@if ($usuario->gerente_email) <small class="suave">{{ $usuario->gerente_email }}</small>@endif</dd></div>
+    {{-- Situação no topo (14/12/2026); os botões são do formulário de baixo (atributo form). --}}
+    <div class="usuario-situacao"><dt>Situação</dt><dd>
+      <label class="opcao"><input type="radio" name="ativo" value="1" form="form-usuario" @checked(old('ativo', (int) $usuario->ativo) == 1)> <span>Ativo</span></label>
+      <label class="opcao"><input type="radio" name="ativo" value="0" form="form-usuario" @checked(old('ativo', (int) $usuario->ativo) == 0)> <span>Inativo <small>bloqueia a entrada no portal na hora</small></span></label>
+    </dd></div>
   </dl>
   <p class="suave">Nome, e-mail, centro de custo (local de escritório), departamento e gerente vêm do Entra ID e são atualizados a cada login.</p>
 
   @if ($errors->any())<p class="aviso erro" role="alert">{{ $errors->first() }}</p>@endif
 
-  <form method="post" action="{{ route('cadastros.usuarios.update', $usuario) }}" class="formulario-vertical">
+  <form method="post" action="{{ route('cadastros.usuarios.update', $usuario) }}" class="formulario-vertical" id="form-usuario">
     @csrf @method('put')
 
     <fieldset>
@@ -49,26 +54,25 @@
     </fieldset>
 
     <fieldset class="opcoes-linha">
-      <legend>Situação</legend>
-      <label class="opcao"><input type="radio" name="ativo" value="1" @checked(old('ativo', (int) $usuario->ativo) == 1)> <span>Ativo</span></label>
-      <label class="opcao"><input type="radio" name="ativo" value="0" @checked(old('ativo', (int) $usuario->ativo) == 0)> <span>Inativo <small>bloqueia a entrada no portal na hora</small></span></label>
-    </fieldset>
-
-    <fieldset class="opcoes-linha">
       <legend>Aplicativo</legend>
       <input type="hidden" name="permite_app" value="0">
       <label class="opcao"><input type="checkbox" name="permite_app" value="1" @checked(old('permite_app', (int) $usuario->permite_app) == 1)>
         <span><strong>Permite mobile</strong><small>só quem tem esta marca entra no aplicativo {{ config('oee.nome') }} no celular; desmarcar desconecta os celulares dele na hora</small></span></label>
     </fieldset>
 
-    <fieldset>
-      <legend>Grupos</legend>
+    {{-- Grupos e Páginas (14/12/2026): recolhidos, com o resumo no título; ao abrir, busca, filtro e os marcados no topo
+         ([data-selecao] em componentes.js). Os campos continuam grupos[] e permissoes[]. --}}
+    @php($marcados = array_map('intval', old('grupos', $usuario->grupos->pluck('id')->all())))
+    @php($gruposOrdem = $grupos->sortBy(fn ($g) => [in_array((int) $g->id, $marcados, true) ? 0 : 1, $g->nome])->values())
+    <details class="selecao" data-selecao>
+      <summary><strong>Grupos</strong> · <span data-selecao-resumo>{{ count($marcados) }} {{ count($marcados) === 1 ? 'selecionado' : 'selecionados' }}</span>
+        <small class="suave">de {{ $grupos->count() }}</small></summary>
       <p class="suave">Grupos marcados <strong>Entra ID</strong>: a inclusão e a exclusão de membros são feitas no Entra ID (a importação copia). Aqui só os grupos criados no portal. Perfis com <strong>pelo grupo</strong> vêm de um grupo do usuário.</p>
-      @php($marcados = old('grupos', $usuario->grupos->pluck('id')->all()))
-      <div class="grade-opcoes">
-      @forelse ($grupos as $grupo)
-        <label class="opcao">
-          <input type="checkbox" name="grupos[]" value="{{ $grupo->id }}" @checked(in_array($grupo->id, $marcados)) @disabled($grupo->doEntra())>
+      @include('cadastros.usuarios._selecao-ferramentas', ['rotulo' => 'Buscar grupo pelo nome…'])
+      <div class="grade-opcoes" data-selecao-lista>
+      @forelse ($gruposOrdem as $grupo)
+        <label class="opcao" data-selecao-item data-texto="{{ $grupo->nome }} {{ $grupo->descricao }}">
+          <input type="checkbox" name="grupos[]" value="{{ $grupo->id }}" @checked(in_array((int) $grupo->id, $marcados, true)) @disabled($grupo->doEntra())>
           <span>{{ $grupo->nome }} @if ($grupo->doEntra())<span class="etiqueta">Entra ID</span>@endif @unless ($grupo->ativo)<small>(grupo inativo)</small>@endunless
             @if ($grupo->descricao)<small>{{ $grupo->descricao }}</small>@endif</span>
         </label>
@@ -76,21 +80,30 @@
         <p class="suave">Nenhum grupo cadastrado. <a href="{{ route('cadastros.grupos.create') }}">Criar um grupo</a>.</p>
       @endforelse
       </div>
-    </fieldset>
+      <p class="suave" data-selecao-vazio hidden>Nenhum grupo com esse filtro.</p>
+    </details>
 
-    <fieldset>
-      <legend>Páginas liberadas só para este usuário</legend>
+    @php($diretas = old('permissoes', $permissoesDiretas))
+    <details class="selecao" data-selecao>
+      <summary><strong>Páginas liberadas só para este usuário</strong> · <span data-selecao-resumo>{{ count($diretas) }} {{ count($diretas) === 1 ? 'selecionada' : 'selecionadas' }}</span>
+        <small class="suave">de {{ count($catalogo) }}</small></summary>
       <p class="suave">Além das páginas dos perfis e dos grupos. Vale só enquanto o usuário estiver ativo e com pelo menos um perfil.
         As marcadas como <strong>dados pessoais</strong> (controle de acessos da Segurança) não vêm com nenhum perfil, exceto o
         Administrador de Tecnologia: libere aqui ou num grupo.</p>
-      @php($diretas = old('permissoes', $permissoesDiretas))
-      <div class="grade-opcoes largas">
-      @foreach ($catalogo as $chave => $rotulo)
-        <label class="opcao"><input type="checkbox" name="permissoes[]" value="{{ $chave }}" @checked(in_array($chave, $diretas, true))>
-          <span>{{ $rotulo }} @include('partials.permissao-avisos')</span></label>
+      @include('cadastros.usuarios._selecao-ferramentas', ['rotulo' => 'Buscar página ou menu…'])
+      @foreach (\App\Support\MenusPermissoes::agrupar($catalogo) as $menu)
+        <details class="selecao-grupo" data-selecao-grupo data-menu="{{ $menu['nome'] }}" @if (array_intersect(array_keys($menu['paginas']), $diretas)) open @endif>
+          <summary>{{ $menu['nome'] }} <small class="suave" data-selecao-contagem></small></summary>
+          <div class="grade-opcoes largas" data-selecao-lista>
+          @foreach (collect($menu['paginas'])->sortBy(fn ($r, $c) => in_array($c, $diretas, true) ? 0 : 1) as $chave => $rotulo)
+            <label class="opcao" data-selecao-item data-texto="{{ $rotulo }} {{ $menu['nome'] }}"><input type="checkbox" name="permissoes[]" value="{{ $chave }}" @checked(in_array($chave, $diretas, true))>
+              <span>{{ $rotulo }} @include('partials.permissao-avisos')</span></label>
+          @endforeach
+          </div>
+        </details>
       @endforeach
-      </div>
-    </fieldset>
+      <p class="suave" data-selecao-vazio hidden>Nenhuma página com esse filtro.</p>
+    </details>
 
     <fieldset>
       <legend>Protheus <small class="suave">(opcional)</small></legend>
@@ -104,6 +117,20 @@
           <small class="suave">Código do usuário no Protheus.</small></label>
       </div>
     </fieldset>
+
+    {{-- Dados para documentos (14/12/2026): completam o termo de comodato do Inventário de TI na geração. Dado PESSOAL: só
+         nesta tela da Segurança; RG, CPF e endereço gravados criptografados. --}}
+    <details class="selecao" id="dados-documentos" @if ($errors->hasAny(['doc_nacionalidade', 'doc_rg', 'doc_cpf', 'doc_endereco']) || request()->query('documentos')) open @endif>
+      <summary><strong>Dados para documentos</strong> <small class="suave">{{ $documentos && ($documentos->rg || $documentos->cpf || $documentos->endereco) ? 'preenchidos' : 'não preenchidos' }} · dado pessoal</small></summary>
+      <p class="suave">Usados para completar o termo de comodato (comodatário e RG das testemunhas) quando ele é gerado. O cargo é o do perfil
+        ({{ $usuario->cargo ?: 'sem cargo' }}). Só o Administrador de Tecnologia vê estes dados; RG, CPF e endereço ficam criptografados.</p>
+      <div class="campos">
+        <label>Nacionalidade <input name="doc_nacionalidade" maxlength="40" value="{{ old('doc_nacionalidade', $documentos?->nacionalidade) }}" placeholder="Brasileiro(a)" autocomplete="off"></label>
+        <label>RG <input name="doc_rg" maxlength="30" value="{{ old('doc_rg', $documentos?->rg) }}" placeholder="00.000.000-0 SSP/SP" autocomplete="off"></label>
+        <label>CPF <input name="doc_cpf" maxlength="14" inputmode="numeric" value="{{ old('doc_cpf', $documentos?->cpf) }}" placeholder="000.000.000-00" autocomplete="off"></label>
+        <label class="largo">Endereço <input name="doc_endereco" maxlength="255" value="{{ old('doc_endereco', $documentos?->endereco) }}" placeholder="Rua, número, bairro – cidade/UF – CEP" autocomplete="off"></label>
+      </div>
+    </details>
 
     <div class="acoes">
       <button class="botao" type="submit">Salvar</button>

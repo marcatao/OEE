@@ -9,21 +9,24 @@
   <p class="trilha">Tecnologia</p>
   <div class="titulo-com-acao">
     <h1>Estoque</h1>
-    @if ($podeCadastrar)
-      <a class="botao" href="{{ route('estoque.create') }}">@include('layouts.partials.icone', ['nome' => 'mais']) Novo produto</a>
-    @endif
+    <div class="estoque-acoes">
+      @if ($podeCadastrar)
+        <a class="botao" href="{{ route('estoque.create') }}">@include('layouts.partials.icone', ['nome' => 'mais']) Novo produto</a>
+      @endif
+      <a class="botao secundario" href="{{ route('estoque.relatorio', array_filter(['unidade' => $unidade])) }}" target="_blank">@include('layouts.partials.icone', ['nome' => 'imprimir']) Relatório PDF</a>
+    </div>
   </div>
   <p class="suave">Estoque simples de <strong>consumíveis</strong> (toner, cabos, capinhas…), usado nas OS pelo quadro "Estoque".
     Não é o almoxarifado (Materiais) nem o patrimônio (Inventário de TI). Cada entrada, ajuste, saída por OS e devolução fica no histórico do produto.</p>
 
   <div class="os-totais">
-    <a href="{{ route('estoque.index', $manter) }}" @class(['ativo' => $situacao !== 'inativos' && ! $zerados])>Ativos <strong>{{ $totais['ativos'] }}</strong></a>
+    <a href="{{ route('estoque.index', $manter) }}" @class(['ativo' => $situacao === '' && ! $zerados])>Todos <strong>{{ $totais['ativos'] + $totais['inativos'] }}</strong></a>
+    <a href="{{ route('estoque.index', ['situacao' => 'ativos'] + $manter) }}" @class(['ativo' => $situacao === 'ativos' && ! $zerados])>Ativos <strong>{{ $totais['ativos'] }}</strong></a>
     <a href="{{ route('estoque.index', ['situacao' => 'inativos'] + $manter) }}" @class(['ativo' => $situacao === 'inativos'])>Inativos <strong>{{ $totais['inativos'] }}</strong></a>
-    <a href="{{ route('estoque.index', ['zerados' => 1] + $manter) }}" @class(['ativo' => $zerados, 'estoque-aba-zerados' => $totais['zerados'] > 0])>Sem estoque <strong>{{ $totais['zerados'] }}</strong></a>
+    <a href="{{ route('estoque.index', ['zerados' => 1, 'situacao' => 'ativos'] + $manter) }}" @class(['ativo' => $zerados, 'estoque-aba-zerados' => $totais['zerados'] > 0])>Sem estoque <strong>{{ $totais['zerados'] }}</strong></a>
   </div>
 
   <form method="get" class="filtros">
-    <input type="hidden" name="situacao" value="{{ $situacao }}">
     @if ($zerados)<input type="hidden" name="zerados" value="1">@endif
     @if (count($unidades) > 1)
       <label>Unidade
@@ -32,6 +35,12 @@
         </select></label>
     @endif
     <label>Buscar <input name="busca" value="{{ $busca }}" placeholder="Produto, marca ou centro de custo"></label>
+    <label>Situação
+      <select name="situacao">
+        <option value="">Todos</option>
+        <option value="ativos" @selected($situacao === 'ativos')>Ativos</option>
+        <option value="inativos" @selected($situacao === 'inativos')>Inativos</option>
+      </select></label>
     <button class="botao secundario" type="submit">Filtrar</button>
     @if ($busca !== '' || $unidade !== '')<a href="{{ route('estoque.index', array_filter(['situacao' => $situacao, 'zerados' => $zerados ? 1 : null])) }}">Limpar</a>@endif
   </form>
@@ -48,7 +57,7 @@
         <td class="num" data-valor="{{ (float) $p->valor_unitario }}">{{ $p->valorFormatado() }}</td>
         <td>{{ $p->centro_custo }}@if ($nomesCc[$p->centro_custo] ?? null)<br><small class="suave">{{ $nomesCc[$p->centro_custo] }}</small>@endif</td>
         <td><span class="etiqueta unidade-{{ $p->unidade }}">{{ $p->rotuloUnidade() }}</span></td>
-        <td class="acoes-linha"><a class="botao pequeno secundario" href="{{ route('estoque.edit', $p) }}">Abrir</a></td>
+        <td class="acoes-linha">@if ($podeCadastrar)<a class="botao pequeno secundario" href="{{ route('estoque.edit', $p) }}">Editar</a>@endif</td>
       </tr>
     @empty
       <tr><td colspan="7" class="suave">Nenhum produto encontrado.</td></tr>

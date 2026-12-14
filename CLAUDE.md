@@ -42,6 +42,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   revoga o token; o id da sessão nunca vai para a tela, só o SHA-256). Permissões `seguranca_painel|historico|paginas|
   sessoes` são RESTRITAS (`oee.permissoes_restritas`): o `*` dos administradores de área NÃO as cobre; só o Administrador
   de Tecnologia ou quem as recebe num grupo ou DIRETO no usuário. Usuários e Grupos continuam `perfil:admin_tecnologia`.
+  **Edição do usuário** (14/12/2026): Situação no topo (campo do form pelo atributo `form`); Grupos e Páginas recolhidos
+  (`[data-selecao]`, item 10 de `componentes.js`: busca, filtro Selecionados/Não/Todos, marcados no topo), páginas agrupadas
+  pelos menus (`App\Support\MenusPermissoes`: página nova de outro menu que não Produção = acrescente lá).
   **Liberação direta por usuário**: `usuario_permissoes` (Segurança › Usuários, "Páginas liberadas só para este usuário";
   `Usuario::permissoesDiretas`/`definirPermissoesDiretas`; `permissoes()` = grupos ativos + diretas; exige perfil, como
   os grupos). Middleware `RegistrarAcessoPagina` (grupo web) grava em `acessos_paginas` todo GET HTML 200 de usuário
@@ -478,6 +481,15 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   para o cronômetro e o app). Prazo vencido = sino (`NotificacoesUsuario`, tipo `componente`) para os mantenedores da OS
   e os administradores da unidade. **Tipo de hora do mantenedor**: `os_mantenedores.tipo_hora` homem | maquina
   (`Mantenedor::TIPOS_HORA`, os antigos = homem pelo padrão da coluna); o box separa hora homem × hora máquina.
+- **"O chamado é para:"** (pedido do usuário em 14/12/2026; regra ÚNICA no CÓDIGO `App\Support\RecursosChamado`, portal,
+  validação e API do app 0.29.0+ `chamado_para`): select próprio com realce, obrigatório e vazio (Tecnologia já vem com
+  item de TI), campo `recurso` (maquina | ativo | ferramenta | item_ti | geral). Manutenção: máquina/componentes, ativo,
+  serviço geral; Ferramentaria: ferramenta/molde (SÓ nela), máquina/componentes, serviço geral; Tecnologia: item de TI e
+  serviço geral (sem máquina, sem "Oferece risco à integridade" — gravado Não). A escolha descarta os campos das outras;
+  "maquina" exige máquina OU componente; "geral" = só local + CC. Sem `recurso` (app antigo) vale o que veio preenchido;
+  a opção que a SS já é continua aceita na revisão (`doChamado`). Item de TI = `AcessoOs::rotuloItemTi` (Tipo + Modelo +
+  "de <responsável>" + "(está com você)"), busca por `buscaItemTi` (`data-busca-extra` na opção do `data-busca`).
+  Os antigos `oee.os_unidades_ferramenta|ativo|item_ti` saíram do config (use `RecursosChamado::unidadesDo`).
 - **Abertura de SS**: em etapas (unidade → área executante → máquina/CC → o que precisa → descrição); a unidade só
   lista as liberadas ao login (`SolicitacaoController::unidadesPermitidas`) e filtra áreas e máquinas; recurso = MÁQUINA ou FERRAMENTA/MOLDE (SH4, `ferramenta_id` na SS e na OS, só nas unidades de
   `oee.os_unidades_ferramenta` = Manutenção e Ferramentaria, da mesma unidade; nunca os dois; `AcessoOs::ferramentas()`); flags "máquina
@@ -609,7 +621,15 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   item antigo sem `descricao_id` pode manter a dele). Atributos
   livres do item (nome + valor, `ti_item_atributos`, `ItemTi::gravarAtributos`, busca da lista procura neles). Ao assinar
   o comodatário informa cargo, nacionalidade, RG, CPF (dígitos conferidos) e endereço (`conteudo.comodatario`, só no
-  termo; o próximo termo dele já vem preenchido); o responsável assina no
+  termo; o próximo termo dele já vem preenchido); **Dados para documentos** (14/12/2026): seção recolhida no cadastro do usuário
+  (Segurança › Usuários, `#dados-documentos`; tabela `usuario_documentos`, `App\Models\UsuarioDocumentos`, RG/CPF/endereço
+  CRIPTOGRAFADOS pela APP_KEY, dado pessoal) — na GERAÇÃO o termo congela em `conteudo` a qualificação do comodatário
+  (`UsuarioDocumentos::paraTermo` + cargo do usuário), o RG das testemunhas (`ti_termo_testemunhas.rg`) e o TEXTO do
+  contrato (`conteudo.contrato`, `TermosResponsabilidade::contratoAtual|contratoDo`; termo antigo sem ele = texto atual):
+  mudar cadastro ou modelo depois não muda o termo. Dado que falta = linha em branco sem rótulo (`.termo-lacuna`) e aviso
+  só para quem gera (`faltasDocumentos`, link para a seção); o formulário de assinatura vem preenchido (o que ele confirma
+  completa o congelado). Impressão = UMA folha A4 (`@page termo`, tema claro forçado, assinaturas em 2 colunas). Fonte
+  pelo Protheus (SRA) ainda NÃO existe: depende de o usuário confirmar a chave de ligação usuário ↔ funcionário. o responsável assina no
   portal (celular ou computador, quadro `[data-assinatura]` de `componentes.js`; PNG conferido por `App\Support\AssinaturaPng`,
   o mesmo do app). Aviso no topo de todas as telas
   (`inventario-ti._aviso-termos`) e "Meus equipamentos": rotas só com login (SO_LOGIN; quem recebe pode não ter perfil;
@@ -895,6 +915,11 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   do portal; a muro do Protheus não muda) + os arquivos dos anexos; desvincula apontamentos reais e movimentações de
   estoque (saldo não muda). SS de TI cuja OS é de outra unidade fica. Cadastros nunca. Exceção autorizada à regra de
   dados intocáveis: só roda à mão, nunca em migração.
+- **Plantas e linhas** (14/12/2026): lista de baixo em árvore recolhível Planta → Edificação → Linhas, "Editar" em
+  janela (`[data-abrir-dialogo]`, item 11 de `componentes.js`; as mesmas rotas de atualização). Comando
+  `estrutura:limpar` (pedido do usuário: dados de teste; sem `--confirmar` só LISTA plantas, edificações, linhas, máquinas e
+  locais vinculados; com ele apaga as três e deixa máquinas sem linha e locais sem edificação) — regra em
+  `App\Services\LimpezaEstrutura`. Exceção autorizada à regra de dados intocáveis: só à mão, nunca em migração.
 - **Painel de TI para a TV** (Tecnologia › Painel de TI (TV), pedido do usuário em 11/12/2026, TV de 55"): rota
   `painel-ti` (`/oee/tecnologia/painel`, `permissao:painel_ti`; `Tecnologia\PainelTiController`), regra única
   `App\Services\Tecnologia\PainelTi` (`podeVer`: a permissão E enxergar a Tecnologia — o `*` de administrador de outra
@@ -994,11 +1019,23 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   retorno não for `/oee/auth/callback`). Endereços públicos do portal, do app (`/oee/api/app`), do integrador
   (`/oee/api/iot`) e do Entra ID NÃO mudaram. Testes chamam o portal com `/oee/...` (`EnderecoPublicoTest`,
   `SitePublicoTest`). Rota nova do portal: em `routes/web.php` (o prefixo é automático); do site: `routes/site.php`.
-  **Atualizar o site** (11/12/2026): mudou no Site-Novo → `scripts/windows/copiar-site-novo.ps1` (troca
-  `/sitealumbra/sitenovo/` por `/`, páginas em `resources/site`, estáticos e `sitemap.xml` em `public/`, nunca apaga) +
-  commit e push aqui; o `scripts/windows/atualizar-oee-remoto.ps1` (roda da máquina do usuário) leva junto pelo `git pull` (arquivo do site alterado
+  **O site é mantido SÓ AQUI** (decisão do usuário em 14/12/2026): TODA mudança do site é feita neste repositório; o
+  repositório `Lucasxnd/Site-Novo` fica INTACTO (não é mais a origem, nunca escreva nele) e o gerenciador do site não
+  publica. O `scripts/windows/copiar-site-novo.ps1` (cópia antiga Site-Novo → aqui) está TRAVADO: sobrescreveria as
+  mudanças feitas aqui; só roda com `-ForcarSobrescrever` e com pedido expresso do usuário. O
+  `scripts/windows/atualizar-oee-remoto.ps1` (roda da máquina do usuário) leva junto pelo `git pull` (arquivo do site alterado
   direto no servidor é copiado para `C:\OEE-backups\site` e volta ao do git antes do pull). Nunca edite o site só no
   servidor.
+  **Ajustes de 14/12/2026** (documento do usuário "Projeto site novo – reestruturação TI"; pendências em
+  `docs/site-publico/PENDENCIAS-DEZ-2026.md`): feitos AQUI. Trocas
+  iguais nas ~100 páginas (o HTML de cada uma repete o site inteiro). Banner de ponta a ponta, menu "Produtos por linha"
+  (`megaLinhasHTML` no `04-extras.js`, das linhas de `P`), janela do produto até 1180 px, seção "Lançamentos" na página
+  inicial, imagens com `loading=lazy` (`applyImages`), css/js com `?v=` automático (`SiteController::comVersao`, cache de
+  7 dias no `web.config`), LinkedIn no lugar do ícone do site. **Contato = base de leads**: campo "Você é" (perfil) e
+  `POST /contato/enviar` (`Site\ContatoSiteController`, throttle 5/min por IP, campo-isca `website`) grava em
+  `site_contatos` (`App\Models\Site\ContatoSite::PERFIS`); antes o formulário não enviava (sem gerenciador). Busca por
+  código: `public/dados/codigos-catalogo.json` (Ref. + EAN + página, tirados do Catálogo Geral; abre o PDF na página).
+  CSS novo no FIM de `public/css/site.css` (bloco "Ajustes de dez/2026").
 - Nunca deixe em `public/` arquivos de diagnóstico como `phpinfo()`: o portal é público.
 - A pasta `php8.3/` (PHP do servidor, php.ini e DLLs do SQL Server) fica versionada de propósito, para a equipe
   compartilhar a configuração do PHP. Nunca coloque segredos nela.

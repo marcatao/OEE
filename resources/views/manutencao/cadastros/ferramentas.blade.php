@@ -15,7 +15,7 @@
   <div class="os-totais">
     <a href="{{ route('os.cadastros.ferramentas', array_filter(['unidade' => $unidade])) }}" @class(['ativo' => $situacao === ''])>Todos <strong>{{ $totais['todas'] }}</strong></a>
     <a href="{{ route('os.cadastros.ferramentas', ['situacao' => 'com_mantenedor'] + array_filter(['unidade' => $unidade])) }}" @class(['ativo' => $situacao === 'com_mantenedor'])><span class="etiqueta os-em_execucao">Com mantenedor</span> <strong>{{ $totais['com_mantenedor'] }}</strong></a>
-    <a href="{{ route('os.cadastros.ferramentas', ['situacao' => 'avulsas'] + array_filter(['unidade' => $unidade])) }}" @class(['ativo' => $situacao === 'avulsas'])><span class="etiqueta os-aberta">Avulsos</span> <strong>{{ $totais['avulsas'] }}</strong></a>
+    <a href="{{ route('os.cadastros.ferramentas', ['situacao' => 'avulsas'] + array_filter(['unidade' => $unidade])) }}" @class(['ativo' => $situacao === 'avulsas'])><span class="etiqueta os-pendente">Avulsos</span> <strong>{{ $totais['avulsas'] }}</strong></a>
     <a href="{{ route('os.cadastros.ferramentas', ['situacao' => 'inativas'] + array_filter(['unidade' => $unidade])) }}" @class(['ativo' => $situacao === 'inativas'])>Inativos</a>
   </div>
 
@@ -49,7 +49,7 @@
         <td>@forelse ($f->atributos as $a)<small><strong>{{ $a->nome }}:</strong> {{ $a->valor ?? '—' }}</small>@if (! $loop->last)<br>@endif @empty<span class="suave">—</span>@endforelse</td>
         <td>@if ($f->mantenedor)
               <span style="display:inline-flex;gap:.5rem;align-items:center">@if ($f->mantenedor->usuario)@include('partials.avatar', ['usuario' => $f->mantenedor->usuario])@endif {{ $f->mantenedor->nomeExibicao() }}</span>
-            @else<span class="etiqueta os-aberta">Avulso</span>@endif</td>
+            @else<span class="etiqueta os-pendente">Avulso</span>@endif</td>
         <td>{{ $f->atribuida_em ? \App\Providers\AppServiceProvider::dataHora($f->atribuida_em) : '—' }}</td>
         <td><span class="etiqueta unidade-{{ $f->unidade }}">{{ $f->rotuloUnidade() }}</span></td>
         <td><a class="botao pequeno secundario" href="{{ route('os.cadastros.ferramentas.edit', $f) }}">Editar</a></td>

@@ -31,11 +31,16 @@
     <a href="{{ route('os.ordens.index', ['status' => ''] + $f) }}" @class(['ativo' => $f['status'] === ''])>Todas</a>
   </div>
 
+  @if ($itemFiltro)
+    <p class="aviso info">Só as OS do item de TI <a href="{{ route('inventario-ti.show', $itemFiltro) }}"><strong>{{ $itemFiltro->codigo() }}</strong> — {{ $itemFiltro->descricao }}</a>.
+      <a href="{{ route('os.ordens.index', array_filter(['status' => $f['status'], 'unidade' => $f['unidade']])) }}">Ver todas as OS</a></p>
+  @endif
   <form method="get" class="filtros filtros-chamados">
     <input type="hidden" name="status" value="{{ $f['status'] }}">
     <input type="hidden" name="unidade" value="{{ $f['unidade'] }}">
     <input type="hidden" name="ordenar" value="{{ $ordenar }}">
     <input type="hidden" name="direcao" value="{{ $direcao }}">
+    @if ($itemFiltro)<input type="hidden" name="item_ti" value="{{ $itemFiltro->id }}">@endif
     <label class="filtro-busca">Buscar <input type="search" name="busca" value="{{ $f['busca'] }}" placeholder="Nº da OS/SS, título ou descrição"></label>
     <label>Máquina
       <select name="maquina" data-busca="Buscar máquina…"><option value="">Todas</option>
@@ -59,6 +64,7 @@
     </div>
   </form>
 
+  @include('manutencao._legenda-unidades', ['atual' => $f['unidade']])
   <table class="tabela tabela-chamados">
     <thead><tr>
       @foreach (['numero' => 'Nº', 'titulo' => 'Título', 'solicitante' => 'Solicitante', 'maquina' => 'Onde', 'area' => 'Área / mantenedores', 'emitida' => 'Emitida', 'prioridade' => 'Prioridade', 'situacao' => 'Situação'] as $campo => $rotulo)
@@ -71,7 +77,8 @@
         $aberta = in_array($os->status, OrdemServico::STATUS_ABERTOS, true);
         $mantenedoresOs = $os->mantenedoresAtribuidos();
       @endphp
-      <tr data-href="{{ route('os.ordens.show', $os) }}" @class(['chamado-alta' => in_array($os->prioridade, SolicitacaoServico::PRIORIDADES_ALTAS, true) && $aberta])>
+      <tr data-href="{{ route('os.ordens.show', $os) }}" @class(['chamado-alta' => in_array($os->prioridade, SolicitacaoServico::PRIORIDADES_ALTAS, true) && $aberta,
+        'linha-unidade-'.$os->unidade => $f['unidade'] === UnidadePadraoTela::TODAS && count($unidades) > 1])>
         <td class="col-numero" data-rotulo="Nº"><a href="{{ route('os.ordens.show', $os) }}" class="chamado-numero">{{ $os->numeroFormatado() }}</a>
           @if ($os->solicitacao_id)<small class="suave">SS {{ str_pad((string) $os->solicitacao_id, 6, '0', STR_PAD_LEFT) }}</small>@elseif ($os->plano_preventiva_id)<small class="suave">Preventiva</small>@endif</td>
         <td class="col-titulo" data-rotulo="Título">

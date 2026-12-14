@@ -48,6 +48,7 @@ import br.com.alumbra.oee.ui.BarraTopo
 import br.com.alumbra.oee.ui.Cartao
 import br.com.alumbra.oee.ui.CoresOee
 import br.com.alumbra.oee.ui.Selo
+import br.com.alumbra.oee.ui.SeloStatusOs
 import br.com.alumbra.oee.ui.Situacao
 
 /** Central das Ordens de serviço: solicitações (visualizar e avaliar), minhas OS e OS para avaliar. */
@@ -235,7 +236,7 @@ fun CartaoOs(os: OsApp, aoTocar: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("OS ${os.numero}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f))
-                    Selo(os.statusRotulo, Situacao.NEUTRA)
+                    SeloStatusOs(os.status, os.statusRotulo)
                 }
                 Text(os.titulo, style = MaterialTheme.typography.titleMedium)
                 Text(listOfNotNull(os.maquina, os.area, os.solicitante?.let { "Solicitante: $it" }).joinToString(" · "),

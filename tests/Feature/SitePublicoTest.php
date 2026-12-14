@@ -97,4 +97,29 @@ class SitePublicoTest extends TestCase
         $this->getJson('/oee/api/app/eu')->assertUnauthorized();
         $this->get('/perfil')->assertNotFound(); // fora do /oee não existe mais
     }
+
+    public function test_css_e_js_do_site_saem_com_a_versao_do_arquivo(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('~href="/css/site\.css\?v=[a-z0-9]+"~', $html);
+        $this->assertMatchesRegularExpression('~src="/js/04-extras\.js\?v=[a-z0-9]+"~', $html);
+    }
+
+    public function test_ajustes_de_dezembro_lancamentos_linkedin_e_busca_por_codigo(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+        foreach (['siena_matte', 'murano', 'evcharger', 'vivax'] as $linha) {
+            $this->assertStringContainsString('class="lanc-card" href="/produtos/', $html);
+            $this->assertStringContainsString('data-open="'.$linha.'"', $html);
+        }
+        $this->assertStringContainsString('https://www.linkedin.com/company/alumbra-br/', $html);
+        $this->assertStringNotContainsString('aria-label="Site oficial da Alumbra"', $html);
+
+        $codigos = json_decode((string) file_get_contents(public_path('dados/codigos-catalogo.json')), true);
+        $this->assertNotEmpty($codigos['itens']);
+        foreach (array_slice($codigos['itens'], 0, 20) as $item) {
+            $this->assertMatchesRegularExpression('~^789\d{10}$~', $item['e']);
+            $this->assertIsInt($item['p']);
+        }
+    }
 }

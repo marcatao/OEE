@@ -341,34 +341,55 @@ final class AcessoOs
             ->orderBy('codigo')->get(['id', 'codigo', 'nome', 'centro_custo', 'unidade', 'ativo']);
     }
 
-    /** Ferramentas/moldes (SH4) válidas das unidades do usuário logado que abrem chamado (`oee.os_unidades_ferramenta`) e as de "Todas". */
+    /** Ferramentas/moldes (SH4) válidas das unidades do usuário logado que abrem chamado (`RecursosChamado`) e as de "Todas". */
     public static function ferramentas(): Collection
     {
         return self::daUnidadeDoUsuario(Ferramenta::withoutGlobalScope('unidade'))->validas()
-            ->whereIn('unidade', [...config('oee.os_unidades_ferramenta'), 'ambos'])
+            ->whereIn('unidade', [...RecursosChamado::unidadesDo('ferramenta'), 'ambos'])
             ->orderBy('h4_codigo')->get(['id', 'h4_codigo', 'h4_descri', 'unidade']);
     }
 
     /**
      * Itens ativos do inventário de TI das unidades do usuário logado que abrem chamado para item de TI
-     * (`oee.os_unidades_item_ti`) e os de "Todas"; os que estão com o próprio usuário vêm primeiro.
+     * (`RecursosChamado`) e os de "Todas"; os que estão com o próprio usuário vêm primeiro.
      */
     public static function itensTi(): Collection
     {
         $u = Auth::user();
 
         return self::daUnidadeDoUsuario(ItemTi::withoutGlobalScopes())->ativos()
-            ->whereIn('unidade', [...config('oee.os_unidades_item_ti'), 'ambos'])
+            ->whereIn('unidade', [...RecursosChamado::unidadesDo('item_ti'), 'ambos'])
             ->orderBy('descricao')->orderBy('id')
-            ->get(['id', 'patrimonio', 'descricao', 'categoria', 'linha_numero', 'unidade', 'centro_custo', 'responsavel_id'])
+            ->with(['tipo:id,nome', 'responsavel:id,nome'])
+            ->get(['id', 'patrimonio', 'descricao', 'categoria', 'tipo_id', 'marca', 'modelo', 'linha_numero', 'unidade', 'centro_custo', 'responsavel_id'])
             ->sortBy(fn ($i) => $u && (int) $i->responsavel_id === (int) $u->id ? 0 : 1)->values();
     }
 
-    /** Ativos não produtivos ATIVOS das unidades do usuário logado que abrem chamado para ativo (`oee.os_unidades_ativo`) e os de "Todas". */
+    /**
+     * Texto do item de TI na abertura da SS (14/12/2026): Tipo + Modelo + "de <responsável>" + "(está com você)"; sem
+     * tipo/modelo, a descrição. Regra única do portal e do app.
+     */
+    public static function rotuloItemTi(ItemTi $i, ?Usuario $u = null): string
+    {
+        $u ??= Auth::user();
+        $base = trim(trim((string) $i->tipo?->nome).' '.trim((string) $i->modelo)) ?: trim((string) $i->descricao) ?: $i->codigo();
+        $resp = $i->responsavel?->nome;
+        $comigo = $u && $i->responsavel_id && (int) $i->responsavel_id === (int) $u->id;
+
+        return $base.($resp ? ' de '.$resp : '').($comigo ? ' (está com você)' : '');
+    }
+
+    /** Termos de busca do item de TI: patrimônio, descrição, tipo, marca/modelo e responsável. */
+    public static function buscaItemTi(ItemTi $i): string
+    {
+        return trim(implode(' ', array_filter([$i->codigo(), $i->descricao, $i->tipo?->nome, $i->marca, $i->modelo, $i->responsavel?->nome])));
+    }
+
+    /** Ativos não produtivos ATIVOS das unidades do usuário logado que abrem chamado para ativo (`RecursosChamado`) e os de "Todas". */
     public static function ativosManutencao(): Collection
     {
         return self::daUnidadeDoUsuario(AtivoManutencao::withoutGlobalScopes())->ativos()
-            ->whereIn('unidade', [...config('oee.os_unidades_ativo'), 'ambos'])
+            ->whereIn('unidade', [...RecursosChamado::unidadesDo('ativo'), 'ambos'])
             ->with('localCadastrado:id,nome')
             ->orderBy('codigo')->get(['id', 'codigo', 'descricao', 'tipo', 'local', 'local_id', 'centro_custo', 'unidade']);
     }

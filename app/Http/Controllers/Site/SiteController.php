@@ -125,6 +125,23 @@ class SiteController extends Controller
         return is_file($arquivo) ? $arquivo : null;
     }
 
+    /**
+     * Põe "?v=" (data e tamanho do arquivo) nos css e js do site: o navegador guarda esses arquivos por 7 dias
+     * (web.config) e, quando um deles muda, o endereço muda junto, então ninguém fica com a versão velha.
+     */
+    public static function comVersao(string $html): string
+    {
+        return (string) preg_replace_callback('~((?:href|src)=")/((?:css|js)/[A-Za-z0-9._-]+\.(?:css|js))(")~',
+            function (array $m): string {
+                $arquivo = public_path($m[2]);
+                if (! is_file($arquivo)) {
+                    return $m[0];
+                }
+
+                return $m[1].'/'.$m[2].'?v='.base_convert((string) (filemtime($arquivo) + filesize($arquivo)), 10, 36).$m[3];
+            }, $html);
+    }
+
     private function html(string $arquivo, int $status): Response
     {
         $html = (string) file_get_contents($arquivo);
@@ -132,6 +149,7 @@ class SiteController extends Controller
             // As páginas vieram da cópia de teste (fechada para o Google): no ar, o "noindex" sai.
             $html = preg_replace('~<meta name="robots" content="noindex[^"]*">\s*~i', '', $html);
         }
+        $html = self::comVersao($html);
 
         return response($html, $status, [
             'Content-Type' => 'text/html; charset=UTF-8',

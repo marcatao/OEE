@@ -34,7 +34,7 @@
 
   <p class="suave">O sistema gera sozinho a OS de cada preventiva todo dia de madrugada, alguns dias antes da data (antecedência do plano).
     No calendário: <span class="marca programada" style="display:inline-block;padding:0 .3rem">P</span> programada,
-    <span class="etiqueta os-concluida">em aberto</span>, <span class="etiqueta os-rejeitada">atrasada</span>, <span class="etiqueta os-encerrada">feita</span>.</p>
+    <span class="etiqueta os-aguardando_material">em aberto</span>, <span class="etiqueta os-rejeitada">atrasada</span>, <span class="etiqueta os-aprovada">feita</span>.</p>
 
   <form method="get" class="filtros">
     <input type="hidden" name="ano" value="{{ $ano }}">
@@ -118,6 +118,11 @@
       <select name="area" data-busca>
         <option value="">Todas</option>
         @foreach ($areasFiltro as $a)<option value="{{ $a->id }}" @selected((int) $filtroOs['area'] === (int) $a->id)>{{ $a->nome }}</option>@endforeach
+      </select></label>
+    <label>Centro de custo
+      <select name="cc" data-busca="Buscar centro de custo por código ou nome…">
+        <option value="">Todos</option>
+        @foreach ($centrosFiltro as $codigo => $rotuloCc)<option value="{{ $codigo }}" @selected($filtroOs['cc'] === $codigo)>{{ $rotuloCc }}</option>@endforeach
       </select></label>
     <label>Responsável
       <select name="resp" data-busca>

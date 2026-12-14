@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\InventarioTi;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Manutencao\OrdemServicoController;
 use App\Models\InventarioTi\AtribuicaoLicenca;
 use App\Models\InventarioTi\AtributoItemTi;
 use App\Models\InventarioTi\DescricaoItemTi;
@@ -14,6 +15,7 @@ use App\Models\Usuario;
 use App\Services\InventarioTi\MovimentacaoInventario;
 use App\Services\InventarioTi\TermosResponsabilidade;
 use App\Support\AcessoOs;
+use App\Support\RecursosChamado;
 use App\Support\Unidades;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -47,7 +49,9 @@ class InventarioTiController extends Controller
             ->when($f['responsavel'], fn ($q, $r) => $q->where('responsavel_id', $r))
             ->when($f['busca'] !== '', fn ($q) => $this->buscar($q, $f['busca']));
 
-        $consulta = $base()->with(['tipo', 'responsavel']);
+        // "OS abertas" (14/12/2026): as OS do item ainda em andamento (as mesmas do chip "Em aberto" da lista de OS).
+        $consulta = $base()->with(['tipo', 'responsavel'])->withCount(['ordensServico as os_abertas_count' => fn ($q) => $q->withoutGlobalScopes()
+            ->whereIn('status', OrdemServicoController::EM_ABERTO)]);
         if ($f['situacao'] === 'vencendo') {
             $consulta->ativos()->where(fn ($q) => $q->whereBetween('garantia_ate', [today(), today()->addDays(30)])
                 ->orWhereBetween('vencimento', [today(), today()->addDays(30)]));
@@ -242,7 +246,7 @@ class InventarioTiController extends Controller
     /** Abrir SS para o item: solicitante de uma unidade que aceita chamado para item de TI (a do item, ou qualquer uma se "Todas"). */
     private function podeAbrirSs(Usuario $u, ItemTi $i): bool
     {
-        $unidades = array_intersect(AcessoOs::unidadesSolicitante($u), config('oee.os_unidades_item_ti'));
+        $unidades = array_intersect(AcessoOs::unidadesSolicitante($u), RecursosChamado::unidadesDo('item_ti'));
 
         return $u->pode('os_solicitar') && $i->situacao !== 'baixado'
             && ($i->unidade === 'ambos' ? $unidades !== [] : in_array((string) $i->unidade, $unidades, true));

@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **135** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **137** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1525,6 +1525,20 @@ erDiagram
         datetime sinal_em
         bigint ultimo_recno
     }
+    site_contatos {
+        bigint id PK
+        nvarchar(30) perfil
+        nvarchar(120) nome
+        nvarchar(150) email
+        nvarchar(30) telefone
+        nvarchar(120) cidade
+        nvarchar(120) assunto
+        nvarchar(4000) mensagem
+        nvarchar(255) pagina
+        nvarchar(45) ip
+        nvarchar(255) navegador
+        datetime criado_em
+    }
     solicitacoes_material {
         bigint id PK
         nvarchar(20) unidade
@@ -1838,6 +1852,18 @@ erDiagram
         datetime atualizado_em
         bigint atualizado_por_id FK
     }
+    usuario_documentos {
+        bigint id PK
+        bigint usuario_id FK, UK
+        nvarchar(40) nacionalidade
+        nvarchar(max) rg
+        nvarchar(max) cpf
+        nvarchar(max) endereco
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
     usuario_perfis {
         bigint id PK
         bigint usuario_id FK
@@ -2082,6 +2108,7 @@ erDiagram
     usuarios |o--o{ ti_termos : "gerado_por_id"
     usuarios |o--o{ ti_termos : "registrado_por_id"
     usuarios ||--o{ tokens_aplicativo : "usuario_id"
+    usuarios ||--o{ usuario_documentos : "usuario_id"
     usuarios ||--o{ usuario_perfis : "usuario_id"
     usuarios ||--o{ usuario_permissoes : "usuario_id"
     usuarios |o--o{ versoes_aplicativo : "excluido_por_id"
@@ -2258,6 +2285,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`roteiros_operacao`](#roteiros_operacao) | Protheus | `id` | 17 | 0 |
 | [`sessions`](#sessions) | Infra | `id` | 6 | 0 |
 | [`sincronizacoes`](#sincronizacoes) | Sistema | `id` | 16 | 1 |
+| [`site_contatos`](#site_contatos) | Sistema | `id` | 12 | 0 |
 | [`solicitacoes_material`](#solicitacoes_material) | Sistema | `id` | 9 | 3 |
 | [`solicitacoes_material_itens`](#solicitacoes_material_itens) | Sistema | `id` | 18 | 4 |
 | [`solicitacoes_servico`](#solicitacoes_servico) | Sistema | `id` | 30 | 13 |
@@ -2279,6 +2307,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`tipos_operacao_pedido`](#tipos_operacao_pedido) | Sistema | `id` | 8 | 2 |
 | [`tokens_aplicativo`](#tokens_aplicativo) | Sistema | `id` | 8 | 1 |
 | [`turnos`](#turnos) | Sistema | `id` | 9 | 2 |
+| [`usuario_documentos`](#usuario_documentos) | Sistema | `id` | 10 | 3 |
 | [`usuario_perfis`](#usuario_perfis) | Sistema | `id` | 5 | 2 |
 | [`usuario_permissoes`](#usuario_permissoes) | Sistema | `usuario_id, permissao` | 4 | 2 |
 | [`usuarios`](#usuarios) | Sistema | `id` | 27 | 0 |
@@ -4688,6 +4717,27 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Regras (CHECK, só no SQL Server):** `ck_sincronizacoes_situacao`: `situacao IN ('executando', 'sucesso', 'erro')` · `ck_sincronizacoes_disparo`: `disparo IN ('manual', 'agendado', 'comando')`
 
+### site_contatos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `perfil` | `nvarchar(30)` | não |  |  |
+| `nome` | `nvarchar(120)` | não |  |  |
+| `email` | `nvarchar(150)` | não |  |  |
+| `telefone` | `nvarchar(30)` | sim |  |  |
+| `cidade` | `nvarchar(120)` | não |  |  |
+| `assunto` | `nvarchar(120)` | sim |  |  |
+| `mensagem` | `nvarchar(4000)` | não |  |  |
+| `pagina` | `nvarchar(255)` | sim |  |  |
+| `ip` | `nvarchar(45)` | sim |  |  |
+| `navegador` | `nvarchar(255)` | sim |  |  |
+| `criado_em` | `datetime` | não |  |  |
+
+**Índices:** `site_contatos_perfil_index` (perfil) · `site_contatos_email_index` (email) · `site_contatos_criado_em_index` (criado_em)
+
 ### solicitacoes_material
 
 **Origem:** Sistema OEE · **Chave primária:** `id`
@@ -5149,6 +5199,25 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 **Índices:** `turnos_nome_unique` único (nome)
+
+### usuario_documentos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `usuario_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `nacionalidade` | `nvarchar(40)` | sim |  |  |
+| `rg` | `nvarchar(max)` | sim |  |  |
+| `cpf` | `nvarchar(max)` | sim |  |  |
+| `endereco` | `nvarchar(max)` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `usuario_documentos_usuario_id_unique` único (usuario_id)
 
 ### usuario_perfis
 

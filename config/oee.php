@@ -199,12 +199,8 @@ return [
     // Solicitantes e os Administradores, cada um para a sua área); "permissoes" = telas ('*' = todas). Os grupos
     // continuam somando permissões. Três áreas: Manutenção, Tecnologia e Ferramentaria. O Administrador de Tecnologia vê
     // tudo de tudo, inclusive a Segurança.
-    // Unidades em que a SS/OS pode ser aberta para uma FERRAMENTA/MOLDE (SH4) no lugar da máquina.
-    'os_unidades_ferramenta' => ['manutencao', 'ferramentaria'],
-    // Unidades em que a SS/OS pode ser aberta para um ATIVO NÃO PRODUTIVO (Ordens de serviço › Ativos) no lugar da máquina.
-    'os_unidades_ativo' => ['manutencao'],
-    // Unidades em que a SS/OS pode ser aberta para um ITEM DO INVENTÁRIO DE TI no lugar da máquina.
-    'os_unidades_item_ti' => ['tecnologia'],
+    // "O chamado é para:" de cada unidade (máquina, ativo, ferramenta/molde, item de TI, serviço geral): regra única no
+    // CÓDIGO, App\Support\RecursosChamado (14/12/2026; não depende do config:cache do servidor).
     // "Compras no Protheus" (pedido/solicitação de compra pela tabela muro) na tela da OS: desligado por enquanto (pedido
     // do usuário em 04/12/2026, não vão usar). As tabelas, rotas e pedidos já gerados continuam; true volta o box.
     'os_compras_protheus' => (bool) env('OEE_OS_COMPRAS_PROTHEUS', false),

@@ -79,7 +79,7 @@ class RelatorioManutencaoController extends Controller
     {
         $d = $this->dadosSetores($request);
         $nomes = config('oee.unidades');
-        $titulo = 'Horas por setor — '.$d['mes']->translatedFormat('F/Y');
+        $titulo = 'Horas por setor — '.$d['mes']->translatedFormat('F/Y').($d['unidade'] !== '' ? ' — '.($nomes[$d['unidade']] ?? $d['unidade']) : '');
         $gerado = 'Gerado em '.CarbonImmutable::now(HorasManutencao::fuso())->format('d/m/Y H:i');
         $cab = fn (array $c) => array_map(fn ($t) => ['valor' => $t, 'estilo' => 'cabecalho'], $c);
         $pct = fn (?float $v, string $estilo = 'pct') => $v === null ? '—' : ['valor' => $v, 'estilo' => $estilo];
@@ -133,13 +133,20 @@ class RelatorioManutencaoController extends Controller
     private function dadosSetores(Request $request): array
     {
         $mes = $this->mes($request->input('mes'));
+        // Unidade (14/12/2026): só as habilitadas no login; vazio = todas as minhas. Tela, impressão e planilha usam a mesma.
+        $unidades = AcessoOs::unidadesHabilitadas($request->user());
+        $unidade = in_array($request->input('unidade'), $unidades, true) ? (string) $request->input('unidade') : '';
         $linhas = $this->relatorio->setores($request->user(), $mes);
+        if ($unidade !== '') {
+            $linhas = array_values(array_filter($linhas, fn ($l) => $l['unidade'] === $unidade));
+        }
         $justificativas = JustificativaSetor::whereDate('competencia', $mes->format('Y-m-01'))->get()
             ->keyBy(fn ($j) => $j->unidade.'|'.trim($j->centro_custo));
         $centros = CentroCusto::withoutGlobalScope('unidade')->get(['ctt_custo', 'ctt_desc01'])->keyBy(fn ($c) => trim($c->ctt_custo));
-        $aproveitamento = $this->relatorio->aproveitamento($request->user(), $mes->startOfMonth(), $mes->startOfMonth()->addMonth());
+        $aproveitamento = $this->relatorio->aproveitamento($request->user(), $mes->startOfMonth(), $mes->startOfMonth()->addMonth(),
+            $unidade !== '' ? ['unidade' => $unidade] : null);
 
-        return compact('mes', 'linhas', 'justificativas', 'centros', 'aproveitamento') + RelatorioHorasManutencao::agruparSetores($linhas);
+        return compact('mes', 'linhas', 'justificativas', 'centros', 'aproveitamento', 'unidade', 'unidades') + RelatorioHorasManutencao::agruparSetores($linhas);
     }
 
     public function justificar(Request $request): RedirectResponse

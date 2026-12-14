@@ -38,11 +38,30 @@ data class FormularioSs(
     val unidadesTrocarSolicitante: List<String>? = null,
     val maxAnexos: Int = 8,
     val maxBytesAnexos: Long = 20L * 1024 * 1024,
+    /** 0.27.0+: "O chamado é para:" do portal (RecursosChamado). null = portal antigo (vale [recursos]). */
+    val chamadoPara: ChamadoPara? = null,
 ) {
-    /** Recursos que valem na unidade (sempre a máquina; os outros conforme [recursos]). */
-    fun tiposDeRecurso(unidade: String?): List<TipoRecurso> =
-        if (unidade == null) listOf(TipoRecurso.MAQUINA)
-        else TipoRecurso.entries.filter { it == TipoRecurso.MAQUINA || unidade in recursos[it.chave].orEmpty() }
+    /**
+     * Opções de "O chamado é para:" na unidade — a MESMA regra do portal (RecursosChamado::daUnidade): cada unidade com as
+     * suas (Tecnologia sem máquina; "Serviço geral" em todas). Portal antigo: a máquina sempre e os outros por [recursos].
+     */
+    fun tiposDeRecurso(unidade: String?): List<TipoRecurso> {
+        if (unidade == null) return if (chamadoPara != null) emptyList() else listOf(TipoRecurso.MAQUINA)
+        val cp = chamadoPara ?: return TipoRecurso.entries.filter {
+            it == TipoRecurso.MAQUINA || unidade in recursos[it.chave].orEmpty()
+        }
+        return (cp.porUnidade[unidade] ?: listOf("maquina", "geral")).mapNotNull { c -> TipoRecurso.entries.firstOrNull { it.chave == c } }
+    }
+
+    /** Opção já escolhida na unidade (Tecnologia = item de TI); null = começa vazia (escolha obrigatória). */
+    fun recursoPadrao(unidade: String?): TipoRecurso? = when {
+        unidade == null -> null
+        chamadoPara == null -> TipoRecurso.MAQUINA
+        else -> chamadoPara.padrao[unidade]?.let { c -> TipoRecurso.entries.firstOrNull { it.chave == c } }
+    }
+
+    /** "Oferece risco à integridade" escondido (e Não) nesta unidade. */
+    fun semRisco(unidade: String?): Boolean = unidade != null && chamadoPara?.semRisco?.contains(unidade) == true
 
     fun componentesDa(unidade: String?): List<RecursoForm> = componentes.filter { unidade != null && (it.unidade == unidade || it.unidade == "ambos") }
 
@@ -68,16 +87,26 @@ data class FormularioSs(
         TipoRecurso.FERRAMENTA -> ferramentas
         TipoRecurso.ATIVO -> ativos
         TipoRecurso.ITEM_TI -> itensTi
+        TipoRecurso.GERAL -> emptyList()
     }.filter { it.fixa || (unidade != null && (it.unidade == unidade || it.unidade == "ambos")) }
 }
 
 /** O que o chamado atende, no lugar da máquina (o campo enviado ao portal em [campo]). */
 enum class TipoRecurso(val chave: String, val rotulo: String, val campo: String) {
-    MAQUINA("maquina", "Máquina / equipamento", "maquina_id"),
-    ATIVO("ativo", "Ativo (não produtivo)", "ativo_manutencao_id"),
+    MAQUINA("maquina", "Máquina / Componentes da máquina", "maquina_id"),
+    ATIVO("ativo", "Ativo / Equipamento na fábrica (não produtivo)", "ativo_manutencao_id"),
     FERRAMENTA("ferramenta", "Ferramenta / molde", "ferramenta_id"),
-    ITEM_TI("item_ti", "Inventário de TI", "item_ti_id"),
+    ITEM_TI("item_ti", "Item do inventário de TI", "item_ti_id"),
+    /** Serviço geral: só local + centro de custo (sem campo próprio). */
+    GERAL("geral", "Serviço geral", ""),
 }
+
+/** "O chamado é para:" do portal: opções de cada unidade, padrão e unidades sem "risco à integridade". */
+data class ChamadoPara(
+    val porUnidade: Map<String, List<String>>,
+    val padrao: Map<String, String>,
+    val semRisco: List<String>,
+)
 
 data class AreaForm(val id: Int, val nome: String, val unidade: String)
 
@@ -94,6 +123,8 @@ data class RecursoForm(
     val detalhe: String? = null,
     /** A máquina que a SS já tem (avaliação): fica na lista mesmo de outra unidade. */
     val fixa: Boolean = false,
+    /** Termos a mais para a busca (item de TI: patrimônio, descrição, responsável). */
+    val busca: String? = null,
 )
 
 /** Pessoa (solicitante): o app busca a foto em os/usuarios/{id}/foto quando [foto] = true. */
@@ -130,7 +161,12 @@ fun formularioDe(j: JSONObject): FormularioSs {
         locais = j.optJSONArray("locais").lista { l ->
             recurso(l, "nome", listOfNotNull(l.texto("tipo"), l.texto("edificacao")).joinToString(" · ").ifBlank { null })
         },
-        itensTi = j.optJSONArray("itens_ti").lista { i -> recurso(i, "descricao", if (i.optBoolean("comigo")) "Está com você" else null) },
+        // 0.27.0+: "rotulo" = Tipo + Modelo + "de <responsável>" (+ "(está com você)"), "busca" = patrimônio, descrição…
+        itensTi = j.optJSONArray("itens_ti").lista { i ->
+            val rot = i.texto("rotulo")
+            if (rot != null) recurso(i, "descricao").copy(nome = rot, busca = i.texto("busca"))
+            else recurso(i, "descricao", if (i.optBoolean("comigo")) "Está com você" else null)
+        },
         recursos = recursos?.keys()?.asSequence()?.associateWith { k ->
             recursos.optJSONArray(k)?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty()
         }.orEmpty(),
@@ -145,6 +181,15 @@ fun formularioDe(j: JSONObject): FormularioSs {
         centroCustoUsuario = j.texto("centro_custo_usuario"),
         solicitante = j.optJSONObject("solicitante")?.let(::pessoaDe),
         unidadesTrocarSolicitante = j.optJSONArray("unidades_trocar_solicitante")?.let { a -> List(a.length()) { a.getString(it) } },
+        chamadoPara = j.optJSONObject("chamado_para")?.let { c ->
+            val pu = c.optJSONObject("por_unidade")
+            val pd = c.optJSONObject("padrao")
+            ChamadoPara(
+                porUnidade = pu?.keys()?.asSequence()?.associateWith { k -> pu.optJSONArray(k)?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty() }.orEmpty(),
+                padrao = pd?.keys()?.asSequence()?.associateWith { k -> pd.optString(k) }.orEmpty(),
+                semRisco = c.optJSONArray("sem_risco")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
+            )
+        },
         maxAnexos = j.optJSONObject("anexos")?.optInt("max_arquivos", 8) ?: 8,
         maxBytesAnexos = j.optJSONObject("anexos")?.optLong("max_bytes_total", 20L * 1024 * 1024) ?: (20L * 1024 * 1024),
     )

@@ -14,6 +14,11 @@
   --tl-texto-claro:#ffffff; --tl-texto-escuro:#1b2a21; --tl-vazio:#eef2ef; --tl-separador:rgba(255,255,255,.55); --tl-agora:#c62828;
   --grafico-1:#008650; --grafico-2:#1d5fa8; --grafico-3:#d97706; --grafico-4:#7c3aed; --grafico-5:#0f766e; --grafico-6:#be123c; /* séries dos gráficos do assistente */
   --tempo-atendimento:#008650; --tempo-reparo:#1d5fa8; /* gráfico de tempos do painel de OS (validado) */
+  /* Situações da OS (pedido do usuário em 14/12/2026; texto ≥ 4,5:1 sobre o fundo nos dois temas). */
+  --os-aberta:#b42318; --os-aberta-suave:#fde8e6; --os-solicitante:#6d28d9; --os-solicitante-suave:#f1eafe;
+  --os-avaliacao:#1d4ed8; --os-avaliacao-suave:#e3ecfd; --os-encerrada:#7c4a1e; --os-encerrada-suave:#f3e8dc;
+  /* Fundo da linha por unidade nas listas de SS/OS na aba "Todas" (14/12/2026; sutil, o texto continua ≥ 4,5:1). */
+  --linha-manutencao:#edf7f0; --linha-tecnologia:#ecf1fb; --linha-ferramentaria:#fbf2e4;
   --falta-verde:#067647; --falta-amarelo:#a15c07; --falta-vermelho:#b42318; --falta-preto:#1f2a24; /* legendas da ZB5 (falta de produtos) */
   --meta-boa:#16a34a; --meta-media:#b98003; --meta-ruim:#dc2626; /* barras da produção por hora × meta (≥ 90%, ≥ 50%, abaixo) */
   --falta-faltantes:#d97706; --falta-atendidas:#008650; /* gráfico faltantes × atendidas */
@@ -37,6 +42,9 @@
     --tl-vazio:#1c2721; --tl-separador:rgba(0,0,0,.35); --tl-agora:#ff6b6b;
     --grafico-1:#3fbf82; --grafico-2:#7cb2ee; --grafico-3:#fbbf24; --grafico-4:#b794f6; --grafico-5:#5fd4c4; --grafico-6:#fb7185;
     --tempo-atendimento:#2fa86f; --tempo-reparo:#5a95d6;
+    --os-aberta:#fca5a5; --os-aberta-suave:#3d1a17; --os-solicitante:#c4b5fd; --os-solicitante-suave:#2a2045;
+    --os-avaliacao:#93c5fd; --os-avaliacao-suave:#14273f; --os-encerrada:#dcb48a; --os-encerrada-suave:#34271a;
+    --linha-manutencao:#152419; --linha-tecnologia:#151d2c; --linha-ferramentaria:#2a2115;
     --falta-verde:#47cd89; --falta-amarelo:#fbbf24; --falta-vermelho:#f97066; --falta-preto:#c9d4cd;
     --meta-boa:#4ade80; --meta-media:#facc15; --meta-ruim:#f87171;
     --falta-faltantes:#fbbf24; --falta-atendidas:#3fbf82;
@@ -55,6 +63,9 @@
   --tl-vazio:#1c2721; --tl-separador:rgba(0,0,0,.35); --tl-agora:#ff6b6b;
   --grafico-1:#3fbf82; --grafico-2:#7cb2ee; --grafico-3:#fbbf24; --grafico-4:#b794f6; --grafico-5:#5fd4c4; --grafico-6:#fb7185;
   --tempo-atendimento:#2fa86f; --tempo-reparo:#5a95d6;
+  --os-aberta:#fca5a5; --os-aberta-suave:#3d1a17; --os-solicitante:#c4b5fd; --os-solicitante-suave:#2a2045;
+  --os-avaliacao:#93c5fd; --os-avaliacao-suave:#14273f; --os-encerrada:#dcb48a; --os-encerrada-suave:#34271a;
+  --linha-manutencao:#152419; --linha-tecnologia:#151d2c; --linha-ferramentaria:#2a2115;
   --falta-verde:#47cd89; --falta-amarelo:#fbbf24; --falta-vermelho:#f97066; --falta-preto:#c9d4cd;
   --meta-boa:#4ade80; --meta-media:#facc15; --meta-ruim:#f87171;
   --falta-faltantes:#fbbf24; --falta-atendidas:#3fbf82;
@@ -603,11 +614,15 @@ fieldset > p.suave:first-of-type { margin-top:.25rem; }
 }
 
 /* ---------- Ordens de serviço (manutenção) ---------- */
-.os-pendente, .os-aberta, .os-requisitado { color:var(--protheus); background:var(--protheus-suave); border-color:transparent; }
+.os-pendente, .os-requisitado { color:var(--protheus); background:var(--protheus-suave); border-color:transparent; }
 .os-em_execucao, .os-em_compra, .os-disponivel, .os-recebido { color:var(--primaria); background:var(--primaria-suave); border-color:transparent; }
-.os-aguardando_material, .os-concluida { color:var(--alerta); background:var(--alerta-suave); border-color:transparent; }
-.os-aguard_solicitante { color:var(--protheus); background:var(--protheus-suave); border-color:transparent; }
-.os-aprovada, .os-encerrada, .os-entregue { color:var(--ok); background:var(--ok-suave); border-color:transparent; }
+.os-aguardando_material { color:var(--alerta); background:var(--alerta-suave); border-color:transparent; }
+.os-aprovada, .os-entregue { color:var(--ok); background:var(--ok-suave); border-color:transparent; }
+/* Situações da OS com cor própria (14/12/2026): aberta vermelho claro, ag. solicitante roxo claro, ag. avaliação azul, encerrada marrom. */
+.os-aberta { color:var(--os-aberta); background:var(--os-aberta-suave); border-color:transparent; }
+.os-aguard_solicitante { color:var(--os-solicitante); background:var(--os-solicitante-suave); border-color:transparent; }
+.os-concluida { color:var(--os-avaliacao); background:var(--os-avaliacao-suave); border-color:transparent; }
+.os-encerrada { color:var(--os-encerrada); background:var(--os-encerrada-suave); border-color:transparent; }
 .os-rejeitada { color:var(--erro); background:var(--erro-suave); border-color:transparent; }
 .os-cancelada { color:var(--suave); border-color:var(--borda-forte); }
 .prioridade-urgente { color:var(--erro); font-weight:700; }
@@ -660,6 +675,18 @@ fieldset > p.suave:first-of-type { margin-top:.25rem; }
 .os-totais { display:flex; flex-wrap:wrap; gap:.5rem; margin:1rem 0 .25rem; }
 .os-totais a { display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .7rem; border:1px solid var(--borda); border-radius:999px; text-decoration:none; color:var(--texto); font-size:.88rem; background:var(--cartao); }
 .os-totais a.ativo { border-color:var(--primaria); box-shadow:inset 0 0 0 1px var(--primaria); }
+/* Lista de SS (14/12/2026): chips à esquerda e o período de abertura no espaço à direita. */
+.estoque-acoes { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:flex-end; }
+.estoque-consumo .estoque-consumo-total td { border-top:2px solid var(--borda-forte); background:var(--fundo); }
+.estoque-consumo .estoque-consumo-produto td:first-child { padding-left:1.6rem; color:var(--suave); }
+.estoque-consumo tfoot th { border-top:2px solid var(--borda-forte); }
+@media print { .estoque-consumo-cc { break-inside:avoid; page-break-inside:avoid; } .estoque-consumo .estoque-consumo-total td { background:#fff; } }
+.os-totais-linha { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:.5rem 1rem; }
+.os-totais-linha .os-totais { margin-bottom:0; }
+.os-periodo { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-end; margin-top:1rem; }
+.os-periodo label { display:flex; flex-direction:column; gap:.2rem; font-size:.82rem; color:var(--suave); }
+.os-ss-concluida_os { color:var(--os-encerrada); background:var(--os-encerrada-suave); border-color:transparent; }
+.chamado-os { display:block; margin-top:.2rem; font-size:.78rem; font-weight:650; white-space:nowrap; color:var(--primaria); }
 .os-cabecalho { display:flex; flex-wrap:wrap; gap:.5rem 1.25rem; align-items:center; }
 .os-acoes { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-end; margin-top:1rem; }
 .os-acoes form { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-end; margin:0; }
@@ -690,7 +717,7 @@ fieldset > p.suave:first-of-type { margin-top:.25rem; }
 /* Preventivas: coluna do mês filtrado, contadores e situação das OS (mesmas cores da legenda do calendário). */
 .pamp th.mes-destaque, .pamp td.mes-destaque { background:var(--primaria-suave); }
 .pamp th.mes-destaque { color:var(--primaria); }
-.prev-contadores { display:flex; flex-wrap:wrap; gap:.6rem; margin:.25rem 0 .9rem; justify-content:flex-end; }
+.prev-contadores { display:flex; flex-wrap:wrap; gap:.6rem; margin:1.1rem 0 1rem; padding-top:1rem; border-top:1px solid var(--borda); }
 .prev-contador { display:inline-flex; align-items:baseline; gap:.4rem; padding:.45rem .9rem; border-radius:999px; text-decoration:none; font-size:.9rem; font-weight:600; border:1px solid transparent; }
 .prev-contador strong { font-size:1.15rem; font-variant-numeric:tabular-nums; }
 .prev-contador:hover, .prev-contador:focus-visible { border-color:currentColor; }
@@ -1320,6 +1347,11 @@ a.pm-cartao:hover { border-color:var(--primaria); border-top-color:var(--estado)
 .ss-passo { display:inline-flex; align-items:center; justify-content:center; width:1.6rem; height:1.6rem; border-radius:50%;
   background:var(--primaria); color:var(--primaria-texto); font-size:.85rem; font-weight:700; }
 .ss-ajuda { margin:.1rem 0 .75rem; font-size:.88rem; }
+.ss-chamado-para { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .9rem; margin-bottom:1rem; padding:.75rem 1rem; border:2px solid var(--primaria); border-left-width:6px; border-radius:8px; background:var(--primaria-suave); }
+.ss-chamado-para label { font-weight:700; color:var(--primaria-escura); margin:0; }
+.ss-chamado-para select { flex:1 1 18rem; max-width:28rem; font-weight:600; border:2px solid var(--primaria); }
+.ss-chamado-para small { flex-basis:100%; color:var(--texto); }
+.ss-alerta[hidden] { display:none; }
 .ss-recurso { display:inline-flex; gap:.25rem; padding:.25rem; margin-bottom:.75rem; border:1px solid var(--borda); border-radius:999px; background:var(--fundo); }
 .ss-recurso[hidden] { display:none; }
 .campos > [hidden] { display:none; }
@@ -1602,8 +1634,32 @@ a.kpi-link:hover { border-color:var(--primaria); }
 .assinatura-quadro canvas { width:100%; height:13rem; background:var(--assinatura-fundo); color:var(--assinatura-tinta); border:2px dashed var(--borda-forte); border-radius:12px; touch-action:none; cursor:crosshair; }
 .assinatura-quadro.assinado canvas { border-style:solid; border-color:var(--primaria); }
 .assinatura-acoes { display:flex; justify-content:space-between; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.termo-faltas ul { margin:.35rem 0; padding-left:1.2rem; }
+/* Termo de comodato impresso: UMA folha A4, tema claro forçado, assinaturas em duas colunas (14/12/2026). */
 @media print {
-  .assinatura-quadro, }
+  @page termo { size:A4 portrait; margin:12mm 14mm; }
+  html, body { background:#fff !important; color-scheme:light !important; }
+  /* Tema claro forçado na folha do termo (no tema escuro o fundo da página ficava escuro nas margens). */
+  body:has(.termo) { --fundo:#fff; --cartao:#fff; --texto:#000; }
+  body:has(.termo) .area-principal, body:has(.termo) main { background:#fff !important; }
+  .assinatura-quadro, .termo-assinar, .termo-presencial, .termo-faltas, .trilha .etiqueta { display:none !important; }
+  .termo {
+    page:termo; max-width:none; margin:0; padding:0 !important; border:0 !important; box-shadow:none !important;
+    --texto:#000; --suave:#333; --fundo:#fff; --cartao:#fff; --borda:#999; --assinatura-fundo:#fff;
+    background:#fff !important; color:#000; font-family:Arial, Helvetica, sans-serif; font-size:10pt; line-height:1.3;
+  }
+  .termo h1 { font-size:12.5pt; margin:0 0 5pt; color:#000; }
+  .termo-texto p { margin:0 0 3.5pt; text-align:justify; }
+  .termo-data { margin-top:5pt; }
+  .termo-lacuna { min-width:32mm; border-bottom:1px solid #000; }
+  .termo-assinaturas { grid-template-columns:1fr 1fr; gap:3mm 10mm; margin-top:4mm; break-inside:avoid; page-break-inside:avoid; }
+  .termo-assinaturas > div { font-size:8.5pt; gap:1pt; break-inside:avoid; }
+  .termo-assinaturas small.suave { font-size:6.5pt; line-height:1.2; }
+  .termo-espaco { height:13mm; }
+  .termo-espaco img { max-height:13mm; background:#fff; }
+  .termo-linha { border-top-color:#000; }
+  .termo-testemunhas-titulo { margin:3mm 0 0; break-after:avoid; }
+}
 
 /* ---------- Ciclos da máquina (Dashboard por máquina, IOT001; dashboard._ciclos-iot) ---------- */
 .ciclos-filtro { display:flex; gap:.5rem; align-items:flex-end; margin:0; }
@@ -1817,7 +1873,22 @@ table[data-ordenavel] th[data-ordenar]:focus-visible { outline:3px solid var(--p
 .tabela-chamados .col-prioridade { width:6.2rem; }
 .tabela-chamados .col-situacao { width:8.4rem; }
 .tabela-chamados tbody tr[data-href] { cursor:pointer; }
+.tabela-chamados tbody tr.linha-unidade-manutencao { background:var(--linha-manutencao); }
+.tabela-chamados tbody tr.linha-unidade-tecnologia { background:var(--linha-tecnologia); }
+.tabela-chamados tbody tr.linha-unidade-ferramentaria { background:var(--linha-ferramentaria); }
+/* No fundo tingido o verde normal fica abaixo de 4,5:1: os links dessas linhas usam o verde escuro (≥ 5:1 nos dois temas). */
+.tabela-chamados tbody tr[class*="linha-unidade-"] a:not(.etiqueta) { color:var(--primaria-escura); }
 .tabela-chamados tbody tr[data-href]:hover { background:var(--primaria-suave); }
+.chip-ss-os { display:inline-flex; align-items:center; gap:.4rem; padding:.35rem .8rem; border:1px solid var(--borda-forte); border-radius:999px; font-size:.85rem; font-weight:650; white-space:nowrap; background:var(--cartao); }
+.chip-ss-os a { color:var(--primaria); text-decoration:none; }
+.chip-ss-os a:hover { text-decoration:underline; }
+.chip-ss-os span { color:var(--suave); }
+.legenda-unidades { display:flex; flex-wrap:wrap; gap:.4rem .8rem; align-items:center; font-size:.8rem; color:var(--suave); margin:.35rem 0 0; }
+.legenda-unidades span { display:inline-flex; align-items:center; gap:.35rem; }
+.legenda-unidades i { display:inline-block; width:.9rem; height:.9rem; border-radius:3px; border:1px solid var(--borda-forte); }
+.legenda-unidades .linha-unidade-manutencao { background:var(--linha-manutencao); }
+.legenda-unidades .linha-unidade-tecnologia { background:var(--linha-tecnologia); }
+.legenda-unidades .linha-unidade-ferramentaria { background:var(--linha-ferramentaria); }
 .tabela-chamados tbody tr.chamado-alta td:first-child { box-shadow:inset 4px 0 0 var(--alerta); }
 .tabela-chamados td.col-numero { display:table-cell; }
 .chamado-numero { font-weight:700; text-decoration:none; color:var(--primaria); white-space:nowrap; }
@@ -2549,3 +2620,28 @@ body.tv-ti .tv-avatar-mini { width:1.8em; height:1.8em; font-size:.7em; }
 .portaria-em-maos { display:inline-flex; gap:.5rem; align-items:center; border:1px solid var(--borda-campo); border-radius:10px; padding:.55rem .8rem; margin:.2rem 0 .8rem; cursor:pointer; }
 .portaria-em-maos:has(input:checked) { border-color:var(--primaria); background:var(--primaria-suave); }
 .portaria-em-maos input { width:1.1rem; height:1.1rem; }
+
+/* Edição do usuário (14/12/2026): Situação no topo e listas recolhidas de Grupos e Páginas ([data-selecao]). */
+.dados-curtos .usuario-situacao dd { display:flex; flex-wrap:wrap; gap:.25rem 1rem; }
+.dados-curtos .usuario-situacao .opcao { padding:.15rem 0; }
+.selecao { border:1px solid var(--borda); border-radius:10px; padding:.2rem 1rem; background:var(--cartao); }
+.selecao[open] { padding-bottom:1rem; }
+.selecao > summary { cursor:pointer; padding:.7rem 0; list-style-position:inside; }
+.selecao-ferramentas { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:center; margin:.25rem 0 .75rem; }
+.selecao-ferramentas input[type=search] { flex:1 1 18rem; max-width:28rem; }
+.selecao-filtro { display:flex; flex-wrap:wrap; gap:.25rem .9rem; font-size:.9rem; }
+.selecao-filtro label { display:inline-flex; align-items:center; gap:.3rem; cursor:pointer; }
+.selecao-grupo { border-top:1px solid var(--borda); padding:.35rem 0; }
+.selecao-grupo > summary { cursor:pointer; font-weight:650; padding:.35rem 0; }
+.selecao [hidden] { display:none !important; }
+
+/* Plantas e linhas (14/12/2026): árvore recolhível Planta → Edificação → Linhas, "Editar" abre uma janela. */
+.arvore-no { border:1px solid var(--borda); border-radius:10px; margin:.6rem 0; background:var(--cartao); }
+.arvore-no > summary { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem 1rem; padding:.6rem .9rem; cursor:pointer; }
+.arvore-no > summary .botao { margin-left:auto; }
+.arvore-titulo { display:inline-flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
+.arvore-edificacao { margin:.5rem .9rem .7rem 1.6rem; background:var(--fundo); }
+.arvore-linhas { list-style:none; margin:0; padding:0 .9rem .6rem 1.6rem; }
+.arvore-linhas li { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem 1rem; padding:.45rem 0; border-top:1px solid var(--borda); }
+.arvore-linhas li .botao { margin-left:auto; }
+.arvore-vazio { padding:0 .9rem .7rem; }
