@@ -17,6 +17,8 @@
   /* Situações da OS (pedido do usuário em 14/12/2026; texto ≥ 4,5:1 sobre o fundo nos dois temas). */
   --os-aberta:#b42318; --os-aberta-suave:#fde8e6; --os-solicitante:#6d28d9; --os-solicitante-suave:#f1eafe;
   --os-avaliacao:#1d4ed8; --os-avaliacao-suave:#e3ecfd; --os-encerrada:#7c4a1e; --os-encerrada-suave:#f3e8dc;
+  /* Fundo da linha por unidade nas listas de SS/OS na aba "Todas" (14/12/2026; sutil, o texto continua ≥ 4,5:1). */
+  --linha-manutencao:#edf7f0; --linha-tecnologia:#ecf1fb; --linha-ferramentaria:#fbf2e4;
   --falta-verde:#067647; --falta-amarelo:#a15c07; --falta-vermelho:#b42318; --falta-preto:#1f2a24; /* legendas da ZB5 (falta de produtos) */
   --meta-boa:#16a34a; --meta-media:#b98003; --meta-ruim:#dc2626; /* barras da produção por hora × meta (≥ 90%, ≥ 50%, abaixo) */
   --falta-faltantes:#d97706; --falta-atendidas:#008650; /* gráfico faltantes × atendidas */
@@ -42,6 +44,7 @@
     --tempo-atendimento:#2fa86f; --tempo-reparo:#5a95d6;
     --os-aberta:#fca5a5; --os-aberta-suave:#3d1a17; --os-solicitante:#c4b5fd; --os-solicitante-suave:#2a2045;
     --os-avaliacao:#93c5fd; --os-avaliacao-suave:#14273f; --os-encerrada:#dcb48a; --os-encerrada-suave:#34271a;
+    --linha-manutencao:#152419; --linha-tecnologia:#151d2c; --linha-ferramentaria:#2a2115;
     --falta-verde:#47cd89; --falta-amarelo:#fbbf24; --falta-vermelho:#f97066; --falta-preto:#c9d4cd;
     --meta-boa:#4ade80; --meta-media:#facc15; --meta-ruim:#f87171;
     --falta-faltantes:#fbbf24; --falta-atendidas:#3fbf82;
@@ -62,6 +65,7 @@
   --tempo-atendimento:#2fa86f; --tempo-reparo:#5a95d6;
   --os-aberta:#fca5a5; --os-aberta-suave:#3d1a17; --os-solicitante:#c4b5fd; --os-solicitante-suave:#2a2045;
   --os-avaliacao:#93c5fd; --os-avaliacao-suave:#14273f; --os-encerrada:#dcb48a; --os-encerrada-suave:#34271a;
+  --linha-manutencao:#152419; --linha-tecnologia:#151d2c; --linha-ferramentaria:#2a2115;
   --falta-verde:#47cd89; --falta-amarelo:#fbbf24; --falta-vermelho:#f97066; --falta-preto:#c9d4cd;
   --meta-boa:#4ade80; --meta-media:#facc15; --meta-ruim:#f87171;
   --falta-faltantes:#fbbf24; --falta-atendidas:#3fbf82;
@@ -1835,7 +1839,22 @@ table[data-ordenavel] th[data-ordenar]:focus-visible { outline:3px solid var(--p
 .tabela-chamados .col-prioridade { width:6.2rem; }
 .tabela-chamados .col-situacao { width:8.4rem; }
 .tabela-chamados tbody tr[data-href] { cursor:pointer; }
+.tabela-chamados tbody tr.linha-unidade-manutencao { background:var(--linha-manutencao); }
+.tabela-chamados tbody tr.linha-unidade-tecnologia { background:var(--linha-tecnologia); }
+.tabela-chamados tbody tr.linha-unidade-ferramentaria { background:var(--linha-ferramentaria); }
+/* No fundo tingido o verde normal fica abaixo de 4,5:1: os links dessas linhas usam o verde escuro (≥ 5:1 nos dois temas). */
+.tabela-chamados tbody tr[class*="linha-unidade-"] a:not(.etiqueta) { color:var(--primaria-escura); }
 .tabela-chamados tbody tr[data-href]:hover { background:var(--primaria-suave); }
+.chip-ss-os { display:inline-flex; align-items:center; gap:.4rem; padding:.35rem .8rem; border:1px solid var(--borda-forte); border-radius:999px; font-size:.85rem; font-weight:650; white-space:nowrap; background:var(--cartao); }
+.chip-ss-os a { color:var(--primaria); text-decoration:none; }
+.chip-ss-os a:hover { text-decoration:underline; }
+.chip-ss-os span { color:var(--suave); }
+.legenda-unidades { display:flex; flex-wrap:wrap; gap:.4rem .8rem; align-items:center; font-size:.8rem; color:var(--suave); margin:.35rem 0 0; }
+.legenda-unidades span { display:inline-flex; align-items:center; gap:.35rem; }
+.legenda-unidades i { display:inline-block; width:.9rem; height:.9rem; border-radius:3px; border:1px solid var(--borda-forte); }
+.legenda-unidades .linha-unidade-manutencao { background:var(--linha-manutencao); }
+.legenda-unidades .linha-unidade-tecnologia { background:var(--linha-tecnologia); }
+.legenda-unidades .linha-unidade-ferramentaria { background:var(--linha-ferramentaria); }
 .tabela-chamados tbody tr.chamado-alta td:first-child { box-shadow:inset 4px 0 0 var(--alerta); }
 .tabela-chamados td.col-numero { display:table-cell; }
 .chamado-numero { font-weight:700; text-decoration:none; color:var(--primaria); white-space:nowrap; }

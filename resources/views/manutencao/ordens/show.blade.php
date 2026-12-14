@@ -28,6 +28,11 @@
       </div>
     </div>
     <div class="os-cabecalho">
+      {{-- De onde veio (14/12/2026): SS → OS, cada número abre a sua tela. --}}
+      @if ($os->solicitacao)
+        <span class="chip-ss-os"><a href="{{ route('os.solicitacoes.show', $os->solicitacao) }}" title="Abrir a SS">{{ $os->solicitacao->numeroFormatado() }}</a>
+          <span aria-hidden="true">→</span><a href="{{ route('os.ordens.show', $os) }}" title="Esta OS" aria-current="page">{{ $os->numeroFormatado() }}</a></span>
+      @endif
       <a class="botao secundario" href="{{ route('os.ordens.imprimir', $os) }}" target="_blank">@include('layouts.partials.icone', ['nome' => 'imprimir']) Imprimir</a>
       @if ($podeExecutar && $editavel)
         <form method="post" action="{{ route('os.ordens.maquina-parada', $os) }}" style="margin:0">@csrf

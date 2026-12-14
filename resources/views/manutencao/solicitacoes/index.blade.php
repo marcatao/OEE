@@ -71,6 +71,7 @@
     </div>
   </form>
 
+  @include('manutencao._legenda-unidades', ['atual' => $unidade])
   <table class="tabela tabela-chamados">
     <thead><tr>
       @foreach (['numero' => 'Nº', 'titulo' => 'Título', 'solicitante' => 'Solicitante', 'maquina' => 'Onde', 'area' => 'Área executante', 'emitida' => 'Aberta', 'prioridade' => 'Prioridade', 'situacao' => 'Situação'] as $campo => $rotulo)
@@ -79,7 +80,8 @@
     </tr></thead>
     <tbody>
     @forelse ($solicitacoes as $ss)
-      <tr data-href="{{ route('os.solicitacoes.show', $ss) }}" @class(['chamado-alta' => in_array($ss->prioridade, SolicitacaoServico::PRIORIDADES_ALTAS, true) && $ss->status === 'pendente'])>
+      <tr data-href="{{ route('os.solicitacoes.show', $ss) }}" @class(['chamado-alta' => in_array($ss->prioridade, SolicitacaoServico::PRIORIDADES_ALTAS, true) && $ss->status === 'pendente',
+        'linha-unidade-'.$ss->unidade => $unidade === UnidadePadraoTela::TODAS && count($unidades) > 1])>
         <td class="col-numero" data-rotulo="Nº"><a href="{{ route('os.solicitacoes.show', $ss) }}" class="chamado-numero">{{ $ss->numeroFormatado() }}</a></td>
         <td class="col-titulo" data-rotulo="Título">
           <strong class="chamado-titulo">{{ $ss->titulo ?: \Illuminate\Support\Str::limit($ss->descricao, 80) }}</strong>

@@ -59,6 +59,7 @@
     </div>
   </form>
 
+  @include('manutencao._legenda-unidades', ['atual' => $f['unidade']])
   <table class="tabela tabela-chamados">
     <thead><tr>
       @foreach (['numero' => 'Nº', 'titulo' => 'Título', 'solicitante' => 'Solicitante', 'maquina' => 'Onde', 'area' => 'Área / mantenedores', 'emitida' => 'Emitida', 'prioridade' => 'Prioridade', 'situacao' => 'Situação'] as $campo => $rotulo)
@@ -71,7 +72,8 @@
         $aberta = in_array($os->status, OrdemServico::STATUS_ABERTOS, true);
         $mantenedoresOs = $os->mantenedoresAtribuidos();
       @endphp
-      <tr data-href="{{ route('os.ordens.show', $os) }}" @class(['chamado-alta' => in_array($os->prioridade, SolicitacaoServico::PRIORIDADES_ALTAS, true) && $aberta])>
+      <tr data-href="{{ route('os.ordens.show', $os) }}" @class(['chamado-alta' => in_array($os->prioridade, SolicitacaoServico::PRIORIDADES_ALTAS, true) && $aberta,
+        'linha-unidade-'.$os->unidade => $f['unidade'] === UnidadePadraoTela::TODAS && count($unidades) > 1])>
         <td class="col-numero" data-rotulo="Nº"><a href="{{ route('os.ordens.show', $os) }}" class="chamado-numero">{{ $os->numeroFormatado() }}</a>
           @if ($os->solicitacao_id)<small class="suave">SS {{ str_pad((string) $os->solicitacao_id, 6, '0', STR_PAD_LEFT) }}</small>@elseif ($os->plano_preventiva_id)<small class="suave">Preventiva</small>@endif</td>
         <td class="col-titulo" data-rotulo="Título">

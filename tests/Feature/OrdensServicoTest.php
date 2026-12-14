@@ -913,6 +913,12 @@ class OrdensServicoTest extends TestCase
         $this->assertSame([(int) $terminada->solicitacao_id], $ids('status=concluida_os'));
         $this->assertSame([(int) $emAndamento->solicitacao_id], $ids('status=aprovada'));
         $this->assertSame([(int) $emAndamento->solicitacao_id, (int) $pendente->id], $ids('status=&cc=1001'));
+        // OS: chip "SS → OS" no topo; aba "Todas" com várias unidades = fundo por unidade e legenda.
+        $this->get("/oee/ordens-de-servico/ordens/{$terminada->id}")->assertOk()->assertSee('class="chip-ss-os"', false);
+        $tudo = $this->actingAs($this->usuario(['admin_producao', 'admin_tecnologia'], 'adm-duas@empresa.com'));
+        $tudo->get('/oee/ordens-de-servico/solicitacoes?unidade=todas&status=')->assertOk()
+            ->assertSee('linha-unidade-manutencao', false)->assertSee('Cores das linhas');
+        $tudo->get('/oee/ordens-de-servico/ordens?unidade=todas&status=')->assertOk()->assertSee('linha-unidade-manutencao', false);
     }
 
     public function test_preventiva_antiga_so_com_responsavel_id_continua_gerando_com_ele(): void
