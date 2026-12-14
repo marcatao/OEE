@@ -230,4 +230,19 @@ class IntegraMuralTest extends TestCase
         $this->ana->forceFill(['ativo' => false])->save();
         $this->actingAs($this->ana->fresh())->get(route('integra.index'))->assertRedirect();
     }
+
+    /** Vários grupos no "quem vê" (15/12/2026): recolhido numa linha com "…" (<details>); um grupo ou Todos = texto simples. */
+    public function test_publico_com_varios_grupos_vem_recolhido_numa_linha(): void
+    {
+        $rh = Grupo::create(['entra_id' => (string) Str::uuid(), 'nome' => 'GP_RH', 'ativo' => true]);
+        $ti = Grupo::create(['entra_id' => (string) Str::uuid(), 'nome' => 'GP_TI', 'ativo' => true]);
+        $this->postagem('<p>Para vários</p>', [$this->producao->id, $rh->id, $ti->id]);
+        $this->postagem('<p>Para todos</p>', [null], '2026-12-02 12:00:00');
+
+        $html = $this->actingAs($this->autor)->get(route('integra.index'))->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, '<details class="integra-publico integra-publico-grupos'));
+        $this->assertStringContainsString('<span class="integra-publico-nomes">Produção, GP_RH, GP_TI</span>', $html);
+        $this->assertStringContainsString('aria-label="Quem vê esta postagem: 3 grupos. Mostrar todos"', $html);
+        $this->assertMatchesRegularExpression('#<span class="integra-publico suave"[^>]*>.*?Todos</span>#s', $html);
+    }
 }

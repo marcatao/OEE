@@ -2121,6 +2121,19 @@ span.integra-vistas { margin-left:auto; }
 .integra-tag { color:var(--primaria); font-weight:600; text-decoration:none; }
 .integra-tag:hover { text-decoration:underline; }
 .integra-publico { padding:0; }
+/* Vários grupos (15/12/2026): fechado = uma linha só com reticências e o link "…"; aberto = todos os grupos. */
+.integra-publico-grupos { flex:1 1 12rem; min-width:0; }
+.integra-publico-grupos summary { display:flex; align-items:center; gap:.35rem; cursor:pointer; list-style:none; min-width:0; border-radius:6px; }
+.integra-publico-grupos summary::-webkit-details-marker { display:none; }
+.integra-publico-grupos summary:focus-visible { outline:3px solid var(--primaria); outline-offset:2px; }
+.integra-publico-grupos .icone { flex:0 0 auto; }
+.integra-publico-nomes { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.integra-publico-mais { flex:0 0 auto; color:var(--primaria); font-weight:600; }
+.integra-publico-grupos summary:hover .integra-publico-mais { text-decoration:underline; }
+.integra-publico-mais .aberto, .integra-publico-grupos[open] .integra-publico-mais .fechado { display:none; }
+.integra-publico-grupos[open] .integra-publico-mais .aberto { display:inline; }
+.integra-publico-grupos[open] summary { align-items:flex-start; flex-wrap:wrap; }
+.integra-publico-grupos[open] .integra-publico-nomes { white-space:normal; overflow:visible; flex:1 1 0; }
 .integra-comentarios { padding:.75rem 1rem 1rem; border-top:1px solid var(--borda); }
 .integra-lista-comentarios { list-style:none; margin:0 0 .75rem; padding:0; display:grid; gap:.75rem; }
 .integra-lista-comentarios li { display:flex; gap:.6rem; align-items:flex-start; }

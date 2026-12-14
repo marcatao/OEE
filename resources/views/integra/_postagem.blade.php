@@ -5,8 +5,10 @@
 @php
   $html = app(\App\Services\Integra\HtmlPostagem::class);
   $acesso = app(\App\Services\Integra\AcessoIntegra::class);
-  $publico = $post->publicos->isEmpty() ? null
-    : ($post->publicos->contains(fn ($p) => $p->grupo_id === null) ? 'Todos' : $post->publicos->map(fn ($p) => $p->grupo?->nome)->filter()->join(', '));
+  // Quem vê: "Todos" ou os grupos (vários grupos = uma linha recolhida com "…", ver o rodapé do cartão; 15/12/2026).
+  $todos = $post->publicos->contains(fn ($p) => $p->grupo_id === null);
+  $gruposPublico = $todos ? collect() : $post->publicos->map(fn ($p) => $p->grupo?->nome)->filter()->unique()->values();
+  $publico = $post->publicos->isEmpty() ? null : ($todos ? 'Todos' : $gruposPublico->join(', '));
   $aberta = $aberta ?? false;
   $podeEditar = $acesso->podeEditar(auth()->user(), $post);
   $podeAudiencia = $acesso->podeVerAudiencia(auth()->user(), $post);
@@ -95,12 +97,25 @@
         <button type="button" class="integra-ver-mais" data-ver-mais aria-expanded="false" aria-controls="texto-{{ $post->ID_POST }}">ver mais</button>
       @endif
     @endif
-    <p class="integra-marcadores">
+    <div class="integra-marcadores">
       @if ($post->tag)<a class="integra-tag" href="{{ route('integra.index', ['tag' => $post->TAG]) }}">#{{ trim($post->tag->NOME_TAG) }}</a>@endif
       @if ($publico && $podeEditar) {{-- quem vê: só para o autor e os moderadores --}}
-        <span class="integra-publico suave" title="Quem vê esta postagem">@include('layouts.partials.icone', ['nome' => 'usuarios']) {{ $publico }}</span>
+        @if ($gruposPublico->count() > 1)
+          {{-- Vários grupos: recolhido numa linha (reticências + "…"); o clique mostra todos. <details> nativo: teclado e
+               leitor de tela sem JavaScript. --}}
+          <details class="integra-publico integra-publico-grupos suave">
+            <summary title="Quem vê esta postagem: {{ $gruposPublico->count() }} grupos — clique para ver todos"
+                     aria-label="Quem vê esta postagem: {{ $gruposPublico->count() }} grupos. Mostrar todos">
+              @include('layouts.partials.icone', ['nome' => 'usuarios'])
+              <span class="integra-publico-nomes">{{ $publico }}</span>
+              <span class="integra-publico-mais" aria-hidden="true"><span class="fechado">…</span><span class="aberto">mostrar menos</span></span>
+            </summary>
+          </details>
+        @else
+          <span class="integra-publico suave" title="Quem vê esta postagem">@include('layouts.partials.icone', ['nome' => 'usuarios']) {{ $publico }}</span>
+        @endif
       @endif
-    </p>
+    </div>
     @if (! $aberta && $post->comentarios_count > 0)
       <button type="button" class="integra-ver-comentarios" data-abrir-comentarios="{{ route('integra.comentarios', $post->ID_POST) }}"
               aria-controls="comentarios-{{ $post->ID_POST }}" aria-expanded="false">
