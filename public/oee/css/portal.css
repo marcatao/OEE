@@ -2497,3 +2497,7 @@ body.tv-ti .tv-avatar-mini { width:1.8em; height:1.8em; font-size:.7em; }
 .portaria-frota-editar > summary .icone { width:1rem; height:1rem; }
 .portaria-desativados { list-style:none; margin:.6rem 0 0; padding:0; display:flex; flex-direction:column; gap:.4rem; }
 .portaria-desativados li { display:flex; justify-content:space-between; align-items:center; gap:1rem; border:1px solid var(--borda); border-radius:8px; padding:.4rem .7rem; }
+/* Portaria › Notas fiscais: "Nota fiscal em mãos" (sem veículo). */
+.portaria-em-maos { display:inline-flex; gap:.5rem; align-items:center; border:1px solid var(--borda-campo); border-radius:10px; padding:.55rem .8rem; margin:.2rem 0 .8rem; cursor:pointer; }
+.portaria-em-maos:has(input:checked) { border-color:var(--primaria); background:var(--primaria-suave); }
+.portaria-em-maos input { width:1.1rem; height:1.1rem; }

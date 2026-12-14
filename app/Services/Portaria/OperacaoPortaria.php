@@ -615,6 +615,9 @@ class OperacaoPortaria
 
     // ---------------------------------------------------------------- notas fiscais
 
+    /** Texto gravado em PORT007.VEICULO quando a nota vem em mãos (sem veículo). */
+    public const NF_EM_MAOS = 'NF EM MÃOS';
+
     /** Chave da NF-e (44 dígitos) com o dígito verificador certo (módulo 11). */
     public static function chaveValida(?string $chave): bool
     {
@@ -691,11 +694,13 @@ class OperacaoPortaria
     public function entradaNotas(array $dados, Usuario $por): array
     {
         $motorista = isset($dados['motorista_id']) ? Motorista::where('ativo', true)->find((int) $dados['motorista_id']) : null;
-        $veiculo = $motorista?->veiculosAtivos()->whereKey((int) ($dados['veiculo_id'] ?? 0))->first();
+        // "Nota fiscal em mãos" (14/12/2026): sem veículo; VEICULO = NF EM MÃOS e a nota marcada em portaria_notas_em_maos.
+        $emMaos = filter_var($dados['em_maos'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $veiculo = $emMaos ? null : $motorista?->veiculosAtivos()->whereKey((int) ($dados['veiculo_id'] ?? 0))->first();
         $erros = [];
         if (! $motorista) {
             $erros['motorista_id'] = 'Escolha o motorista (ou cadastre antes).';
-        } elseif (! $veiculo) {
+        } elseif (! $veiculo && ! $emMaos) {
             $erros['veiculo_id'] = 'Escolha o veículo do motorista.';
         }
         try {
@@ -749,7 +754,7 @@ class OperacaoPortaria
             throw ValidationException::withMessages($erros);
         }
 
-        return DB::transaction(function () use ($motorista, $veiculo, $responsavel, $notas, $por) {
+        return DB::transaction(function () use ($motorista, $veiculo, $emMaos, $responsavel, $notas, $por) {
             Motorista::whereKey($motorista->id)->lockForUpdate()->first();
             if ($this->notasAbertasDoMotorista($motorista->rg)->exists()) {
                 throw ValidationException::withMessages(['motorista_id' => "{$motorista->nome} ainda está na empresa (entrada anterior sem saída): registre a saída antes."]);
@@ -775,12 +780,15 @@ class OperacaoPortaria
                         ['nome' => $n['fornecedor']['nome'], 'origem' => empty($n['fornecedor']['novo']) ? 'historico' : 'portal']);
                 }
                 $nota = NotaFiscalPortaria::create(['DATA_IN' => $agora, 'USER_IN' => $por->id, 'DATA_OUT' => null, 'USER_ALT' => null,
-                    'RG_MOTO' => $motorista->rg, 'NOME_MOTORISTA' => $motorista->nome, 'VEICULO' => $veiculo->veiculo, 'PLACA_VEICULO' => $veiculo->placa,
+                    'RG_MOTO' => $motorista->rg, 'NOME_MOTORISTA' => $motorista->nome, 'VEICULO' => $emMaos ? self::NF_EM_MAOS : $veiculo->veiculo, 'PLACA_VEICULO' => $emMaos ? '' : $veiculo->placa,
                     'FORNECEDOR' => $n['fornecedor']['nome'], 'RESPONSAVEL' => mb_substr((string) $responsavel->nome, 0, self::TAMANHO),
                     'NR_NF' => $n['numero'], 'CHAVE_NFE' => $n['chave'], 'MATERIAL_DEVOLVIDO' => 'N', 'STATUS' => 0,
                     'CNPJ' => $n['cnpj'], 'CD_FORNECEDOR' => null]);
                 DB::table('portaria_nota_visitas')->insert(['nota_id' => (int) $nota->ID, 'visita_id' => (int) $visita->ID, 'criado_em' => $agora]);
-                $this->evento('PORT007', (int) $nota->ID, 'entrada', $por, "NF {$n['numero']} {$n['fornecedor']['nome']}");
+                if ($emMaos) {
+                    DB::table('portaria_notas_em_maos')->insert(['nota_id' => (int) $nota->ID, 'criado_em' => $agora, 'criado_por_id' => $por->id]);
+                }
+                $this->evento('PORT007', (int) $nota->ID, 'entrada', $por, "NF {$n['numero']} {$n['fornecedor']['nome']}".($emMaos ? ' (em mãos)' : ''));
                 $gravadas[] = $nota;
             }
 

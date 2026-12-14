@@ -34,13 +34,15 @@
 <section class="cartao">
   <h2>Cadastrar motorista</h2>
   <p class="suave">RG e nome do motorista e o veículo que ele está usando. Depois, outros veículos podem ser incluídos para o mesmo motorista.</p>
-  <form method="post" action="{{ route('portaria.notas.motoristas') }}" class="campos">
+  <form method="post" action="{{ route('portaria.notas.motoristas') }}" class="campos" data-cadastro-motorista>
     @csrf
     <label>RG <input name="rg" value="{{ old('rg') }}" required maxlength="50" autocomplete="off"></label>
     <label>Nome do motorista <input name="nome" value="{{ old('nome') }}" required maxlength="50" autocomplete="off"></label>
     <label>Telefone <input name="telefone" value="{{ old('telefone') }}" maxlength="50" inputmode="tel"></label>
-    <label>Veículo <input name="veiculo" value="{{ old('veiculo') }}" required maxlength="50" placeholder="Ex.: CARRETA, STRADA"></label>
-    <label>Placa <input name="placa" value="{{ old('placa') }}" required maxlength="50" placeholder="ABC1234 (carreta: ABC1234/DEF5678)"></label>
+    <label class="opcao largo"><input type="checkbox" name="sem_veiculo" value="1" data-sem-veiculo @checked(old('sem_veiculo'))>
+      <span><strong>Nota fiscal em mãos</strong> <small class="suave">— cadastrar sem veículo</small></span></label>
+    <label data-veiculo-cadastro>Veículo <input name="veiculo" value="{{ old('veiculo') }}" required maxlength="50" placeholder="Ex.: CARRETA, STRADA"></label>
+    <label data-veiculo-cadastro>Placa <input name="placa" value="{{ old('placa') }}" required maxlength="50" placeholder="ABC1234 (carreta: ABC1234/DEF5678)"></label>
     <div class="largo"><button class="botao" type="submit">Salvar motorista</button></div>
   </form>
 </section>
@@ -60,8 +62,13 @@
   <form method="post" action="{{ route('portaria.notas.entrada') }}" data-notas-portaria data-url-chave="{{ route('portaria.notas.chave') }}">
     @csrf
     <input type="hidden" name="motorista_id" value="{{ $motorista->id }}">
+    {{-- Nota fiscal em mãos: a nota entra sem veículo (VEICULO = NF EM MÃOS; marcada em portaria_notas_em_maos). --}}
+    <label class="opcao portaria-em-maos">
+      <input type="checkbox" name="em_maos" value="1" data-em-maos @checked(old('em_maos') || $motorista->veiculosAtivos->isEmpty())>
+      <span><strong>Nota fiscal em mãos</strong> <small class="suave">— trouxe a nota sem veículo</small></span>
+    </label>
     <div class="campos">
-      <label>Veículo
+      <label data-so-com-veiculo>Veículo
         <select name="veiculo_id" required data-rotulo="Veículo">
           @if ($motorista->veiculosAtivos->count() !== 1)<option value="">Escolha o veículo…</option>@endif
           @foreach ($motorista->veiculosAtivos as $v)
@@ -79,7 +86,7 @@
 
     {{-- Logo abaixo do veículo. Os campos são do formulário "incluir-veiculo" (fora deste, pelo atributo form=): HTML
          não permite formulário dentro de formulário, e a entrada da NF não valida nem envia estes campos. --}}
-    <details class="portaria-empresa portaria-outro-veiculo" @if ($errors->hasAny(['veiculo', 'placa', 'veiculos', 'veiculos.0.veiculo', 'veiculos.0.placa', 'veiculos.1.placa'])) open @endif>
+    <details class="portaria-empresa portaria-outro-veiculo" data-so-com-veiculo @if ($errors->hasAny(['veiculo', 'placa', 'veiculos', 'veiculos.0.veiculo', 'veiculos.0.placa', 'veiculos.1.placa'])) open @endif>
       <summary>O motorista está com outro veículo? Incluir veículo</summary>
       <div class="filtros">
         <label>Veículo <input name="veiculo" form="incluir-veiculo" value="{{ old('veiculo') }}" required maxlength="50" placeholder="Ex.: STRADA"></label>
@@ -265,10 +272,32 @@
 </script>
 @include('portaria._busca-ao-digitar')
 <script>
+// Cadastro de motorista "em mãos": sem veículo e placa (não são exigidos nem enviados).
+(function () {
+  var form = document.querySelector('form[data-cadastro-motorista]');
+  if (!form) return;
+  var marca = form.querySelector('[data-sem-veiculo]');
+  function aplicar() {
+    form.querySelectorAll('[data-veiculo-cadastro]').forEach(function (c) { c.hidden = marca.checked; c.querySelector('input').disabled = marca.checked; });
+  }
+  marca.addEventListener('change', aplicar);
+  aplicar();
+})();
+
 // Registrar entrada: depois de passar pela validação, trava o botão (sem envio duplo) e mostra que está gravando.
 (function () {
   var form = document.querySelector('form[data-notas-portaria]');
   if (!form) return;
+  // Nota fiscal em mãos: esconde o veículo (não é exigido nem enviado).
+  var emMaos = form.querySelector('[data-em-maos]');
+  function veiculo() {
+    form.querySelectorAll('[data-so-com-veiculo]').forEach(function (c) {
+      c.hidden = emMaos.checked;
+      c.querySelectorAll('select').forEach(function (s) { s.disabled = emMaos.checked; });
+    });
+  }
+  emMaos.addEventListener('change', veiculo);
+  veiculo();
   form.addEventListener('submit', function (e) {
     var botao = form.querySelector('[data-registrar]');
     // Grava a chave sem espaços (só os 44 números).

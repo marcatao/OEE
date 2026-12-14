@@ -451,6 +451,30 @@ class PortariaTelasTest extends TestCase
         $this->assertSame(2, VeiculoGestor::count());
     }
 
+    public function test_nota_fiscal_em_maos_entra_sem_veiculo_e_fica_marcada(): void
+    {
+        $this->actingAs($this->porteiro);
+        // Cadastro sem veículo só com "Nota fiscal em mãos".
+        $this->post(route('portaria.notas.motoristas'), ['rg' => '45.678.901-2', 'nome' => 'Marcelo Kern'])->assertSessionHasErrors('veiculos');
+        $this->post(route('portaria.notas.motoristas'), ['rg' => '45.678.901-2', 'nome' => 'Marcelo Kern', 'sem_veiculo' => 1])->assertRedirect();
+        $motorista = Motorista::firstOrFail();
+        $this->assertCount(0, $motorista->veiculosAtivos);
+        $this->get(route('portaria.notas', ['motorista' => $motorista->id]))->assertOk()
+            ->assertSee('Nota fiscal em mãos')->assertSee('name="em_maos" value="1" data-em-maos checked', false);
+
+        $chave = $this->chave('44106466000141', 511503);
+        $base = ['motorista_id' => $motorista->id, 'responsavel_id' => $this->funcionario->id, 'notas' => [['chave' => $chave, 'fornecedor' => 'Polimold Industrial']]];
+        // Sem veículo e sem a marcação: recusado.
+        $this->post(route('portaria.notas.entrada'), $base)->assertSessionHasErrors('veiculo_id');
+        $this->post(route('portaria.notas.entrada'), $base + ['em_maos' => 1])->assertRedirect()->assertSessionHasNoErrors();
+
+        $nota = NotaFiscalPortaria::firstOrFail();
+        $this->assertSame([OperacaoPortaria::NF_EM_MAOS, ''], [$nota->VEICULO, (string) $nota->PLACA_VEICULO]);
+        $this->assertSame([(int) $nota->ID], DB::table('portaria_notas_em_maos')->pluck('nota_id')->map(fn ($id) => (int) $id)->all());
+        $this->assertSame(1, Visita::where('STATUS', 0)->count()); // também entrou em Visitas
+        $this->get(route('portaria.notas'))->assertSee('NF EM MÃOS');
+    }
+
     public function test_duracao_e_data_vazia_da_intranet(): void
     {
         $this->assertTrue(OperacaoPortaria::vazia('1900-01-01 00:00:00'));

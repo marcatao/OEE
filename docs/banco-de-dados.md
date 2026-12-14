@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **134** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **135** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1435,6 +1435,11 @@ erDiagram
         int visita_id
         datetime criado_em
     }
+    portaria_notas_em_maos {
+        int nota_id PK
+        datetime criado_em
+        bigint criado_por_id FK
+    }
     produtos {
         bigint id PK
         nvarchar(40) codigo UK
@@ -2245,6 +2250,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`portaria_motorista_veiculos`](#portaria_motorista_veiculos) | Sistema | `id` | 10 | 3 |
 | [`portaria_motoristas`](#portaria_motoristas) | Sistema | `id` | 11 | 2 |
 | [`portaria_nota_visitas`](#portaria_nota_visitas) | Sistema | `id` | 4 | 0 |
+| [`portaria_notas_em_maos`](#portaria_notas_em_maos) | Sistema | `nota_id` | 3 | 1 |
 | [`produtos`](#produtos) | Sistema | `id` | 8 | 2 |
 | [`produtos_protheus`](#produtos_protheus) | Protheus | `id` | 13 | 0 |
 | [`registros_login`](#registros_login) | Sistema | `id` | 8 | 1 |
@@ -4525,6 +4531,16 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `criado_em` | `datetime` | sim |  |  |
 
 **Índices:** `portaria_nota_visitas_nota_id_unique` único (nota_id) · `portaria_nota_visitas_visita_id_index` (visita_id)
+
+### portaria_notas_em_maos
+
+**Origem:** Sistema OEE · **Chave primária:** `nota_id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `nota_id` | `int` | não |  | PK |
+| `criado_em` | `datetime` | não |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 ### produtos
 

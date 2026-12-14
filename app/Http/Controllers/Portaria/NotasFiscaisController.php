@@ -92,8 +92,9 @@ class NotasFiscaisController extends Controller
 
     public function cadastrarMotorista(Request $request, CadastroMotoristas $motoristas): RedirectResponse
     {
-        $motorista = $motoristas->salvar(null, $request->only(['rg', 'nome', 'telefone']),
-            [['veiculo' => $request->input('veiculo'), 'placa' => $request->input('placa')]], $request->user());
+        $semVeiculo = $request->boolean('sem_veiculo');
+        $motorista = $motoristas->salvar(null, $request->only(['rg', 'nome', 'telefone']) + ['sem_veiculo' => $semVeiculo],
+            $semVeiculo ? [] : [['veiculo' => $request->input('veiculo'), 'placa' => $request->input('placa')]], $request->user());
 
         return redirect()->route('portaria.notas', ['motorista' => $motorista->id])
             ->with('ok', "Motorista {$motorista->nome} cadastrado. Agora informe as notas.");
@@ -115,7 +116,7 @@ class NotasFiscaisController extends Controller
 
     public function entrada(Request $request, OperacaoPortaria $operacao): RedirectResponse
     {
-        $notas = $operacao->entradaNotas($request->only(['motorista_id', 'veiculo_id', 'responsavel_id', 'notas']), $request->user());
+        $notas = $operacao->entradaNotas($request->only(['motorista_id', 'veiculo_id', 'em_maos', 'responsavel_id', 'notas']), $request->user());
 
         return redirect()->route('portaria.notas')->with('ok', 'Entrada registrada com '.count($notas).' '.(count($notas) === 1 ? 'nota' : 'notas').'. O motorista também está em Visitas › Na empresa agora: a saída é registrada lá ou no Fluxo do dia.');
     }

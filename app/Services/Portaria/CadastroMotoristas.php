@@ -81,7 +81,8 @@ class CadastroMotoristas
             $placas[self::normalizar($placa)] = true;
             $lista[] = ['id' => isset($v['id']) ? (int) $v['id'] : null, 'veiculo' => $descricao, 'placa' => self::formatarPlaca($placa)];
         }
-        if ($lista === []) {
+        // "Nota fiscal em mãos" (14/12/2026): quem só traz a nota pode ser cadastrado sem veículo (sem_veiculo).
+        if ($lista === [] && ! filter_var($dados['sem_veiculo'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             $erros['veiculos'] = 'Informe pelo menos um veículo do motorista.';
         }
         if ($erros) {
