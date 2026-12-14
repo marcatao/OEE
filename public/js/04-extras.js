@@ -6,7 +6,7 @@
   let CFG = window.ALUMBRA_CONFIG || ALUMBRA_DEFAULT;
   const BASE = document.documentElement.dataset.base || '', PATHMODE = !!BASE; const absRel = u => (PATHMODE && u && !/^(?:[a-z]+:|\/|data:)/i.test(u)) ? BASE + u : u; const mediaSrc = k => absRel((CFG.media && CFG.media[k]) || IMG[k] || '');
   const mqm = matchMedia('(max-width:760px)');
-  function applyImages(root){ $$('[data-img]',root).forEach(el=>{ const k=(mqm.matches&&el.dataset.imgM)?el.dataset.imgM:el.dataset.img; el.classList.remove('img-missing'); const sl=el.closest&&el.closest('.slide'); if(sl && sl!==sl.parentElement.querySelector('.slide') && !sl.classList.contains('is-active') && el.dataset.srcPendente===undefined && el.dataset.carregado===undefined){ el.dataset.srcPendente=mediaSrc(k); el.removeAttribute('src'); } else { el.src=mediaSrc(k); el.dataset.carregado='1'; delete el.dataset.srcPendente; } }); }
+  function applyImages(root){ $$('[data-img]',root).forEach(el=>{ const k=(mqm.matches&&el.dataset.imgM)?el.dataset.imgM:el.dataset.img; el.classList.remove('img-missing'); const sl=el.closest&&el.closest('.slide'); if(sl && sl!==sl.parentElement.querySelector('.slide') && !sl.classList.contains('is-active') && el.dataset.srcPendente===undefined && el.dataset.carregado===undefined){ el.dataset.srcPendente=mediaSrc(k); el.removeAttribute('src'); } else { if(!el.hasAttribute('loading')) el.loading=el.closest('.top,.slide')?'eager':'lazy'; el.src=mediaSrc(k); el.dataset.carregado='1'; delete el.dataset.srcPendente; } }); }   /* lazy: imagens das páginas escondidas e abaixo da dobra só carregam quando aparecem */
   function carregaSlide(sl){ if(!sl) return; sl.querySelectorAll('img[data-src-pendente]').forEach(i=>{ i.src=i.dataset.srcPendente; i.dataset.carregado='1'; i.removeAttribute('data-src-pendente'); }); }
   function precarregaSlides(){ document.querySelectorAll('.slide.is-active').forEach(sl=>{ carregaSlide(sl); const n=sl.nextElementSibling; if(n&&n.classList&&n.classList.contains('slide')) carregaSlide(n); }); }
   document.addEventListener('error',e=>{ if(e.target&&e.target.tagName==='IMG') e.target.classList.add('img-missing'); },true);
@@ -243,7 +243,7 @@ function montarGaleria(cfg, opcoes = {}) {
 
   const hrefProd = p => PATHMODE ? BASE+'produtos/'+slugify(p.name.replace(/&amp;/g,'&'))+'/' : '#produtos';
   const tcls = p => (p.id==='lampada'||p.id==='controlador')?' eco':(p.id==='vivax'?' bleed':'');
-  const seloTile=(p,ctx)=>{ const sg=p.warranty&&showSeal(p,ctx), bd=badgesHTML(p,ctx); return (sg||bd)?`<span class="tile-selo">${sg?seloSVG(p.warranty,34,p.warrantyEle,corSelo(p),eleTxt(p)):''}${bd}</span>`:''; }; const tile = (p,ctx) => `<a class="tile" href="${hrefProd(p)}" data-open="${p.id}" style="--lc:${p.lc};--lcd:${p.lcd}"><span class="tile-media${tcls(p)}"><img src="${mediaSrc(p.img||p.id)}" alt="${p.alt}">${seloTile(p,ctx)}</span><span class="tile-name">${p.name}</span><span class="tile-cat">${p.cat}</span></a>`;
+  const seloTile=(p,ctx)=>{ const sg=p.warranty&&showSeal(p,ctx), bd=badgesHTML(p,ctx); return (sg||bd)?`<span class="tile-selo">${sg?seloSVG(p.warranty,34,p.warrantyEle,corSelo(p),eleTxt(p)):''}${bd}</span>`:''; }; const tile = (p,ctx) => `<a class="tile" href="${hrefProd(p)}" data-open="${p.id}" style="--lc:${p.lc};--lcd:${p.lcd}"><span class="tile-media${tcls(p)}"><img src="${mediaSrc(p.img||p.id)}" alt="${p.alt}" loading="lazy" decoding="async">${seloTile(p,ctx)}</span><span class="tile-name">${p.name}</span><span class="tile-cat">${p.cat}</span></a>`;
 
   /* ---------- Categorias com página própria, título único (um <h1> por endereço) ---------- */
   const CATSLUG={'Quadros':'quadros-de-distribuicao'}, CATNOME={'Quadros':'Quadros de distribuição'};
@@ -602,11 +602,11 @@ function montarGaleria(cfg, opcoes = {}) {
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     if(!form.checkValidity()){ $('#formErr').textContent='Preencha os campos obrigatórios e aceite a política de privacidade.'; form.reportValidity(); return; }
-    const ep=(siteCfg().formulario||{}).endpoint;
+    const ep=(siteCfg().formulario||{}).endpoint||'/contato/enviar';   /* sem gerenciador: grava na base de leads do próprio site (site_contatos) */
     if(!ep){ $('#formErr').textContent='O envio de mensagens ainda não está configurado neste site. Fale conosco pelo SAC ou pelo WhatsApp.'; return; }
     const btn=form.querySelector('button[type=submit]'); btn.disabled=true; $('#formErr').textContent='';
     const fd=new FormData(); fd.append('nome',form.nome.value); fd.append('telefone',form.tel.value); fd.append('email',form.email.value); fd.append('cidade',form.cidade.value);
-    const op=form.objetivo.selectedOptions[0]; fd.append('assunto_id',op&&op.dataset.id?op.dataset.id:''); fd.append('mensagem',form.msg.value); fd.append('lgpd',form.lgpd.checked?'1':''); fd.append('website',form.website?form.website.value:'');
+    const op=form.objetivo.selectedOptions[0]; fd.append('assunto_id',op&&op.dataset.id?op.dataset.id:''); fd.append('mensagem',form.msg.value); fd.append('lgpd',form.lgpd.checked?'1':''); fd.append('assunto',op&&op.value?op.textContent.trim():''); fd.append('perfil',form.perfil?form.perfil.value:''); fd.append('pagina',location.pathname); fd.append('website',form.website?form.website.value:'');
     try{
       prepararVerificacao(); if(TS.chave) fd.append('cf-turnstile-response',await tokenVerificacao());
       const r=await fetch(ep,{method:'POST',body:fd});
@@ -759,9 +759,20 @@ function montarAviso(a, { aoFechar } = {}) {
     }
     return h;
   }
+  /* Menu "Produtos por linha" (dez/2026, como na Alumbra Store): cada categoria com as linhas dela. No computador as
+     categorias ficam abertas lado a lado; no celular cada uma abre e fecha. As linhas vêm da lista de produtos (P),
+     então linha nova no catálogo entra no menu sozinha. */
+  const MQ_MEGA = matchMedia('(min-width:1021px)');
+  function megaLinhasHTML(){
+    const aberto=MQ_MEGA.matches?' open':'';
+    const cats=CATS.map(c=>{ const l=produtosDaCat(c); if(!l.length) return '';
+      return `<details class="mega-cat"${aberto}><summary>${escH(nomeCat(c))}</summary><div class="mega-cat-l"><a class="mega-cat-todos" href="${BASE}produtos/${slugCat(c)}/" data-cat="${escH(c)}">Ver todos</a>${l.map(p=>`<a href="${hrefProd(p)}" data-open="${escH(p.id)}">${escH(semTags(p.name))}</a>`).join('')}</div></details>`; }).join('');
+    return `<div class="mega-prod"><div class="mega-prod-h"><h4>Produtos por linha</h4><a href="${hrefDe('produtos')}" data-cat="Todos">Todos os produtos</a></div><div class="mega-cats">${cats}</div></div>`;
+  }
+  if(MQ_MEGA.addEventListener) MQ_MEGA.addEventListener('change',()=>document.querySelectorAll('.mega-cat').forEach(d=>{ d.open=MQ_MEGA.matches; }));
   function renderMenu(){
     const cols=siteCfg().menu, box=document.querySelector('#megaMenu .mega-in'); if(!cols||!box) return;
-    box.innerHTML=cols.map(c=>`<div><h4>${escH(c.titulo)}</h4>${(c.itens||[]).map(it=>itemHTML(it,false)).join('')}</div>`).join('');
+    box.innerHTML=cols.map(c=>/^produtos$/i.test(String(c.titulo||'').trim())?megaLinhasHTML():`<div><h4>${escH(c.titulo)}</h4>${(c.itens||[]).map(it=>itemHTML(it,false)).join('')}</div>`).join('');
     box.querySelectorAll('[data-open-search]').forEach(b=>{ b.onclick=()=>{ const s=$('#openSearch'); if(s) s.click(); }; });
     applyContacts();
   }
@@ -870,9 +881,15 @@ function montarAviso(a, { aoFechar } = {}) {
   function planoB(s){ return String(s||'').replace(/<[^>]+>/g,' ').replace(/&[a-z#0-9]+;/gi,' '); }
   function matchP(p,q){ return passaB(p.name+' '+p.cat+' '+(p.tag||'')+' '+planoB(p.d), termosB(q)); }
   function docsBusca(q){ const ts=termosB(q); return docsLista().filter(d=>{ const p=d.product?byId[d.product]:null; if(p&&p.hidden) return false; return passaB(d.title+' '+d.type+' '+(p?p.name+' '+p.cat:''), ts); }); }
-  function renderResults(){ const q=si.value.trim(), ts=termosB(q); const prods=P.filter(p=>!q||matchP(p,q)).slice(0,q?6:5).map(p=>({k:'p',id:p.id,t:p.name,s:p.cat})); const docs=q?docsBusca(q).slice(0,4).map(d=>{ const p=d.product?byId[d.product]:null; return {k:'d',url:d.url,t:escH(d.title),s:escH(d.type)+(p?' · '+p.name:'')}; }):[]; const pgs=Object.entries(PAGES).filter(([k,v])=>q&&passaB(v,ts)).map(([k,v])=>({k:'g',id:k,t:v,s:'Página'})); cur=[...prods,...docs,...pgs]; sel=0; rs.innerHTML = cur.length ? cur.map((r,i)=>`<li><button data-i="${i}" aria-selected="${i===0}">${r.k==='p'?`<img src="${mediaSrc((byId[r.id]&&byId[r.id].img)||r.id)}" alt="">`:r.k==='d'?`<span class="pg"><svg class="ico"><use href="#i-dl"/></svg></span>`:`<span class="pg"><svg class="ico"><use href="#i-chev"/></svg></span>`}<span>${r.t}<small>${r.s}</small></span></button></li>`).join('') : '<li class="empty" style="padding:20px">Nada encontrado. Tente outro termo, sem se preocupar com acentos.</li>'; } function pick(i){ const r=cur[i]; if(!r) return; sd.close(); if(r.k==='d'){ if(/^https?:/i.test(r.url)) window.open(r.url,'_blank','noopener,noreferrer'); return; } if(r.k==='p') openProduct(r.id); else { irPara(r.id); }
+  /* Códigos do catálogo (dez/2026): referência (Ref.) e código de barras de cada item, em dados/codigos-catalogo.json
+     (gerado das tabelas do Catálogo Geral). Só carrega quando a busca abre; com 3 ou mais dígitos na busca, mostra os
+     itens e abre o catálogo na página do item. */
+  let CODIGOS=null, codigosPedidos=false;
+  function carregarCodigos(){ if(codigosPedidos) return; codigosPedidos=true; fetch(absRel('dados/codigos-catalogo.json'),{headers:{Accept:'application/json'}}).then(r=>r.ok?r.json():null).then(j=>{ CODIGOS=(j&&Array.isArray(j.itens))?j.itens:[]; if(sd.open) renderResults(); }).catch(()=>{ CODIGOS=[]; }); }
+  function codigosBusca(q){ if(!CODIGOS) return []; const dig=q.replace(/\D/g,''); if(dig.length>=3){ const txt=termosB(q.replace(/[\d.\-\/]+/g,' ')); return CODIGOS.filter(c=>(c.r.replace(/\D/g,'').startsWith(dig)||c.e.includes(dig))&&passaB(c.d,txt)).slice(0,8); } if(q.length<4) return []; const ts=termosB(q); return CODIGOS.filter(c=>passaB(c.d+' '+c.r,ts)).slice(0,4); }
+  function renderResults(){ const q=si.value.trim(), ts=termosB(q); const cods=codigosBusca(q).map(c=>({k:'c',url:geralUrl()+'#page='+c.p,t:'Ref. '+escH(c.r)+' · '+escH(c.d),s:'Código de barras '+escH(c.e)+' · Catálogo Geral, página '+c.p})); const prods=P.filter(p=>!q||matchP(p,q)).slice(0,q?6:5).map(p=>({k:'p',id:p.id,t:p.name,s:p.cat})); const docs=q?docsBusca(q).slice(0,4).map(d=>{ const p=d.product?byId[d.product]:null; return {k:'d',url:d.url,t:escH(d.title),s:escH(d.type)+(p?' · '+p.name:'')}; }):[]; const pgs=Object.entries(PAGES).filter(([k,v])=>q&&passaB(v,ts)).map(([k,v])=>({k:'g',id:k,t:v,s:'Página'})); cur=/\d{3}/.test(q)?[...cods,...prods,...docs,...pgs]:[...prods,...docs,...cods,...pgs]; sel=0; rs.innerHTML = cur.length ? cur.map((r,i)=>`<li><button data-i="${i}" aria-selected="${i===0}">${r.k==='p'?`<img src="${mediaSrc((byId[r.id]&&byId[r.id].img)||r.id)}" alt="">`:(r.k==='d'||r.k==='c')?`<span class="pg"><svg class="ico"><use href="#i-dl"/></svg></span>`:`<span class="pg"><svg class="ico"><use href="#i-chev"/></svg></span>`}<span>${r.t}<small>${r.s}</small></span></button></li>`).join('') : '<li class="empty" style="padding:20px">Nada encontrado. Tente outro termo, sem se preocupar com acentos.</li>'; } function pick(i){ const r=cur[i]; if(!r) return; sd.close(); if(r.k==='d'||r.k==='c'){ if(/^https?:/i.test(r.url)) window.open(r.url,'_blank','noopener,noreferrer'); return; } if(r.k==='p') openProduct(r.id); else { irPara(r.id); }
   }
-  function openSearch(){ si.value=''; renderResults(); sd.showModal(); si.focus(); }
+  function openSearch(){ carregarCodigos(); si.value=''; renderResults(); sd.showModal(); si.focus(); }
   $('#openSearch').onclick=openSearch;
   { const tS=$('#openSearchTop'); if(tS) tS.onclick=openSearch; }
   si.addEventListener('input',renderResults);

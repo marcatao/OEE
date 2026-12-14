@@ -1030,3 +1030,83 @@ a.tile{text-decoration:none}
 .rep-pag{display:flex;gap:12px;align-items:center;justify-content:center;margin-top:20px}
 .rep-pag button:disabled{opacity:.45;cursor:default}
 .ts-box:not(:empty){margin-block:8px}
+
+/* ===== Ajustes de dez/2026 (documento "Projeto site novo – reestruturação TI Alumbra") ===== */
+/* Banner principal de ponta a ponta (sem margem nas laterais) e mais alto: até 46% da largura, sem passar da altura da
+   tela. Arte de foto recomendada: 2400 × 1100 px no computador e 1500 × 1125 px no celular. */
+@media (min-width:761px){
+  .car,.car{padding:0;max-width:none;margin-inline:0}
+  .car-stage{border-radius:0;height:clamp(500px,min(46vw,calc(100svh - 140px)),900px)}
+  .copy{padding-inline:max(var(--gutter),calc((100vw - 1280px)/2))}
+  .car-ui{left:max(var(--gutter),calc((100vw - 1280px)/2));right:max(var(--gutter),calc((100vw - 1280px)/2))}
+  .slide.sM .bg img.plates{width:min(50%,900px);right:max(var(--gutter),calc((100vw - 1400px)/2))}
+  .slide.sM .bg img.plates.tall{height:clamp(340px,40vw,700px);max-height:86%}
+  .sM .copy{width:50%}
+}
+@media (min-width:1700px){.car{max-width:none}.car-stage{height:clamp(500px,min(46vw,calc(100svh - 140px)),900px)}}
+@media (min-width:761px){.slide .selo-slide{right:max(var(--gutter),calc((100vw - 1280px)/2))}}
+/* Menu "Produtos por linha" (como na Alumbra Store) */
+.mega-prod{grid-column:1/-1;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.mega-prod-h{display:flex;align-items:baseline;gap:18px;margin-bottom:6px}
+.mega-prod-h h4{margin:0}
+.mega-prod-h a{font-size:.95rem!important;color:var(--link)!important;padding:0!important}
+.mega-cats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(16px,2.4vw,36px)}
+.mega-cat summary{list-style:none;cursor:pointer;font:500 1.02rem var(--text);color:var(--ink);padding:8px 0;border-bottom:2px solid var(--line)}
+.mega-cat summary::-webkit-details-marker{display:none}
+.mega .mega-cat-l a{font-size:.95rem;padding:5px 0;color:var(--ink2)}
+.mega .mega-cat-l a:hover{color:var(--link)}
+.mega .mega-cat-l a.mega-cat-todos{color:var(--link);font-weight:500}
+.mega-cat-l{padding-top:6px}
+@media (min-width:1021px){.mega-cat summary{cursor:default;pointer-events:none}.mega-in{max-height:calc(100dvh - 90px);overflow:auto}}
+@media (max-width:1020px){
+  .mega-cats{grid-template-columns:1fr;gap:0}
+  .mega-cat summary{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+  .mega-cat summary::after{content:"+";font-size:1.3rem;color:var(--ink2)}
+  .mega-cat[open] summary::after{content:"–"}
+  .mega-cat-l{padding:4px 0 10px 12px}
+}
+@media (min-width:1021px){
+  .mega-cats{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .mega-cat:first-child{grid-column:span 2}
+  .mega-cat:first-child .mega-cat-l{column-count:2;column-gap:clamp(16px,2.4vw,36px)}
+  .mega-cat-l a{break-inside:avoid}
+}
+@media (min-width:1021px){.mega .wrap.mega-in{max-width:1480px}}
+/* Janela do produto maior (dez/2026): no computador ocupa até 1180 px, com a galeria à esquerda (fixa ao rolar) e as
+   informações à direita; a página própria de cada linha (/produtos/<linha>/) segue o mesmo desenho. */
+@media (min-width:1021px){
+  .drawer:not(.prod-pag){width:min(1180px,94vw)}
+  .drawer.prod-pag{width:min(1180px,100%)}
+  .drawer-body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:clamp(28px,3.4vw,52px);align-items:start;padding:28px 36px 44px}
+  .drawer-body>*{grid-column:2;min-width:0}
+  .drawer-body>.drawer-top{grid-column:1/-1}
+  .drawer-body>.d-media{grid-column:1;grid-row:2/span 30;position:sticky;top:16px}
+  .drawer-body.jobs{display:block}
+  .drawer-body>h1,.drawer-body>h2{margin-top:0}
+}
+/* Lista de produtos com imagens maiores */
+.grid{grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr))}
+.tile-media img{max-width:90%;max-height:90%}
+/* Lançamentos na página inicial (dez/2026): Siena Matte, Murano, EV Charger e Vivax */
+.lanc{padding-bottom:clamp(24px,4vw,48px)}
+.lanc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(16px,2vw,24px);margin-top:24px}
+.lanc-card{display:flex;flex-direction:column;border-radius:24px;overflow:hidden;text-decoration:none;color:var(--ink);background:color-mix(in srgb,var(--accent) 6%,var(--surface,var(--bg)));border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s ease}
+.lanc-media{display:grid;place-items:center;aspect-ratio:4/3;background:radial-gradient(75% 90% at 50% 55%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 72%),linear-gradient(135deg,color-mix(in srgb,var(--accent) 6%,var(--bg)),color-mix(in srgb,var(--accent) 16%,var(--bg)))}
+.lanc-media img{max-width:84%;max-height:82%;object-fit:contain;filter:drop-shadow(0 18px 20px rgba(0,0,0,.18));transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.lanc-txt{display:flex;flex-direction:column;gap:6px;padding:18px 20px 22px;flex:1}
+.lanc-tag{align-self:flex-start;padding:.2em .8em;border-radius:999px;font-size:.82rem;font-weight:500;background:color-mix(in srgb,var(--accent) 16%,var(--surface,var(--bg)));color:color-mix(in srgb,var(--accent) 56%,var(--ink))}
+.lanc-nome{font-size:1.4rem;font-weight:500;letter-spacing:-.02em}
+.lanc-d{color:var(--ink2);font-size:.98rem;flex:1}
+.lanc-cta{margin-top:8px;font-weight:500;color:var(--link)}
+.lanc-card:hover{transform:translateY(-4px);box-shadow:0 26px 40px -24px color-mix(in srgb,var(--accent) 70%,transparent)}
+.lanc-card:hover .lanc-media img{transform:scale(1.04)}
+.lanc-card:focus-visible{outline:3px solid var(--link);outline-offset:3px}
+@media (max-width:1020px){.lanc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.lanc-grid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.lanc-card,.lanc-media img{transition:none}.lanc-card:hover{transform:none}.lanc-card:hover .lanc-media img{transform:none}}
+.lanc-media{display:flex;align-items:center;justify-content:center;overflow:hidden}
+.lanc-media img{width:auto;height:auto}
+.sec.lanc{padding-top:clamp(40px,5vw,72px)}
+@media (max-width:480px){.lanc-card{flex-direction:row}.lanc-media{width:40%;aspect-ratio:auto;flex:none}.lanc-txt{padding:14px 16px 16px}.lanc-nome{font-size:1.2rem}.lanc-d{font-size:.92rem}.lanc-cta{display:none}}
+/* Tablet em pé (761–1020 px): a barra esconde a busca do menu; mostra o botão de busca do topo (antes só no celular) */
+@media (min-width:761px) and (max-width:1020px){.top-search-btn{display:inline-grid}}

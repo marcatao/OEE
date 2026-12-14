@@ -999,6 +999,16 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   commit e push aqui; o `scripts/windows/atualizar-oee-remoto.ps1` (roda da máquina do usuário) leva junto pelo `git pull` (arquivo do site alterado
   direto no servidor é copiado para `C:\OEE-backups\site` e volta ao do git antes do pull). Nunca edite o site só no
   servidor.
+  **Ajustes de 14/12/2026** (documento do usuário "Projeto site novo – reestruturação TI"; pendências em
+  `docs/site-publico/PENDENCIAS-DEZ-2026.md`): feitos AQUI (o Site-Novo não tem; copiar de lá de novo desfaz). Trocas
+  iguais nas ~100 páginas (o HTML de cada uma repete o site inteiro). Banner de ponta a ponta, menu "Produtos por linha"
+  (`megaLinhasHTML` no `04-extras.js`, das linhas de `P`), janela do produto até 1180 px, seção "Lançamentos" na página
+  inicial, imagens com `loading=lazy` (`applyImages`), css/js com `?v=` automático (`SiteController::comVersao`, cache de
+  7 dias no `web.config`), LinkedIn no lugar do ícone do site. **Contato = base de leads**: campo "Você é" (perfil) e
+  `POST /contato/enviar` (`Site\ContatoSiteController`, throttle 5/min por IP, campo-isca `website`) grava em
+  `site_contatos` (`App\Models\Site\ContatoSite::PERFIS`); antes o formulário não enviava (sem gerenciador). Busca por
+  código: `public/dados/codigos-catalogo.json` (Ref. + EAN + página, tirados do Catálogo Geral; abre o PDF na página).
+  CSS novo no FIM de `public/css/site.css` (bloco "Ajustes de dez/2026").
 - Nunca deixe em `public/` arquivos de diagnóstico como `phpinfo()`: o portal é público.
 - A pasta `php8.3/` (PHP do servidor, php.ini e DLLs do SQL Server) fica versionada de propósito, para a equipe
   compartilhar a configuração do PHP. Nunca coloque segredos nela.

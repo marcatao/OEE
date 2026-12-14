@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Site\ContatoSiteController;
 use App\Http\Controllers\Site\SiteController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +25,10 @@ Route::name('site.')->group(function () use ($slug) {
     Route::get('representantes/{uf?}', [SiteController::class, 'pagina'])->where('uf', '[a-z]{2}')->name('representantes');
     Route::get('manuais/{manual?}', [SiteController::class, 'pagina'])->where('manual', $slug)->name('manuais');
     Route::get('documentos/{documento?}', [SiteController::class, 'pagina'])->where('documento', $slug)->name('documentos');
+
+    // Formulário de contato (base de leads, site_contatos): até 5 envios por minuto por IP.
+    Route::post('contato/enviar', [ContatoSiteController::class, 'enviar'])
+        ->middleware('throttle:5,1')->name('contato.enviar');
 
     // Políticas de privacidade (português, espanhol, inglês) e a do aplicativo Alumbra Smart XControl.
     foreach (['politica-privacidade-alumbra', 'politica-privacidad-alumbra', 'policy-privacy-alumbra',
