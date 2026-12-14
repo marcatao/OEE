@@ -886,9 +886,33 @@ class OrdensServicoTest extends TestCase
         // Juntos, e os contadores dos chips acompanham os filtros.
         $resposta = $this->get('/oee/ordens-de-servico/solicitacoes?status=pendente&prioridade=baixa&de=2026-12-01');
         $this->assertSame([$b1->id], collect($resposta->viewData('solicitacoes')->items())->pluck('id')->map(fn ($i) => (int) $i)->all());
-        $this->assertSame(['pendente' => 1], $resposta->viewData('totais')->map(fn ($n) => (int) $n)->all());
+        $this->assertSame(['pendente' => 1], $resposta->viewData('totais')->map(fn ($n) => (int) $n)->filter()->all());
         // Os filtros ficam nos links dos chips e das abas.
         $resposta->assertSee('prioridade=baixa', false)->assertSee('de=2026-12-01', false)->assertSee('name="solicitante"', false);
+    }
+
+    public function test_lista_de_ss_chip_concluida_os_filtro_de_centro_de_custo_e_numero_da_os(): void
+    {
+        $adm = $this->usuario(['admin_producao', 'solicitante_manutencao'], 'adm-chip@empresa.com');
+        $nova = fn (string $cc) => SolicitacaoServico::create(['unidade' => 'manutencao', 'solicitante_id' => $adm->id, 'titulo' => "SS {$cc}",
+            'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id, 'prioridade' => 'baixa', 'descricao' => 'x',
+            'status' => 'pendente', 'centro_custo' => $cc]);
+        $fluxo = app(FluxoOrdemServico::class);
+        $emAndamento = $fluxo->aprovar($nova('1001'), $adm);
+        $terminada = $fluxo->aprovar($nova('2002'), $adm);
+        $terminada->forceFill(['status' => 'encerrada'])->saveQuietly();
+        $pendente = $nova('1001');
+
+        $r = $this->actingAs($adm)->get('/oee/ordens-de-servico/solicitacoes?status=');
+        $totais = $r->viewData('totais')->map(fn ($n) => (int) $n);
+        $this->assertSame([1, 1, 1], [$totais['pendente'], $totais['aprovada'], $totais['concluida_os']]);
+        $r->assertSee('Concluída (OS)')->assertSee($emAndamento->numeroFormatado())->assertSee(route('os.ordens.show', $terminada), false)
+            ->assertSee('1001 — INJECAO');
+        $ids = fn (string $q) => collect($this->get('/oee/ordens-de-servico/solicitacoes?'.$q)->viewData('solicitacoes')->items())
+            ->pluck('id')->map(fn ($i) => (int) $i)->sort()->values()->all();
+        $this->assertSame([(int) $terminada->solicitacao_id], $ids('status=concluida_os'));
+        $this->assertSame([(int) $emAndamento->solicitacao_id], $ids('status=aprovada'));
+        $this->assertSame([(int) $emAndamento->solicitacao_id, (int) $pendente->id], $ids('status=&cc=1001'));
     }
 
     public function test_preventiva_antiga_so_com_responsavel_id_continua_gerando_com_ele(): void

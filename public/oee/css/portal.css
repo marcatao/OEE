@@ -671,6 +671,13 @@ fieldset > p.suave:first-of-type { margin-top:.25rem; }
 .os-totais { display:flex; flex-wrap:wrap; gap:.5rem; margin:1rem 0 .25rem; }
 .os-totais a { display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .7rem; border:1px solid var(--borda); border-radius:999px; text-decoration:none; color:var(--texto); font-size:.88rem; background:var(--cartao); }
 .os-totais a.ativo { border-color:var(--primaria); box-shadow:inset 0 0 0 1px var(--primaria); }
+/* Lista de SS (14/12/2026): chips à esquerda e o período de abertura no espaço à direita. */
+.os-totais-linha { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:.5rem 1rem; }
+.os-totais-linha .os-totais { margin-bottom:0; }
+.os-periodo { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-end; margin-top:1rem; }
+.os-periodo label { display:flex; flex-direction:column; gap:.2rem; font-size:.82rem; color:var(--suave); }
+.os-ss-concluida_os { color:var(--os-encerrada); background:var(--os-encerrada-suave); border-color:transparent; }
+.chamado-os { display:block; margin-top:.2rem; font-size:.78rem; font-weight:650; white-space:nowrap; color:var(--primaria); }
 .os-cabecalho { display:flex; flex-wrap:wrap; gap:.5rem 1.25rem; align-items:center; }
 .os-acoes { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-end; margin-top:1rem; }
 .os-acoes form { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-end; margin:0; }

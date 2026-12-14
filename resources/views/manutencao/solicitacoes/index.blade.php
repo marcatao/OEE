@@ -23,23 +23,33 @@
 
   @php($manter = array_filter(['unidade' => $unidade, 'busca' => $busca, 'ordenar' => $ordenar, 'direcao' => $ordenar ? $direcao : null] + $filtros))
   @php($temFiltro = $busca !== '' || array_filter($filtros))
-  <div class="os-totais">
-    <a href="{{ route('os.solicitacoes.index', ['status' => ''] + $manter) }}" @class(['ativo' => $status === ''])>Todas <strong>{{ $totais->sum() }}</strong></a>
-    @foreach (SolicitacaoServico::STATUS as $chave => $rotulo)
-      <a href="{{ route('os.solicitacoes.index', ['status' => $chave] + $manter) }}" @class(['ativo' => $status === $chave]) title="{{ $rotulo }}">
-        <span class="etiqueta os-{{ $chave }}">{{ SolicitacaoServico::STATUS_CURTO[$chave] ?? $rotulo }}</span> <strong>{{ $totais[$chave] ?? 0 }}</strong></a>
-    @endforeach
+  <div class="os-totais-linha">
+    <div class="os-totais">
+      <a href="{{ route('os.solicitacoes.index', ['status' => ''] + $manter) }}" @class(['ativo' => $status === ''])>Todas <strong>{{ $totais->sum() }}</strong></a>
+      @foreach (SolicitacaoServico::chipsLista() as $chave => $rotulo)
+        <a href="{{ route('os.solicitacoes.index', ['status' => $chave] + $manter) }}" @class(['ativo' => $status === $chave]) title="{{ $rotulo }}">
+          <span class="etiqueta os-ss-{{ $chave }} os-{{ $chave }}">{{ SolicitacaoServico::STATUS_CURTO[$chave] ?? $rotulo }}</span> <strong>{{ $totais[$chave] ?? 0 }}</strong></a>
+      @endforeach
+    </div>
+    {{-- Período de abertura ao lado dos chips (14/12/2026); faz parte do formulário de filtros abaixo. --}}
+    <div class="os-periodo">
+      <label>Aberta de <input type="date" name="de" value="{{ $filtros['de'] }}" form="filtros-ss"></label>
+      <label>até <input type="date" name="ate" value="{{ $filtros['ate'] }}" form="filtros-ss"></label>
+    </div>
   </div>
 
-  <form method="get" class="filtros filtros-chamados">
+  <form method="get" class="filtros filtros-chamados" id="filtros-ss">
     <input type="hidden" name="status" value="{{ $status }}">
     <input type="hidden" name="unidade" value="{{ $unidade }}">
     <input type="hidden" name="ordenar" value="{{ $ordenar }}">
     <input type="hidden" name="direcao" value="{{ $direcao }}">
     <label class="filtro-busca">Buscar <input type="search" name="busca" value="{{ $busca }}" placeholder="Nº da SS, título ou descrição"></label>
     {{-- Filtros (10/12/2026): funcionam junto com as abas, os chips e a busca; os contadores dos chips acompanham. --}}
-    <label>Aberta de <input type="date" name="de" value="{{ $filtros['de'] }}"></label>
-    <label>até <input type="date" name="ate" value="{{ $filtros['ate'] }}"></label>
+    <label>Centro de custo
+      <select name="cc" data-busca="Buscar centro de custo por código ou nome…">
+        <option value="">Todos</option>
+        @foreach ($centrosFiltro as $codigo => $rotuloCc)<option value="{{ $codigo }}" @selected($filtros['cc'] === $codigo)>{{ $rotuloCc }}</option>@endforeach
+      </select></label>
     <label>Prioridade
       <select name="prioridade">
         <option value="">Todas</option>
@@ -70,8 +80,7 @@
     <tbody>
     @forelse ($solicitacoes as $ss)
       <tr data-href="{{ route('os.solicitacoes.show', $ss) }}" @class(['chamado-alta' => in_array($ss->prioridade, SolicitacaoServico::PRIORIDADES_ALTAS, true) && $ss->status === 'pendente'])>
-        <td class="col-numero" data-rotulo="Nº"><a href="{{ route('os.solicitacoes.show', $ss) }}" class="chamado-numero">{{ $ss->numeroFormatado() }}</a>
-          @if ($ss->ordemServico)<a href="{{ route('os.ordens.show', $ss->ordemServico) }}"><small>{{ $ss->ordemServico->numeroFormatado() }}</small></a>@endif</td>
+        <td class="col-numero" data-rotulo="Nº"><a href="{{ route('os.solicitacoes.show', $ss) }}" class="chamado-numero">{{ $ss->numeroFormatado() }}</a></td>
         <td class="col-titulo" data-rotulo="Título">
           <strong class="chamado-titulo">{{ $ss->titulo ?: \Illuminate\Support\Str::limit($ss->descricao, 80) }}</strong>
           <span class="chamado-marcas">
@@ -87,7 +96,16 @@
           @if ($unidade === UnidadePadraoTela::TODAS && count($unidades) > 1)<small class="suave">{{ config('oee.unidades')[$ss->unidade] ?? $ss->unidade }}</small>@endif</td>
         <td class="col-emitida" data-rotulo="Aberta"><span title="@dataHora($ss->criado_em)">{{ UnidadePadraoTela::ha($ss->criado_em) }}</span></td>
         <td class="col-prioridade" data-rotulo="Prioridade"><span class="etiqueta prioridade-{{ $ss->prioridade }}">{{ $ss->rotuloPrioridade() }}</span></td>
-        <td class="col-situacao" data-rotulo="Situação"><span class="etiqueta os-{{ $ss->status }}" title="{{ $ss->rotuloStatus() }}">{{ $ss->rotuloStatusCurto() }}</span></td>
+        @php($situacaoLista = $ss->statusLista())
+        <td class="col-situacao" data-rotulo="Situação">
+          @if ($situacaoLista === SolicitacaoServico::CONCLUIDA_OS)
+            <span class="etiqueta os-ss-concluida_os" title="SS aprovada; a OS foi {{ mb_strtolower($ss->ordemServico->rotuloStatus()) }}">Concluída (OS)</span>
+          @else
+            <span class="etiqueta os-{{ $ss->status }}" title="{{ $ss->rotuloStatus() }}">{{ $ss->rotuloStatusCurto() }}</span>
+          @endif
+          {{-- SS aprovada: o número da OS gerada, que abre a OS (14/12/2026). --}}
+          @if ($ss->ordemServico)<a class="chamado-os" href="{{ route('os.ordens.show', $ss->ordemServico) }}" title="Abrir a OS gerada por esta SS">{{ $ss->ordemServico->numeroFormatado() }}</a>@endif
+        </td>
       </tr>
     @empty
       <tr><td colspan="8" class="suave">Nenhuma solicitação aqui.</td></tr>

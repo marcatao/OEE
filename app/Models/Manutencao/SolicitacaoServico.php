@@ -110,6 +110,35 @@ class SolicitacaoServico extends Model
     /** Situação abreviada para a lista (04/12/2026). */
     public const STATUS_CURTO = ['pendente' => 'Ag. análise', 'aprovada' => 'Aprovada'];
 
+    /**
+     * Situação só da LISTA (14/12/2026): SS aprovada cuja OS já foi concluída ou encerrada. O chip "Aprovada" passa a
+     * contar só as aprovadas com a OS ainda em andamento. Não é gravada: vem da situação da OS.
+     */
+    public const CONCLUIDA_OS = 'concluida_os';
+
+    public const STATUS_OS_CONCLUIDA = ['concluida', 'encerrada'];
+
+    /** Chips da lista na ordem da tela: as situações gravadas com "Concluída (OS)" logo depois de "Aprovada". */
+    public static function chipsLista(): array
+    {
+        $chips = [];
+        foreach (self::STATUS as $chave => $rotulo) {
+            $chips[$chave] = $rotulo;
+            if ($chave === 'aprovada') {
+                $chips[self::CONCLUIDA_OS] = 'Concluída (OS)';
+            }
+        }
+
+        return $chips;
+    }
+
+    /** Situação para a lista: "concluida_os" quando a SS foi aprovada e a OS dela já terminou. */
+    public function statusLista(): string
+    {
+        return $this->status === 'aprovada' && in_array($this->ordemServico?->status, self::STATUS_OS_CONCLUIDA, true)
+            ? self::CONCLUIDA_OS : (string) $this->status;
+    }
+
     public function rotuloStatusCurto(): string
     {
         return self::STATUS_CURTO[$this->status] ?? $this->rotuloStatus();

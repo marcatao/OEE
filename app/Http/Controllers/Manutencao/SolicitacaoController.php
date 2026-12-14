@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Manutencao;
 
 use App\Http\Controllers\Controller;
 use App\Models\ApontamentoEstado;
+use App\Models\CentroCusto;
 use App\Models\Ferramenta;
 use App\Models\InventarioTi\ItemTi;
 use App\Models\Manutencao\AnexoSolicitacao;
@@ -65,6 +66,7 @@ class SolicitacaoController extends Controller
             ->when($f['prioridade'] === 'baixa', fn ($q) => $q->whereNotIn('solicitacoes_servico.prioridade', SolicitacaoServico::PRIORIDADES_ALTAS))
             ->when($f['area'], fn ($q, $a) => $q->where('solicitacoes_servico.area_executante_id', $a))
             ->when($f['solicitante'], fn ($q, $s) => $q->where('solicitacoes_servico.solicitante_id', $s))
+            ->when($f['cc'], fn ($q, $cc) => $q->where('solicitacoes_servico.centro_custo', $cc))
             ->when($request->boolean('minhas'), fn ($q) => $q->where('solicitante_id', $u->id))
             ->when($busca !== '', function ($q) use ($busca) {
                 $numero = (int) preg_replace('/\D/', '', $busca);
@@ -73,10 +75,19 @@ class SolicitacaoController extends Controller
             });
         $consulta = $base()->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao', 'local',
             'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante', 'ordemServico']);
-        if ($status !== '' && isset(SolicitacaoServico::STATUS[$status])) {
+        // "Concluída (OS)" (14/12/2026): aprovada com a OS concluída ou encerrada; "Aprovada" fica só com as que seguem.
+        $osConcluida = fn ($q) => $q->withoutGlobalScopes()->whereIn('status', SolicitacaoServico::STATUS_OS_CONCLUIDA);
+        if ($status === SolicitacaoServico::CONCLUIDA_OS) {
+            $consulta->where('status', 'aprovada')->whereHas('ordemServico', $osConcluida);
+        } elseif ($status === 'aprovada') {
+            $consulta->where('status', 'aprovada')->whereDoesntHave('ordemServico', $osConcluida);
+        } elseif ($status !== '' && isset(SolicitacaoServico::STATUS[$status])) {
             $consulta->where('status', $status);
         }
         $totais = $base()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        $concluidas = (int) $base()->where('status', 'aprovada')->whereHas('ordemServico', $osConcluida)->count();
+        $totais[SolicitacaoServico::CONCLUIDA_OS] = $concluidas;
+        $totais['aprovada'] = max(0, (int) ($totais['aprovada'] ?? 0) - $concluidas);
         OrdemServicoController::ordenar($consulta, 'solicitacoes_servico', $ordenar, $direcao);
         if ($ordenar === '') {
             $consulta->reorder()->orderByDesc('solicitacoes_servico.id'); // SS: as mais novas primeiro, como antes
@@ -97,10 +108,27 @@ class SolicitacaoController extends Controller
             // Solicitantes das SS que a pessoa vê (sem os filtros de solicitante), para a lista com busca.
             'solicitantesFiltro' => Usuario::whereIn('id', AcessoOs::filtrar(SolicitacaoServico::query(), $u)->select('solicitante_id'))
                 ->orderBy('nome')->get(['id', 'nome']),
+            // Centros de custo das SS que a pessoa vê (com a descrição do cadastro, quando existe).
+            'centrosFiltro' => self::centrosDasSs(AcessoOs::filtrar(SolicitacaoServico::query(), $u)),
         ]);
     }
 
-    /** @return array{de: ?string, ate: ?string, prioridade: string, area: ?int, solicitante: ?int} */
+    /**
+     * Centros de custo usados nas SS da consulta, com a descrição do cadastro (CTT) quando existe; ordenados pelo código.
+     *
+     * @return array<string, string> código => "código — descrição"
+     */
+    public static function centrosDasSs($consulta): array
+    {
+        $codigos = $consulta->reorder()->whereNotNull('solicitacoes_servico.centro_custo')->distinct()
+            ->pluck('solicitacoes_servico.centro_custo')->map(fn ($c) => trim((string) $c))->filter()->unique()->sort()->values();
+        $descricoes = CentroCusto::withoutGlobalScopes()->whereIn('ctt_custo', $codigos->all())->get()
+            ->mapWithKeys(fn ($c) => [trim((string) $c->ctt_custo) => $c->descricao()]);
+
+        return $codigos->mapWithKeys(fn ($c) => [$c => $c.(isset($descricoes[$c]) ? ' — '.$descricoes[$c] : '')])->all();
+    }
+
+    /** @return array{de: ?string, ate: ?string, prioridade: string, area: ?int, solicitante: ?int, cc: ?string} */
     private function filtrosLista(Request $request): array
     {
         $data = fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && strtotime($v) ? $v : null;
@@ -109,6 +137,7 @@ class SolicitacaoController extends Controller
             'de' => $data($request->query('de')), 'ate' => $data($request->query('ate')),
             'prioridade' => in_array($request->query('prioridade'), array_keys(SolicitacaoServico::PRIORIDADES), true) ? (string) $request->query('prioridade') : '',
             'area' => $request->integer('area') ?: null, 'solicitante' => $request->integer('solicitante') ?: null,
+            'cc' => mb_substr(trim((string) $request->query('cc', '')), 0, 20) ?: null,
         ];
     }
 
