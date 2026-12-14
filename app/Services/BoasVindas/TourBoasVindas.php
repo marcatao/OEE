@@ -63,7 +63,7 @@ class TourBoasVindas
         if ($u->pode('cardapio')) {
             $passos[] = $this->passo('cardapio', 'Cardápio da semana', [
                 'O cardápio do refeitório fica sempre aqui (e no atalho no topo do Integra).',
-                'Quer o prato light? Peça no mesmo lugar até as '.CardapioSemanal::LIGHT_ATE.' de cada dia.',
+                'Escolha também a sua opção de prato para qualquer dia da semana: cada dia fecha às '.CardapioSemanal::LIGHT_ATE.' do próprio dia.',
             ], [$link('cardapio.index'), '.integra-cardapio']);
         }
 

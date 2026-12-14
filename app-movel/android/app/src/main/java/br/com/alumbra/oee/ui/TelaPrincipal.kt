@@ -675,7 +675,7 @@ private fun PainelCardapio(
             HorizontalDivider(color = cores.borda)
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Prato light de hoje", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text("Prato de hoje", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     Text(
                         if (c.prazoAberto) "até ${c.ate}" else "encerrado às ${c.ate}",
                         style = MaterialTheme.typography.labelMedium,
@@ -724,18 +724,21 @@ private fun PainelCardapio(
                         if (enviando) {
                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                         } else {
-                            Text(if (escolhida == null) "Escolha uma opção" else "Pedir prato light")
+                            Text(if (escolhida == null) "Escolha uma opção" else "Pedir prato")
                         }
                     }
                 } else if (c.prazoAberto) {
                     Spacer(Modifier.height(6.dp))
-                    Text("Nenhuma opção de prato light cadastrada.", style = MaterialTheme.typography.bodyMedium,
+                    Text("Nenhuma opção de prato cadastrada.", style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Spacer(Modifier.height(6.dp))
-                    Text("Você não pediu prato light hoje.", style = MaterialTheme.typography.bodyMedium,
+                    Text("Você não pediu prato para hoje.", style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                Spacer(Modifier.height(8.dp))
+                Text("Os outros dias da semana: no portal, módulo Cardápio (cada dia até as ${c.ate} do próprio dia).",
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

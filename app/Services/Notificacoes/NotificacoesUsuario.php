@@ -111,13 +111,13 @@ class NotificacoesUsuario
             }
         }
 
-        // Cardápio (12/12/2026): quem postou o cardápio mais recente vê os pedidos de prato light de hoje.
+        // Cardápio (12/12/2026): quem postou o cardápio mais recente vê os pedidos de prato de hoje.
         if ($u->pode('cardapio')) {
             $light = $this->fonte(fn () => array_filter([$this->cardapio->avisoParaQuemPostou($u)]));
             foreach ($light as $a) {
                 $resumo = collect($a['resumo'])->map(fn ($q, $nome) => $q.' '.$nome)->join(', ');
                 $itens[] = $this->item('light-'.str_replace('-', '', $a['dia']).'-'.$a['total'], 'cardapio',
-                    $a['fechado'] ? 'Lista do prato light de hoje fechada' : 'Pedidos de prato light para hoje',
+                    $a['fechado'] ? 'Lista de pratos de hoje fechada' : 'Pedidos de prato para hoje',
                     $a['total'].' '.($a['total'] === 1 ? 'pedido' : 'pedidos').': '.$resumo,
                     route('cardapio.index').'#pedidos-light', null);
             }

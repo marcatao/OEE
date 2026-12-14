@@ -22,7 +22,7 @@ use Throwable;
  * Tela inicial do aplicativo (pedido do usuário em 12/12/2026): painéis conforme o acesso de quem entrou, com as
  * MESMAS regras do portal — OEE de hoje da fábrica (PanoramaMaquinas, permissão dashboard_maquina ou o perfil operador,
  * só as máquinas das unidades dele), resumo das OS (AcessoOs::filtrar), últimas postagens do Integra
- * (MuralIntegra::feed) e o cardápio da semana com o prato light de hoje (CardapioSemanal). Cada bloco que falha volta
+ * (MuralIntegra::feed) e o cardápio da semana com o pedido de prato de hoje (CardapioSemanal). Cada bloco que falha volta
  * vazio (nunca derruba a tela).
  */
 class InicioAplicativo
@@ -150,7 +150,7 @@ class InicioAplicativo
         ];
     }
 
-    /** Cardápio da semana e o prato light de hoje do usuário. */
+    /** Cardápio da semana e o pedido de prato de hoje do usuário. */
     public function cardapio(Usuario $u): ?array
     {
         if (! $u->pode('cardapio')) {

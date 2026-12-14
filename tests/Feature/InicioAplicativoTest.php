@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Cardapio\Cardapio;
 use App\Models\Cardapio\OpcaoLight;
+use App\Models\Cardapio\PedidoLight;
 use App\Models\Integra\Postagem;
 use App\Models\Integra\PostagemPortal;
 use App\Models\Integra\PublicoPostagem;
@@ -92,6 +93,11 @@ class InicioAplicativoTest extends TestCase
         $this->api($token, 'POST', 'cardapio/light', ['opcao_id' => $opcao->id])->assertOk()
             ->assertJsonPath('cardapio.light.pedido.nome', $opcao->nome);
         $this->api($token, 'POST', 'cardapio/light/cancelar')->assertOk()->assertJsonPath('cardapio.light.pedido', null);
+        // Outro dia da semana (campo `dia`): não mexe no pedido de hoje.
+        $this->api($token, 'POST', 'cardapio/light', ['opcao_id' => $opcao->id, 'dia' => '2026-12-16'])->assertOk()
+            ->assertJsonPath('cardapio.light.pedido', null);
+        $this->assertSame(1, PedidoLight::where('dia', '2026-12-16')->whereNull('cancelado_em')->count());
+        $this->api($token, 'POST', 'cardapio/light', ['opcao_id' => $opcao->id, 'dia' => '2026-12-28'])->assertUnprocessable();
     }
 
     public function test_trocar_a_foto_pelo_app_atualiza_o_portal_e_o_entra_id(): void

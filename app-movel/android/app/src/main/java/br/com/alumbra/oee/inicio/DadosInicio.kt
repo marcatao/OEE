@@ -131,7 +131,7 @@ data class Inicio(
             val light = c.optJSONObject("light") ?: JSONObject()
             return CardapioInicio(
                 atualId = atual?.optInt("id"), periodo = atual?.texto("periodo"), observacao = atual?.texto("observacao"),
-                prazoAberto = light.optBoolean("prazo_aberto"), ate = light.optString("ate", "10:00"),
+                prazoAberto = light.optBoolean("prazo_aberto"), ate = light.optString("ate", "08:30"),
                 pedido = light.optJSONObject("pedido")?.let { PedidoLight(it.optInt("opcao_id"), it.optString("nome"), it.texto("observacao")) },
                 opcoes = (light.optJSONArray("opcoes") ?: JSONArray()).objetos().map { OpcaoLight(it.optInt("id"), it.optString("nome")) },
             )

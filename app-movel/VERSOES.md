@@ -1,5 +1,10 @@
 # Versões do aplicativo
 
+## 0.28.1 (build 48)
+
+- MUDANÇA — **"Prato light" virou "Opções de prato"**: o cartão do Início mostra o **Prato de hoje** (até as 08:30) e
+  avisa que os outros dias da semana são pedidos no portal, módulo Cardápio (cada dia fecha às 08:30 do próprio dia).
+
 ## 0.28.0 (build 47)
 
 - MUDANÇA — **Sem exigência da Wi-Fi da fábrica**: o app entra e sincroniza em qualquer conexão (Wi-Fi ou dados

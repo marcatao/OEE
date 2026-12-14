@@ -2152,7 +2152,24 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .cardapio-pedido { display:flex; flex-wrap:wrap; gap:.75rem 1rem; align-items:flex-end; margin-top:1rem; }
 .cardapio-pedido label { flex:1 1 14rem; }
 .cardapio-pedido + form { margin-top:.75rem; }
-.cardapio-fechado { margin-top:1rem; }
+.cardapio-dias { list-style:none; margin:1rem 0 0; padding:0; display:grid; gap:.6rem; }
+.cardapio-dia-pedido { display:grid; grid-template-columns:9rem 1fr; gap:.5rem 1rem; align-items:start; padding:.75rem 1rem; border:1px solid var(--borda); border-radius:12px; background:var(--cartao); }
+.cardapio-dia-pedido.hoje { border-color:var(--primaria); box-shadow:inset 3px 0 0 var(--primaria); }
+.cardapio-dia-pedido.fechado { background:var(--fundo); }
+.cardapio-dia-cabeca { display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem .5rem; }
+.cardapio-dia-cabeca strong { font-size:1.02rem; }
+.cardapio-dia-situacao { flex:1 0 100%; color:var(--suave); }
+.cardapio-dia-corpo { display:grid; gap:.5rem; min-width:0; }
+.cardapio-dia-corpo .cardapio-meu-pedido { margin:0; padding:.5rem .75rem; }
+.cardapio-sem-pedido { margin:0; }
+.cardapio-dia-acoes { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-end; }
+.cardapio-dia-acoes .cardapio-pedido { margin:0; flex:1 1 30rem; }
+.cardapio-dia-acoes form { margin:0; }
+.cardapio-dia-acoes .cardapio-pedido + form { margin-top:0; }
+@media (max-width:40rem) {
+  .cardapio-dia-pedido { grid-template-columns:1fr; }
+  .cardapio-dia-situacao { flex:0 1 auto; }
+}
 .cardapio-lista .acoes { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
 .cardapio-dia { display:flex; gap:.4rem; align-items:center; margin:0; }
 .cardapio-resumo { list-style:none; display:flex; flex-wrap:wrap; gap:.5rem; margin:1rem 0 .25rem; padding:0; }

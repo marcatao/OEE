@@ -21,7 +21,7 @@ use Tests\TestCase;
 
 /**
  * Cardápio (12/12/2026): cardápio da semana (troca por quem publica no Integra = postagem automática para todos),
- * pedido de prato light até as 08:30, lista e aviso para quem postou; curtidas no sino; galeria do cartão do Integra.
+ * pedidos de prato da semana (cada dia até as 08:30 do próprio dia), lista e aviso para quem postou; curtidas no sino; galeria do cartão do Integra.
  */
 class CardapioTest extends TestCase
 {
@@ -94,7 +94,7 @@ class CardapioTest extends TestCase
         $this->get('/oee/cardapio/imagens/'.$c->id)->assertOk();
         $ids = collect(app(NotificacoesUsuario::class)->para($this->ana))->pluck('id');
         $this->assertContains('integra-post-'.$post->ID_POST, $ids);
-        $this->get('/oee/integra')->assertOk()->assertSee('14/12 a 20/12/2026 · light até 08:30');
+        $this->get('/oee/integra')->assertOk()->assertSee('14/12 a 20/12/2026 · pratos até 08:30');
     }
 
     public function test_quem_nao_publica_nao_troca_o_cardapio(): void
@@ -104,12 +104,14 @@ class CardapioTest extends TestCase
         $this->assertSame(0, Cardapio::count());
     }
 
-    public function test_gestao_de_rh_troca_o_cardapio_e_cuida_do_prato_light_sem_publicar_no_integra(): void
+    public function test_gestao_de_rh_troca_o_cardapio_cuida_dos_pratos_e_publica_e_modera_no_integra(): void
     {
         $rh = $this->usuario('rh', ['gestao_rh']);
         $this->assertTrue($rh->pode('cardapio_gerenciar'));
-        $this->assertFalse($rh->pode('integra_publicar'));
+        $this->assertTrue($rh->pode('integra_publicar'));
+        $this->assertTrue($rh->pode('integra_moderar')); // 14/12/2026: "edição e postagens no Integra"
         $this->assertFalse($rh->pode('ordens_producao'));
+        $this->assertFalse($rh->pode('seguranca_painel'));
 
         $this->actingAs($rh)->get('/oee/cardapio')->assertOk()->assertSee('Publicar o cardápio');
         $this->post('/oee/cardapio', ['imagem' => UploadedFile::fake()->image('cardapio.jpg', 800, 600), 'semana' => '2026-12-16'])
@@ -119,15 +121,17 @@ class CardapioTest extends TestCase
         $this->assertSame(Postagem::PUBLICADA, (int) $post->STATUS);
         $this->assertSame($rh->id, (int) $post->AUTOR);
 
-        // Opções do prato light e a lista de pedidos do dia.
+        // Opções de prato e a lista de pedidos do dia.
         $this->post('/oee/cardapio/opcoes', ['nome' => 'Salada completa'])->assertRedirect();
         $this->assertTrue(OpcaoLight::where('nome', 'Salada completa')->exists());
         $this->actingAs($this->ana)->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Salada completa')->id, 'observacao' => 'sem molho']);
-        $this->actingAs($rh)->get('/oee/cardapio')->assertOk()->assertSee('Pedidos de prato light')->assertSee('sem molho');
+        $this->actingAs($rh)->get('/oee/cardapio')->assertOk()->assertSee('Pedidos de prato —')->assertSee('sem molho');
 
-        // A autorização vale só para a postagem do cardápio: no Integra ele não publica nem edita.
-        $this->post('/oee/integra/postagens')->assertForbidden();
-        $this->assertFalse(app(AcessoIntegra::class)->podeEditar($rh->fresh(), $post->fresh()));
+        // No Integra: cria postagens e edita as de outras pessoas (moderação).
+        $outra = Postagem::create(['AUTOR' => $this->autor->id, 'MENSAGEM' => '<p>Aviso</p>', 'STATUS' => Postagem::PUBLICADA,
+            'DT_POST' => now()->subHour(), 'DT_DESTAQUE' => now()->subHour()]);
+        $this->assertTrue(app(AcessoIntegra::class)->podeEditar($rh->fresh(), $outra));
+        $this->get('/oee/integra/minhas')->assertOk();
     }
 
     public function test_gestao_do_cardapio_por_liberacao_direta_e_aviso_para_quem_nao_gerencia(): void
@@ -144,7 +148,7 @@ class CardapioTest extends TestCase
         $this->patch('/oee/cardapio/opcoes/'.$opcao->id)->assertForbidden();
     }
 
-    public function test_pedido_de_prato_light_ate_as_oito_e_meia_com_troca_e_cancelamento(): void
+    public function test_pedido_de_prato_de_hoje_ate_as_oito_e_meia_com_troca_e_cancelamento(): void
     {
         $this->assertSame(['Omelete', 'Omelete de frios', 'Filé de frango'], OpcaoLight::orderBy('ordem')->pluck('nome')->all());
         $this->actingAs($this->ana)->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id, 'observacao' => 'sem cebola'])
@@ -153,7 +157,7 @@ class CardapioTest extends TestCase
         $pedido = PedidoLight::sole();
         $this->assertSame('2026-12-14', substr((string) $pedido->dia, 0, 10));
         $this->assertSame((int) $this->opcao('Filé de frango')->id, (int) $pedido->opcao_id);
-        $this->get('/oee/cardapio')->assertSee('Seu pedido de hoje')->assertSee('Trocar pedido');
+        $this->get('/oee/cardapio')->assertSee('Opções de prato')->assertSee('Seu prato:')->assertSee('Trocar');
 
         $this->delete('/oee/cardapio/light')->assertSessionHasNoErrors();
         $this->assertNotNull($pedido->fresh()->cancelado_em);
@@ -161,8 +165,39 @@ class CardapioTest extends TestCase
         // Depois das 08:30 (horário local) não pede, não troca e não cancela.
         Carbon::setTestNow(Carbon::parse('2026-12-14 11:31:00', 'UTC'));
         $this->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id])->assertSessionHasErrors('opcao_id');
-        $this->get('/oee/cardapio')->assertSee('Os pedidos de hoje fecharam às 08:30');
+        $this->delete('/oee/cardapio/light')->assertSessionHasErrors('opcao_id');
         $this->assertNotNull($pedido->fresh()->cancelado_em);
+    }
+
+    public function test_pede_para_os_outros_dias_da_semana_e_cada_dia_fecha_as_oito_e_meia_dele(): void
+    {
+        // Segunda 14/12 depois das 08:30: hoje fechado, terça a domingo abertos.
+        Carbon::setTestNow(Carbon::parse('2026-12-14 12:00:00', 'UTC'));
+        $this->actingAs($this->ana)->get('/oee/cardapio')->assertOk()
+            ->assertSee('id="pedido-2026-12-14"', false)->assertSee('id="pedido-2026-12-20"', false)
+            ->assertSee('Domingo')->assertSee('Aberto até 08:30 do dia');
+        $this->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id, 'dia' => '2026-12-14'])->assertSessionHasErrors('opcao_id');
+        $this->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id, 'dia' => '2026-12-15', 'observacao' => 'amanhã'])
+            ->assertRedirect(route('cardapio.index').'#pedido-2026-12-15')->assertSessionHasNoErrors()
+            ->assertSessionHas('ok', 'Pedido de prato amanhã registrado: Omelete.');
+        $this->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Filé de frango')->id, 'dia' => '2026-12-20'])->assertSessionHasNoErrors();
+        // Fora da semana atual: recusado.
+        $this->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id, 'dia' => '2026-12-21'])->assertSessionHasErrors('dia');
+        $this->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id, 'dia' => 'xx'])->assertSessionHasErrors('dia');
+        $this->assertSame(['2026-12-15', '2026-12-20'], PedidoLight::orderBy('dia')->pluck('dia')->map(fn ($d) => substr((string) $d, 0, 10))->all());
+
+        // Cancela o de domingo; o de terça fica.
+        $this->delete('/oee/cardapio/light', ['dia' => '2026-12-20'])->assertSessionHasNoErrors();
+        $this->assertNotNull(PedidoLight::where('dia', '2026-12-20')->value('cancelado_em'));
+
+        // Terça 08:29 (local) ainda troca; 08:31 não.
+        Carbon::setTestNow(Carbon::parse('2026-12-15 11:29:00', 'UTC'));
+        $this->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Filé de frango')->id, 'dia' => '2026-12-15'])->assertSessionHasNoErrors();
+        Carbon::setTestNow(Carbon::parse('2026-12-15 11:31:00', 'UTC'));
+        $this->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id, 'dia' => '2026-12-15'])->assertSessionHasErrors('opcao_id');
+        $this->assertSame((int) $this->opcao('Filé de frango')->id, (int) PedidoLight::where('dia', '2026-12-15')->value('opcao_id'));
+        // Segunda (dia que passou) não aceita.
+        $this->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id, 'dia' => '2026-12-14'])->assertSessionHasErrors('opcao_id');
     }
 
     public function test_opcao_desativada_nao_e_aceita(): void
@@ -189,7 +224,7 @@ class CardapioTest extends TestCase
         $this->assertStringContainsString('2 pedidos: 2 Omelete', $aviso['texto']);
         $this->assertNull(collect(app(NotificacoesUsuario::class)->para($this->beto))->firstWhere('tipo', 'cardapio'));
 
-        $this->actingAs($this->autor)->get('/oee/cardapio')->assertOk()->assertSee('Pedidos de prato light')
+        $this->actingAs($this->autor)->get('/oee/cardapio')->assertOk()->assertSee('Pedidos de prato —')
             ->assertSee('Ana')->assertSee('Beto')->assertSee('bem passado');
         $this->actingAs($this->beto)->get('/oee/cardapio')->assertDontSee('bem passado');
     }

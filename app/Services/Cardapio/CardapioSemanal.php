@@ -22,8 +22,9 @@ use Illuminate\Validation\ValidationException;
  * - o cardápio da semana é uma imagem; quem publica no Integra (`integra_publicar`/`integra_moderar`) troca. Cada
  *   troca grava uma linha nova (a mais recente é a da tela) e publica no Integra a postagem "Cardápio" (público Todos,
  *   assunto "Cardápio"): o sino avisa todo mundo;
- * - prato light: cada pessoa faz UM pedido por dia, escolhendo uma opção ativa, até `LIGHT_ATE` (08:30,
- *   horário local); até lá pode trocar ou cancelar. A lista do dia fica para quem publica, e quem postou o cardápio
+ * - opções de prato (antes "prato light"): cada pessoa faz UM pedido por dia, escolhendo uma opção ativa, para
+ *   qualquer dia da semana atual (segunda a domingo); cada dia fecha às `LIGHT_ATE` (08:30, local) do próprio dia e,
+ *   até lá, pode trocar ou cancelar. A lista do dia fica para quem publica, e quem postou o cardápio
  *   mais recente recebe o aviso no sino (NotificacoesUsuario).
  */
 class CardapioSemanal
@@ -37,7 +38,7 @@ class CardapioSemanal
     public const OBSERVACAO_MAX = 200;
 
     /**
-     * Pedidos de prato light de cada dia até este horário (local; 08:30 desde 14/12/2026, pedido do usuário). Fica no
+     * Pedidos de prato de cada dia até este horário (do próprio dia) (local; 08:30 desde 14/12/2026, pedido do usuário). Fica no
      * código, não no config: o config:cache do servidor guardava o horário antigo.
      */
     public const LIGHT_ATE = '08:30';
@@ -50,7 +51,7 @@ class CardapioSemanal
     }
 
     /**
-     * Quem troca o cardápio, as opções do prato light e vê a lista de pedidos: a permissão `cardapio_gerenciar` (perfil
+     * Quem troca o cardápio, as opções de prato e vê a lista de pedidos: a permissão `cardapio_gerenciar` (perfil
      * Gestão de RH, grupo ou direto; 14/12/2026) ou quem publica (ou modera) no Integra.
      */
     public function podeGerenciar(?Usuario $u): bool
@@ -84,7 +85,7 @@ class CardapioSemanal
 
         $texto = '<p>Cardápio da semana de '.e($inicio->format('d/m').' a '.$fim->format('d/m/Y')).'.</p>'
             .($observacao ? '<p>'.e($observacao).'</p>' : '')
-            .'<p>Pedidos de prato light até as '.e($this->horaLimite()).' de cada dia, no módulo Cardápio.</p>';
+            .'<p>Peça o seu prato para qualquer dia da semana no módulo Cardápio: cada dia fecha às '.e($this->horaLimite()).' do próprio dia.</p>';
 
         try {
             return DB::transaction(function () use ($u, $imagem, $inicio, $fim, $observacao, $caminho, $conteudo, $extensao, $tipo, $texto, $ip) {
@@ -111,7 +112,7 @@ class CardapioSemanal
         return (string) config('integra.disco', 'local');
     }
 
-    // ----------------------------------------------------------------- prato light
+    // ----------------------------------------------------------------- pedidos de prato
 
     /** Dia LOCAL de hoje (AAAA-MM-DD). */
     public function hoje(): string
@@ -124,13 +125,47 @@ class CardapioSemanal
         return self::LIGHT_ATE;
     }
 
-    /** Pedidos de hoje ainda abertos (antes do horário limite, horário local)? */
-    public function prazoAberto(): bool
+    /**
+     * Pedidos do dia ainda abertos? Cada dia fecha às `LIGHT_ATE` (local) do PRÓPRIO dia: hoje até as 08:30, os dias
+     * seguintes ficam abertos até a manhã deles; dia que já passou = fechado (14/12/2026, pedido do usuário).
+     */
+    public function prazoAberto(?string $dia = null): bool
     {
+        $dia ??= $this->hoje();
+        $hoje = $this->hoje();
+        if ($dia !== $hoje) {
+            return $dia > $hoje;
+        }
         [$h, $m] = array_map('intval', explode(':', $this->horaLimite().':0'));
         $agora = $this->agoraLocal();
 
         return $agora->lessThan($agora->copy()->setTime($h, $m));
+    }
+
+    /**
+     * Os 7 dias da semana ATUAL (segunda a domingo, local), cada um com a situação e o pedido do usuário.
+     *
+     * @return list<array{dia: string, data: Carbon, hoje: bool, aberto: bool, pedido: ?PedidoLight}>
+     */
+    public function semana(?Usuario $u = null): array
+    {
+        $dias = $this->diasDaSemana();
+        $pedidos = $u ? PedidoLight::query()->validos()->with('opcao')->where('usuario_id', $u->id)
+            ->whereIn('dia', $dias)->get()->keyBy('dia') : collect();
+        $hoje = $this->hoje();
+
+        return array_map(fn (string $dia) => [
+            'dia' => $dia, 'data' => Carbon::createFromFormat('Y-m-d', $dia, config('oee.fuso_exibicao', 'America/Sao_Paulo'))->startOfDay(),
+            'hoje' => $dia === $hoje, 'aberto' => $this->prazoAberto($dia), 'pedido' => $pedidos->get($dia),
+        ], $dias);
+    }
+
+    /** @return list<string> segunda a domingo da semana atual (AAAA-MM-DD, local) */
+    public function diasDaSemana(): array
+    {
+        $segunda = $this->agoraLocal()->startOfWeek(Carbon::MONDAY);
+
+        return array_map(fn (int $i) => $segunda->copy()->addDays($i)->toDateString(), range(0, 6));
     }
 
     /** @return Collection<int, OpcaoLight> */
@@ -144,37 +179,54 @@ class CardapioSemanal
         return PedidoLight::query()->with('opcao')->where('dia', $dia ?? $this->hoje())->where('usuario_id', $u->id)->first();
     }
 
-    /** Faz (ou troca) o pedido de hoje. */
-    public function pedir(Usuario $u, int $opcaoId, ?string $observacao = null): PedidoLight
+    /** Faz (ou troca) o pedido do dia (padrão hoje; qualquer dia da semana atual que ainda não fechou). */
+    public function pedir(Usuario $u, int $opcaoId, ?string $observacao = null, ?string $dia = null): PedidoLight
     {
-        $this->exigirPrazo();
+        $dia = $this->exigirPrazo($dia);
         $opcao = OpcaoLight::query()->ativas()->whereKey($opcaoId)->first();
         if (! $opcao) {
-            throw ValidationException::withMessages(['opcao_id' => 'Escolha uma das opções do prato light.']);
+            throw ValidationException::withMessages(['opcao_id' => 'Escolha uma das opções de prato.']);
         }
         $observacao = trim((string) $observacao);
         if (mb_strlen($observacao) > self::OBSERVACAO_MAX) {
             throw ValidationException::withMessages(['observacao' => 'A observação passa de '.self::OBSERVACAO_MAX.' caracteres.']);
         }
 
-        return DB::transaction(function () use ($u, $opcao, $observacao) {
-            $pedido = PedidoLight::query()->where('dia', $this->hoje())->where('usuario_id', $u->id)->lockForUpdate()->first()
-                ?? new PedidoLight(['dia' => $this->hoje(), 'usuario_id' => $u->id]);
+        return DB::transaction(function () use ($u, $opcao, $observacao, $dia) {
+            $pedido = PedidoLight::query()->where('dia', $dia)->where('usuario_id', $u->id)->lockForUpdate()->first()
+                ?? new PedidoLight(['dia' => $dia, 'usuario_id' => $u->id]);
             $pedido->fill(['opcao_id' => (int) $opcao->id, 'observacao' => $observacao !== '' ? $observacao : null, 'cancelado_em' => null])->save();
 
             return $pedido->load('opcao');
         });
     }
 
-    public function cancelar(Usuario $u): void
+    public function cancelar(Usuario $u, ?string $dia = null): void
     {
-        $this->exigirPrazo();
-        $pedido = PedidoLight::query()->validos()->where('dia', $this->hoje())->where('usuario_id', $u->id)->first();
+        $dia = $this->exigirPrazo($dia);
+        $pedido = PedidoLight::query()->validos()->where('dia', $dia)->where('usuario_id', $u->id)->first();
         if (! $pedido) {
-            throw ValidationException::withMessages(['pedido' => 'Você não tem pedido de prato light hoje.']);
+            throw ValidationException::withMessages(['pedido' => 'Você não tem pedido de prato '.$this->rotuloDia($dia).'.']);
         }
         $pedido->fill(['cancelado_em' => now()])->save();
     }
+
+    /** "hoje", "amanhã" ou "de seg 15/12". */
+    public function rotuloDia(string $dia): string
+    {
+        $hoje = $this->agoraLocal()->startOfDay();
+        $data = Carbon::createFromFormat('Y-m-d', $dia, $hoje->getTimezone())->startOfDay();
+
+        return match (true) {
+            $data->equalTo($hoje) => 'hoje',
+            $data->equalTo($hoje->copy()->addDay()) => 'amanhã',
+            default => 'de '.self::DIAS_CURTOS[$data->dayOfWeekIso].' '.$data->format('d/m'),
+        };
+    }
+
+    public const DIAS_CURTOS = [1 => 'seg', 2 => 'ter', 3 => 'qua', 4 => 'qui', 5 => 'sex', 6 => 'sáb', 7 => 'dom'];
+
+    public const DIAS_NOMES = [1 => 'Segunda', 2 => 'Terça', 3 => 'Quarta', 4 => 'Quinta', 5 => 'Sexta', 6 => 'Sábado', 7 => 'Domingo'];
 
     /** Pedidos válidos do dia, por opção e nome. @return Collection<int, PedidoLight> */
     public function pedidosDoDia(string $dia): Collection
@@ -250,11 +302,20 @@ class CardapioSemanal
         return now()->setTimezone(config('oee.fuso_exibicao', 'America/Sao_Paulo'));
     }
 
-    private function exigirPrazo(): void
+    /** Confere o dia (semana atual, ainda aberto) e devolve AAAA-MM-DD. */
+    private function exigirPrazo(?string $dia): string
     {
-        if (! $this->prazoAberto()) {
-            throw ValidationException::withMessages(['opcao_id' => 'Os pedidos de prato light de hoje fecharam às '.$this->horaLimite().'.']);
+        $dia = $dia ?? $this->hoje();
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $dia) || ! in_array($dia, $this->diasDaSemana(), true)) {
+            throw ValidationException::withMessages(['dia' => 'Escolha um dia desta semana.']);
         }
+        if (! $this->prazoAberto($dia)) {
+            throw ValidationException::withMessages(['opcao_id' => $dia === $this->hoje()
+                ? 'Os pedidos de prato de hoje fecharam às '.$this->horaLimite().'.'
+                : 'Os pedidos de prato '.$this->rotuloDia($dia).' já fecharam.']);
+        }
+
+        return $dia;
     }
 
     private function exigir(bool $pode): void

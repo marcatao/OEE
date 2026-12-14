@@ -13,7 +13,7 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Cardápio (permissão `cardapio`, de todo usuário ativo): cardápio da semana, pedido de prato light e, para quem publica
+ * Cardápio (permissão `cardapio`, de todo usuário ativo): cardápio da semana, pedidos de prato (qualquer dia da semana) e, para quem publica
  * no Integra, a troca da imagem, a lista de pedidos e as opções. Regras em App\Services\Cardapio\CardapioSemanal.
  */
 class CardapioController extends Controller
@@ -27,8 +27,7 @@ class CardapioController extends Controller
         $dados = [
             'atual' => $this->cardapio->atual(),
             'opcoes' => $this->cardapio->opcoesAtivas(),
-            'meuPedido' => $this->cardapio->pedidoDe($u),
-            'prazoAberto' => $this->cardapio->prazoAberto(),
+            'semana' => $this->cardapio->semana($u),
             'horaLimite' => $this->cardapio->horaLimite(),
             'gerencia' => $gerencia,
         ];
@@ -73,17 +72,22 @@ class CardapioController extends Controller
         $dados = $request->validate([
             'opcao_id' => ['required', 'integer'],
             'observacao' => ['nullable', 'string', 'max:'.CardapioSemanal::OBSERVACAO_MAX],
-        ], ['opcao_id.required' => 'Escolha o prato light.']);
-        $pedido = $this->cardapio->pedir($request->user(), (int) $dados['opcao_id'], $dados['observacao'] ?? null);
+            'dia' => ['nullable', 'string', 'max:10'],
+        ], ['opcao_id.required' => 'Escolha o prato.']);
+        $pedido = $this->cardapio->pedir($request->user(), (int) $dados['opcao_id'], $dados['observacao'] ?? null, $dados['dia'] ?? null);
 
-        return redirect()->route('cardapio.index')->with('ok', 'Pedido de prato light registrado: '.$pedido->opcao?->nome.'.');
+        return redirect()->to(route('cardapio.index').'#pedido-'.$pedido->dia)
+            ->with('ok', 'Pedido de prato '.$this->cardapio->rotuloDia($pedido->dia).' registrado: '.$pedido->opcao?->nome.'.');
     }
 
     public function cancelar(Request $request): RedirectResponse
     {
-        $this->cardapio->cancelar($request->user());
+        $dia = $request->input('dia');
+        $dia = is_string($dia) && $dia !== '' ? $dia : $this->cardapio->hoje();
+        $this->cardapio->cancelar($request->user(), $dia);
 
-        return redirect()->route('cardapio.index')->with('ok', 'Pedido de prato light de hoje cancelado.');
+        return redirect()->to(route('cardapio.index').'#pedido-'.$dia)
+            ->with('ok', 'Pedido de prato '.$this->cardapio->rotuloDia($dia).' cancelado.');
     }
 
     public function criarOpcao(Request $request): RedirectResponse

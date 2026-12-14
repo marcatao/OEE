@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Tela inicial e perfil do aplicativo (app 0.27.0+, pedido do usuário em 12/12/2026): painéis do início
- * (InicioAplicativo), postagem do Integra, cardápio e prato light, e o perfil com a troca da foto (FotoPerfil: portal
+ * (InicioAplicativo), postagem do Integra, cardápio e pedidos de prato, e o perfil com a troca da foto (FotoPerfil: portal
  * e Entra ID). As imagens reaproveitam os controladores do portal (mesmas regras de quem vê o quê).
  */
 class InicioAplicativoController extends Controller
@@ -52,15 +52,17 @@ class InicioAplicativoController extends Controller
 
     public function pedirLight(Request $request, CardapioSemanal $cardapio): JsonResponse
     {
-        $dados = $request->validate(['opcao_id' => ['required', 'integer'], 'observacao' => ['nullable', 'string', 'max:500']]);
-        $cardapio->pedir($request->user(), (int) $dados['opcao_id'], $dados['observacao'] ?? null);
+        $dados = $request->validate(['opcao_id' => ['required', 'integer'], 'observacao' => ['nullable', 'string', 'max:500'],
+            'dia' => ['nullable', 'string', 'max:10']]); // dia AAAA-MM-DD da semana atual (sem = hoje, apps antigos)
+        $cardapio->pedir($request->user(), (int) $dados['opcao_id'], $dados['observacao'] ?? null, $dados['dia'] ?? null);
 
         return response()->json(['cardapio' => $this->inicio->cardapio($request->user())]);
     }
 
     public function cancelarLight(Request $request, CardapioSemanal $cardapio): JsonResponse
     {
-        $cardapio->cancelar($request->user());
+        $dia = $request->input('dia');
+        $cardapio->cancelar($request->user(), is_string($dia) && $dia !== '' ? $dia : null);
 
         return response()->json(['cardapio' => $this->inicio->cardapio($request->user())]);
     }

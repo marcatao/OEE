@@ -586,7 +586,7 @@ class MainActivity : ComponentActivity() {
             try {
                 val cardapio = acao()
                 inicio = inicio?.copy(cardapio = cardapio)
-                Toast.makeText(this@MainActivity, if (cardapio.pedido != null) "Pedido do prato light registrado." else "Pedido cancelado.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, if (cardapio.pedido != null) "Pedido de prato registrado." else "Pedido cancelado.", Toast.LENGTH_SHORT).show()
             } catch (e: ErroApi) {
                 if (e.semAcesso) perderAcesso(e.message ?: "") else Toast.makeText(this@MainActivity, e.message, Toast.LENGTH_LONG).show()
             } finally {

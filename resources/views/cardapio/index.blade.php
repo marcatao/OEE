@@ -3,8 +3,8 @@
 @section('titulo', 'Cardápio')
 
 @section('conteudo')
-{{-- Cardápio (pedido do usuário em 12/12/2026): o cardápio da semana (imagem) para todos, o pedido de prato light até o
-     horário limite e, para quem publica no Integra, a troca da imagem, a lista de pedidos do dia e as opções. --}}
+{{-- Cardápio (pedido do usuário em 12/12/2026): o cardápio da semana (imagem) para todos, os pedidos de prato de cada dia da
+     semana (cada dia fecha às 08:30 do próprio dia) e, para quem publica no Integra, a troca da imagem, a lista de pedidos do dia e as opções. --}}
 <div class="cardapio">
   <section class="cartao cardapio-semana" aria-labelledby="cardapio-titulo">
     <div class="titulo-com-acao">
@@ -50,60 +50,85 @@
             <input type="text" name="observacao" maxlength="500" value="{{ old('observacao') }}" placeholder="Ex.: sexta-feira tem feijoada">
           </label>
           <p class="suave cardapio-form-largo">Ao publicar, o cardápio novo aparece para todos aqui e uma postagem <strong>Cardápio</strong>
-            vai para o Integra (público Todos): todo mundo recebe o aviso no sino. Você recebe os pedidos de prato light.</p>
+            vai para o Integra (público Todos): todo mundo recebe o aviso no sino. Você recebe os pedidos de prato.</p>
           <div class="acoes cardapio-form-largo"><button class="botao" type="submit">Publicar cardápio</button></div>
         </form>
       </details>
     @endif
   </section>
 
-  <section class="cartao cardapio-light" aria-labelledby="light-titulo">
-    <h2 id="light-titulo">Prato light</h2>
-    <p class="suave">Peça o seu prato light até as <strong>{{ $horaLimite }}</strong> de cada dia. Até lá dá para trocar ou cancelar.</p>
+  <section class="cartao cardapio-light" id="pratos" aria-labelledby="light-titulo">
+    <h2 id="light-titulo">Opções de prato</h2>
+    <p class="suave">Escolha o seu prato para qualquer dia da semana. Cada dia fecha às <strong>{{ $horaLimite }}</strong>
+      do próprio dia (hoje até as {{ $horaLimite }}, amanhã até as {{ $horaLimite }} de amanhã…). Até lá dá para trocar ou cancelar.</p>
 
-    @if ($meuPedido && ! $meuPedido->cancelado_em)
-      <p class="cardapio-meu-pedido" role="status">
-        @include('layouts.partials.icone', ['nome' => 'check'])
-        <span>Seu pedido de hoje: <strong>{{ $meuPedido->opcao?->nome }}</strong>@if ($meuPedido->observacao) — {{ $meuPedido->observacao }}@endif</span>
-      </p>
+    @if ($opcoes->isEmpty())
+      <p class="suave">Nenhuma opção de prato disponível no momento.</p>
     @endif
 
-    @if ($prazoAberto)
-      @if ($opcoes->isEmpty())
-        <p class="suave">Nenhuma opção de prato light disponível no momento.</p>
-      @else
-        <form method="post" action="{{ route('cardapio.light.pedir') }}" class="cardapio-pedido">
-          @csrf
-          <label>Prato
-            <select name="opcao_id" required>
-              <option value="">Escolha…</option>
-              @foreach ($opcoes as $o)
-                <option value="{{ $o->id }}" @selected((int) old('opcao_id', $meuPedido && ! $meuPedido->cancelado_em ? $meuPedido->opcao_id : 0) === (int) $o->id)>{{ $o->nome }}</option>
-              @endforeach
-            </select>
-          </label>
-          <label>Observação (opcional)
-            <input type="text" name="observacao" maxlength="{{ \App\Services\Cardapio\CardapioSemanal::OBSERVACAO_MAX }}"
-                   value="{{ old('observacao', $meuPedido && ! $meuPedido->cancelado_em ? $meuPedido->observacao : '') }}" placeholder="Ex.: sem cebola">
-          </label>
-          <button class="botao" type="submit">{{ $meuPedido && ! $meuPedido->cancelado_em ? 'Trocar pedido' : 'Pedir prato light' }}</button>
-        </form>
-        @if ($meuPedido && ! $meuPedido->cancelado_em)
-          <form method="post" action="{{ route('cardapio.light.cancelar') }}" data-confirmar-envio="Cancelar o seu pedido de prato light de hoje?">
-            @csrf @method('DELETE')
-            <button class="botao secundario" type="submit">Cancelar meu pedido</button>
-          </form>
-        @endif
-      @endif
-    @else
-      <p class="aviso alerta cardapio-fechado">Os pedidos de hoje fecharam às {{ $horaLimite }}. Amanhã você pode pedir de novo até as {{ $horaLimite }}.</p>
-    @endif
+    <ol class="cardapio-dias" aria-label="Dias da semana">
+      @foreach ($semana as $d)
+        @php
+          $p = $d['pedido'];
+          $nomeDia = \App\Services\Cardapio\CardapioSemanal::DIAS_NOMES[$d['data']->dayOfWeekIso];
+          $doDia = old('dia') === $d['dia'];
+        @endphp
+        <li id="pedido-{{ $d['dia'] }}" @class(['cardapio-dia-pedido', 'hoje' => $d['hoje'], 'fechado' => ! $d['aberto'], 'com-pedido' => $p])>
+          <div class="cardapio-dia-cabeca">
+            <strong>{{ $nomeDia }}</strong>
+            <span class="suave">{{ $d['data']->format('d/m') }}</span>
+            @if ($d['hoje'])<span class="etiqueta">Hoje</span>@endif
+            <small class="cardapio-dia-situacao">{{ $d['aberto'] ? 'Aberto até '.$horaLimite.($d['hoje'] ? '' : ' do dia') : 'Fechado' }}</small>
+          </div>
+
+          <div class="cardapio-dia-corpo">
+            @if ($p)
+              <p class="cardapio-meu-pedido" role="status">
+                @include('layouts.partials.icone', ['nome' => 'check'])
+                <span>Seu prato: <strong>{{ $p->opcao?->nome }}</strong>@if ($p->observacao) — {{ $p->observacao }}@endif</span>
+              </p>
+            @elseif (! $d['aberto'])
+              <p class="suave cardapio-sem-pedido">Sem pedido.</p>
+            @endif
+
+            @if ($d['aberto'] && $opcoes->isNotEmpty())
+              <div class="cardapio-dia-acoes">
+                <form method="post" action="{{ route('cardapio.light.pedir') }}" class="cardapio-pedido">
+                  @csrf
+                  <input type="hidden" name="dia" value="{{ $d['dia'] }}">
+                  <label>Prato
+                    <select name="opcao_id" required data-rotulo="Prato de {{ $nomeDia }}">
+                      <option value="">Escolha…</option>
+                      @foreach ($opcoes as $o)
+                        <option value="{{ $o->id }}" @selected((int) ($doDia ? old('opcao_id') : ($p?->opcao_id ?? 0)) === (int) $o->id)>{{ $o->nome }}</option>
+                      @endforeach
+                    </select>
+                  </label>
+                  <label>Observação (opcional)
+                    <input type="text" name="observacao" maxlength="{{ \App\Services\Cardapio\CardapioSemanal::OBSERVACAO_MAX }}"
+                           value="{{ $doDia ? old('observacao') : ($p?->observacao ?? '') }}" placeholder="Ex.: sem cebola">
+                  </label>
+                  <button class="botao" type="submit">{{ $p ? 'Trocar' : 'Pedir' }}</button>
+                </form>
+                @if ($p)
+                  <form method="post" action="{{ route('cardapio.light.cancelar') }}" data-confirmar-envio="Cancelar o seu prato de {{ $nomeDia }} ({{ $d['data']->format('d/m') }})?">
+                    @csrf @method('DELETE')
+                    <input type="hidden" name="dia" value="{{ $d['dia'] }}">
+                    <button class="botao secundario" type="submit">Cancelar</button>
+                  </form>
+                @endif
+              </div>
+            @endif
+          </div>
+        </li>
+      @endforeach
+    </ol>
   </section>
 
   @if ($gerencia)
     <section class="cartao cardapio-lista" id="pedidos-light" aria-labelledby="lista-titulo">
       <div class="titulo-com-acao">
-        <h2 id="lista-titulo">Pedidos de prato light — {{ \Illuminate\Support\Carbon::parse($dia)->format('d/m/Y') }}</h2>
+        <h2 id="lista-titulo">Pedidos de prato — {{ \Illuminate\Support\Carbon::parse($dia)->format('d/m/Y') }}</h2>
         <div class="acoes nao-imprimir">
           <form method="get" class="cardapio-dia">
             <label class="visualmente-oculto" for="cardapio-dia">Dia</label>
@@ -122,7 +147,7 @@
             <li><strong>{{ $qtd }}</strong> {{ $nome }}</li>
           @endforeach
         </ul>
-        <div class="rolagem" tabindex="0" role="region" aria-label="Pedidos de prato light">
+        <div class="rolagem" tabindex="0" role="region" aria-label="Pedidos de prato">
           <table class="tabela">
             <thead><tr><th>Pessoa</th><th>Setor</th><th>Prato</th><th>Observação</th><th>Pedido às</th></tr></thead>
             <tbody>
@@ -142,7 +167,7 @@
     </section>
 
     <section class="cartao nao-imprimir" id="opcoes-light" aria-labelledby="opcoes-titulo">
-      <h2 id="opcoes-titulo">Opções do prato light</h2>
+      <h2 id="opcoes-titulo">Opções de prato</h2>
       <ul class="cardapio-opcoes">
         @foreach ($todasOpcoes as $o)
           <li @class(['inativa' => ! $o->ativo])>

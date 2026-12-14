@@ -59,14 +59,14 @@
       @if ($u->pode('cardapio'))
         @php($cardapio = app(\App\Services\Cardapio\CardapioSemanal::class)->atual())
         <a class="integra-atalho integra-cardapio" href="{{ route('cardapio.index') }}"
-           title="Veja o cardápio e peça o seu prato light até as {{ \App\Services\Cardapio\CardapioSemanal::LIGHT_ATE }}">
+           title="Veja o cardápio e escolha o seu prato da semana (cada dia fecha às {{ \App\Services\Cardapio\CardapioSemanal::LIGHT_ATE }})">
           @if ($cardapio)
             <img src="{{ route('cardapio.imagem', $cardapio) }}" alt="" loading="lazy">
           @else
             <span class="integra-atalho-icone">@include('layouts.partials.icone', ['nome' => 'cardapio'])</span>
           @endif
           <span class="integra-atalho-texto"><strong>Cardápio da semana</strong>
-            <small>{{ $cardapio ? $cardapio->periodo().' · ' : '' }}light até {{ \App\Services\Cardapio\CardapioSemanal::LIGHT_ATE }}</small></span>
+            <small>{{ $cardapio ? $cardapio->periodo().' · ' : '' }}pratos até {{ \App\Services\Cardapio\CardapioSemanal::LIGHT_ATE }}</small></span>
         </a>
       @endif
       @if ($u->pode('igualdade_salarial'))

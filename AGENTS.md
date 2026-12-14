@@ -251,7 +251,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `CalculoRecorte` testado: arrastar, zoom até 4×, girar, JPEG quadrado de 800 px); `TelaPrincipal` = topo com foto e
   faixa de situação (online, sincronização, "liberado até"); 0.28.0: visual revisto — seções com título fora do cartão
   (`Secao`), cartões planos com borda (`Painel`), números em faixas com divisórias (`FaixaNumeros`), atalhos em grade de
-  dois, Integra = destaque + lista, Restaurante = cardápio em miniatura + prato light; o último início fica guardado
+  dois, Integra = destaque + lista, Restaurante = cardápio em miniatura + prato de hoje (0.28.1: "Opções de prato", os outros dias no portal); o último início fica guardado
   (`Sessao.inicioGuardado`) para mostrar sem rede. Horário: `UsuarioApp.horarioAcesso` (de `/eu`); passou do `ate`, o app
   consulta `/eu` e, recusado ou sem rede, encerra a sessão com o aviso. Cores novas do tema: `info`, `fundoRecorte`,
   `mascaraRecorte` (`CoresOee`). Capturas em `CapturasInicioTest`.
@@ -800,14 +800,19 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   recente vale, nada apagado; arquivo no disco do Integra, pasta `cardapio/`, rota `cardapio.imagem`); quem publica no
   Integra (`integra_publicar`/`integra_moderar`, rotas com esse middleware) troca e, na mesma transação, sai a postagem
   "Cardápio" no Integra (`PublicacaoIntegra::publicarAutomatica`: postagem NOVA, imagem, assunto "Cardápio", público
-  Todos, publicada na hora → o sino avisa todos). **Prato light**: opções em `cardapio_opcoes_light` (nascem Omelete,
+  Todos, publicada na hora → o sino avisa todos). **Opções de prato** (nas telas; era "prato light", renomeado em
+  14/12/2026 — tabelas/rotas/classes continuam `*_light`): opções em `cardapio_opcoes_light` (nascem Omelete,
   Omelete de frios, Filé de frango; quem publica inclui/desativa, nunca exclui); UM pedido por pessoa e dia LOCAL em
-  `cardapio_pedidos_light` (`dia` texto AAAA-MM-DD; trocar/cancelar = `cancelado_em`) só até `oee.cardapio.light_ate`
+  `cardapio_pedidos_light` (`dia` texto AAAA-MM-DD; trocar/cancelar = `cancelado_em`) para QUALQUER dia da semana
+  atual (segunda a domingo, `CardapioSemanal::semana`/`diasDaSemana`; a tela mostra os 7 dias, campo `dia` no
+  pedir/cancelar do portal e da API — sem = hoje) e CADA DIA fecha às 08:30 do PRÓPRIO dia (`prazoAberto($dia)`: dia
+  passado fechado, futuro aberto; pedido do usuário em 14/12/2026) — horário
   (08:30 desde 14/12/2026, constante `CardapioSemanal::LIGHT_ATE` no CÓDIGO — o `config:cache` do servidor guardava o antigo; portal, Integra, tour e API leem dela; o app lê da API, campo `ate`); lista do dia (com impressão) para quem publica; aviso no sino (`NotificacoesUsuario`,
   tipo `cardapio`, id muda a cada pedido) para quem postou o cardápio MAIS RECENTE.
   **Gestão de RH** (perfil `gestao_rh`, área própria "Gestão de RH" no cadastro do usuário; pedido do usuário em
-  14/12/2026): permissão `cardapio_gerenciar` (também por grupo/direto) troca o cardápio, as opções do prato light e vê
-  os pedidos, SEM publicar no Integra (`CardapioSemanal::podeGerenciar` = `cardapio_gerenciar` OU quem publica no
+  14/12/2026): permissão `cardapio_gerenciar` (também por grupo/direto) troca o cardápio, as opções de prato e vê
+  os pedidos; o PERFIL também tem `integra_publicar` + `integra_moderar` (14/12/2026: "edição e postagens no Integra");
+  só `cardapio_gerenciar` (grupo/direto) gerencia SEM publicar no Integra (`CardapioSemanal::podeGerenciar` = `cardapio_gerenciar` OU quem publica no
   Integra; as rotas de gestão só têm `permissao:cardapio` e quem gerencia é conferido SÓ no `CardapioSemanal`, 403 com o motivo); a postagem do cardápio sai pelo
   `publicarAutomatica(..., autorizado: true)`, que libera SÓ aquela postagem (`postagemAutorizada`) — depois ela segue
   as regras do Integra.
