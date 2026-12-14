@@ -13,6 +13,7 @@ use App\Models\Maquina;
 use App\Services\Manutencao\GeradorPreventivas;
 use App\Services\Manutencao\SituacaoPreventiva;
 use App\Support\AcessoOs;
+use App\Support\CentrosCustoLista;
 use App\Support\Unidades;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -71,6 +72,7 @@ class PlanoPreventivaController extends Controller
             'de' => $this->data($request->query('de')), 'ate' => $this->data($request->query('ate')),
             'os_unidade' => AcessoOs::filtroUnidade($u, $request->query('os_unidade'))[1],
             'area' => $request->integer('area') ?: null, 'resp' => $request->integer('resp') ?: null,
+            'cc' => mb_substr(trim((string) $request->query('cc', '')), 0, 20) ?: null,
         ];
         $base = AcessoOs::filtrar(OrdemServico::query(), $u)->where('ordens_servico.tipo', 'preventiva')->whereNotNull('ordens_servico.plano_preventiva_id');
         $contadores = SituacaoPreventiva::contadores(clone $base);
@@ -80,6 +82,7 @@ class PlanoPreventivaController extends Controller
             ->when($f['ate'], fn ($q, $d) => $q->where('ordens_servico.prevista_para', '<', CarbonImmutable::parse($d)->addDay()->format('Y-m-d')))
             ->when($f['os_unidade'] !== '', fn ($q) => $q->where('ordens_servico.unidade', $f['os_unidade']))
             ->when($f['area'], fn ($q, $a) => $q->where('ordens_servico.area_executante_id', $a))
+            ->when($f['cc'], fn ($q, $cc) => $q->where('ordens_servico.centro_custo', $cc))
             ->when($f['resp'], fn ($q, $r) => $q->where(fn ($w) => $w->where('ordens_servico.responsavel_id', $r)
                 ->orWhereHas('mantenedores', fn ($m) => $m->where('os_mantenedores.id', $r))));
         $ordensPreventiva = SituacaoPreventiva::ordenar($consulta)
@@ -90,6 +93,7 @@ class PlanoPreventivaController extends Controller
         return [
             'contadores' => $contadores, 'filtroOs' => $f, 'ordensPreventiva' => $ordensPreventiva,
             'areasFiltro' => AcessoOs::areas(), 'mantenedoresFiltro' => AcessoOs::mantenedores(),
+            'centrosFiltro' => CentrosCustoLista::daConsulta(clone $base, 'ordens_servico.centro_custo'),
         ];
     }
 

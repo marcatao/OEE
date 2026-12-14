@@ -119,6 +119,11 @@
         <option value="">Todas</option>
         @foreach ($areasFiltro as $a)<option value="{{ $a->id }}" @selected((int) $filtroOs['area'] === (int) $a->id)>{{ $a->nome }}</option>@endforeach
       </select></label>
+    <label>Centro de custo
+      <select name="cc" data-busca="Buscar centro de custo por código ou nome…">
+        <option value="">Todos</option>
+        @foreach ($centrosFiltro as $codigo => $rotuloCc)<option value="{{ $codigo }}" @selected($filtroOs['cc'] === $codigo)>{{ $rotuloCc }}</option>@endforeach
+      </select></label>
     <label>Responsável
       <select name="resp" data-busca>
         <option value="">Todos</option>

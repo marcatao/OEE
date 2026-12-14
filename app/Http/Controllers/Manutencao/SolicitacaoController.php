@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Manutencao;
 
 use App\Http\Controllers\Controller;
 use App\Models\ApontamentoEstado;
-use App\Models\CentroCusto;
 use App\Models\Ferramenta;
 use App\Models\InventarioTi\ItemTi;
 use App\Models\Manutencao\AnexoSolicitacao;
@@ -21,6 +20,7 @@ use App\Services\Manutencao\AnexosSolicitacao;
 use App\Services\Manutencao\FluxoOrdemServico;
 use App\Services\Manutencao\SolicitantesUnidade;
 use App\Support\AcessoOs;
+use App\Support\CentrosCustoLista;
 use App\Support\UnidadePadraoTela;
 use App\Support\Unidades;
 use Carbon\CarbonImmutable;
@@ -109,23 +109,8 @@ class SolicitacaoController extends Controller
             'solicitantesFiltro' => Usuario::whereIn('id', AcessoOs::filtrar(SolicitacaoServico::query(), $u)->select('solicitante_id'))
                 ->orderBy('nome')->get(['id', 'nome']),
             // Centros de custo das SS que a pessoa vê (com a descrição do cadastro, quando existe).
-            'centrosFiltro' => self::centrosDasSs(AcessoOs::filtrar(SolicitacaoServico::query(), $u)),
+            'centrosFiltro' => CentrosCustoLista::daConsulta(AcessoOs::filtrar(SolicitacaoServico::query(), $u), 'solicitacoes_servico.centro_custo'),
         ]);
-    }
-
-    /**
-     * Centros de custo usados nas SS da consulta, com a descrição do cadastro (CTT) quando existe; ordenados pelo código.
-     *
-     * @return array<string, string> código => "código — descrição"
-     */
-    public static function centrosDasSs($consulta): array
-    {
-        $codigos = $consulta->reorder()->whereNotNull('solicitacoes_servico.centro_custo')->distinct()
-            ->pluck('solicitacoes_servico.centro_custo')->map(fn ($c) => trim((string) $c))->filter()->unique()->sort()->values();
-        $descricoes = CentroCusto::withoutGlobalScopes()->whereIn('ctt_custo', $codigos->all())->get()
-            ->mapWithKeys(fn ($c) => [trim((string) $c->ctt_custo) => $c->descricao()]);
-
-        return $codigos->mapWithKeys(fn ($c) => [$c => $c.(isset($descricoes[$c]) ? ' — '.$descricoes[$c] : '')])->all();
     }
 
     /** @return array{de: ?string, ate: ?string, prioridade: string, area: ?int, solicitante: ?int, cc: ?string} */

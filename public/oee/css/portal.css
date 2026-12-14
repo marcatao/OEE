@@ -712,7 +712,7 @@ fieldset > p.suave:first-of-type { margin-top:.25rem; }
 /* Preventivas: coluna do mês filtrado, contadores e situação das OS (mesmas cores da legenda do calendário). */
 .pamp th.mes-destaque, .pamp td.mes-destaque { background:var(--primaria-suave); }
 .pamp th.mes-destaque { color:var(--primaria); }
-.prev-contadores { display:flex; flex-wrap:wrap; gap:.6rem; margin:.25rem 0 .9rem; justify-content:flex-end; }
+.prev-contadores { display:flex; flex-wrap:wrap; gap:.6rem; margin:1.1rem 0 1rem; padding-top:1rem; border-top:1px solid var(--borda); }
 .prev-contador { display:inline-flex; align-items:baseline; gap:.4rem; padding:.45rem .9rem; border-radius:999px; text-decoration:none; font-size:.9rem; font-weight:600; border:1px solid transparent; }
 .prev-contador strong { font-size:1.15rem; font-variant-numeric:tabular-nums; }
 .prev-contador:hover, .prev-contador:focus-visible { border-color:currentColor; }

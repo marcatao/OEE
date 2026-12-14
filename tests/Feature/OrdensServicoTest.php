@@ -817,6 +817,10 @@ class OrdensServicoTest extends TestCase
         $this->assertSame([$programada->id], $ids('sit=programada&de=2026-12-01&ate=2026-12-31'));
         $this->assertSame([$emExecucao->id], $ids('resp='.$bruno->id));
         $this->assertSame([$emAberto->id], $ids('sit=aberta&ate=2026-12-15'));
+        // Centro de custo (14/12/2026): lista com busca dos CC das OS de preventiva.
+        $programada->forceFill(['centro_custo' => '2002'])->saveQuietly();
+        $this->assertSame([$programada->id], $ids('cc=2002'));
+        $this->get('/oee/ordens-de-servico/preventivas')->assertSee('2002 — ADMINISTRATIVO')->assertSee('name="cc"', false);
 
         // Filtro de mês da tabela PAMP: preventivas com programação OU OS naquele mês; a coluna fica destacada.
         $planosDe = fn (int $mes) => $this->get("/oee/ordens-de-servico/preventivas?ano=2026&mes={$mes}")->viewData('planos')->pluck('codigo')->all();
@@ -1112,6 +1116,10 @@ class OrdensServicoTest extends TestCase
         $this->actingAs($adm)->get('/oee/ordens-de-servico/relatorios/setores?mes='.now()->format('Y-m'))->assertOk()
             ->assertSee('Resumo por unidade')->assertSee('id="unidade-manutencao"', false)->assertSee('id="unidade-tecnologia"', false)
             ->assertSeeInOrder(['Subtotal Manutenção', '1:30', 'Subtotal Tecnologia', '0:45']);
+        // Filtro de unidade (14/12/2026): tela e planilha só com a escolhida.
+        $this->get('/oee/ordens-de-servico/relatorios/setores?unidade=tecnologia&mes='.now()->format('Y-m'))->assertOk()
+            ->assertSee('id="unidade-tecnologia"', false)->assertDontSee('id="unidade-manutencao"', false)->assertSee('name="unidade"', false);
+        $this->get('/oee/ordens-de-servico/relatorios/setores/planilha?unidade=tecnologia&mes='.now()->format('Y-m'))->assertOk();
         // Só Tecnologia: não vê a seção da Manutenção.
         $this->actingAs($this->usuario(['admin_tecnologia'], 'rafa@empresa.com'))->get('/oee/ordens-de-servico/relatorios/setores?mes='.now()->format('Y-m'))
             ->assertOk()->assertSee('id="unidade-tecnologia"', false)->assertDontSee('id="unidade-manutencao"', false);
