@@ -35,9 +35,6 @@
         @if ($u->pode('cardapio'))
           @include('layouts.partials.menu-link', ['rota' => 'cardapio.index', 'rotulo' => 'Cardápio', 'icone' => 'cardapio', 'ativo' => 'cardapio.*'])
         @endif
-        @if ($u->pode('igualdade_salarial'))
-          @include('layouts.partials.menu-link', ['rota' => 'igualdade-salarial', 'rotulo' => 'Igualdade salarial', 'icone' => 'balanca', 'ativo' => 'igualdade-salarial'])
-        @endif
         @if ($u->pode('biblioteca'))
           @include('layouts.partials.menu-link', ['rota' => 'biblioteca.index', 'rotulo' => 'Biblioteca', 'icone' => 'livro', 'ativo' => 'biblioteca.*'])
         @endif
@@ -283,6 +280,11 @@
               @endif
             </div>
           </div>
+        @endif
+
+        {{-- Igualdade salarial (15/12/2026, pedido do usuário): no FIM do menu, para todos (como antes). --}}
+        @if ($u->pode('igualdade_salarial'))
+          @include('layouts.partials.menu-link', ['rota' => 'igualdade-salarial', 'rotulo' => 'Igualdade salarial', 'icone' => 'balanca', 'ativo' => 'igualdade-salarial'])
         @endif
       </nav>
       <script>

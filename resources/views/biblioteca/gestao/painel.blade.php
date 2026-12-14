@@ -115,6 +115,37 @@
     @endif
   </section>
 
+  <section class="cartao bib-avisos" id="bib-avisos" aria-labelledby="bib-avisos-titulo">
+    <div class="titulo-com-acao">
+      <div>
+        <h2 id="bib-avisos-titulo">Notificações da biblioteca</h2>
+        <p class="suave">Toda <strong>segunda-feira às 08:00</strong>: a Gestão de RH ({{ $gestaoRh->count() }} {{ $gestaoRh->count() === 1 ? 'pessoa' : 'pessoas' }})
+          recebe a lista dos livros com devolução atrasada e cada leitor atrasado recebe o lembrete para devolver — por e-mail e pelo Teams.
+          Desligar aqui também tira os avisos da biblioteca do sino de todos.</p>
+      </div>
+      <span @class(['etiqueta', 'bib-sit', 'bib-sit-disponivel' => $configuracao->aviso_atrasos_ativo, 'bib-sit-indisponivel' => ! $configuracao->aviso_atrasos_ativo])>
+        {{ $configuracao->aviso_atrasos_ativo ? 'Ligadas' : 'Desligadas' }}</span>
+    </div>
+    <div class="acoes">
+      <form method="post" action="{{ route('biblioteca.gestao.avisos') }}"
+            data-confirmar-envio="{{ $configuracao->aviso_atrasos_ativo ? 'Desligar as notificações da biblioteca para todos?' : 'Ligar as notificações da biblioteca?' }}">
+        @csrf
+        <input type="hidden" name="ativo" value="{{ $configuracao->aviso_atrasos_ativo ? 0 : 1 }}">
+        <button @class(['botao', 'secundario' => $configuracao->aviso_atrasos_ativo]) type="submit">
+          @include('layouts.partials.icone', ['nome' => 'sino']) {{ $configuracao->aviso_atrasos_ativo ? 'Desligar notificações' : 'Ligar notificações' }}</button>
+      </form>
+      @if ($configuracao->aviso_atrasos_ativo)
+        <form method="post" action="{{ route('biblioteca.gestao.avisos.enviar') }}" data-confirmar-envio="Enviar agora o aviso dos livros atrasados?">
+          @csrf
+          <button class="botao secundario" type="submit">@include('layouts.partials.icone', ['nome' => 'envelope']) Enviar agora</button>
+        </form>
+      @endif
+    </div>
+    @if ($configuracao->aviso_atrasos_resultado)
+      <p class="suave"><small>Último envio{{ $configuracao->aviso_atrasos_enviado_em ? ' em ' : '' }}@if ($configuracao->aviso_atrasos_enviado_em)@dataHora($configuracao->aviso_atrasos_enviado_em)@endif: {{ $configuracao->aviso_atrasos_resultado }}</small></p>
+    @endif
+  </section>
+
   @if ($devolvidos->isNotEmpty())
     <section class="cartao" aria-labelledby="bib-devolvidos">
       <h2 id="bib-devolvidos">Devolvidos por último</h2>

@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **151** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **152** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -232,6 +232,16 @@ erDiagram
         nvarchar(200) nome
         bit ativo
         int intranet_id
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    biblioteca_configuracao {
+        bigint id PK
+        bit aviso_atrasos_ativo
+        datetime aviso_atrasos_enviado_em
+        nvarchar(500) aviso_atrasos_resultado
         datetime criado_em
         bigint criado_por_id FK
         datetime atualizado_em
@@ -2433,6 +2443,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`assistente_perguntas`](#assistente_perguntas) | Sistema | `id` | 16 | 2 |
 | [`biblioteca_autores`](#biblioteca_autores) | Sistema | `id` | 8 | 2 |
 | [`biblioteca_categorias`](#biblioteca_categorias) | Sistema | `id` | 8 | 2 |
+| [`biblioteca_configuracao`](#biblioteca_configuracao) | Sistema | `id` | 8 | 2 |
 | [`biblioteca_doadores`](#biblioteca_doadores) | Sistema | `id` | 8 | 2 |
 | [`biblioteca_editoras`](#biblioteca_editoras) | Sistema | `id` | 8 | 2 |
 | [`biblioteca_emprestimos`](#biblioteca_emprestimos) | Sistema | `id` | 21 | 6 |
@@ -2928,6 +2939,21 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 **Índices:** `biblioteca_categorias_nome_index` (nome) · `biblioteca_categorias_intranet_id_index` (intranet_id)
+
+### biblioteca_configuracao
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `aviso_atrasos_ativo` | `bit` | não | `'1'` |  |
+| `aviso_atrasos_enviado_em` | `datetime` | sim |  |  |
+| `aviso_atrasos_resultado` | `nvarchar(500)` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 ### biblioteca_doadores
 

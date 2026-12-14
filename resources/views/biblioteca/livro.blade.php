@@ -31,7 +31,7 @@
             Na estante{{ $livro->localizacao ? ' ('.$livro->localizacao->nome.')' : '' }}. Reserve e retire com a Gestão de RH.
           @elseif ($sit === 'emprestado' || $sit === 'atrasado')
             Previsto para voltar em {{ $aberto->devolucao_prevista->format('d/m/Y') }}.
-            @if ($tamanhoFila > 0) {{ $tamanhoFila }} {{ $tamanhoFila === 1 ? 'pessoa' : 'pessoas' }} na fila. @endif
+            @if ($gerencia && $tamanhoFila > 0) {{ $tamanhoFila }} {{ $tamanhoFila === 1 ? 'pedido' : 'pedidos' }} esperando. @endif
           @else
             Fora do acervo{{ $livro->motivo_indisponivel ? ': '.$livro->motivo_indisponivel : '' }}.
           @endif
@@ -46,20 +46,21 @@
               @if ($posicao === 1 && $sit === 'disponivel')
                 <span><strong>Reservado para você.</strong> O livro está disponível: retire com a Gestão de RH.</span>
               @else
-                <span><strong>Você está na fila</strong> ({{ $posicao }}º). Avisamos no sino quando chegar a sua vez.</span>
+                <span><strong>Seu pedido está registrado</strong>{{ $posicao > 1 ? ' ('.$posicao.'º)' : '' }}. A Gestão de RH entrega o livro quando ele estiver com ela.</span>
               @endif
             </p>
             <form method="post" action="{{ route('biblioteca.reservas.cancelar', $minhaReserva) }}" data-confirmar-envio="Cancelar a sua reserva deste livro?">
               @csrf @method('DELETE')
               <button class="botao secundario" type="submit">Cancelar reserva</button>
             </form>
-          @else
+          @elseif ($sit === 'disponivel')
             <form method="post" action="{{ route('biblioteca.reservar', $livro) }}">
               @csrf
-              <button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'livro'])
-                {{ $sit === 'disponivel' ? 'Quero ler — reservar' : 'Entrar na fila' }}</button>
+              <button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'livro']) Quero ler — pedir este livro</button>
             </form>
-            <small class="suave">{{ $sit === 'disponivel' ? 'A Gestão de RH separa o livro para você.' : 'Você recebe um aviso no sino quando ele voltar.' }}</small>
+            <small class="suave">A Gestão de RH separa o livro e entrega para você.</small>
+          @else
+            <p class="suave">Emprestado no momento: dá para pedir quando ele voltar.</p>
           @endif
         </div>
       @endif

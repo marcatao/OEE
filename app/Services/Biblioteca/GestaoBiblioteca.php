@@ -349,7 +349,10 @@ class GestaoBiblioteca
 
     // ---------------------------------------------------------------------------------------------------- reservas
 
-    /** "Quero ler": entra na fila do livro (uma reserva aguardando por pessoa e livro). */
+    /**
+     * "Quero ler": pede o livro à Gestão de RH (uma reserva aguardando por pessoa e livro). Só livro DISPONÍVEL (pedido do
+     * usuário em 15/12/2026: emprestado não se pede; espera voltar).
+     */
     public function reservar(Usuario $leitor, Livro $livro, ?string $observacao = null): Reserva
     {
         if (! $livro->ativo) {
@@ -358,6 +361,10 @@ class GestaoBiblioteca
         $aberto = Emprestimo::query()->abertos()->where('livro_id', $livro->id)->first();
         if ($aberto && (int) $aberto->usuario_id === (int) $leitor->id) {
             throw ValidationException::withMessages(['reserva' => 'Este livro já está com você.']);
+        }
+        if ($aberto) {
+            throw ValidationException::withMessages(['reserva' => 'Este livro está emprestado (volta prevista em '
+                .$aberto->devolucao_prevista->format('d/m/Y').'). Você pode pedi-lo quando ele voltar.']);
         }
         $existente = Reserva::query()->aguardando()->where('livro_id', $livro->id)->where('usuario_id', $leitor->id)->first();
         if ($existente) {

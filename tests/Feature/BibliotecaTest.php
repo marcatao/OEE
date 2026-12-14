@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\Biblioteca\Autor;
 use App\Models\Biblioteca\Categoria;
+use App\Models\Biblioteca\Configuracao;
 use App\Models\Biblioteca\Emprestimo;
 use App\Models\Biblioteca\Livro;
 use App\Models\Biblioteca\Reserva;
 use App\Models\Integra\Postagem;
 use App\Models\Portaria\DeParaUsuarioPortaria;
 use App\Models\Usuario;
+use App\Services\Biblioteca\AvisosBiblioteca;
 use App\Services\Biblioteca\BuscaAcervo;
 use App\Services\Biblioteca\CapaLivroWeb;
 use App\Services\Biblioteca\GestaoBiblioteca;
@@ -24,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\SmtpFalso;
 use Tests\TestCase;
 
 /**
@@ -186,27 +189,63 @@ class BibliotecaTest extends TestCase
         $this->assertSame('disponivel', $livro->fresh('emprestimoAberto')->situacao());
     }
 
-    public function test_reserva_entra_na_fila_bloqueia_prorrogacao_e_avisa_no_sino_quando_volta(): void
+    public function test_so_pede_livro_disponivel_e_o_pedido_avisa_no_sino(): void
     {
         $livro = $this->livro('Mindset');
         $gestao = app(GestaoBiblioteca::class);
         $e = $gestao->emprestar($this->rh, $livro, $this->beto);
 
-        $this->actingAs($this->ana)->post("/oee/biblioteca/livros/{$livro->id}/reservar")->assertRedirect();
-        $this->assertSame(1, Reserva::aguardando()->count());
-        $this->assertSame('Há uma pessoa esperando este livro.', $gestao->impedimentoProrrogar($e));
-
-        // A gestão vê a reserva no sino; a leitora ainda não (o livro está com o Beto).
-        $ids = fn (Usuario $u) => collect(app(NotificacoesUsuario::class)->para($u))->pluck('id')->all();
-        $this->assertContains('bib-reserva-gestao-'.Reserva::first()->id, $ids($this->rh));
-        $this->assertNotContains('bib-reserva-'.Reserva::first()->id, $ids($this->ana));
+        // Emprestado não se pede (pedido do usuário em 15/12/2026).
+        $this->actingAs($this->ana)->get("/oee/biblioteca/livros/{$livro->id}")->assertOk()->assertDontSee('pedir este livro')
+            ->assertSee('dá para pedir quando ele voltar');
+        $this->actingAs($this->ana)->post("/oee/biblioteca/livros/{$livro->id}/reservar")->assertSessionHasErrors('reserva');
+        $this->assertSame(0, Reserva::count());
 
         $gestao->devolver($this->rh, $e);
-        $this->assertContains('bib-reserva-'.Reserva::first()->id, $ids($this->ana));
+        $this->actingAs($this->ana)->get("/oee/biblioteca/livros/{$livro->id}")->assertSee('pedir este livro');
+        $this->actingAs($this->ana)->post("/oee/biblioteca/livros/{$livro->id}/reservar")->assertSessionHasNoErrors();
+        $r = Reserva::aguardando()->firstOrFail();
 
-        // Emprestar para quem reservou atende a reserva.
+        // A gestão vê o pedido no sino; a leitora, que o livro está disponível para ela.
+        $ids = fn (Usuario $u) => collect(app(NotificacoesUsuario::class)->para($u))->pluck('id')->all();
+        $this->assertContains('bib-reserva-gestao-'.$r->id, $ids($this->rh));
+        $this->assertContains('bib-reserva-'.$r->id, $ids($this->ana));
+
+        // O parâmetro do Balcão desliga as notificações da biblioteca para todos.
+        $this->actingAs($this->rh)->post('/oee/biblioteca/gestao/avisos', ['ativo' => 0])->assertSessionHasNoErrors();
+        $this->assertNotContains('bib-reserva-gestao-'.$r->id, $ids($this->rh));
+        $this->assertNotContains('bib-reserva-'.$r->id, $ids($this->ana));
+        $this->actingAs($this->ana)->post('/oee/biblioteca/gestao/avisos', ['ativo' => 1]);
+        $this->assertFalse(Configuracao::atual()->aviso_atrasos_ativo); // só a gestão liga e desliga
+
+        // Emprestar para quem pediu atende o pedido.
         $gestao->emprestar($this->rh, $livro, $this->ana);
-        $this->assertSame(Reserva::ATENDIDA, Reserva::first()->situacao);
+        $this->assertSame(Reserva::ATENDIDA, $r->fresh()->situacao);
+    }
+
+    public function test_aviso_semanal_vai_para_a_gestao_de_rh_e_para_o_leitor_atrasado(): void
+    {
+        $smtp = SmtpFalso::instalar();
+        $outraRh = $this->usuario('carla', ['gestao_rh']);
+        $gestao = app(GestaoBiblioteca::class);
+        $gestao->emprestar($this->rh, $this->livro('Mindset'), $this->ana);
+        $gestao->emprestar($this->rh, $this->livro('Sapiens'), $this->beto); // este ainda no prazo
+        Emprestimo::where('usuario_id', $this->ana->id)->update(['devolucao_prevista' => '2026-12-10']);
+        $avisos = app(AvisosBiblioteca::class);
+
+        $r = $avisos->enviarSemanal();
+        $this->assertTrue($r['enviado']);
+        $para = collect($smtp->enviadas)->map(fn ($m) => $m->to[0]['address'])->sort()->values()->all();
+        $this->assertSame([$this->ana->email, $outraRh->email, $this->rh->email], $para); // gestão (2) + só o leitor atrasado
+        $this->assertStringContainsString('1 livro atrasado', collect($smtp->enviadas)->firstWhere(fn ($m) => $m->to[0]['address'] === $this->rh->email)->assunto);
+
+        // Uma vez por semana; "Enviar agora" força; desligado não envia nada.
+        $this->assertFalse($avisos->enviarSemanal()['enviado']);
+        $this->actingAs($this->rh)->post('/oee/biblioteca/gestao/avisos', ['ativo' => 0]);
+        $antes = count($smtp->enviadas);
+        $this->assertFalse($avisos->enviarSemanal(forcar: true)['enviado']);
+        $this->assertSame($antes, count($smtp->enviadas));
+        $this->artisan('biblioteca:avisos')->assertSuccessful();
     }
 
     public function test_livro_fora_do_acervo_some_da_busca_e_nao_e_emprestado(): void

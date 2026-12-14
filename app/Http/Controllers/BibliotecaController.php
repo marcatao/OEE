@@ -105,13 +105,9 @@ class BibliotecaController extends Controller
         abort_unless($livro->ativo, 404);
         $dados = $request->validate(['observacao' => ['nullable', 'string', 'max:300']]);
         $this->gestao->reservar($request->user(), $livro, $dados['observacao'] ?? null);
-        $posicao = $this->gestao->posicaoNaFila($livro, $request->user());
-        $livro->load('emprestimoAberto');
-        $msg = $livro->disponivel() && $posicao === 1
-            ? 'Reserva feita! O livro está disponível: retire com a Gestão de RH.'
-            : 'Reserva feita! Você é o '.$posicao.'º da fila e recebe um aviso no sino quando o livro estiver disponível para você.';
 
-        return redirect()->route('biblioteca.livro', $livro)->with('ok', $msg);
+        return redirect()->route('biblioteca.livro', $livro)
+            ->with('ok', 'Pedido feito! A Gestão de RH separa o livro e entrega para você.');
     }
 
     public function cancelarReserva(Request $request, Reserva $reserva): RedirectResponse

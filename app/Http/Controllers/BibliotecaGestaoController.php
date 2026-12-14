@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Biblioteca\Configuracao;
 use App\Models\Biblioteca\Emprestimo;
 use App\Models\Biblioteca\Livro;
 use App\Models\Usuario;
+use App\Services\Biblioteca\AvisosBiblioteca;
 use App\Services\Biblioteca\BuscaAcervo;
 use App\Services\Biblioteca\CapaLivroWeb;
 use App\Services\Biblioteca\GestaoBiblioteca;
@@ -37,6 +39,8 @@ class BibliotecaGestaoController extends Controller
             'numeros' => $this->busca->numeros(),
             'disponiveis' => Livro::query()->disponiveis()->with('autor')->orderBy('titulo')->get(['id', 'codigo', 'titulo', 'autor_id']),
             'leitores' => $this->gestao->leitores(),
+            'configuracao' => Configuracao::atual(),
+            'gestaoRh' => app(AvisosBiblioteca::class)->gestao(),
             'regras' => $this->regras->textoRegras(),
         ]);
     }
@@ -80,6 +84,24 @@ class BibliotecaGestaoController extends Controller
             .($fila ? ' '.$fila->usuario?->nome.' está esperando este livro e já foi avisado(a) no sino.' : '');
 
         return $this->voltar((string) $request->input('voltar', 'livro'), $e->livro)->with('ok', $msg);
+    }
+
+    /** Liga ou desliga TODAS as notificações da biblioteca (aviso semanal e sino), para todos. */
+    public function avisos(Request $request, AvisosBiblioteca $avisos): RedirectResponse
+    {
+        $dados = $request->validate(['ativo' => ['required', 'boolean']]);
+        $avisos->alternar($request->user(), (bool) $dados['ativo']);
+
+        return redirect()->to(route('biblioteca.gestao.painel').'#bib-avisos')
+            ->with('ok', $dados['ativo'] ? 'Notificações da biblioteca ligadas.' : 'Notificações da biblioteca desligadas para todos.');
+    }
+
+    /** "Enviar agora": o aviso semanal fora do dia (testar ou reforçar). */
+    public function enviarAvisos(AvisosBiblioteca $avisos): RedirectResponse
+    {
+        $r = $avisos->enviarSemanal(forcar: true);
+
+        return redirect()->to(route('biblioteca.gestao.painel').'#bib-avisos')->with($r['enviado'] ? 'ok' : 'erro', $r['motivo']);
     }
 
     public function emprestimos(Request $request): View

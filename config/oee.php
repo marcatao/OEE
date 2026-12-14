@@ -315,7 +315,7 @@ return [
         'gestao_rh' => [
             'rotulo' => 'Gestão de RH',
             'area' => 'rh',
-            'descricao' => 'Cuida do Cardápio (troca o cardápio da semana, as opções de prato e vê os pedidos), da Biblioteca (cadastra livros, empresta, prorroga e devolve) e do Integra: cria postagens e edita, exclui e fixa qualquer uma (moderação).',
+            'descricao' => 'Cuida do Cardápio (troca o cardápio da semana, as opções de prato e vê os pedidos), da Biblioteca (cadastra e edita livros, autores, editoras e categorias, empresta, prorroga e devolve; recebe o aviso semanal dos atrasados) e do Integra: cria postagens e edita, exclui e fixa qualquer uma (moderação).',
             'unidades' => [],
             // Integra: publicar e moderar (pedido do usuário em 14/12/2026, "edição e postagens no Integra").
             'permissoes' => ['cardapio_gerenciar', 'integra_publicar', 'integra_moderar', 'biblioteca_gerenciar'],

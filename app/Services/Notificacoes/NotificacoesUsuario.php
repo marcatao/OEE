@@ -7,6 +7,7 @@ use App\Models\Manutencao\HistoricoOs;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Usuario;
 use App\Services\Aplicativo\OrdensServicoAplicativo;
+use App\Services\Biblioteca\AvisosBiblioteca;
 use App\Services\Biblioteca\GestaoBiblioteca;
 use App\Services\Cardapio\CardapioSemanal;
 use App\Services\Integra\HtmlPostagem;
@@ -126,7 +127,8 @@ class NotificacoesUsuario
 
         // Biblioteca (14/12/2026): o leitor vê a reserva que ficou disponível para ele e a devolução chegando ou atrasada;
         // a gestão (Gestão de RH) vê cada reserva esperando.
-        if ($u->pode('biblioteca')) {
+        // O parâmetro do Balcão desliga todos os avisos da biblioteca (15/12/2026).
+        if ($u->pode('biblioteca') && app(AvisosBiblioteca::class)->ligados()) {
             $biblioteca = app(GestaoBiblioteca::class);
             foreach ($this->fonte(fn () => $biblioteca->avisosDoLeitor($u)) as $a) {
                 $itens[] = $this->item($a['id'], 'biblioteca', $a['titulo'], $a['texto'], route('biblioteca.livro', $a['livro']), $a['quando'], $a['urgente']);

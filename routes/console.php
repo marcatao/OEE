@@ -8,6 +8,7 @@ use App\Models\Usuario;
 use App\Services\Aplicativo\VersoesAplicativo;
 use App\Services\Assistente\ClienteClaude;
 use App\Services\Assistente\DiagnosticoErro;
+use App\Services\Biblioteca\AvisosBiblioteca;
 use App\Services\Compras\PedidoCompraMuro;
 use App\Services\Estrutura\OrganizacaoEdificacoes;
 use App\Services\HorarioApontamento;
@@ -520,3 +521,14 @@ Artisan::command('aplicativo:publicar-repositorio {--forcar : relê o arquivo me
     return 0;
 })->purpose('Publica o APK do repositório (app-movel/apk) como atualização obrigatória do aplicativo');
 Schedule::command('aplicativo:publicar-repositorio')->everyMinute()->withoutOverlapping(10)->runInBackground();
+
+// Biblioteca (15/12/2026, pedido do usuário): aviso SEMANAL dos livros com devolução atrasada (Gestão de RH = a lista;
+// cada leitor atrasado = o lembrete), por e-mail e Teams, segunda-feira 08:00 local; o parâmetro do Balcão liga ou
+// desliga todas as notificações da biblioteca. E a busca das capas que faltam na web, aos poucos (100 por hora; cada
+// livro é tentado uma vez).
+Artisan::command('biblioteca:avisos {--forcar : envia mesmo se já enviou nesta semana}', function (AvisosBiblioteca $avisos) {
+    $r = $avisos->enviarSemanal((bool) $this->option('forcar'));
+    $this->info($r['motivo']);
+})->purpose('Envia o aviso semanal dos livros com devolução atrasada (Gestão de RH e leitores)');
+Schedule::command('biblioteca:avisos')->weeklyOn(1, '08:00')->withoutOverlapping()->runInBackground();
+Schedule::command('biblioteca:buscar-capas --limite=100')->hourly()->withoutOverlapping(120)->runInBackground();
