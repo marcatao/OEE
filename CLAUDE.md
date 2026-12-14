@@ -855,6 +855,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`oee.permissoes_todos_ativos`). Mostra num `<iframe>` (mesma origem; a CSP tem `object-src 'none'`) o PDF do site
   `IgualdadeSalarialController::PDF` (`/arquivos/documentos/relatorio-de-transparencia-e-igualdade-salarial.pdf`, diretório
   virtual do IIS) + "Abrir em tela cheia" e "Baixar PDF"; relatório novo = trocar o arquivo no site.
+- **GRHNET** (pedido do usuário em 15/12/2026): link EXTERNO no menu lateral logo abaixo da Biblioteca, para todos com menu,
+  em nova aba (`config('oee.grhnet_url')`, env `GRHNET_URL`, padrão https://alumbra.dtm.com.br/grhnet/; ícone `relogio`) —
+  portal de ponto e salário do colaborador. Igualdade salarial fica no FIM do menu (continua para todos).
 - **Biblioteca** (pedido do usuário em 14/12/2026; menu logo abaixo da Igualdade salarial + atalho no Integra; ícone
   `livro`; rotas `biblioteca.*`, `BibliotecaController` (acervo, ficha, capa, reservas) e `BibliotecaGestaoController`
   (`biblioteca.gestao.*`: Balcão, Empréstimos, Novo livro, Cadastros), telas `biblioteca.*`, JS `public/oee/js/biblioteca.js`,

@@ -5,6 +5,8 @@ return [
     'nome' => 'OEE Alumbra',
 
     // Nome curto do sistema, exibido ao lado do logotipo da Alumbra no topo e no menu lateral.
+    // GRHNET (15/12/2026): portal externo de ponto e salário do colaborador, link no menu lateral (logo abaixo da Biblioteca).
+    'grhnet_url' => env('GRHNET_URL', 'https://alumbra.dtm.com.br/grhnet/'),
     'sigla' => 'INTRANET', // marca no alto do menu lateral (pedido do usuário em 11/12/2026; era OEE)
     'descricao' => 'Eficiência Global dos Equipamentos',
 

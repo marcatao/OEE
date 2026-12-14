@@ -38,6 +38,10 @@
         @if ($u->pode('biblioteca'))
           @include('layouts.partials.menu-link', ['rota' => 'biblioteca.index', 'rotulo' => 'Biblioteca', 'icone' => 'livro', 'ativo' => 'biblioteca.*'])
         @endif
+        {{-- GRHNET (15/12/2026, pedido do usuário): portal externo de ponto e salário do colaborador, em nova aba. --}}
+        <a href="{{ config('oee.grhnet_url') }}" target="_blank" rel="noopener noreferrer" title="GRHNET — ponto e salário (abre em nova aba)">
+          @include('layouts.partials.icone', ['nome' => 'relogio'])<span class="menu-rotulo">GRHNET</span>
+        </a>
 
         {{-- Seções recolhíveis: o título abre e fecha a lista (o navegador lembra). A seção da página atual fica aberta. --}}
         @if ($u->pode('dashboard_maquina') || $u->pode('timeline') || $u->pode('producao_hora'))
