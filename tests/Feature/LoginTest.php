@@ -67,9 +67,14 @@ class LoginTest extends TestCase
         $this->get('https://localhost/')->assertHeader('Strict-Transport-Security');
     }
 
-    public function test_inicio_publico_com_o_nome_do_portal(): void
+    public function test_inicio_publico_simples_sem_informacoes_do_sistema(): void
     {
-        $this->get('/oee/')->assertOk()->assertSee('Entrar com Microsoft')->assertSee('OEE Alumbra');
+        $this->get('/oee/')->assertOk()
+            ->assertSee('Entrar com Microsoft')
+            ->assertSee('<title>Entrar · Intranet Alumbra</title>', false)
+            ->assertDontSee(config('oee.nome'))
+            ->assertDontSee('IoT')
+            ->assertDontSee('class="topo"', false);
     }
 
     public function test_calculadora_exige_login(): void

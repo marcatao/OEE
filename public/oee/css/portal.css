@@ -302,22 +302,17 @@ a.kpi:hover { border-color:var(--primaria); }
 .formula .resultado { border-color:var(--primaria); background:var(--primaria-suave); }
 
 /* ---------- Tela de entrada (visitante) ---------- */
-.entrada { display:grid; grid-template-columns:1.1fr 1fr; min-height:27.5rem; border-radius:16px; overflow:hidden; box-shadow:var(--sombra-forte); background:var(--cartao); border:1px solid var(--borda); margin-top:1rem; }
-.entrada-marca { position:relative; padding:2.5rem; color:var(--heroi-texto); background:linear-gradient(140deg, var(--heroi-inicio), var(--heroi-fim)); display:flex; flex-direction:column; justify-content:space-between; gap:2rem; overflow:hidden; }
-.entrada-marca::after { content:''; position:absolute; right:-5.625rem; bottom:-5.625rem; width:22.5rem; height:22.5rem; background:url('../img/alumbra-icone-contorno.svg') no-repeat center/contain; opacity:.13; }
-.entrada-marca img.logo { height:1.875rem; width:auto; filter:brightness(0) invert(1); align-self:flex-start; }
-.entrada-marca h1 { font-size:2rem; color:var(--heroi-texto); margin:0 0 .5rem; }
-.entrada-marca p { color:var(--heroi-suave); margin:0; max-width:32ch; }
-.entrada-marca ul { list-style:none; padding:0; margin:1.5rem 0 0; display:grid; gap:.5rem; color:var(--heroi-suave); font-size:.92rem; }
-.entrada-marca li { display:flex; gap:.5rem; align-items:center; }
-.entrada-acesso { padding:2.5rem; display:flex; flex-direction:column; justify-content:center; gap:1rem; }
-.entrada-acesso img.a { width:3.25rem; height:3.25rem; border-radius:13px; }
-.entrada-acesso h2 { margin:0; font-size:1.35rem; }
-.entrada-acesso p { margin:0; }
+.entrada { min-height:calc(100vh - 4rem); min-height:calc(100dvh - 4rem); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.5rem; padding:1rem 0; }
+.entrada-cartao { width:min(100%, 23rem); background:var(--cartao); border:1px solid var(--borda); border-radius:16px; box-shadow:var(--sombra-forte); padding:2.25rem 2rem; text-align:center; display:flex; flex-direction:column; align-items:center; gap:.5rem; }
+.entrada-cartao img.a { width:3.25rem; height:3.25rem; border-radius:13px; margin-bottom:.75rem; }
+.entrada-cartao h1 { margin:0; font-size:1.4rem; }
+.entrada-cartao p { margin:0; }
+.entrada-cartao .botao-microsoft { width:100%; justify-content:center; margin:1.25rem 0 .5rem; }
+.entrada-rodape { color:var(--suave); font-size:.8rem; margin:0; }
 .botao-microsoft { background:var(--cartao); color:var(--texto); border:1px solid var(--borda-forte); padding:.75rem 1.1rem; justify-content:flex-start; font-weight:600; }
 .botao-microsoft:hover { background:var(--fundo); border-color:var(--suave); }
 .botao-microsoft svg { width:1.25rem; height:1.25rem; }
-@media (max-width: 47.5em) { .entrada { grid-template-columns:1fr; } .entrada-marca, .entrada-acesso { padding:1.75rem; } }
+@media (max-width: 47.5em) { .entrada-cartao { padding:1.75rem 1.25rem; } }
 
 /* ---------- Dashboard por máquina ---------- */
 .nivel-bom { --nivel:var(--ok); --nivel-suave:var(--ok-suave); }

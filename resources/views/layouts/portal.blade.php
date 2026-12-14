@@ -3,11 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  @hasSection('titulo_completo')
+  <title>@yield('titulo_completo')</title>
+  @else
   <title>@yield('titulo', 'Início') · {{ config('oee.nome') }}</title>
+  @endif
   <link rel="icon" type="image/svg+xml" href="{{ asset('oee/img/alumbra-icone.svg') }}">
-  <link rel="stylesheet" href="{{ asset('oee/css/portal.css') }}?v={{ @filemtime(public_path('css/portal.css')) }}">
+  <link rel="stylesheet" href="{{ asset('oee/css/portal.css') }}?v={{ @filemtime(public_path('oee/css/portal.css')) }}">
   {{-- Componentes das telas (lista com busca, escolha de vários): public/js/componentes.js --}}
-  <script src="{{ asset('oee/js/componentes.js') }}?v={{ @filemtime(public_path('js/componentes.js')) }}" defer></script>
+  <script src="{{ asset('oee/js/componentes.js') }}?v={{ @filemtime(public_path('oee/js/componentes.js')) }}" defer></script>
   {{-- Aplica o menu recolhido antes de desenhar a página (sem "piscar") --}}
   <script>try { if (localStorage.getItem('oee-menu') === 'recolhido') document.documentElement.classList.add('menu-recolhido'); } catch (e) {}</script>
   {{-- Tema escolhido pelo usuário (claro/escuro), antes de desenhar a página; sem escolha segue o sistema --}}
@@ -332,7 +336,8 @@
     })();
   </script>
 @else
-  {{-- Visitante ou usuário ainda sem acesso: sem menu --}}
+  {{-- Visitante ou usuário ainda sem acesso: sem menu (a tela de entrada não tem barra no topo) --}}
+  @unless (! $u && request()->routeIs('inicio'))
   <header class="topo">
     @include('layouts.partials.marca', ['comMarca' => true])
     <span class="topo-espaco"></span>
@@ -342,6 +347,7 @@
       <a class="botao" href="{{ route('login') }}">Entrar com Microsoft</a>
     @endif
   </header>
+  @endunless
   <main class="sozinho">
     @include('layouts.partials.avisos')
     @if ($u)
