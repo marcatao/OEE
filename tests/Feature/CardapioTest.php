@@ -94,7 +94,7 @@ class CardapioTest extends TestCase
         $this->get('/oee/cardapio/imagens/'.$c->id)->assertOk();
         $ids = collect(app(NotificacoesUsuario::class)->para($this->ana))->pluck('id');
         $this->assertContains('integra-post-'.$post->ID_POST, $ids);
-        $this->get('/oee/integra')->assertOk()->assertSee('14/12 a 20/12/2026 · pratos até 08:30');
+        $this->get('/oee/integra')->assertOk()->assertSee('14/12 a 20/12/2026')->assertDontSee('pratos até');
     }
 
     public function test_quem_nao_publica_nao_troca_o_cardapio(): void

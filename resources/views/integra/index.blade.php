@@ -66,7 +66,7 @@
             <span class="integra-atalho-icone">@include('layouts.partials.icone', ['nome' => 'cardapio'])</span>
           @endif
           <span class="integra-atalho-texto"><strong>Cardápio da semana</strong>
-            <small>{{ $cardapio ? $cardapio->periodo().' · ' : '' }}pratos até {{ \App\Services\Cardapio\CardapioSemanal::LIGHT_ATE }}</small></span>
+            <small>{{ $cardapio ? $cardapio->periodo() : 'Escolha o seu prato' }}</small></span>
         </a>
       @endif
       @if ($u->pode('igualdade_salarial'))

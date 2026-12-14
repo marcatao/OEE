@@ -2022,9 +2022,13 @@ circle.ind-cor-outras { stroke:var(--suave); } i.ind-cor-outras { background:var
 /* Largura da coluna das postagens (14/12/2026: 38rem → 46rem, uns 20% a mais); a barra do topo e os filtros seguem ela. */
 .cartao.integra { --integra-largura:46rem; }
 .integra-topo, .integra-painel-filtros { max-width:var(--integra-largura); margin:0 auto; }
-.integra-topo { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; }
-.integra-atalhos { display:flex; flex-wrap:wrap; gap:.5rem; margin-left:auto; }
-.integra-atalho { display:inline-flex; align-items:center; gap:.55rem; padding:.3rem .8rem .3rem .3rem; border:1px solid var(--borda);
+.integra-topo { display:flex; flex-wrap:nowrap; align-items:center; gap:.5rem; }
+.integra-topo-filtro { flex:0 0 auto; }
+/* Tudo numa linha só (14/12/2026): os atalhos dividem o espaço e o texto que não cabe vira "…". */
+.integra-atalhos { display:flex; flex-wrap:nowrap; gap:.4rem; margin-left:auto; min-width:0; }
+.integra-atalhos .integra-atalho { flex:0 1 auto; min-width:0; }
+.integra-atalhos .integra-atalho-texto strong, .integra-atalhos .integra-atalho-texto small { overflow:hidden; text-overflow:ellipsis; }
+.integra-atalho { display:inline-flex; align-items:center; gap:.5rem; padding:.25rem .7rem .25rem .25rem; border:1px solid var(--borda);
   border-radius:999px; background:var(--cartao); color:var(--texto); text-decoration:none; line-height:1.15; }
 .integra-atalho:hover { border-color:var(--primaria); background:var(--fundo); }
 .integra-atalho:focus-visible { outline:3px solid var(--primaria); outline-offset:2px; }
@@ -2036,7 +2040,8 @@ circle.ind-cor-outras { stroke:var(--suave); } i.ind-cor-outras { background:var
 .integra-atalho-texto strong { font-size:.88rem; white-space:nowrap; }
 .integra-atalho-texto small { font-size:.76rem; color:var(--suave); white-space:nowrap; }
 @media (max-width: 40rem) {
-  .integra-atalhos { margin-left:0; width:100%; }
+  .integra-topo { flex-wrap:wrap; }
+  .integra-atalhos { margin-left:0; width:100%; flex-wrap:wrap; }
   .integra-atalho { flex:1 1 12rem; min-width:0; }
   .integra-atalho-texto strong, .integra-atalho-texto small { overflow:hidden; text-overflow:ellipsis; }
 }
