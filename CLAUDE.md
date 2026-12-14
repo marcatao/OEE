@@ -816,7 +816,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   carrossel com setas, contador e pontos, `[data-carrossel]` no `integra.js`), clique AMPLIA em tela cheia
   (`img[data-ampliar]` + `[data-ampliar-grupo]`, componentes.js 10, que também tem `form[data-confirmar-envio]` e
   `[data-imprimir]`), ações em ícones (coração/comentário/olho), título + texto recolhido com "ver mais", #assunto e
-  "Ver os N comentários"; feed com 38rem. Sino: postagem nova, comentário E agora CURTIDA de outra pessoa nas postagens
+  "Ver os N comentários"; feed com 46rem (`--integra-largura`, 14/12/2026: +20%). Topo do mural numa linha só, na largura do feed (`.integra-topo`): "Mostrar filtros" à esquerda e os atalhos em pílula (`.integra-atalho`) do Cardápio e da Igualdade salarial à direita. Sino: postagem nova, comentário E agora CURTIDA de outra pessoa nas postagens
   do usuário (`MuralIntegra::curtidasNovas`, some quando o autor abre a postagem: `integra_leituras.curtidas_lidas_em`).
 - **Igualdade salarial** (pedido do usuário em 14/12/2026; menu logo abaixo do Cardápio + atalho no Integra, abaixo do
   cartão do cardápio; ícone `balanca`): rota `igualdade-salarial` (`IgualdadeSalarialController`, tela

@@ -1947,7 +1947,28 @@ circle.ind-cor-outras { stroke:var(--suave); } i.ind-cor-outras { background:var
    as postagens numa coluna só, centralizada. */
 .heroi + .cartao { margin-top:1.25rem; }
 .heroi .acoes form { margin:0; display:inline-block; }
-.integra-topo-filtro { display:flex; flex-wrap:wrap; gap:.5rem .75rem; align-items:center; }
+.integra-topo-filtro { display:flex; flex-wrap:wrap; gap:.5rem .75rem; align-items:center; min-width:0; }
+/* Largura da coluna das postagens (14/12/2026: 38rem → 46rem, uns 20% a mais); a barra do topo e os filtros seguem ela. */
+.cartao.integra { --integra-largura:46rem; }
+.integra-topo, .integra-painel-filtros { max-width:var(--integra-largura); margin:0 auto; }
+.integra-topo { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; }
+.integra-atalhos { display:flex; flex-wrap:wrap; gap:.5rem; margin-left:auto; }
+.integra-atalho { display:inline-flex; align-items:center; gap:.55rem; padding:.3rem .8rem .3rem .3rem; border:1px solid var(--borda);
+  border-radius:999px; background:var(--cartao); color:var(--texto); text-decoration:none; line-height:1.15; }
+.integra-atalho:hover { border-color:var(--primaria); background:var(--fundo); }
+.integra-atalho:focus-visible { outline:3px solid var(--primaria); outline-offset:2px; }
+.integra-atalho img, .integra-atalho-icone { width:2.1rem; height:2.1rem; border-radius:50%; flex:0 0 auto; }
+.integra-atalho img { object-fit:cover; background:var(--fundo); }
+.integra-atalho-icone { display:grid; place-items:center; background:var(--fundo); color:var(--primaria); }
+.integra-atalho-icone .icone { width:1.15rem; height:1.15rem; }
+.integra-atalho-texto { display:grid; min-width:0; }
+.integra-atalho-texto strong { font-size:.88rem; white-space:nowrap; }
+.integra-atalho-texto small { font-size:.76rem; color:var(--suave); white-space:nowrap; }
+@media (max-width: 40rem) {
+  .integra-atalhos { margin-left:0; width:100%; }
+  .integra-atalho { flex:1 1 12rem; min-width:0; }
+  .integra-atalho-texto strong, .integra-atalho-texto small { overflow:hidden; text-overflow:ellipsis; }
+}
 .integra-resumo-filtros { border:0; background:none; padding:.25rem 0; color:var(--suave); font:inherit; font-size:.9rem; cursor:pointer; text-align:left; }
 .integra-resumo-filtros:hover { color:var(--primaria); }
 .integra-filtros { margin:.75rem 0 0; padding-bottom:1rem; border-bottom:1px solid var(--borda); gap:.75rem; }
@@ -1956,7 +1977,7 @@ circle.ind-cor-outras { stroke:var(--suave); } i.ind-cor-outras { background:var
 .integra-filtro-assunto { flex:0 1 16rem; }
 .integra-link-discreto { color:var(--suave); font-size:.9rem; align-self:center; }
 .integra-link-discreto:hover { color:var(--primaria); }
-.cartao.integra .integra-feed { max-width:38rem; margin:1.25rem auto 0; }
+.cartao.integra .integra-feed { max-width:var(--integra-largura); margin:1.25rem auto 0; }
 .cartao.integra .integra-post { box-shadow:none; }
 .integra-filtro-titulo { font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); margin:.6rem 0 0; }
 /* Cartão no estilo das redes sociais (12/12/2026): topo com a pessoa e o tempo, galeria de imagens de ponta a ponta,
@@ -2150,14 +2171,6 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .cardapio-anteriores img { width:100%; aspect-ratio:4 / 3; object-fit:cover; border-radius:10px; border:1px solid var(--borda); cursor:zoom-in; background:var(--fundo); }
 .cardapio-anteriores small { display:block; }
 /* Atalho do cardápio no topo do Integra. */
-.integra-cardapio { display:flex; align-items:center; gap:.9rem; max-width:38rem; margin:1.25rem auto 0; padding:.6rem .75rem; border:1px solid var(--borda);
-  border-radius:16px; background:var(--cartao); color:var(--texto); text-decoration:none; }
-.integra-cardapio:hover { border-color:var(--primaria); }
-.integra-cardapio:focus-visible { outline:3px solid var(--primaria); outline-offset:2px; }
-.integra-cardapio img { width:4rem; height:4rem; object-fit:cover; border-radius:12px; flex:0 0 auto; background:var(--fundo); }
-.integra-cardapio .icone { width:2rem; height:2rem; color:var(--primaria); flex:0 0 auto; }
-.integra-cardapio span { display:grid; gap:.1rem; min-width:0; }
-.integra-cardapio small { color:var(--suave); }
 @media print {
   .cardapio-semana, .cardapio-light, #opcoes-light { display:none !important; }
   .cardapio-lista .rolagem { overflow:visible !important; }

@@ -34,7 +34,7 @@ class IgualdadeSalarialTest extends TestCase
     {
         $this->actingAs($this->usuario(['operador']))->get('/oee/integra')->assertOk()
             ->assertSee(route('igualdade-salarial'))
-            ->assertSee('Veja o Relatório de Transparência e Igualdade Salarial da Alumbra.');
+            ->assertSee('Relatório de transparência');
     }
 
     public function test_usuario_bloqueado_nao_abre(): void

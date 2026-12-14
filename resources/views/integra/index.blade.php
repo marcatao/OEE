@@ -42,19 +42,43 @@
       $tagAtual['nome'] ?? null,
     ])->filter()->join(' · ');
   @endphp
-  {{-- Filtros escondidos (padrão da Timeline): o botão mostra o painel; com filtro aplicado, uma linha resume o que está
-       valendo (clique para abrir) e "Limpar" volta para tudo. --}}
-  <div class="integra-topo-filtro">
-    <button type="button" class="botao secundario pequeno" data-alternar-filtros aria-expanded="false" aria-controls="integra-painel-filtros">
-      @include('layouts.partials.icone', ['nome' => 'filtro']) <span data-rotulo>Mostrar filtros</span>
-    </button>
-    @if ($resumo !== '')
-      <button type="button" class="integra-resumo-filtros" data-alternar-filtros title="Mostrar filtros">Filtrado por: {{ $resumo }}</button>
-      <a class="integra-link-discreto" href="{{ route('integra.index') }}">Limpar</a>
-    @endif
+  {{-- Barra do topo (14/12/2026, pedido do usuário: tudo numa linha, na largura das postagens): "Mostrar filtros" à
+       esquerda (filtros escondidos, padrão da Timeline; com filtro aplicado, a linha resume o que vale e "Limpar" volta) e
+       os atalhos do Cardápio e da Igualdade salarial à direita. --}}
+  <div class="integra-topo">
+    <div class="integra-topo-filtro">
+      <button type="button" class="botao secundario pequeno" data-alternar-filtros aria-expanded="false" aria-controls="integra-painel-filtros">
+        @include('layouts.partials.icone', ['nome' => 'filtro']) <span data-rotulo>Mostrar filtros</span>
+      </button>
+      @if ($resumo !== '')
+        <button type="button" class="integra-resumo-filtros" data-alternar-filtros title="Mostrar filtros">Filtrado por: {{ $resumo }}</button>
+        <a class="integra-link-discreto" href="{{ route('integra.index') }}">Limpar</a>
+      @endif
+    </div>
+    <nav class="integra-atalhos" aria-label="Atalhos">
+      @if ($u->pode('cardapio'))
+        @php($cardapio = app(\App\Services\Cardapio\CardapioSemanal::class)->atual())
+        <a class="integra-atalho integra-cardapio" href="{{ route('cardapio.index') }}"
+           title="Veja o cardápio e peça o seu prato light até as {{ \App\Services\Cardapio\CardapioSemanal::LIGHT_ATE }}">
+          @if ($cardapio)
+            <img src="{{ route('cardapio.imagem', $cardapio) }}" alt="" loading="lazy">
+          @else
+            <span class="integra-atalho-icone">@include('layouts.partials.icone', ['nome' => 'cardapio'])</span>
+          @endif
+          <span class="integra-atalho-texto"><strong>Cardápio da semana</strong>
+            <small>{{ $cardapio ? $cardapio->periodo().' · ' : '' }}light até {{ \App\Services\Cardapio\CardapioSemanal::LIGHT_ATE }}</small></span>
+        </a>
+      @endif
+      @if ($u->pode('igualdade_salarial'))
+        <a class="integra-atalho" href="{{ route('igualdade-salarial') }}" title="Relatório de Transparência e Igualdade Salarial da Alumbra">
+          <span class="integra-atalho-icone">@include('layouts.partials.icone', ['nome' => 'balanca'])</span>
+          <span class="integra-atalho-texto"><strong>Igualdade salarial</strong><small>Relatório de transparência</small></span>
+        </a>
+      @endif
+    </nav>
   </div>
 
-  <div id="integra-painel-filtros" hidden>
+  <div id="integra-painel-filtros" class="integra-painel-filtros" hidden>
   <form method="get" action="{{ route('integra.index') }}" class="filtros integra-filtros" role="search" novalidate>
     <label class="integra-filtro-busca">Buscar
       <input type="search" name="q" value="{{ $filtros['q'] }}" placeholder="Texto, título ou assunto" maxlength="100" data-atalho-busca></label>
@@ -76,27 +100,6 @@
   </form>
   </div>
 
-  {{-- Atalho do Cardápio (12/12/2026): o cardápio da semana e o prato light, para todos. --}}
-  @if ($u->pode('cardapio'))
-    @php($cardapio = app(\App\Services\Cardapio\CardapioSemanal::class)->atual())
-    <a class="integra-cardapio" href="{{ route('cardapio.index') }}">
-      @if ($cardapio)
-        <img src="{{ route('cardapio.imagem', $cardapio) }}" alt="" loading="lazy">
-      @else
-        @include('layouts.partials.icone', ['nome' => 'cardapio'])
-      @endif
-      <span><strong>Cardápio da semana{{ $cardapio ? ' · '.$cardapio->periodo() : '' }}</strong>
-        <small>Veja o cardápio e peça o seu prato light até as {{ \App\Services\Cardapio\CardapioSemanal::LIGHT_ATE }}.</small></span>
-    </a>
-  @endif
-  @if ($u->pode('igualdade_salarial'))
-    {{-- Igualdade salarial (14/12/2026): atalho para o relatório, no mesmo formato do cartão do cardápio. --}}
-    <a class="integra-cardapio" href="{{ route('igualdade-salarial') }}">
-      @include('layouts.partials.icone', ['nome' => 'balanca'])
-      <span><strong>Igualdade salarial</strong>
-        <small>Veja o Relatório de Transparência e Igualdade Salarial da Alumbra.</small></span>
-    </a>
-  @endif
   <div class="integra-feed" aria-label="Postagens" data-feed>
     @include('integra._lista')
   </div>
