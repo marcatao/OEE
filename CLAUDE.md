@@ -621,7 +621,15 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   item antigo sem `descricao_id` pode manter a dele). Atributos
   livres do item (nome + valor, `ti_item_atributos`, `ItemTi::gravarAtributos`, busca da lista procura neles). Ao assinar
   o comodatário informa cargo, nacionalidade, RG, CPF (dígitos conferidos) e endereço (`conteudo.comodatario`, só no
-  termo; o próximo termo dele já vem preenchido); o responsável assina no
+  termo; o próximo termo dele já vem preenchido); **Dados para documentos** (14/12/2026): seção recolhida no cadastro do usuário
+  (Segurança › Usuários, `#dados-documentos`; tabela `usuario_documentos`, `App\Models\UsuarioDocumentos`, RG/CPF/endereço
+  CRIPTOGRAFADOS pela APP_KEY, dado pessoal) — na GERAÇÃO o termo congela em `conteudo` a qualificação do comodatário
+  (`UsuarioDocumentos::paraTermo` + cargo do usuário), o RG das testemunhas (`ti_termo_testemunhas.rg`) e o TEXTO do
+  contrato (`conteudo.contrato`, `TermosResponsabilidade::contratoAtual|contratoDo`; termo antigo sem ele = texto atual):
+  mudar cadastro ou modelo depois não muda o termo. Dado que falta = linha em branco sem rótulo (`.termo-lacuna`) e aviso
+  só para quem gera (`faltasDocumentos`, link para a seção); o formulário de assinatura vem preenchido (o que ele confirma
+  completa o congelado). Impressão = UMA folha A4 (`@page termo`, tema claro forçado, assinaturas em 2 colunas). Fonte
+  pelo Protheus (SRA) ainda NÃO existe: depende de o usuário confirmar a chave de ligação usuário ↔ funcionário. o responsável assina no
   portal (celular ou computador, quadro `[data-assinatura]` de `componentes.js`; PNG conferido por `App\Support\AssinaturaPng`,
   o mesmo do app). Aviso no topo de todas as telas
   (`inventario-ti._aviso-termos`) e "Meus equipamentos": rotas só com login (SO_LOGIN; quem recebe pode não ter perfil;

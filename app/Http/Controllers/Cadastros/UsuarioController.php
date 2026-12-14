@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Aplicativo\TokenAplicativo;
 use App\Models\Grupo;
 use App\Models\Usuario;
+use App\Models\UsuarioDocumentos;
 use App\Services\ImportadorUsuariosEntra;
+use App\Services\InventarioTi\TermosResponsabilidade;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -90,6 +92,7 @@ class UsuarioController extends Controller
             'catalogo' => config('oee.permissoes'),
             'restritas' => config('oee.permissoes_restritas', []),
             'permissoesDiretas' => $usuario->permissoesDiretas(),
+            'documentos' => UsuarioDocumentos::where('usuario_id', $usuario->id)->first(),
             'acessos' => $usuario->registrosLogin()->latest('data_hora')->limit(10)->get(),
             // Celulares com o aplicativo conectado (token válido): o administrador pode desconectar (celular perdido).
             'celulares' => TokenAplicativo::where('usuario_id', $usuario->id)->whereNull('revogado_em')
@@ -114,6 +117,15 @@ class UsuarioController extends Controller
             // Opcionais: ligação com o usuário do Protheus (cada um em um só usuário do portal).
             'usuario_protheus' => ['nullable', 'string', 'max:25', Rule::unique('usuarios', 'usuario_protheus')->ignore($usuario->id)],
             'id_protheus' => ['nullable', 'string', 'max:20', Rule::unique('usuarios', 'id_protheus')->ignore($usuario->id)],
+            // Dados para documentos (termo de comodato): opcionais; CPF com os dígitos conferidos.
+            'doc_nacionalidade' => ['nullable', 'string', 'max:40'],
+            'doc_rg' => ['nullable', 'string', 'max:30'],
+            'doc_cpf' => ['nullable', 'string', 'max:14', function ($atributo, $valor, $falha) {
+                if (filled($valor) && ! TermosResponsabilidade::cpfValido((string) $valor)) {
+                    $falha('CPF inválido: confira os números.');
+                }
+            }],
+            'doc_endereco' => ['nullable', 'string', 'max:255'],
         ], [
             'perfis.*' => 'Escolha perfis válidos.',
             'grupos.*.*' => 'Escolha grupos válidos.',
@@ -123,6 +135,7 @@ class UsuarioController extends Controller
         ], [
             'usuario_protheus' => 'usuário Protheus',
             'id_protheus' => 'ID Protheus',
+            'doc_nacionalidade' => 'nacionalidade', 'doc_rg' => 'RG', 'doc_cpf' => 'CPF', 'doc_endereco' => 'endereço',
         ]);
         $perfis = array_values(array_unique($dados['perfis'] ?? []));
 
@@ -145,6 +158,7 @@ class UsuarioController extends Controller
             $manuais = Grupo::whereNull('entra_id')->whereIn('id', $dados['grupos'] ?? [])->pluck('id')->all();
             $usuario->grupos()->sync(array_merge($doEntra, $manuais));
             $usuario->definirPermissoesDiretas($dados['permissoes'] ?? [], $request->user());
+            $this->gravarDocumentos($usuario, $dados);
             // Tirou o "Permite mobile": os celulares conectados saem na hora.
             if (! $usuario->permite_app) {
                 TokenAplicativo::where('usuario_id', $usuario->id)->whereNull('revogado_em')->update(['revogado_em' => now()]);
@@ -152,5 +166,21 @@ class UsuarioController extends Controller
         });
 
         return redirect()->route('cadastros.usuarios.index')->with('ok', "Cadastro de {$usuario->nome} atualizado.");
+    }
+
+    /** Dados para documentos: só grava quando há algo preenchido ou o registro já existe (vazio = apaga o valor). */
+    private function gravarDocumentos(Usuario $usuario, array $dados): void
+    {
+        $valores = [
+            'nacionalidade' => trim((string) ($dados['doc_nacionalidade'] ?? '')) ?: null,
+            'rg' => trim((string) ($dados['doc_rg'] ?? '')) ?: null,
+            'cpf' => filled($dados['doc_cpf'] ?? null) ? TermosResponsabilidade::formatarCpf((string) $dados['doc_cpf']) : null,
+            'endereco' => trim((string) ($dados['doc_endereco'] ?? '')) ?: null,
+        ];
+        $doc = UsuarioDocumentos::where('usuario_id', $usuario->id)->first();
+        if (! $doc && ! array_filter($valores)) {
+            return;
+        }
+        ($doc ?? new UsuarioDocumentos(['usuario_id' => $usuario->id]))->fill($valores)->save();
     }
 }

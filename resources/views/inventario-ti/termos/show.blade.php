@@ -3,17 +3,20 @@
 @section('titulo', $t->numeroFormatado())
 
 @use('App\Services\InventarioTi\TermosResponsabilidade')
-@use('App\Support\ContratoComodato')
 
 @section('conteudo')
-{{-- Termo de responsabilidade no modelo do CONTRATO PARTICULAR DE COMODATO da empresa (texto em App\Support\ContratoComodato). --}}
+{{-- Termo de responsabilidade no modelo do CONTRATO PARTICULAR DE COMODATO da empresa. UM modelo para a tela e a impressão
+     (A4 numa folha, @media print do portal.css); o texto e os dados vêm do que foi CONGELADO na geração
+     (TermosResponsabilidade::contratoDo) — os termos antigos, sem o texto congelado, mostram o atual. --}}
 @php
   $dados = $t->conteudo ?? [];
+  $contrato = TermosResponsabilidade::contratoDo($t);
   $quali = $dados['comodatario'] ?? [];
   $nome = mb_strtoupper($t->nome_assinante ?: ($dados['responsavel'] ?? (string) $t->usuario?->nome));
   $dia = \Carbon\Carbon::parse($t->assinado_em ?? $t->criado_em)->setTimezone(config('oee.fuso_exibicao'))->locale('pt_BR');
   $testemunhas = $t->testemunhas->keyBy('ordem');
-  $lacuna = fn ($campo) => filled($quali[$campo] ?? null) ? e($quali[$campo]) : '<span class="termo-lacuna">'.e(['cargo' => 'cargo', 'nacionalidade' => 'nacionalidade', 'rg' => 'RG', 'cpf' => 'CPF', 'endereco' => 'endereço'][$campo]).'</span>';
+  // Dado que falta = linha em branco limpa, sem rótulo (para completar à mão, se impresso assim).
+  $lacuna = fn ($campo) => filled($quali[$campo] ?? null) ? e($quali[$campo]) : '<span class="termo-lacuna" aria-label="'.e(TermosResponsabilidade::CAMPOS_COMODATARIO[$campo]).' não informado"></span>';
 @endphp
 <section class="cartao termo">
   <div class="titulo-com-acao nao-imprimir">
@@ -22,19 +25,35 @@
     <button class="botao secundario" type="button" onclick="window.print()">@include('layouts.partials.icone', ['nome' => 'imprimir']) Imprimir</button>
   </div>
   @include('manutencao._erros')
+  @if (! empty($faltasDocumentos))
+    {{-- Só para quem gera o termo (Administrador de TI): o que falta e onde completar. --}}
+    <div class="aviso alerta nao-imprimir termo-faltas" role="status">
+      <strong>Faltam dados para o contrato:</strong>
+      <ul>
+        @foreach ($faltasDocumentos as $f)
+          <li>{{ $f['usuario']?->nome ?? '—' }} ({{ $f['papel'] }}): {{ implode(', ', $f['campos']) }}
+            @if ($f['usuario'] && auth()->user()->podeSeguranca())
+              — <a href="{{ route('cadastros.usuarios.edit', ['usuario' => $f['usuario']->id, 'documentos' => 1]) }}#dados-documentos">preencher em Dados para documentos</a>
+            @endif
+          </li>
+        @endforeach
+      </ul>
+      <small>O termo já gerado não muda: o que for preenchido agora vem pronto no formulário de assinatura de cada um e nos próximos termos.</small>
+    </div>
+  @endif
 
-  <h1>{{ mb_strtoupper(ContratoComodato::TITULO) }}</h1>
+  <h1>{{ mb_strtoupper($contrato['titulo']) }}</h1>
 
   <div class="termo-texto">
-    <p>Pelo presente instrumento particular de COMODATO, de um lado <strong>{{ ContratoComodato::COMODANTE['razao_social'] }}</strong>, {{ ContratoComodato::COMODANTE['qualificacao'] }},
+    <p>Pelo presente instrumento particular de COMODATO, de um lado <strong>{{ $contrato['comodante']['razao_social'] }}</strong>, {{ $contrato['comodante']['qualificacao'] }},
       de ora em diante denominada simplesmente <strong>COMODANTE</strong> e, de outro lado Sr.(a) <strong>{{ $nome }}</strong>, {!! $lacuna('cargo') !!}, {!! $lacuna('nacionalidade') !!},
       portador(a) da Cédula de Identidade nº {!! $lacuna('rg') !!} CPF/MF nº {!! $lacuna('cpf') !!}, residente na {!! $lacuna('endereco') !!},
       de ora em diante denominado(a) simplesmente de <strong>COMODATÁRIO</strong>, tem justo e contratado o seguinte:</p>
     <p>O COMODANTE dá em comodato ao COMODATÁRIO:</p>
-    <p class="termo-objeto">{{ TermosResponsabilidade::descricaoComodato($dados) }}</p>
-    @foreach (TermosResponsabilidade::clausulas($dados) as $clausula)<p>{{ $clausula }}</p>@endforeach
-    <p>{{ ContratoComodato::FECHAMENTO }}</p>
-    <p class="termo-data">{{ ContratoComodato::CIDADE }}, {{ $dia->translatedFormat('j \d\e F \d\e Y') }}.</p>
+    <p class="termo-objeto">{{ $contrato['objeto'] }}</p>
+    @foreach ($contrato['clausulas'] as $clausula)<p>{{ $clausula }}</p>@endforeach
+    <p>{{ $contrato['fechamento'] }}</p>
+    <p class="termo-data">{{ $contrato['cidade'] }}, {{ $dia->translatedFormat('j \d\e F \d\e Y') }}.</p>
   </div>
 
   <div class="termo-assinaturas">
@@ -42,8 +61,8 @@
       <small>COMODANTE</small>
       <div class="termo-espaco"></div>
       <div class="termo-linha"></div>
-      <strong>{{ ContratoComodato::COMODANTE['nome_curto'] }}</strong>
-      <small class="suave">Emitido por {{ $t->geradoPor?->nome ?? '—' }} em @dataHora($t->criado_em)</small>
+      <strong>{{ $contrato['comodante']['nome_curto'] }}</strong>
+      <small class="suave nao-imprimir">Emitido por {{ $t->geradoPor?->nome ?? '—' }} em @dataHora($t->criado_em)</small>
     </div>
     <div>
       <small>COMODATÁRIO</small>
@@ -63,7 +82,7 @@
         <div class="termo-espaco">@if ($te?->assinou())<img src="data:image/png;base64,{{ $te->imagem_png }}" alt="Assinatura de {{ $te->nome }}">@endif</div>
         <div class="termo-linha"></div>
         <span>NOME: {{ mb_strtoupper($te?->nome ?: (string) $te?->usuario?->nome) }}</span>
-        <span>RG nº {{ $te?->rg }}</span>
+        <span>RG nº @if (filled($te?->rg)){{ $te->rg }}@else<span class="termo-lacuna" aria-label="RG não informado"></span>@endif</span>
         @if ($te?->assinou())
           <small class="suave">Assinado eletronicamente em @dataHora($te->assinado_em){{ $te->presencial ? ' na presença de '.$te->registradoPor?->nome : ' pelo portal' }}</small>
         @elseif ($te)

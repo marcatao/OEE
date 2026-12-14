@@ -1634,8 +1634,32 @@ a.kpi-link:hover { border-color:var(--primaria); }
 .assinatura-quadro canvas { width:100%; height:13rem; background:var(--assinatura-fundo); color:var(--assinatura-tinta); border:2px dashed var(--borda-forte); border-radius:12px; touch-action:none; cursor:crosshair; }
 .assinatura-quadro.assinado canvas { border-style:solid; border-color:var(--primaria); }
 .assinatura-acoes { display:flex; justify-content:space-between; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.termo-faltas ul { margin:.35rem 0; padding-left:1.2rem; }
+/* Termo de comodato impresso: UMA folha A4, tema claro forçado, assinaturas em duas colunas (14/12/2026). */
 @media print {
-  .assinatura-quadro, }
+  @page termo { size:A4 portrait; margin:12mm 14mm; }
+  html, body { background:#fff !important; color-scheme:light !important; }
+  /* Tema claro forçado na folha do termo (no tema escuro o fundo da página ficava escuro nas margens). */
+  body:has(.termo) { --fundo:#fff; --cartao:#fff; --texto:#000; }
+  body:has(.termo) .area-principal, body:has(.termo) main { background:#fff !important; }
+  .assinatura-quadro, .termo-assinar, .termo-presencial, .termo-faltas, .trilha .etiqueta { display:none !important; }
+  .termo {
+    page:termo; max-width:none; margin:0; padding:0 !important; border:0 !important; box-shadow:none !important;
+    --texto:#000; --suave:#333; --fundo:#fff; --cartao:#fff; --borda:#999; --assinatura-fundo:#fff;
+    background:#fff !important; color:#000; font-family:Arial, Helvetica, sans-serif; font-size:10pt; line-height:1.3;
+  }
+  .termo h1 { font-size:12.5pt; margin:0 0 5pt; color:#000; }
+  .termo-texto p { margin:0 0 3.5pt; text-align:justify; }
+  .termo-data { margin-top:5pt; }
+  .termo-lacuna { min-width:32mm; border-bottom:1px solid #000; }
+  .termo-assinaturas { grid-template-columns:1fr 1fr; gap:3mm 10mm; margin-top:4mm; break-inside:avoid; page-break-inside:avoid; }
+  .termo-assinaturas > div { font-size:8.5pt; gap:1pt; break-inside:avoid; }
+  .termo-assinaturas small.suave { font-size:6.5pt; line-height:1.2; }
+  .termo-espaco { height:13mm; }
+  .termo-espaco img { max-height:13mm; background:#fff; }
+  .termo-linha { border-top-color:#000; }
+  .termo-testemunhas-titulo { margin:3mm 0 0; break-after:avoid; }
+}
 
 /* ---------- Ciclos da máquina (Dashboard por máquina, IOT001; dashboard._ciclos-iot) ---------- */
 .ciclos-filtro { display:flex; gap:.5rem; align-items:flex-end; margin:0; }

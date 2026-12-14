@@ -7,6 +7,7 @@ use App\Models\InventarioTi\MovimentacaoItemTi;
 use App\Models\InventarioTi\TermoResponsabilidade;
 use App\Models\InventarioTi\TestemunhaTermo;
 use App\Models\Usuario;
+use App\Models\UsuarioDocumentos;
 use App\Support\AssinaturaPng;
 use App\Support\ContratoComodato;
 use Illuminate\Support\Collection;
@@ -56,10 +57,17 @@ class TermosResponsabilidade
 
         return DB::transaction(function () use ($item, $por, $testemunha1, $testemunha2) {
             $this->cancelarPendentes($item, 'Termo novo gerado', $por);
+            // Conteúdo CONGELADO na geração (14/12/2026): dados do item, qualificação do comodatário (Dados para documentos
+            // em Segurança › Usuários) e o TEXTO do contrato — mudar o cadastro ou o modelo depois não muda este termo.
+            $dados = $this->conteudo($item);
+            $dados['comodatario'] = UsuarioDocumentos::paraTermo($item->responsavel);
+            $dados['contrato'] = self::contratoAtual($dados);
             $termo = TermoResponsabilidade::create(['item_id' => $item->id, 'usuario_id' => $item->responsavel_id, 'status' => 'pendente',
-                'conteudo' => $this->conteudo($item), 'gerado_por_id' => $por->id]);
+                'conteudo' => $dados, 'gerado_por_id' => $por->id]);
             foreach ([1 => $testemunha1, 2 => $testemunha2] as $ordem => $usuarioId) {
-                TestemunhaTermo::create(['termo_id' => $termo->id, 'ordem' => $ordem, 'usuario_id' => $usuarioId, 'definido_por_id' => $por->id]);
+                $rg = UsuarioDocumentos::paraTermo(Usuario::find($usuarioId))['rg'] ?? null;
+                TestemunhaTermo::create(['termo_id' => $termo->id, 'ordem' => $ordem, 'usuario_id' => $usuarioId, 'definido_por_id' => $por->id,
+                    'rg' => $rg !== null ? mb_substr($rg, 0, 30) : null]);
             }
             $nomes = $termo->testemunhas()->with('usuario')->get()->map(fn ($t) => $t->usuario?->nome)->implode(' e ');
             $this->historico($item, null, "{$termo->numeroFormatado()} gerado para ".($item->responsavel?->nome ?? '—').". Testemunhas: {$nomes}", $por);
@@ -117,7 +125,9 @@ class TermosResponsabilidade
             }
             // Qualificação do comodatário (nacionalidade, cargo, RG, CPF, endereço) fica no termo, como no contrato em papel.
             $conteudo = $termo->conteudo ?? [];
-            $conteudo['comodatario'] = array_map(fn ($v) => mb_substr(trim((string) $v), 0, 255), $comodatario);
+            // O que ele confirma na assinatura completa (ou corrige) o que veio congelado na geração.
+            $conteudo['comodatario'] = array_filter(array_map(fn ($v) => mb_substr(trim((string) $v), 0, 255), $comodatario), fn ($v) => $v !== '')
+                + ($conteudo['comodatario'] ?? []);
             $termo->update(['status' => 'assinado', 'conteudo' => $conteudo, 'assinado_em' => now(), 'imagem_png' => $png, 'registrado_por_id' => $logado->id,
                 'presencial' => false, 'nome_assinante' => mb_substr((string) $logado->nome, 0, 120),
                 'assinado_ip' => $ip, 'assinado_navegador' => $navegador !== null ? mb_substr($navegador, 0, 255) : null]);
@@ -251,6 +261,59 @@ class TermosResponsabilidade
         $acessorios = trim((string) ($dados['acessorios'] ?? ''));
 
         return $texto.($acessorios !== '' ? ' e '.mb_strtolower($acessorios) : '').' em ótimas condições.';
+    }
+
+    /**
+     * Texto do contrato para um termo NOVO (congelado em conteudo['contrato'] na geração). Termos antigos, sem ele, mostram
+     * o texto atual. O texto jurídico em si é o de ContratoComodato (não muda aqui).
+     */
+    public static function contratoAtual(array $dados): array
+    {
+        return [
+            'titulo' => ContratoComodato::TITULO,
+            'comodante' => ContratoComodato::COMODANTE,
+            'cidade' => ContratoComodato::CIDADE,
+            'objeto' => self::descricaoComodato($dados),
+            'clausulas' => self::clausulas($dados),
+            'fechamento' => ContratoComodato::FECHAMENTO,
+        ];
+    }
+
+    /** O contrato do termo: o congelado na geração ou, nos antigos, o atual. */
+    public static function contratoDo(TermoResponsabilidade $termo): array
+    {
+        $dados = $termo->conteudo ?? [];
+
+        return ($dados['contrato'] ?? null) ?: self::contratoAtual($dados);
+    }
+
+    /** Campos da qualificação do comodatário, na ordem do contrato. */
+    public const CAMPOS_COMODATARIO = ['cargo' => 'cargo', 'nacionalidade' => 'nacionalidade', 'rg' => 'RG', 'cpf' => 'CPF', 'endereco' => 'endereço'];
+
+    /**
+     * O que falta no termo ainda não assinado (para quem gera completar em Segurança › Usuários › Dados para documentos):
+     * [['usuario' => Usuario|null, 'papel' => 'comodatário'|'testemunha N', 'campos' => ['RG', …]]].
+     */
+    public function faltasDocumentos(TermoResponsabilidade $termo): array
+    {
+        if ($termo->status === 'cancelado') {
+            return [];
+        }
+        $faltas = [];
+        if ($termo->status === 'pendente') {
+            $quali = $termo->conteudo['comodatario'] ?? [];
+            $campos = array_values(array_filter(self::CAMPOS_COMODATARIO, fn ($rotulo, $campo) => blank($quali[$campo] ?? null), ARRAY_FILTER_USE_BOTH));
+            if ($campos) {
+                $faltas[] = ['usuario' => $termo->usuario, 'papel' => 'comodatário', 'campos' => $campos];
+            }
+        }
+        foreach ($termo->testemunhas as $te) {
+            if (! $te->assinou() && blank($te->rg)) {
+                $faltas[] = ['usuario' => $te->usuario, 'papel' => 'testemunha '.$te->ordem, 'campos' => ['RG']];
+            }
+        }
+
+        return $faltas;
     }
 
     /** Cláusulas do contrato para este termo (as de telefonia só para celular, tablet e linha). @return list<string> */

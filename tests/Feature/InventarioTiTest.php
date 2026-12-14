@@ -14,6 +14,7 @@ use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Usuario;
 use App\Services\Manutencao\FluxoOrdemServico;
 use App\Support\AcessoOs;
+use App\Support\ContratoComodato;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -302,6 +303,51 @@ class InventarioTiTest extends TestCase
             'descricao_id' => $this->desc($item->descricao), 'situacao' => 'em_uso', 'responsavel_id' => $this->ana->id,
             'atributos' => [['nome' => 'IP', 'valor' => '10.0.5.21']]])->assertSessionHasNoErrors();
         $this->assertSame(['IP' => '10.0.5.21'], $item->atributos()->pluck('valor', 'nome')->all());
+    }
+
+    public function test_dados_para_documentos_completam_o_termo_que_fica_congelado(): void
+    {
+        $item = $this->cadastrar();
+        $t1 = $this->usuario([], 'tes1@empresa.com');
+        $t2 = $this->usuario([], 'tes2@empresa.com');
+        $this->ana->forceFill(['cargo' => 'Analista de RH'])->save();
+
+        // Sem os dados: o termo sai com linhas em branco e quem gera vê o que falta, com o link para completar.
+        $vazio = $this->gerarTermo($item, $t1, $t2);
+        $this->get("/oee/tecnologia/termos/{$vazio->id}")->assertOk()->assertSee('Faltam dados para o contrato')
+            ->assertSee('Ana (comodatário): nacionalidade, RG, CPF, endereço', false)->assertSee('Tes1 (testemunha 1): RG', false)
+            ->assertSee('#dados-documentos', false)->assertDontSee('>RG</span>', false);
+
+        // Segurança › Usuários › Dados para documentos (criptografados; CPF conferido).
+        $base = ['ativo' => '1', 'perfis' => []];
+        $this->put("/oee/cadastros/logins/usuarios/{$this->ana->id}", $base + ['doc_cpf' => '111.111.111-12'])->assertSessionHasErrors('doc_cpf');
+        $this->put("/oee/cadastros/logins/usuarios/{$this->ana->id}", $base + ['doc_nacionalidade' => 'Brasileira', 'doc_rg' => '12.345.678-9',
+            'doc_cpf' => '52998224725', 'doc_endereco' => 'Rua A, 10 – São Bernardo do Campo/SP'])->assertSessionHasNoErrors();
+        $this->put("/oee/cadastros/logins/usuarios/{$t1->id}", $base + ['doc_rg' => '98.765.432-1'])->assertSessionHasNoErrors();
+        $this->assertStringNotContainsString('12.345.678-9', (string) \DB::table('usuario_documentos')->where('usuario_id', $this->ana->id)->value('rg'));
+        $this->get("/oee/cadastros/logins/usuarios/{$this->ana->id}/editar")->assertOk()->assertSee('Dados para documentos')->assertSee('529.982.247-25');
+
+        // O termo já gerado NÃO muda; o formulário de assinatura já vem com os dados.
+        $this->assertArrayNotHasKey('rg', $vazio->fresh()->conteudo['comodatario'] ?? []);
+        $this->actingAs($this->ana)->get("/oee/tecnologia/termos/{$vazio->id}")->assertOk()->assertSee('value="12.345.678-9"', false);
+
+        // Termo novo: comodatário, RG da testemunha e o texto do contrato congelados na geração.
+        $termo = $this->gerarTermo($item, $t1, $t2);
+        $c = $termo->conteudo;
+        $this->assertSame(['cargo' => 'Analista de RH', 'nacionalidade' => 'Brasileira', 'rg' => '12.345.678-9', 'cpf' => '529.982.247-25',
+            'endereco' => 'Rua A, 10 – São Bernardo do Campo/SP'], $c['comodatario']);
+        $this->assertSame('98.765.432-1', $termo->testemunhas()->where('ordem', 1)->value('rg'));
+        $this->assertSame(ContratoComodato::FECHAMENTO, $c['contrato']['fechamento']);
+        $this->assertNotEmpty($c['contrato']['clausulas']);
+        $this->get("/oee/tecnologia/termos/{$termo->id}")->assertOk()->assertSee('Analista de RH')->assertSee('529.982.247-25')
+            ->assertSee('Tes2 (testemunha 2): RG', false)->assertDontSee('Ana (comodatário):', false);
+
+        // Mudar o cadastro depois não muda o termo gerado.
+        $this->put("/oee/cadastros/logins/usuarios/{$this->ana->id}", $base + ['doc_rg' => '00.000.000-0'])->assertSessionHasNoErrors();
+        $this->assertSame('12.345.678-9', $termo->fresh()->conteudo['comodatario']['rg']);
+
+        // Quem não é da Segurança não vê os dados.
+        $this->actingAs($this->usuario(['admin_producao'], 'ap2@empresa.com'))->get("/oee/cadastros/logins/usuarios/{$this->ana->id}/editar")->assertForbidden();
     }
 
     public function test_so_o_administrador_de_ti_gera_o_termo_com_as_duas_testemunhas(): void

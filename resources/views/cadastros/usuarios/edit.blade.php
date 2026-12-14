@@ -118,6 +118,20 @@
       </div>
     </fieldset>
 
+    {{-- Dados para documentos (14/12/2026): completam o termo de comodato do Inventário de TI na geração. Dado PESSOAL: só
+         nesta tela da Segurança; RG, CPF e endereço gravados criptografados. --}}
+    <details class="selecao" id="dados-documentos" @if ($errors->hasAny(['doc_nacionalidade', 'doc_rg', 'doc_cpf', 'doc_endereco']) || request()->query('documentos')) open @endif>
+      <summary><strong>Dados para documentos</strong> <small class="suave">{{ $documentos && ($documentos->rg || $documentos->cpf || $documentos->endereco) ? 'preenchidos' : 'não preenchidos' }} · dado pessoal</small></summary>
+      <p class="suave">Usados para completar o termo de comodato (comodatário e RG das testemunhas) quando ele é gerado. O cargo é o do perfil
+        ({{ $usuario->cargo ?: 'sem cargo' }}). Só o Administrador de Tecnologia vê estes dados; RG, CPF e endereço ficam criptografados.</p>
+      <div class="campos">
+        <label>Nacionalidade <input name="doc_nacionalidade" maxlength="40" value="{{ old('doc_nacionalidade', $documentos?->nacionalidade) }}" placeholder="Brasileiro(a)" autocomplete="off"></label>
+        <label>RG <input name="doc_rg" maxlength="30" value="{{ old('doc_rg', $documentos?->rg) }}" placeholder="00.000.000-0 SSP/SP" autocomplete="off"></label>
+        <label>CPF <input name="doc_cpf" maxlength="14" inputmode="numeric" value="{{ old('doc_cpf', $documentos?->cpf) }}" placeholder="000.000.000-00" autocomplete="off"></label>
+        <label class="largo">Endereço <input name="doc_endereco" maxlength="255" value="{{ old('doc_endereco', $documentos?->endereco) }}" placeholder="Rua, número, bairro – cidade/UF – CEP" autocomplete="off"></label>
+      </div>
+    </details>
+
     <div class="acoes">
       <button class="botao" type="submit">Salvar</button>
       <a class="botao secundario" href="{{ route('cadastros.usuarios.index') }}">Cancelar</a>

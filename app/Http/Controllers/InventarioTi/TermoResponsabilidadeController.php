@@ -7,6 +7,7 @@ use App\Models\InventarioTi\AtribuicaoLicenca;
 use App\Models\InventarioTi\ItemTi;
 use App\Models\InventarioTi\TermoResponsabilidade;
 use App\Models\InventarioTi\TestemunhaTermo;
+use App\Models\UsuarioDocumentos;
 use App\Services\InventarioTi\TermosResponsabilidade;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,10 +47,14 @@ class TermoResponsabilidadeController extends Controller
             't' => $t,
             'podeAssinar' => $this->termos->podeAssinar($t, $request->user()),
             // Qualificação do comodatário já informada num termo anterior dele (só para preencher o formulário).
-            'comodatario' => $t->status === 'pendente' && $t->usuario ? $this->termos->comodatarioAnterior($t->usuario) : [],
+            // O que veio congelado na geração; no que faltar, os Dados para documentos de hoje e o último termo assinado por ele.
+            'comodatario' => $t->status === 'pendente' && $t->usuario
+                ? array_filter($t->conteudo['comodatario'] ?? []) + UsuarioDocumentos::paraTermo($t->usuario) + $this->termos->comodatarioAnterior($t->usuario) : [],
+            'faltasDocumentos' => TermosResponsabilidade::podeGerar($request->user()) ? $this->termos->faltasDocumentos($t) : [],
             'imprimir' => $request->boolean('imprimir'),
             'podeAnular' => $t->status !== 'cancelado' && TermosResponsabilidade::podeGerar($request->user()),
-            'rgTestemunha' => $this->termos->rgAnteriorTestemunha($request->user()),
+            'rgTestemunha' => $t->testemunhas->firstWhere('usuario_id', $request->user()->id)?->rg
+                ?: (UsuarioDocumentos::paraTermo($request->user())['rg'] ?? $this->termos->rgAnteriorTestemunha($request->user())),
         ]);
     }
 
