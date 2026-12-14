@@ -8,6 +8,7 @@ use App\Models\Biblioteca\Configuracao;
 use App\Models\Biblioteca\Emprestimo;
 use App\Models\Biblioteca\Livro;
 use App\Models\Biblioteca\Reserva;
+use App\Models\Grupo;
 use App\Models\Integra\Postagem;
 use App\Models\Portaria\DeParaUsuarioPortaria;
 use App\Models\Usuario;
@@ -257,6 +258,64 @@ class BibliotecaTest extends TestCase
         $this->actingAs($this->ana)->get("/oee/biblioteca/livros/{$livro->id}")->assertNotFound();
         $this->actingAs($this->rh)->post('/oee/biblioteca/gestao/emprestimos', ['livro_id' => $livro->id, 'usuario_id' => $this->ana->id])
             ->assertSessionHasErrors('livro');
+    }
+
+    /**
+     * Pedido do usuário em 15/12/2026: SÓ quem tem o perfil Gestão de RH (próprio ou pelo grupo) edita a biblioteca,
+     * empresta e devolve. Todos os outros perfis — inclusive os administradores de área e o Administrador de
+     * Tecnologia — e a permissão liberada direto ou por grupo SEM o perfil ficam de fora de TODAS as ações da gestão.
+     */
+    public function test_so_a_gestao_de_rh_edita_empresta_e_devolve(): void
+    {
+        $livro = $this->livro('Mindset', 'Carol Dweck');
+        $aberto = app(GestaoBiblioteca::class)->emprestar($this->rh, $this->livro('Sapiens'), $this->ana);
+        $autor = Autor::firstOrFail();
+        $acoes = fn () => [
+            ['get', '/oee/biblioteca/gestao', []],
+            ['get', '/oee/biblioteca/gestao/emprestimos', []],
+            ['get', '/oee/biblioteca/gestao/livros/novo', []],
+            ['post', '/oee/biblioteca/gestao/livros', ['titulo' => 'Invasor']],
+            ['get', "/oee/biblioteca/gestao/livros/{$livro->id}/editar", []],
+            ['put', "/oee/biblioteca/gestao/livros/{$livro->id}", ['titulo' => 'Trocado']],
+            ['post', "/oee/biblioteca/gestao/livros/{$livro->id}/situacao", ['ativo' => 0, 'motivo' => 'x']],
+            ['post', '/oee/biblioteca/gestao/emprestimos', ['livro_id' => $livro->id, 'usuario_id' => $this->beto->id]],
+            ['post', "/oee/biblioteca/gestao/emprestimos/{$aberto->id}/prorrogar", []],
+            ['post', "/oee/biblioteca/gestao/emprestimos/{$aberto->id}/devolver", []],
+            ['get', '/oee/biblioteca/gestao/cadastros/autores', []],
+            ['post', '/oee/biblioteca/gestao/cadastros/autores', ['id' => $autor->id, 'nome' => 'Trocado']],
+            ['post', '/oee/biblioteca/gestao/avisos', ['ativo' => 0]],
+        ];
+
+        $semPerfil = $this->usuario('direto', ['admin_producao'], ['biblioteca_gerenciar']); // liberada direto, sem o perfil
+        $outros = array_merge(array_map(fn ($p) => $this->usuario('p-'.$p, [$p]),
+            array_values(array_diff(array_keys(Usuario::perfisDisponiveis()), ['gestao_rh']))), [$semPerfil]);
+        foreach ($outros as $u) {
+            $this->assertFalse($u->pode('biblioteca_gerenciar'), $u->nome);
+            foreach ($acoes() as [$metodo, $url, $dados]) {
+                $status = $this->actingAs($u)->{$metodo}($url, $dados)->status();
+                $this->assertContains($status, [302, 403], "{$u->nome} {$metodo} {$url} = {$status}");
+                if ($status === 302) {
+                    $this->assertFalse($u->temAcesso() && $u->perfisAcesso() !== [], "{$u->nome} {$metodo} {$url} redirecionou");
+                }
+            }
+        }
+        // Nada mudou.
+        $this->assertSame('Mindset', $livro->fresh()->titulo);
+        $this->assertTrue($livro->fresh()->ativo);
+        $this->assertNull($aberto->fresh()->devolvido_em);
+        $this->assertSame(0, (int) $aberto->fresh()->prorrogacoes);
+        $this->assertSame('Carol Dweck', $autor->fresh()->nome);
+        $this->assertSame(2, Livro::count());
+        $this->assertSame(1, Emprestimo::count());
+
+        // O perfil Gestão de RH dado por um GRUPO também vale.
+        $doGrupo = $this->usuario('pelo-grupo');
+        $grupo = Grupo::create(['nome' => 'Gestão de RH', 'ativo' => true, 'perfis' => ['gestao_rh']]);
+        DB::table('grupo_usuario')->insert(['grupo_id' => $grupo->id, 'usuario_id' => $doGrupo->id]);
+        $doGrupo = $doGrupo->fresh();
+        $this->assertTrue($doGrupo->pode('biblioteca_gerenciar'));
+        $this->actingAs($doGrupo)->post("/oee/biblioteca/gestao/emprestimos/{$aberto->id}/devolver")->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertNotNull($aberto->fresh()->devolvido_em);
     }
 
     public function test_busca_na_web_so_baixa_capa_de_endereco_permitido(): void
