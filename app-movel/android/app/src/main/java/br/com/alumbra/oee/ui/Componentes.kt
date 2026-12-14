@@ -106,7 +106,31 @@ fun Cartao(
 /** Selo em pílula: ponto colorido + texto. */
 @Composable
 fun Selo(texto: String, situacao: Situacao, modifier: Modifier = Modifier) {
-    val (cor, fundo) = corDa(situacao)
+    SeloCores(texto, corDa(situacao), modifier)
+}
+
+/**
+ * Selo da situação da OS, nas MESMAS cores do portal (.os-* do portal.css): aberta vermelho claro, em execução verde,
+ * aguardando material âmbar, aguardando solicitante roxo claro, aguardando avaliação azul, encerrada marrom.
+ */
+@Composable
+fun SeloStatusOs(status: String, rotulo: String, modifier: Modifier = Modifier) {
+    val c = CoresOee.atual
+    val cores = when (status) {
+        "aberta" -> c.osAberta to c.osAbertaSuave
+        "em_execucao" -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.primaryContainer
+        "aguardando_material" -> c.alerta to c.alertaSuave
+        "aguard_solicitante" -> c.osSolicitante to c.osSolicitanteSuave
+        "concluida" -> c.osAvaliacao to c.osAvaliacaoSuave
+        "encerrada" -> c.osEncerrada to c.osEncerradaSuave
+        else -> corDa(Situacao.NEUTRA)
+    }
+    SeloCores(rotulo, cores, modifier)
+}
+
+@Composable
+private fun SeloCores(texto: String, cores: Pair<Color, Color>, modifier: Modifier = Modifier) {
+    val (cor, fundo) = cores
     Row(
         modifier.clip(CircleShape).background(fundo).padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,

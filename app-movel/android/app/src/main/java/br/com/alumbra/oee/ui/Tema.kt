@@ -43,6 +43,15 @@ data class CoresExtras(
     /** Tela do recorte da foto: fundo e a máscara fora do círculo. */
     val fundoRecorte: Color,
     val mascaraRecorte: Color,
+    /** Situações da OS com cor própria (as mesmas --os-* do portal, 14/12/2026). */
+    val osAberta: Color,
+    val osAbertaSuave: Color,
+    val osSolicitante: Color,
+    val osSolicitanteSuave: Color,
+    val osAvaliacao: Color,
+    val osAvaliacaoSuave: Color,
+    val osEncerrada: Color,
+    val osEncerradaSuave: Color,
 )
 
 private val ExtrasClaro = CoresExtras(
@@ -55,6 +64,10 @@ private val ExtrasClaro = CoresExtras(
     fundoEscurecido = Color(0x73000000), // --fundo-escurecido do portal
     info = Color(0xFF175CD3), infoSuave = Color(0xFFE8F1FD),
     fundoRecorte = Color(0xFF0B110E), mascaraRecorte = Color(0xB30B110E),
+    osAberta = Color(0xFFB42318), osAbertaSuave = Color(0xFFFDE8E6),
+    osSolicitante = Color(0xFF6D28D9), osSolicitanteSuave = Color(0xFFF1EAFE),
+    osAvaliacao = Color(0xFF1D4ED8), osAvaliacaoSuave = Color(0xFFE3ECFD),
+    osEncerrada = Color(0xFF7C4A1E), osEncerradaSuave = Color(0xFFF3E8DC),
 )
 
 private val ExtrasEscuro = CoresExtras(
@@ -67,6 +80,10 @@ private val ExtrasEscuro = CoresExtras(
     fundoEscurecido = Color(0x99000000),
     info = Color(0xFF84ADFF), infoSuave = Color(0xFF16233A),
     fundoRecorte = Color(0xFF060907), mascaraRecorte = Color(0xB3060907),
+    osAberta = Color(0xFFFCA5A5), osAbertaSuave = Color(0xFF3D1A17),
+    osSolicitante = Color(0xFFC4B5FD), osSolicitanteSuave = Color(0xFF2A2045),
+    osAvaliacao = Color(0xFF93C5FD), osAvaliacaoSuave = Color(0xFF14273F),
+    osEncerrada = Color(0xFFDCB48A), osEncerradaSuave = Color(0xFF34271A),
 )
 
 private val LocalCoresExtras = staticCompositionLocalOf { ExtrasClaro }

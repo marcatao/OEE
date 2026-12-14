@@ -34,7 +34,7 @@
 
   <p class="suave">O sistema gera sozinho a OS de cada preventiva todo dia de madrugada, alguns dias antes da data (antecedência do plano).
     No calendário: <span class="marca programada" style="display:inline-block;padding:0 .3rem">P</span> programada,
-    <span class="etiqueta os-concluida">em aberto</span>, <span class="etiqueta os-rejeitada">atrasada</span>, <span class="etiqueta os-encerrada">feita</span>.</p>
+    <span class="etiqueta os-aguardando_material">em aberto</span>, <span class="etiqueta os-rejeitada">atrasada</span>, <span class="etiqueta os-aprovada">feita</span>.</p>
 
   <form method="get" class="filtros">
     <input type="hidden" name="ano" value="{{ $ano }}">

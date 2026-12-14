@@ -14,6 +14,9 @@
   --tl-texto-claro:#ffffff; --tl-texto-escuro:#1b2a21; --tl-vazio:#eef2ef; --tl-separador:rgba(255,255,255,.55); --tl-agora:#c62828;
   --grafico-1:#008650; --grafico-2:#1d5fa8; --grafico-3:#d97706; --grafico-4:#7c3aed; --grafico-5:#0f766e; --grafico-6:#be123c; /* séries dos gráficos do assistente */
   --tempo-atendimento:#008650; --tempo-reparo:#1d5fa8; /* gráfico de tempos do painel de OS (validado) */
+  /* Situações da OS (pedido do usuário em 14/12/2026; texto ≥ 4,5:1 sobre o fundo nos dois temas). */
+  --os-aberta:#b42318; --os-aberta-suave:#fde8e6; --os-solicitante:#6d28d9; --os-solicitante-suave:#f1eafe;
+  --os-avaliacao:#1d4ed8; --os-avaliacao-suave:#e3ecfd; --os-encerrada:#7c4a1e; --os-encerrada-suave:#f3e8dc;
   --falta-verde:#067647; --falta-amarelo:#a15c07; --falta-vermelho:#b42318; --falta-preto:#1f2a24; /* legendas da ZB5 (falta de produtos) */
   --meta-boa:#16a34a; --meta-media:#b98003; --meta-ruim:#dc2626; /* barras da produção por hora × meta (≥ 90%, ≥ 50%, abaixo) */
   --falta-faltantes:#d97706; --falta-atendidas:#008650; /* gráfico faltantes × atendidas */
@@ -37,6 +40,8 @@
     --tl-vazio:#1c2721; --tl-separador:rgba(0,0,0,.35); --tl-agora:#ff6b6b;
     --grafico-1:#3fbf82; --grafico-2:#7cb2ee; --grafico-3:#fbbf24; --grafico-4:#b794f6; --grafico-5:#5fd4c4; --grafico-6:#fb7185;
     --tempo-atendimento:#2fa86f; --tempo-reparo:#5a95d6;
+    --os-aberta:#fca5a5; --os-aberta-suave:#3d1a17; --os-solicitante:#c4b5fd; --os-solicitante-suave:#2a2045;
+    --os-avaliacao:#93c5fd; --os-avaliacao-suave:#14273f; --os-encerrada:#dcb48a; --os-encerrada-suave:#34271a;
     --falta-verde:#47cd89; --falta-amarelo:#fbbf24; --falta-vermelho:#f97066; --falta-preto:#c9d4cd;
     --meta-boa:#4ade80; --meta-media:#facc15; --meta-ruim:#f87171;
     --falta-faltantes:#fbbf24; --falta-atendidas:#3fbf82;
@@ -55,6 +60,8 @@
   --tl-vazio:#1c2721; --tl-separador:rgba(0,0,0,.35); --tl-agora:#ff6b6b;
   --grafico-1:#3fbf82; --grafico-2:#7cb2ee; --grafico-3:#fbbf24; --grafico-4:#b794f6; --grafico-5:#5fd4c4; --grafico-6:#fb7185;
   --tempo-atendimento:#2fa86f; --tempo-reparo:#5a95d6;
+  --os-aberta:#fca5a5; --os-aberta-suave:#3d1a17; --os-solicitante:#c4b5fd; --os-solicitante-suave:#2a2045;
+  --os-avaliacao:#93c5fd; --os-avaliacao-suave:#14273f; --os-encerrada:#dcb48a; --os-encerrada-suave:#34271a;
   --falta-verde:#47cd89; --falta-amarelo:#fbbf24; --falta-vermelho:#f97066; --falta-preto:#c9d4cd;
   --meta-boa:#4ade80; --meta-media:#facc15; --meta-ruim:#f87171;
   --falta-faltantes:#fbbf24; --falta-atendidas:#3fbf82;
@@ -603,11 +610,15 @@ fieldset > p.suave:first-of-type { margin-top:.25rem; }
 }
 
 /* ---------- Ordens de serviço (manutenção) ---------- */
-.os-pendente, .os-aberta, .os-requisitado { color:var(--protheus); background:var(--protheus-suave); border-color:transparent; }
+.os-pendente, .os-requisitado { color:var(--protheus); background:var(--protheus-suave); border-color:transparent; }
 .os-em_execucao, .os-em_compra, .os-disponivel, .os-recebido { color:var(--primaria); background:var(--primaria-suave); border-color:transparent; }
-.os-aguardando_material, .os-concluida { color:var(--alerta); background:var(--alerta-suave); border-color:transparent; }
-.os-aguard_solicitante { color:var(--protheus); background:var(--protheus-suave); border-color:transparent; }
-.os-aprovada, .os-encerrada, .os-entregue { color:var(--ok); background:var(--ok-suave); border-color:transparent; }
+.os-aguardando_material { color:var(--alerta); background:var(--alerta-suave); border-color:transparent; }
+.os-aprovada, .os-entregue { color:var(--ok); background:var(--ok-suave); border-color:transparent; }
+/* Situações da OS com cor própria (14/12/2026): aberta vermelho claro, ag. solicitante roxo claro, ag. avaliação azul, encerrada marrom. */
+.os-aberta { color:var(--os-aberta); background:var(--os-aberta-suave); border-color:transparent; }
+.os-aguard_solicitante { color:var(--os-solicitante); background:var(--os-solicitante-suave); border-color:transparent; }
+.os-concluida { color:var(--os-avaliacao); background:var(--os-avaliacao-suave); border-color:transparent; }
+.os-encerrada { color:var(--os-encerrada); background:var(--os-encerrada-suave); border-color:transparent; }
 .os-rejeitada { color:var(--erro); background:var(--erro-suave); border-color:transparent; }
 .os-cancelada { color:var(--suave); border-color:var(--borda-forte); }
 .prioridade-urgente { color:var(--erro); font-weight:700; }
