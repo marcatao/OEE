@@ -27,7 +27,7 @@ class InicioAplicativoTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Carbon::setTestNow(Carbon::parse('2026-12-14 12:00:00', 'UTC')); // segunda, 09:00 em Brasília
+        Carbon::setTestNow(Carbon::parse('2026-12-14 11:00:00', 'UTC')); // segunda, 08:00 em Brasília (prato light até 08:30)
         Storage::fake('local');
         Storage::fake(config('integra.disco', 'local'));
     }

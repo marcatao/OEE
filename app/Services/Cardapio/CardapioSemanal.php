@@ -23,7 +23,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - o cardápio da semana é uma imagem; quem publica no Integra (`integra_publicar`/`integra_moderar`) troca. Cada
  *   troca grava uma linha nova (a mais recente é a da tela) e publica no Integra a postagem "Cardápio" (público Todos,
  *   assunto "Cardápio"): o sino avisa todo mundo;
- * - prato light: cada pessoa faz UM pedido por dia, escolhendo uma opção ativa, até `oee.cardapio.light_ate` (10:00,
+ * - prato light: cada pessoa faz UM pedido por dia, escolhendo uma opção ativa, até `oee.cardapio.light_ate` (08:30,
  *   horário local); até lá pode trocar ou cancelar. A lista do dia fica para quem publica, e quem postou o cardápio
  *   mais recente recebe o aviso no sino (NotificacoesUsuario).
  */
@@ -116,7 +116,7 @@ class CardapioSemanal
 
     public function horaLimite(): string
     {
-        return (string) config('oee.cardapio.light_ate', '10:00');
+        return (string) config('oee.cardapio.light_ate', '08:30');
     }
 
     /** Pedidos de hoje ainda abertos (antes do horário limite, horário local)? */

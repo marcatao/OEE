@@ -128,9 +128,9 @@ return [
     // empresa (Integra) é para todos. Usuario::pode().
     'permissoes_todos_ativos' => ['integra', 'cardapio', 'sugestoes'],
 
-    // Cardápio (12/12/2026): pedidos de prato light de cada dia até este horário (local).
+    // Cardápio (12/12/2026): pedidos de prato light de cada dia até este horário (local; 08:30 desde 14/12/2026, pedido do usuário).
     'cardapio' => [
-        'light_ate' => env('CARDAPIO_LIGHT_ATE', '10:00'),
+        'light_ate' => env('CARDAPIO_LIGHT_ATE', '08:30'),
     ],
 
     // "Início" da Produção (o antigo painel da página inicial: OEE de hoje, máquinas, OPs, assistente; pedido do usuário

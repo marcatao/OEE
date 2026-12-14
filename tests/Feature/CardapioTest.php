@@ -21,7 +21,7 @@ use Tests\TestCase;
 
 /**
  * Cardápio (12/12/2026): cardápio da semana (troca por quem publica no Integra = postagem automática para todos),
- * pedido de prato light até as 10:00, lista e aviso para quem postou; curtidas no sino; galeria do cartão do Integra.
+ * pedido de prato light até as 08:30, lista e aviso para quem postou; curtidas no sino; galeria do cartão do Integra.
  */
 class CardapioTest extends TestCase
 {
@@ -36,7 +36,7 @@ class CardapioTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Carbon::setTestNow(Carbon::parse('2026-12-14 12:00:00', 'UTC')); // 09:00 em Brasília: pedidos abertos
+        Carbon::setTestNow(Carbon::parse('2026-12-14 11:00:00', 'UTC')); // 08:00 em Brasília: pedidos abertos (até 08:30)
         Storage::fake(config('integra.disco', 'local'));
         $this->autor = $this->usuario('autor', ['operador'], ['integra_publicar']);
         $this->ana = $this->usuario('ana');               // sem perfil
@@ -130,7 +130,7 @@ class CardapioTest extends TestCase
         $this->assertFalse(app(AcessoIntegra::class)->podeEditar($rh->fresh(), $post->fresh()));
     }
 
-    public function test_pedido_de_prato_light_ate_as_dez_com_troca_e_cancelamento(): void
+    public function test_pedido_de_prato_light_ate_as_oito_e_meia_com_troca_e_cancelamento(): void
     {
         $this->assertSame(['Omelete', 'Omelete de frios', 'Filé de frango'], OpcaoLight::orderBy('ordem')->pluck('nome')->all());
         $this->actingAs($this->ana)->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id, 'observacao' => 'sem cebola'])
@@ -144,10 +144,10 @@ class CardapioTest extends TestCase
         $this->delete('/oee/cardapio/light')->assertSessionHasNoErrors();
         $this->assertNotNull($pedido->fresh()->cancelado_em);
 
-        // Depois das 10:00 (horário local) não pede, não troca e não cancela.
-        Carbon::setTestNow(Carbon::parse('2026-12-14 13:00:00', 'UTC'));
+        // Depois das 08:30 (horário local) não pede, não troca e não cancela.
+        Carbon::setTestNow(Carbon::parse('2026-12-14 11:31:00', 'UTC'));
         $this->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id])->assertSessionHasErrors('opcao_id');
-        $this->get('/oee/cardapio')->assertSee('Os pedidos de hoje fecharam às 10:00');
+        $this->get('/oee/cardapio')->assertSee('Os pedidos de hoje fecharam às 08:30');
         $this->assertNotNull($pedido->fresh()->cancelado_em);
     }
 

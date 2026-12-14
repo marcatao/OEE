@@ -803,7 +803,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Todos, publicada na hora → o sino avisa todos). **Prato light**: opções em `cardapio_opcoes_light` (nascem Omelete,
   Omelete de frios, Filé de frango; quem publica inclui/desativa, nunca exclui); UM pedido por pessoa e dia LOCAL em
   `cardapio_pedidos_light` (`dia` texto AAAA-MM-DD; trocar/cancelar = `cancelado_em`) só até `oee.cardapio.light_ate`
-  (10:00, `CARDAPIO_LIGHT_ATE`); lista do dia (com impressão) para quem publica; aviso no sino (`NotificacoesUsuario`,
+  (08:30 desde 14/12/2026, `CARDAPIO_LIGHT_ATE`; o app lê o horário da API, campo `ate`); lista do dia (com impressão) para quem publica; aviso no sino (`NotificacoesUsuario`,
   tipo `cardapio`, id muda a cada pedido) para quem postou o cardápio MAIS RECENTE.
   **Gestão de RH** (perfil `gestao_rh`, área própria "Gestão de RH" no cadastro do usuário; pedido do usuário em
   14/12/2026): permissão `cardapio_gerenciar` (também por grupo/direto) troca o cardápio, as opções do prato light e vê

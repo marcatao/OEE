@@ -86,7 +86,7 @@
         @include('layouts.partials.icone', ['nome' => 'cardapio'])
       @endif
       <span><strong>Cardápio da semana{{ $cardapio ? ' · '.$cardapio->periodo() : '' }}</strong>
-        <small>Veja o cardápio e peça o seu prato light até as {{ config('oee.cardapio.light_ate', '10:00') }}.</small></span>
+        <small>Veja o cardápio e peça o seu prato light até as {{ config('oee.cardapio.light_ate', '08:30') }}.</small></span>
     </a>
   @endif
   <div class="integra-feed" aria-label="Postagens" data-feed>
