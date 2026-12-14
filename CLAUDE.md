@@ -883,6 +883,10 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Integra (`PublicacaoIntegra::publicarAutomatica`, que aceita postagem sem imagem; assunto "Biblioteca", público Todos,
   `autorizado: true`), com a capa; sem capa o portal tenta achar na web antes. Sino (`NotificacoesUsuario`, tipo
   `biblioteca`): leitor = reserva disponível para ele (1º da fila), devolução em até 2 dias ou atrasada; gestão = cada
+  reserva esperando. **E-mail do pedido** (15/12/2026): pedido NOVO concluído = `AvisosBiblioteca::avisarPedido` (chamado
+  por `defer()` no `GestaoBiblioteca::reservar`, depois da resposta) manda pelo SMTP UM e-mail para todos da Gestão de RH
+  (`emails.biblioteca-pedido`: livro, nº, autor, editora, categoria, onde está, quem pediu, data, observação; reply-to =
+  quem pediu); respeita o liga/desliga das notificações; falha só vai para o log. Aviso semanal: `biblioteca:avisos`. Gestão =
   reserva esperando. **Importação** (Segurança › Importar Biblioteca, `perfil:admin_tecnologia`, rotas
   `admin.biblioteca.*`, `ImportacaoBibliotecaController`; comando `biblioteca:importar` [--sem-web] [--conferir]):
   regra única `ImportadorBiblioteca`, em etapas com estado no cache e trava `biblioteca-importar`, conexão `intranet` (só

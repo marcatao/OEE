@@ -371,7 +371,13 @@ class GestaoBiblioteca
             return $existente;
         }
 
-        return Reserva::create(['livro_id' => $livro->id, 'usuario_id' => $leitor->id, 'observacao' => $this->textoOuNulo($observacao, 300)]);
+        $reserva = Reserva::create(['livro_id' => $livro->id, 'usuario_id' => $leitor->id, 'observacao' => $this->textoOuNulo($observacao, 300)]);
+
+        // E-mail para a Gestão de RH com o resumo do pedido (15/12/2026). Depois da resposta: quem pede não espera o SMTP
+        // e uma falha no e-mail nunca desfaz o pedido.
+        defer(fn () => app(AvisosBiblioteca::class)->avisarPedido($reserva->id));
+
+        return $reserva;
     }
 
     /** Cancela a reserva: o próprio leitor ou a gestão. */

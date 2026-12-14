@@ -4,6 +4,7 @@ namespace App\Services\Biblioteca;
 
 use App\Models\Biblioteca\Configuracao;
 use App\Models\Biblioteca\Emprestimo;
+use App\Models\Biblioteca\Reserva;
 use App\Models\Usuario;
 use App\Services\Email\ServidorSmtp;
 use App\Services\Teams\MensageiroTeams;
@@ -106,6 +107,38 @@ class AvisosBiblioteca
         $this->registrar($c, $resumo, true);
 
         return ['enviado' => $email + $teams > 0, 'motivo' => $resumo];
+    }
+
+    /**
+     * Pedido de livro concluído (15/12/2026, pedido do usuário): e-mail pelo SMTP do portal para todos da Gestão de RH com o
+     * resumo (livro, onde está, quem pediu e quando); responder vai para quem pediu. Respeita o liga/desliga das
+     * notificações da biblioteca. Falha só é registrada: o pedido já está gravado.
+     *
+     * @return int quantos destinatários receberam (0 = nada enviado)
+     */
+    public function avisarPedido(int $reservaId): int
+    {
+        try {
+            $r = Reserva::query()->with(['livro.autor', 'livro.editora', 'livro.categoria', 'livro.localizacao', 'usuario'])->find($reservaId);
+            if (! $r || ! $r->livro || ! $this->ligados() || ! $this->smtp->pronto()) {
+                return 0;
+            }
+            $para = $this->gestao()->map(fn (Usuario $u) => $u->email_contato ?: $u->email)->filter()->unique()->values()->all();
+            if ($para === []) {
+                return 0;
+            }
+            $leitor = $r->usuario;
+            $this->smtp->enviar($para, 'Biblioteca: pedido do livro "'.Str::limit($r->livro->titulo, 80).'" — '.($leitor?->nome ?? 'colaborador'),
+                'emails.biblioteca-pedido', ['reserva' => $r, 'livro' => $r->livro, 'leitor' => $leitor,
+                    'fila' => Reserva::query()->aguardando()->where('livro_id', $r->livro_id)->count()],
+                $leitor ? ($leitor->email_contato ?: $leitor->email) : null);
+
+            return count($para);
+        } catch (Throwable $e) {
+            report($e);
+
+            return 0;
+        }
     }
 
     /** @return array{0: int, 1: int, 2: list<string>} e-mails, mensagens do Teams, falhas */

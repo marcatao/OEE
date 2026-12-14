@@ -7,6 +7,7 @@ use App\Models\Biblioteca\Categoria;
 use App\Models\Biblioteca\Configuracao;
 use App\Models\Biblioteca\Emprestimo;
 use App\Models\Biblioteca\Livro;
+use App\Models\Biblioteca\Localizacao;
 use App\Models\Biblioteca\Reserva;
 use App\Models\Grupo;
 use App\Models\Integra\Postagem;
@@ -222,6 +223,36 @@ class BibliotecaTest extends TestCase
         // Emprestar para quem pediu atende o pedido.
         $gestao->emprestar($this->rh, $livro, $this->ana);
         $this->assertSame(Reserva::ATENDIDA, $r->fresh()->situacao);
+    }
+
+    /** Pedido concluído (15/12/2026): e-mail pelo SMTP para toda a Gestão de RH com o resumo; responder fala com quem pediu. */
+    public function test_pedido_concluido_manda_email_com_resumo_para_a_gestao_de_rh(): void
+    {
+        $this->withoutDefer();
+        $smtp = SmtpFalso::instalar();
+        $carla = $this->usuario('carla', ['gestao_rh']);
+        $livro = $this->livro('Mindset', 'Carol Dweck', 'Psicologia', 42);
+        $livro->update(['localizacao_id' => app(GestaoBiblioteca::class)->apoio(Localizacao::class, 'Estante B')->id]);
+
+        $this->actingAs($this->ana)->post("/oee/biblioteca/livros/{$livro->id}/reservar")->assertSessionHasNoErrors();
+
+        $this->assertCount(1, $smtp->enviadas);
+        $m = $smtp->enviadas[0];
+        $para = collect($m->to)->pluck('address')->sort()->values()->all();
+        $this->assertSame([$carla->email, $this->rh->email], $para);          // só a Gestão de RH
+        $this->assertSame($this->ana->email, $m->replyTo[0]['address']);      // responder = quem pediu
+        $this->assertStringContainsString('Mindset', $m->assunto);
+        $corpo = view($m->visao, $m->dados)->render();
+        foreach (['Mindset', '0042', 'Carol Dweck', 'Psicologia', 'Estante B', 'Ana', '14/12/2026'] as $trecho) {
+            $this->assertStringContainsString($trecho, $corpo);
+        }
+
+        // Pedir de novo o mesmo livro não manda outro e-mail; com as notificações desligadas, nada é enviado.
+        $this->actingAs($this->ana)->post("/oee/biblioteca/livros/{$livro->id}/reservar");
+        $this->assertCount(1, $smtp->enviadas);
+        app(AvisosBiblioteca::class)->alternar($this->rh, false);
+        $this->actingAs($this->beto)->post("/oee/biblioteca/livros/{$livro->id}/reservar")->assertSessionHasNoErrors();
+        $this->assertCount(1, $smtp->enviadas);
     }
 
     public function test_aviso_semanal_vai_para_a_gestao_de_rh_e_para_o_leitor_atrasado(): void
