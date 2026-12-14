@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **137** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **143** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1525,6 +1525,19 @@ erDiagram
         datetime sinal_em
         bigint ultimo_recno
     }
+    site_assuntos_contato {
+        bigint id PK
+        nvarchar(100) nome
+        nvarchar(255) descricao
+        int ordem
+        bit ativo
+        datetime excluido_em
+        bigint excluido_por_id FK
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
     site_contatos {
         bigint id PK
         nvarchar(30) perfil
@@ -1538,6 +1551,99 @@ erDiagram
         nvarchar(45) ip
         nvarchar(255) navegador
         datetime criado_em
+        bigint assunto_id FK
+        nvarchar(20) situacao
+        bigint responsavel_id FK
+        datetime lido_em
+        datetime aviso_enviado_em
+        int aviso_tentativas
+        nvarchar(500) aviso_erro
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    site_curriculos {
+        bigint id PK
+        bigint oportunidade_id FK
+        nvarchar(120) oportunidade_titulo
+        nvarchar(120) nome
+        nvarchar(150) email
+        nvarchar(30) telefone
+        nvarchar(100) cidade
+        nvarchar(80) area_interesse
+        nvarchar(255) linkedin
+        nvarchar(max) mensagem
+        nvarchar(255) arquivo
+        nvarchar(150) arquivo_nome
+        nvarchar(100) arquivo_tipo
+        int arquivo_bytes
+        nvarchar(20) situacao
+        bigint responsavel_id FK
+        nvarchar(45) ip
+        nvarchar(255) navegador
+        datetime recebido_em
+        datetime lido_em
+        datetime aviso_enviado_em
+        int aviso_tentativas
+        nvarchar(500) aviso_erro
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    site_destinatarios {
+        bigint id PK
+        nvarchar(20) origem
+        bigint origem_id
+        bigint usuario_id FK
+        nvarchar(150) email
+        datetime criado_em
+    }
+    site_eventos {
+        bigint id PK
+        nvarchar(20) registro
+        bigint registro_id
+        nvarchar(20) tipo
+        nvarchar(max) texto
+        bigint usuario_id FK
+        datetime criado_em
+    }
+    site_oportunidades {
+        bigint id PK
+        nvarchar(120) titulo
+        nvarchar(80) area
+        nvarchar(100) local
+        nvarchar(30) tipo_contratacao
+        nvarchar(20) modalidade
+        nvarchar(max) descricao
+        nvarchar(max) requisitos
+        nvarchar(max) beneficios
+        nvarchar(20) situacao
+        date publicar_ate
+        datetime publicada_em
+        datetime excluido_em
+        bigint excluido_por_id FK
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    smtp_configuracao {
+        bigint id PK
+        nvarchar(150) host
+        int porta
+        nvarchar(10) criptografia
+        nvarchar(150) usuario
+        nvarchar(max) senha
+        nvarchar(150) remetente_email
+        nvarchar(100) remetente_nome
+        int tempo_limite
+        bit verificar_certificado
+        bit ativo
+        datetime ultimo_teste_em
+        bit ultimo_teste_ok
+        nvarchar(500) ultimo_teste_erro
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
     }
     solicitacoes_material {
         bigint id PK
@@ -2061,6 +2167,14 @@ erDiagram
     portaria_motoristas ||--o{ portaria_motorista_veiculos : "motorista_id"
     usuarios |o--o{ registros_login : "usuario_id"
     usuarios |o--o{ sincronizacoes : "usuario_id"
+    usuarios |o--o{ site_assuntos_contato : "excluido_por_id"
+    site_assuntos_contato |o--o{ site_contatos : "assunto_id"
+    usuarios |o--o{ site_contatos : "responsavel_id"
+    site_oportunidades |o--o{ site_curriculos : "oportunidade_id"
+    usuarios |o--o{ site_curriculos : "responsavel_id"
+    usuarios |o--o{ site_destinatarios : "usuario_id"
+    usuarios |o--o{ site_eventos : "usuario_id"
+    usuarios |o--o{ site_oportunidades : "excluido_por_id"
     usuarios ||--o{ solicitacoes_material : "solicitante_id"
     solicitacoes_material ||--o{ solicitacoes_material_itens : "solicitacao_material_id"
     usuarios |o--o{ solicitacoes_material_itens : "aprovado_por_id"
@@ -2285,7 +2399,13 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`roteiros_operacao`](#roteiros_operacao) | Protheus | `id` | 17 | 0 |
 | [`sessions`](#sessions) | Infra | `id` | 6 | 0 |
 | [`sincronizacoes`](#sincronizacoes) | Sistema | `id` | 16 | 1 |
-| [`site_contatos`](#site_contatos) | Sistema | `id` | 12 | 0 |
+| [`site_assuntos_contato`](#site_assuntos_contato) | Sistema | `id` | 11 | 3 |
+| [`site_contatos`](#site_contatos) | Sistema | `id` | 21 | 3 |
+| [`site_curriculos`](#site_curriculos) | Sistema | `id` | 25 | 3 |
+| [`site_destinatarios`](#site_destinatarios) | Sistema | `id` | 6 | 1 |
+| [`site_eventos`](#site_eventos) | Sistema | `id` | 7 | 1 |
+| [`site_oportunidades`](#site_oportunidades) | Sistema | `id` | 18 | 3 |
+| [`smtp_configuracao`](#smtp_configuracao) | Sistema | `id` | 18 | 2 |
 | [`solicitacoes_material`](#solicitacoes_material) | Sistema | `id` | 9 | 3 |
 | [`solicitacoes_material_itens`](#solicitacoes_material_itens) | Sistema | `id` | 18 | 4 |
 | [`solicitacoes_servico`](#solicitacoes_servico) | Sistema | `id` | 30 | 13 |
@@ -4717,6 +4837,26 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Regras (CHECK, só no SQL Server):** `ck_sincronizacoes_situacao`: `situacao IN ('executando', 'sucesso', 'erro')` · `ck_sincronizacoes_disparo`: `disparo IN ('manual', 'agendado', 'comando')`
 
+### site_assuntos_contato
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `nome` | `nvarchar(100)` | não |  |  |
+| `descricao` | `nvarchar(255)` | sim |  |  |
+| `ordem` | `int` | não | `'0'` |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `excluido_em` | `datetime` | sim |  |  |
+| `excluido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `site_assuntos_contato_excluido_em_ativo_ordem_index` (excluido_em, ativo, ordem)
+
 ### site_contatos
 
 **Origem:** Sistema OEE · **Chave primária:** `id`
@@ -4735,8 +4875,136 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `ip` | `nvarchar(45)` | sim |  |  |
 | `navegador` | `nvarchar(255)` | sim |  |  |
 | `criado_em` | `datetime` | não |  |  |
+| `assunto_id` | `bigint` | sim |  | FK → `site_assuntos_contato.id` |
+| `situacao` | `nvarchar(20)` | não | `'novo'` |  |
+| `responsavel_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `lido_em` | `datetime` | sim |  |  |
+| `aviso_enviado_em` | `datetime` | sim |  |  |
+| `aviso_tentativas` | `int` | não | `'0'` |  |
+| `aviso_erro` | `nvarchar(500)` | sim |  |  |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
-**Índices:** `site_contatos_perfil_index` (perfil) · `site_contatos_email_index` (email) · `site_contatos_criado_em_index` (criado_em)
+**Índices:** `site_contatos_perfil_index` (perfil) · `site_contatos_email_index` (email) · `site_contatos_criado_em_index` (criado_em) · `site_contatos_situacao_criado_em_index` (situacao, criado_em) · `site_contatos_assunto_id_index` (assunto_id) · `site_contatos_aviso_enviado_em_aviso_tentativas_index` (aviso_enviado_em, aviso_tentativas)
+
+### site_curriculos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `oportunidade_id` | `bigint` | sim |  | FK → `site_oportunidades.id` |
+| `oportunidade_titulo` | `nvarchar(120)` | sim |  |  |
+| `nome` | `nvarchar(120)` | não |  |  |
+| `email` | `nvarchar(150)` | não |  |  |
+| `telefone` | `nvarchar(30)` | não |  |  |
+| `cidade` | `nvarchar(100)` | não |  |  |
+| `area_interesse` | `nvarchar(80)` | sim |  |  |
+| `linkedin` | `nvarchar(255)` | sim |  |  |
+| `mensagem` | `nvarchar(max)` | sim |  |  |
+| `arquivo` | `nvarchar(255)` | não |  |  |
+| `arquivo_nome` | `nvarchar(150)` | não |  |  |
+| `arquivo_tipo` | `nvarchar(100)` | não |  |  |
+| `arquivo_bytes` | `int` | não |  |  |
+| `situacao` | `nvarchar(20)` | não | `'novo'` |  |
+| `responsavel_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `ip` | `nvarchar(45)` | sim |  |  |
+| `navegador` | `nvarchar(255)` | sim |  |  |
+| `recebido_em` | `datetime` | não |  |  |
+| `lido_em` | `datetime` | sim |  |  |
+| `aviso_enviado_em` | `datetime` | sim |  |  |
+| `aviso_tentativas` | `int` | não | `'0'` |  |
+| `aviso_erro` | `nvarchar(500)` | sim |  |  |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `site_curriculos_situacao_recebido_em_index` (situacao, recebido_em) · `site_curriculos_oportunidade_id_recebido_em_index` (oportunidade_id, recebido_em) · `site_curriculos_aviso_enviado_em_aviso_tentativas_index` (aviso_enviado_em, aviso_tentativas)
+
+### site_destinatarios
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `origem` | `nvarchar(20)` | não |  |  |
+| `origem_id` | `bigint` | sim |  |  |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `email` | `nvarchar(150)` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+
+**Índices:** `site_destinatarios_origem_origem_id_index` (origem, origem_id)
+
+**Regras (CHECK, só no SQL Server):** `ck_site_destinatarios_origem`: `origem IN ('assunto', 'oportunidade', 'curriculos')`
+
+### site_eventos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `registro` | `nvarchar(20)` | não |  |  |
+| `registro_id` | `bigint` | não |  |  |
+| `tipo` | `nvarchar(20)` | não |  |  |
+| `texto` | `nvarchar(max)` | sim |  |  |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `criado_em` | `datetime` | não |  |  |
+
+**Índices:** `site_eventos_registro_registro_id_id_index` (registro, registro_id, id)
+
+### site_oportunidades
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `titulo` | `nvarchar(120)` | não |  |  |
+| `area` | `nvarchar(80)` | sim |  |  |
+| `local` | `nvarchar(100)` | não |  |  |
+| `tipo_contratacao` | `nvarchar(30)` | não |  |  |
+| `modalidade` | `nvarchar(20)` | não |  |  |
+| `descricao` | `nvarchar(max)` | não |  |  |
+| `requisitos` | `nvarchar(max)` | sim |  |  |
+| `beneficios` | `nvarchar(max)` | sim |  |  |
+| `situacao` | `nvarchar(20)` | não | `'rascunho'` |  |
+| `publicar_ate` | `date` | sim |  |  |
+| `publicada_em` | `datetime` | sim |  |  |
+| `excluido_em` | `datetime` | sim |  |  |
+| `excluido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `site_oportunidades_excluido_em_situacao_index` (excluido_em, situacao)
+
+### smtp_configuracao
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `host` | `nvarchar(150)` | não |  |  |
+| `porta` | `int` | não | `'587'` |  |
+| `criptografia` | `nvarchar(10)` | não | `'tls'` |  |
+| `usuario` | `nvarchar(150)` | sim |  |  |
+| `senha` | `nvarchar(max)` | sim |  |  |
+| `remetente_email` | `nvarchar(150)` | não |  |  |
+| `remetente_nome` | `nvarchar(100)` | não |  |  |
+| `tempo_limite` | `int` | não | `'15'` |  |
+| `verificar_certificado` | `bit` | não | `'1'` |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `ultimo_teste_em` | `datetime` | sim |  |  |
+| `ultimo_teste_ok` | `bit` | sim |  |  |
+| `ultimo_teste_erro` | `nvarchar(500)` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 ### solicitacoes_material
 
@@ -5233,7 +5501,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `usuario_perfis_usuario_id_perfil_unique` único (usuario_id, perfil)
 
-**Regras (CHECK, só no SQL Server):** `ck_usuario_perfis_perfil`: `perfil IN ('operador', 'admin_producao', 'admin_tecnologia', 'mantenedor_producao', 'mantenedor_tecnologia', 'solicitante_manutencao', 'solicitante_tecnologia', 'solicitante_ferramentaria', 'mantenedor_ferramentaria', 'admin_ferramentaria', 'portaria', 'faturamento', 'gestao_rh')`
+**Regras (CHECK, só no SQL Server):** `ck_usuario_perfis_perfil`: `perfil IN ('operador', 'admin_producao', 'admin_tecnologia', 'mantenedor_producao', 'mantenedor_tecnologia', 'solicitante_manutencao', 'solicitante_tecnologia', 'solicitante_ferramentaria', 'mantenedor_ferramentaria', 'admin_ferramentaria', 'portaria', 'faturamento', 'gestao_rh', 'webmaster')`
 
 ### usuario_permissoes
 

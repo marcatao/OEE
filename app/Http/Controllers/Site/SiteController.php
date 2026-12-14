@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\RaizDaSubpasta;
+use App\Services\Site\SiteDinamico;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -150,6 +151,8 @@ class SiteController extends Controller
             $html = preg_replace('~<meta name="robots" content="noindex[^"]*">\s*~i', '', $html);
         }
         $html = self::comVersao($html);
+        // O que o Webmaster do portal muda no site: assuntos do contato, Trabalhe conosco (vagas + currículo), rodapé.
+        $html = app(SiteDinamico::class)->aplicar($html);
 
         return response($html, $status, [
             'Content-Type' => 'text/html; charset=UTF-8',

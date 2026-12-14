@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\ImportacaoIntegraController;
 use App\Http\Controllers\Admin\ImportacaoPortariaController;
 use App\Http\Controllers\Admin\LegendaController;
 use App\Http\Controllers\Admin\MaquinaController;
+use App\Http\Controllers\Admin\SmtpController;
 use App\Http\Controllers\Admin\TeamsController;
 use App\Http\Controllers\Aplicativo\LoginAplicativoController;
 use App\Http\Controllers\ApontamentoEstadoController;
@@ -74,6 +75,8 @@ use App\Http\Controllers\SugestaoController;
 use App\Http\Controllers\Tecnologia\EstoqueController;
 use App\Http\Controllers\Tecnologia\PainelTiController;
 use App\Http\Controllers\TimelineController;
+use App\Http\Controllers\Webmaster\ContatoController as WebmasterContatoController;
+use App\Http\Controllers\Webmaster\TrabalheConoscoController as WebmasterTrabalheController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PortalController::class, 'inicio'])->name('inicio');
@@ -174,6 +177,40 @@ Route::middleware('auth')->group(function () {
         Route::get('{sugestao}/imagem', [SugestaoController::class, 'imagem'])->whereNumber('sugestao')->name('imagem');
         Route::patch('{sugestao}', [SugestaoController::class, 'responder'])->whereNumber('sugestao')
             ->middleware('permissao:sugestoes_gerenciar')->name('responder');
+    });
+
+    // Webmaster (14/12/2026): partes do site público editadas pelo portal, um menu por página do site. Perfil Webmaster
+    // (ou grupo/direto; permissões restritas: contatos e currículos são dados pessoais).
+    Route::prefix('webmaster')->name('webmaster.')->group(function () {
+        Route::middleware('permissao:webmaster_contato')->prefix('contato')->name('contato.')->group(function () {
+            Route::get('/', [WebmasterContatoController::class, 'mensagens'])->name('mensagens');
+            Route::get('mensagens/{contato}', [WebmasterContatoController::class, 'mensagem'])->whereNumber('contato')->name('mensagens.show');
+            Route::patch('mensagens/{contato}', [WebmasterContatoController::class, 'atualizarMensagem'])->whereNumber('contato')->name('mensagens.atualizar');
+            Route::post('mensagens/{contato}/notas', [WebmasterContatoController::class, 'anotar'])->whereNumber('contato')->name('mensagens.anotar');
+            Route::post('mensagens/{contato}/responder', [WebmasterContatoController::class, 'responder'])->whereNumber('contato')
+                ->middleware('throttle:20,1')->name('mensagens.responder');
+            Route::get('assuntos', [WebmasterContatoController::class, 'assuntos'])->name('assuntos');
+            Route::post('assuntos', [WebmasterContatoController::class, 'salvarAssunto'])->name('assuntos.store');
+            Route::post('assuntos/ordem', [WebmasterContatoController::class, 'ordenarAssuntos'])->name('assuntos.ordem');
+            Route::put('assuntos/{assunto}', [WebmasterContatoController::class, 'salvarAssunto'])->whereNumber('assunto')->name('assuntos.update');
+            Route::patch('assuntos/{assunto}/alternar', [WebmasterContatoController::class, 'alternarAssunto'])->whereNumber('assunto')->name('assuntos.alternar');
+            Route::delete('assuntos/{assunto}', [WebmasterContatoController::class, 'excluirAssunto'])->whereNumber('assunto')->name('assuntos.excluir');
+        });
+        Route::middleware('permissao:webmaster_trabalhe')->prefix('trabalhe-conosco')->name('trabalhe.')->group(function () {
+            Route::get('/', [WebmasterTrabalheController::class, 'curriculos'])->name('curriculos');
+            Route::get('curriculos/{curriculo}', [WebmasterTrabalheController::class, 'curriculo'])->whereNumber('curriculo')->name('curriculos.show');
+            Route::get('curriculos/{curriculo}/arquivo', [WebmasterTrabalheController::class, 'arquivo'])->whereNumber('curriculo')->name('curriculos.arquivo');
+            Route::patch('curriculos/{curriculo}', [WebmasterTrabalheController::class, 'atualizarCurriculo'])->whereNumber('curriculo')->name('curriculos.atualizar');
+            Route::post('curriculos/{curriculo}/notas', [WebmasterTrabalheController::class, 'anotarCurriculo'])->whereNumber('curriculo')->name('curriculos.anotar');
+            Route::get('oportunidades', [WebmasterTrabalheController::class, 'oportunidades'])->name('oportunidades');
+            Route::get('oportunidades/nova', [WebmasterTrabalheController::class, 'criar'])->name('oportunidades.create');
+            Route::post('oportunidades', [WebmasterTrabalheController::class, 'salvar'])->name('oportunidades.store');
+            Route::get('oportunidades/{oportunidade}/editar', [WebmasterTrabalheController::class, 'editar'])->whereNumber('oportunidade')->name('oportunidades.edit');
+            Route::put('oportunidades/{oportunidade}', [WebmasterTrabalheController::class, 'salvar'])->whereNumber('oportunidade')->name('oportunidades.update');
+            Route::patch('oportunidades/{oportunidade}/situacao', [WebmasterTrabalheController::class, 'situacao'])->whereNumber('oportunidade')->name('oportunidades.situacao');
+            Route::delete('oportunidades/{oportunidade}', [WebmasterTrabalheController::class, 'excluir'])->whereNumber('oportunidade')->name('oportunidades.excluir');
+            Route::put('banco-de-talentos', [WebmasterTrabalheController::class, 'bancoTalentos'])->name('banco');
+        });
     });
 
     // Produção (cada tela exige a permissão dada pelos grupos; admin pode tudo)
@@ -606,6 +643,10 @@ Route::middleware('auth')->group(function () {
         Route::get('teams/grupos', [TeamsController::class, 'grupos'])->name('teams.grupos');
         Route::post('teams/enviar', [TeamsController::class, 'enviar'])->middleware('throttle:30,1')->name('teams.enviar');
         Route::put('teams/gatilhos/{gatilho}', [TeamsController::class, 'salvarGatilho'])->whereNumber('gatilho')->name('teams.gatilhos.salvar');
+        // Servidor de e-mail (SMTP) do portal (14/12/2026): só o Administrador de Tecnologia.
+        Route::get('smtp', [SmtpController::class, 'index'])->name('smtp');
+        Route::put('smtp', [SmtpController::class, 'salvar'])->name('smtp.salvar');
+        Route::post('smtp/testar', [SmtpController::class, 'testar'])->middleware('throttle:10,1')->name('smtp.testar');
         // Dispositivos IoT e Centros de custo: na aba Segurança, só o Administrador de Tecnologia (pedido do usuário em 04/12/2026).
         Route::get('dispositivos-iot', [DispositivoIotController::class, 'index'])->name('iot.index');
         Route::get('dispositivos-iot/novo', [DispositivoIotController::class, 'create'])->name('iot.create');

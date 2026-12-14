@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Site\ContatoSite;
+use App\Services\Site\ProtecaoFormulario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -19,6 +20,8 @@ class SiteContatoTest extends TestCase
             'perfil' => 'lojista', 'nome' => 'Maria Teste', 'email' => 'Maria@Exemplo.com', 'telefone' => '11 99999-0000',
             'cidade' => 'São Bernardo do Campo', 'assunto' => 'Especificações do produto / Onde comprar',
             'mensagem' => 'Quero revender a linha Murano.', 'lgpd' => '1', 'pagina' => '/contato/', 'website' => '',
+            // Token do envio (ProtecaoFormulario): começou a preencher há 10 s.
+            'token' => app(ProtecaoFormulario::class)->token(time() - 10),
         ], $extra);
     }
 
@@ -31,6 +34,9 @@ class SiteContatoTest extends TestCase
         $this->assertSame('maria@exemplo.com', $c->email);
         $this->assertSame('/contato/', $c->pagina);
         $this->assertNotNull($c->criado_em);
+        // O assunto escolhido (texto) é ligado ao cadastro do Webmaster e a mensagem entra no atendimento.
+        $this->assertNotNull($c->assunto_id);
+        $this->assertSame('novo', $c->situacao);
     }
 
     public function test_campos_obrigatorios_e_perfil_valido(): void

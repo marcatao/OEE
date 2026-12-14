@@ -110,6 +110,10 @@ return [
         // Sugestões e melhorias (12/12/2026): todo usuário ativo envia e acompanha as suas; quem gerencia vê todas e responde.
         'sugestoes' => 'Sugestões e melhorias: enviar ideias, melhorias e problemas e acompanhar as respostas',
         'sugestoes_gerenciar' => 'Sugestões e melhorias: ver todas, mudar a situação e responder (aviso no sino a cada nova)',
+        // Webmaster (14/12/2026): edita partes do site público (www.alumbra.com.br) pelo portal. Contatos e currículos são
+        // dados PESSOAIS: restritas (o "*" dos administradores de área não cobre).
+        'webmaster_contato' => 'Webmaster › Contato: assuntos do formulário do site, quem recebe cada um e as mensagens recebidas',
+        'webmaster_trabalhe' => 'Webmaster › Trabalhe conosco: oportunidades publicadas no site e currículos recebidos',
         // Tecnologia
         'inventario_ti' => 'Inventário de TI (equipamentos, licenças e linhas; consulta — os administradores da unidade cadastram)',
         'painel_ti' => 'Painel de TI para a TV (SS abertas, OS em andamento, indicadores e dispositivos IoT da Tecnologia)',
@@ -131,7 +135,7 @@ return [
     // Permissões que o "*" dos perfis de administrador de área NÃO cobre: só o Administrador de Tecnologia (que pode
     // tudo) ou quem as recebe num grupo ou direto no usuário (`usuario_permissoes`).
     'permissoes_restritas' => ['seguranca_painel', 'seguranca_historico', 'seguranca_paginas', 'seguranca_sessoes', 'integra_moderar',
-        'sugestoes_gerenciar'],
+        'sugestoes_gerenciar', 'webmaster_contato', 'webmaster_trabalhe'],
 
     // Permissões de TODO usuário ATIVO, mesmo sem perfil (o resto do portal continua fechado para ele): o mural da
     // empresa (Integra) é para todos. Usuario::pode().
@@ -309,6 +313,14 @@ return [
             'unidades' => [],
             // Integra: publicar e moderar (pedido do usuário em 14/12/2026, "edição e postagens no Integra").
             'permissoes' => ['cardapio_gerenciar', 'integra_publicar', 'integra_moderar'],
+        ],
+        // ----- Webmaster (fora das três áreas: o site público não tem unidade; pedido do usuário em 14/12/2026) -----
+        'webmaster' => [
+            'rotulo' => 'Webmaster',
+            'area' => 'webmaster',
+            'descricao' => 'Edita o site público pelo portal: assuntos do formulário de contato e quem recebe cada um, mensagens recebidas, oportunidades do Trabalhe conosco e currículos.',
+            'unidades' => [],
+            'permissoes' => ['webmaster_contato', 'webmaster_trabalhe'],
         ],
     ],
 

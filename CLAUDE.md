@@ -853,6 +853,35 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`oee.permissoes_todos_ativos`). Mostra num `<iframe>` (mesma origem; a CSP tem `object-src 'none'`) o PDF do site
   `IgualdadeSalarialController::PDF` (`/arquivos/documentos/relatorio-de-transparencia-e-igualdade-salarial.pdf`, diretório
   virtual do IIS) + "Abrir em tela cheia" e "Baixar PDF"; relatório novo = trocar o arquivo no site.
+- **Webmaster** (pedido do usuário em 14/12/2026; seção "Webmaster" do menu, um item por PÁGINA do site — começou por
+  Contato e Trabalhe conosco; rotas `webmaster.*`, controladores `App\Http\Controllers\Webmaster`, telas
+  `resources/views/webmaster`, CSS `.wm-*`): perfil **`webmaster`** (área própria no cadastro do usuário; CHECK refeito)
+  com `webmaster_contato` e `webmaster_trabalhe`, RESTRITAS (contatos e currículos = dados pessoais; o `*` dos
+  administradores de área não cobre). **O que vem do banco entra no site ao servir** (os HTML das páginas não guardam
+  assuntos nem vagas): `App\Services\Site\SiteDinamico` muda o HTML
+  (`SiteController::html`; cache `CHAVE` 5 min, `esquecer()` a cada mudança; erro = página original) — JSON
+  `#portal-site-dados` + `public/js/portal-formularios.js` (troca a lista "objetivo" do site e CAPTURA o envio do
+  `#form`, que antes ia para o gerenciador), miolo do bloco `data-page="trabalhe"` (com ou sem `hidden`) =
+  `site.trabalhe-conosco`, chamada no rodapé antes de `.legal`, `public/css/portal-site.css` (variáveis do site).
+  Formulários do site sem sessão: `GET /site-api/formulario` (token assinado, `ProtecaoFormulario`: mín. 3 s, máx. 12 h;
+  o JS espera e reenvia), campo armadilha `website` (finge sucesso), limite por IP (`site-contato` 5/10 min,
+  `site-curriculo` 4/10 min, no AppServiceProvider), validação em português no serviço (422 `{erros: {campo}, itens}`).
+  Contato = `POST /contato/enviar` (perfil "Você é", página de origem, assunto por id ou pelo texto); currículo =
+  `POST /site-api/curriculo`. **Contato** (`App\Services\Site\ContatosSite`): a base de leads `site_contatos` (criada
+  antes, em 2027_02_14; o atendimento só ACRESCENTOU colunas; `assunto` = texto, `criado_em` = recebido; mensagens antigas
+  sem `assunto_id` não viram e-mail), assuntos `site_assuntos_contato` (nasceram
+  os 9 do site; ordem, desativar = sai do site, excluir = `excluido_em`, nada apagado) e quem recebe
+  (`site_destinatarios`, regra única `DestinatariosSite`: usuários do portal e/ou e-mails; origem assunto | oportunidade
+  | curriculos = banco de talentos); mensagens em `site_contatos` (situação, responsável, anotações e resposta por e-mail
+  em `site_eventos`). **Trabalhe conosco** (`App\Services\Site\TrabalheConosco`): vagas `site_oportunidades` (rascunho |
+  publicada | encerrada, prazo `publicar_ate` local; vaga sem destinatário = banco de talentos) e `site_curriculos`
+  (PDF/DOC/DOCX até 10 MB conferido pelos PRIMEIROS BYTES, disco local privado `curriculos/AAAA/MM/`, download com
+  `nosniff`). Aviso por e-mail NUNCA na requisição do site: `site:enviar-avisos` (agendador, 1 min; `AvisosSite`: reply-to =
+  quem escreveu, currículo anexado, `TENTATIVAS`, sem SMTP espera sem gastar tentativa). **SMTP** (Segurança › SMTP,
+  `admin.smtp*`, `perfil:admin_tecnologia`): regra ÚNICA de e-mail `App\Services\Email\ServidorSmtp` (`smtp_configuracao`,
+  senha `encrypted`, nunca volta para a tela; `Mail::build` na hora; "Enviar teste"); e-mail novo no portal = por ele
+  (`enviar(para, assunto, view, dados, responderPara, anexos)`, layout `emails.layout`). Testes: `WebmasterTest` e o
+  `Tests\Concerns\SmtpFalso`.
 - **Tour de boas-vindas** (pedido do usuário em 12/12/2026: "wizard ensinando onde são os módulos, onde sair, onde trocar a
   foto, onde abrir chamado"): regra ÚNICA `App\Services\BoasVindas\TourBoasVindas` (`deveMostrar` + `passos`, que mudam
   com o acesso: com/sem menu, abre SS ou não), partial `layouts.partials.boas-vindas` (incluído no fim do
@@ -1032,8 +1061,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`megaLinhasHTML` no `04-extras.js`, das linhas de `P`), janela do produto até 1180 px, seção "Lançamentos" na página
   inicial, imagens com `loading=lazy` (`applyImages`), css/js com `?v=` automático (`SiteController::comVersao`, cache de
   7 dias no `web.config`), LinkedIn no lugar do ícone do site. **Contato = base de leads**: campo "Você é" (perfil) e
-  `POST /contato/enviar` (`Site\ContatoSiteController`, throttle 5/min por IP, campo-isca `website`) grava em
-  `site_contatos` (`App\Models\Site\ContatoSite::PERFIS`); antes o formulário não enviava (sem gerenciador). Busca por
+  `POST /contato/enviar` grava em `site_contatos` (`App\Models\Site\ContatoSite::PERFIS`); antes o formulário não
+  enviava (sem gerenciador). Desde o Webmaster (mesmo dia) a rota é do `Site\FormulariosSiteController` e a regra única é
+  `ContatosSite::receber` (ver **Webmaster**); o `ContatoSiteController` saiu. Busca por
   código: `public/dados/codigos-catalogo.json` (Ref. + EAN + página, tirados do Catálogo Geral; abre o PDF na página).
   CSS novo no FIM de `public/css/site.css` (bloco "Ajustes de dez/2026").
 - Nunca deixe em `public/` arquivos de diagnóstico como `phpinfo()`: o portal é público.

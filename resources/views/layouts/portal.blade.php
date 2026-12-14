@@ -200,6 +200,21 @@
           </div>
         @endif
 
+        {{-- Webmaster (14/12/2026): partes do site público editadas pelo portal, um item por página do site. --}}
+        @if ($u->pode('webmaster_contato') || $u->pode('webmaster_trabalhe'))
+          <div class="menu-bloco" data-bloco="webmaster" @if (\App\Support\ModuloAtual::eh('webmaster')) data-modulo-atual @endif>
+            @include('layouts.partials.menu-secao', ['titulo' => 'Webmaster'])
+            <div class="menu-itens">
+              @if ($u->pode('webmaster_contato'))
+                @include('layouts.partials.menu-link', ['rota' => 'webmaster.contato.mensagens', 'rotulo' => 'Contato', 'icone' => 'mensagem', 'ativo' => 'webmaster.contato.*'])
+              @endif
+              @if ($u->pode('webmaster_trabalhe'))
+                @include('layouts.partials.menu-link', ['rota' => 'webmaster.trabalhe.curriculos', 'rotulo' => 'Trabalhe conosco', 'icone' => 'maleta', 'ativo' => 'webmaster.trabalhe.*'])
+              @endif
+            </div>
+          </div>
+        @endif
+
         {{-- Aba Tecnologia: só o Administrador de Tecnologia (pedido do usuário em 03/12/2026). Quem recebeu equipamento
              abre "Meus equipamentos" pelo Meu perfil, pelo aviso de termo no topo e pelo sino. --}}
         {{-- O Painel de TI (TV, 11/12/2026) também aparece para quem o recebeu por grupo ou direto e enxerga a Tecnologia. --}}
@@ -254,6 +269,7 @@
                 @include('layouts.partials.menu-link', ['rota' => 'admin.banco', 'rotulo' => 'Banco de dados', 'icone' => 'banco'])
                 @include('layouts.partials.menu-link', ['rota' => 'admin.aplicativo', 'rotulo' => 'Aplicativo', 'icone' => 'celular'])
                 @include('layouts.partials.menu-link', ['rota' => 'admin.teams', 'rotulo' => 'Parâmetros do Teams', 'icone' => 'mensagem', 'ativo' => 'admin.teams*'])
+                @include('layouts.partials.menu-link', ['rota' => 'admin.smtp', 'rotulo' => 'SMTP (e-mail)', 'icone' => 'envelope', 'ativo' => 'admin.smtp*'])
                 @include('layouts.partials.menu-link', ['rota' => 'admin.portaria.importar', 'rotulo' => 'Importar Portaria', 'icone' => 'atualizar', 'ativo' => 'admin.portaria.*'])
                 @include('layouts.partials.menu-link', ['rota' => 'admin.integra.importar', 'rotulo' => 'Importar Integra', 'icone' => 'atualizar', 'ativo' => 'admin.integra.*'])
               @endif

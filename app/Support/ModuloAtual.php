@@ -20,8 +20,9 @@ final class ModuloAtual
         'faturamento' => ['Faturamento', ['faturamento.*']],
         'portaria' => ['Portaria', ['portaria.*']],
         'ordens-servico' => ['Ordens de Serviço', ['os.*', 'admin.maquinas.*', 'admin.estrutura*', 'admin.calendarios.*']],
+        'webmaster' => ['Webmaster', ['webmaster.*']],
         'tecnologia' => ['Tecnologia', ['inventario-ti.*', 'estoque.*', 'painel-ti']],
-        'seguranca' => ['Segurança', ['cadastros.*', 'admin.banco*', 'admin.aplicativo*', 'admin.teams*', 'admin.portaria.*',
+        'seguranca' => ['Segurança', ['cadastros.*', 'admin.banco*', 'admin.aplicativo*', 'admin.teams*', 'admin.smtp*', 'admin.portaria.*',
             'admin.integra.*', 'admin.iot.*', 'admin.centros-custo.*']],
     ];
 

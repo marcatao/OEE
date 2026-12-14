@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Site\ContatoSiteController;
+use App\Http\Controllers\Site\FormulariosSiteController;
 use App\Http\Controllers\Site\SiteController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,15 +26,21 @@ Route::name('site.')->group(function () use ($slug) {
     Route::get('manuais/{manual?}', [SiteController::class, 'pagina'])->where('manual', $slug)->name('manuais');
     Route::get('documentos/{documento?}', [SiteController::class, 'pagina'])->where('documento', $slug)->name('documentos');
 
-    // Formulário de contato (base de leads, site_contatos): até 5 envios por minuto por IP.
-    Route::post('contato/enviar', [ContatoSiteController::class, 'enviar'])
-        ->middleware('throttle:5,1')->name('contato.enviar');
+    // Formulário de contato (base de leads, site_contatos; atendimento no Webmaster › Contato). Regra única
+    // ContatosSite::receber, com a proteção dos formulários do site (abaixo); limite site-contato por IP.
+    Route::post('contato/enviar', [FormulariosSiteController::class, 'contato'])
+        ->middleware('throttle:site-contato')->name('contato.enviar');
 
     // Políticas de privacidade (português, espanhol, inglês) e a do aplicativo Alumbra Smart XControl.
     foreach (['politica-privacidade-alumbra', 'politica-privacidad-alumbra', 'policy-privacy-alumbra',
         'politica-de-privacidade-alumbra-smart-xcontrol'] as $politica) {
         Route::get($politica, [SiteController::class, 'pagina'])->name('politica.'.$politica);
     }
+
+    // Formulários do site tratados pelo portal (Webmaster): token do envio e currículo do Trabalhe conosco (o contato é o
+    // contato/enviar acima). Sem sessão (sem CSRF): token assinado + armadilha + limite por IP (AppServiceProvider).
+    Route::get('site-api/formulario', [FormulariosSiteController::class, 'token'])->middleware('throttle:site-token')->name('api.token');
+    Route::post('site-api/curriculo', [FormulariosSiteController::class, 'curriculo'])->middleware('throttle:site-curriculo')->name('api.curriculo');
 
     // Tudo o que não é rota do site, em qualquer método: endereços antigos (301) e o 404 do site. Fora o /oee: lá o
     // Laravel responde como sempre (404 do portal, 405 para método errado).

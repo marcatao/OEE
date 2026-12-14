@@ -26,6 +26,7 @@ use App\Services\PecasProduzidas;
 use App\Services\Protheus\AgendaSincronizacoes;
 use App\Services\Protheus\SincronizadorProtheus;
 use App\Services\Seguranca\PainelAcessos;
+use App\Services\Site\AvisosSite;
 use App\Services\SituacaoMaquina;
 use App\Services\Teams\GatilhosTeams;
 use App\Services\TurnoDaMaquina;
@@ -483,6 +484,16 @@ Artisan::command('teams:gatilhos', function (GatilhosTeams $gatilhos) {
     $this->info("Gatilhos do Teams: {$r['detectados']} novos avisos, {$r['enviados']} enviados, {$r['erros']} com erro.");
 })->purpose('Detecta os acontecimentos dos gatilhos do Teams e envia as mensagens');
 Schedule::command('teams:gatilhos')->everyMinute()->withoutOverlapping(15)->runInBackground();
+
+// Webmaster (14/12/2026): aviso por e-mail do que chega pelo site (contatos para os destinatários do assunto, currículos
+// para os da vaga ou do banco de talentos), pelo SMTP de Segurança › SMTP. Fora da requisição do site: quem envia não
+// espera o servidor de e-mail. Sem SMTP configurado, espera sem gastar tentativas.
+Artisan::command('site:enviar-avisos', function (AvisosSite $avisos) {
+    $r = $avisos->enviarPendentes();
+    $this->info("Avisos do site: {$r['enviados']} enviados, {$r['erros']} com erro, {$r['sem_destino']} sem destinatário"
+        .($r['aguardando_smtp'] ? ' (aguardando o SMTP)' : '').'.');
+})->purpose('Envia por e-mail os contatos e currículos recebidos pelo site');
+Schedule::command('site:enviar-avisos')->everyMinute()->withoutOverlapping(15)->runInBackground();
 
 // Publicação AUTOMÁTICA do aplicativo (pedido do usuário em 10/12/2026): o APK gerado (Gradle assembleRelease copia para
 // app-movel/apk/oee-alumbra.apk) chega ao servidor com o código; se o build for maior que todos os publicados em

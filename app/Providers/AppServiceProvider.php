@@ -6,9 +6,12 @@ use App\Services\Assistente\ClienteClaude;
 use App\Services\Assistente\ClienteClaudeAnthropic;
 use App\Services\MetaProducao;
 use App\Services\PrevisaoTerminoOp;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use SocialiteProviders\Azure\AzureExtendSocialite;
@@ -31,6 +34,13 @@ class AppServiceProvider extends ServiceProvider
 
         // Provedor "azure" do Socialite (Microsoft Entra ID).
         Event::listen(SocialiteWasCalled::class, [AzureExtendSocialite::class, 'handle']);
+
+        // Formulários do site público (Webmaster): limite por IP, sem sessão. Resposta em JSON para o JS do site.
+        $limite = fn (int $vezes, int $minutos, string $texto) => fn (Request $r) => Limit::perMinutes($minutos, $vezes)->by($r->ip())
+            ->response(fn () => response()->json(['mensagem' => $texto, 'itens' => [$texto]], 429, ['Cache-Control' => 'no-store']));
+        RateLimiter::for('site-token', $limite(30, 1, 'Muitas tentativas. Aguarde um minuto.'));
+        RateLimiter::for('site-contato', $limite(5, 10, 'Muitas mensagens em pouco tempo. Aguarde alguns minutos ou fale pelo SAC.'));
+        RateLimiter::for('site-curriculo', $limite(4, 10, 'Muitos envios em pouco tempo. Aguarde alguns minutos e tente de novo.'));
 
         // @dataHora($valor): data gravada em UTC exibida no fuso local (dd/mm/aaaa HH:mm).
         Blade::directive('dataHora', fn ($expr) => "<?php echo e(\\App\\Providers\\AppServiceProvider::dataHora($expr)); ?>");
