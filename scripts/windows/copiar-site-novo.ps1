@@ -1,5 +1,9 @@
 ﻿<#
 .SYNOPSIS
+  *** TRAVADO desde 14/12/2026 (decisão do usuário): o site público é mantido SÓ no repositório do portal (OEE).
+  O Site-Novo fica intacto e não é mais a origem. Rodar esta cópia SOBRESCREVE as mudanças feitas aqui
+  (banner, menu por linhas, lançamentos, contato com perfil e base de leads...). Só roda com -ForcarSobrescrever. ***
+
   Copia o site público da Alumbra do repositório Site-Novo (pasta alumbra-site) para este projeto, que é quem o
   publica na raiz de www.alumbra.com.br. Depois é só fazer commit e push: o "git pull" do servidor leva o site junto.
 
@@ -26,10 +30,16 @@ param(
     [string] $SiteNovo = (Join-Path $PSScriptRoot '..\..\..\Site-Novo'),             # clone do Lucasxnd/Site-Novo
     [string] $Oee = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,          # pasta deste projeto
     [string] $BaseTeste = '/sitealumbra/sitenovo/',
-    [switch] $SemPull
+    [switch] $SemPull,
+    [switch] $ForcarSobrescrever   # obrigatório: a cópia apaga por cima as mudanças feitas no repositório do OEE
 )
 
 $ErrorActionPreference = 'Stop'
+
+if (-not $ForcarSobrescrever) {
+    throw ("Cópia TRAVADA: o site público é mantido só no repositório do OEE desde 14/12/2026 e o Site-Novo não é " +
+        "mais a origem. Copiar de lá sobrescreve as mudanças feitas aqui. Se tiver certeza, rode com -ForcarSobrescrever.")
+}
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
 if (-not (Test-Path (Join-Path $SiteNovo 'alumbra-site\index.html'))) {

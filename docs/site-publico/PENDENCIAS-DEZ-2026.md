@@ -59,6 +59,8 @@ Há dois formatos de banner. Mande um ou outro para cada linha.
 - **Quem recebe os leads.** Os contatos já ficam gravados em `site_contatos`, mas ainda não há tela para consultar. Sugestões, a decidir:
   - uma tela no portal (`/oee`) com filtros por perfil e período e exportação para planilha;
   - e/ou um aviso por e-mail ou pelo Teams para o comercial a cada contato novo.
-- **De onde vem o site daqui para a frente.** As mudanças foram feitas aqui no repositório do portal. Se alguém rodar de novo o `copiar-site-novo.ps1` (cópia do repositório Site-Novo) ou publicar pelo gerenciador, as páginas voltam ao que era antes. Para isso não acontecer, ou o site passa a ser mantido só aqui, ou as mudanças precisam ser levadas também para o Site-Novo.
+- ~~**De onde vem o site daqui para a frente.**~~ **Decidido em 14/12/2026:** o site é mantido só no repositório do
+  portal (OEE), que é o que está em produção. O repositório Site-Novo fica intacto e não é mais usado, e o script de
+  cópia `copiar-site-novo.ps1` foi travado.
 - **Google Search Console.** Confirmar que o domínio está verificado e enviar o `sitemap.xml` (https://www.alumbra.com.br/sitemap.xml).
 - **Anti-robô no formulário (opcional).** Hoje há limite de 5 envios por minuto por endereço IP e um campo escondido contra robôs. O Cloudflare Turnstile já está previsto no código; para ligar, é preciso uma chave do Cloudflare.

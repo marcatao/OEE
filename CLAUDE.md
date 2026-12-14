@@ -1019,13 +1019,15 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   retorno não for `/oee/auth/callback`). Endereços públicos do portal, do app (`/oee/api/app`), do integrador
   (`/oee/api/iot`) e do Entra ID NÃO mudaram. Testes chamam o portal com `/oee/...` (`EnderecoPublicoTest`,
   `SitePublicoTest`). Rota nova do portal: em `routes/web.php` (o prefixo é automático); do site: `routes/site.php`.
-  **Atualizar o site** (11/12/2026): mudou no Site-Novo → `scripts/windows/copiar-site-novo.ps1` (troca
-  `/sitealumbra/sitenovo/` por `/`, páginas em `resources/site`, estáticos e `sitemap.xml` em `public/`, nunca apaga) +
-  commit e push aqui; o `scripts/windows/atualizar-oee-remoto.ps1` (roda da máquina do usuário) leva junto pelo `git pull` (arquivo do site alterado
+  **O site é mantido SÓ AQUI** (decisão do usuário em 14/12/2026): TODA mudança do site é feita neste repositório; o
+  repositório `Lucasxnd/Site-Novo` fica INTACTO (não é mais a origem, nunca escreva nele) e o gerenciador do site não
+  publica. O `scripts/windows/copiar-site-novo.ps1` (cópia antiga Site-Novo → aqui) está TRAVADO: sobrescreveria as
+  mudanças feitas aqui; só roda com `-ForcarSobrescrever` e com pedido expresso do usuário. O
+  `scripts/windows/atualizar-oee-remoto.ps1` (roda da máquina do usuário) leva junto pelo `git pull` (arquivo do site alterado
   direto no servidor é copiado para `C:\OEE-backups\site` e volta ao do git antes do pull). Nunca edite o site só no
   servidor.
   **Ajustes de 14/12/2026** (documento do usuário "Projeto site novo – reestruturação TI"; pendências em
-  `docs/site-publico/PENDENCIAS-DEZ-2026.md`): feitos AQUI (o Site-Novo não tem; copiar de lá de novo desfaz). Trocas
+  `docs/site-publico/PENDENCIAS-DEZ-2026.md`): feitos AQUI. Trocas
   iguais nas ~100 páginas (o HTML de cada uma repete o site inteiro). Banner de ponta a ponta, menu "Produtos por linha"
   (`megaLinhasHTML` no `04-extras.js`, das linhas de `P`), janela do produto até 1180 px, seção "Lançamentos" na página
   inicial, imagens com `loading=lazy` (`applyImages`), css/js com `?v=` automático (`SiteController::comVersao`, cache de
