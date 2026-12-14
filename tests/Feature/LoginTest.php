@@ -182,10 +182,12 @@ class LoginTest extends TestCase
         $this->assertSame(['Entra ID: access_denied', 'Entra ID: server_error (AADSTS50105)'], RegistroLogin::orderBy('id')->pluck('motivo')->all());
     }
 
-    public function test_logout_vai_para_o_logout_do_entra_id(): void
+    public function test_logout_sai_so_do_portal_e_volta_para_a_tela_de_entrada(): void
     {
         $this->entrar();
-        $this->post('/oee/auth/logout')->assertRedirectContains('login.microsoftonline.com/'.self::TENANT.'/oauth2/v2.0/logout');
+        $resposta = $this->post('/oee/auth/logout');
+        $resposta->assertRedirect(url('/intranet'));
+        $this->assertStringNotContainsString('login.microsoftonline.com', (string) $resposta->headers->get('Location'));
         $this->assertGuest();
     }
 

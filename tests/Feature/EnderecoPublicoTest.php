@@ -97,13 +97,12 @@ class EnderecoPublicoTest extends TestCase
         $this->get(self::PORTAL.'/auth/login')->assertStatus(500)->assertSee('ENTRA_REDIRECT_URI')->assertSee('/oee/auth/callback');
     }
 
-    public function test_logout_volta_para_o_inicio_do_portal_com_barra_no_final(): void
+    public function test_logout_volta_para_a_tela_de_entrada_pela_intranet(): void
     {
         $usuario = Usuario::create(['entra_oid' => 'o', 'nome' => 'U', 'email' => 'u@alumbra.com.br', 'perfil' => 'operador']);
 
         $this->actingAs($usuario);
-        $this->post(self::PORTAL.'/auth/logout')
-            ->assertRedirectContains('post_logout_redirect_uri='.urlencode(self::PORTAL.'/'));
+        $this->post(self::PORTAL.'/auth/logout')->assertRedirect(self::SITE.'/intranet');
     }
 
     public function test_intranet_leva_ao_portal(): void

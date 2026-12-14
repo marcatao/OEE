@@ -111,15 +111,16 @@ class AutenticacaoController extends Controller
         return redirect()->intended(route('inicio')); // "intended" só aceita URLs do próprio portal
     }
 
-    public function logout(Request $request, EntraId $entra): RedirectResponse
+    public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        // Volta para a página inicial DO PORTAL com barra no final (https://www.alumbra.com.br/oee/; a raiz é o site
-        // público): esse endereço precisa estar cadastrado igualzinho nas URIs de redirecionamento do Entra ID.
-        return redirect()->away($entra->urlDeLogout(rtrim(route('inicio'), '/').'/'));
+        // Sai SÓ do portal e volta para a tela de entrada (pedido do usuário em 14/12/2026): /intranet leva ao /oee
+        // (RaizDaSubpasta). Não passa pelo logout da Microsoft ("Escolha uma conta"); a conta continua conectada no
+        // navegador e "Entrar com Microsoft" entra direto, como já acontece nos computadores ligados ao Windows.
+        return redirect()->to(url('/intranet'));
     }
 
     /**

@@ -7,7 +7,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
 
 - O **Entra ID só autentica** a entrada (`app/Services/EntraId.php`). O usuário é cadastrado no banco no primeiro
   login (`usuarios`, chave `entra_oid`, nunca o e-mail) e nasce **sem acesso** (sem perfil não vê nada: tela "Sem perfil cadastrado", `unidadesVisiveis()` = []); só os e-mails de `config('oee.admins')`
-  (padrão `marcato@alumbra.com.br`) nascem `admin`. Todo login vai para `registros_login`. Importação de todas as contas do Entra ID
+  (padrão `marcato@alumbra.com.br`) nascem `admin`. Todo login vai para `registros_login`. **Sair** (pedido do usuário
+  em 14/12/2026) encerra SÓ a sessão do portal e volta para `/intranet` (→ tela de entrada); NÃO chama o logout da
+  Microsoft (a tela "Escolha uma conta" não aparece; a conta continua conectada no navegador). Importação de todas as contas do Entra ID
   (`App\Services\ImportadorUsuariosEntra`, botão em Segurança › Usuários e `usuarios:importar-entra` diário; permissão de
   APLICATIVO `User.Read.All`): só membros habilitados, novos nascem INATIVOS (bloqueados) e sem perfil; nunca altera quem existe.
 - Três áreas (unidades): **Manutenção** (produção), **Tecnologia** e **Ferramentaria**. Acesso por **perfis** (vários

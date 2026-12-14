@@ -47,14 +47,6 @@ class EntraId
         );
     }
 
-    public function urlDeLogout(string $voltarPara): string
-    {
-        $tenant = config('services.azure.tenant');
-
-        return "https://login.microsoftonline.com/{$tenant}/oauth2/v2.0/logout?"
-            .http_build_query(['post_logout_redirect_uri' => $voltarPara]);
-    }
-
     private function driver()
     {
         return Socialite::driver('azure')->enablePKCE()
