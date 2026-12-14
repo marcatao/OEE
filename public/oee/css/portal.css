@@ -2605,3 +2605,14 @@ body.tv-ti .tv-avatar-mini { width:1.8em; height:1.8em; font-size:.7em; }
 .selecao-grupo { border-top:1px solid var(--borda); padding:.35rem 0; }
 .selecao-grupo > summary { cursor:pointer; font-weight:650; padding:.35rem 0; }
 .selecao [hidden] { display:none !important; }
+
+/* Plantas e linhas (14/12/2026): árvore recolhível Planta → Edificação → Linhas, "Editar" abre uma janela. */
+.arvore-no { border:1px solid var(--borda); border-radius:10px; margin:.6rem 0; background:var(--cartao); }
+.arvore-no > summary { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem 1rem; padding:.6rem .9rem; cursor:pointer; }
+.arvore-no > summary .botao { margin-left:auto; }
+.arvore-titulo { display:inline-flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
+.arvore-edificacao { margin:.5rem .9rem .7rem 1.6rem; background:var(--fundo); }
+.arvore-linhas { list-style:none; margin:0; padding:0 .9rem .6rem 1.6rem; }
+.arvore-linhas li { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem 1rem; padding:.45rem 0; border-top:1px solid var(--borda); }
+.arvore-linhas li .botao { margin-left:auto; }
+.arvore-vazio { padding:0 .9rem .7rem; }

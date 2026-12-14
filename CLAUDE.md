@@ -898,6 +898,11 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   do portal; a muro do Protheus não muda) + os arquivos dos anexos; desvincula apontamentos reais e movimentações de
   estoque (saldo não muda). SS de TI cuja OS é de outra unidade fica. Cadastros nunca. Exceção autorizada à regra de
   dados intocáveis: só roda à mão, nunca em migração.
+- **Plantas e linhas** (14/12/2026): lista de baixo em árvore recolhível Planta → Edificação → Linhas, "Editar" em
+  janela (`[data-abrir-dialogo]`, item 11 de `componentes.js`; as mesmas rotas de atualização). Comando
+  `estrutura:limpar` (pedido do usuário: dados de teste; sem `--confirmar` só LISTA plantas, edificações, linhas, máquinas e
+  locais vinculados; com ele apaga as três e deixa máquinas sem linha e locais sem edificação) — regra em
+  `App\Services\LimpezaEstrutura`. Exceção autorizada à regra de dados intocáveis: só à mão, nunca em migração.
 - **Painel de TI para a TV** (Tecnologia › Painel de TI (TV), pedido do usuário em 11/12/2026, TV de 55"): rota
   `painel-ti` (`/oee/tecnologia/painel`, `permissao:painel_ti`; `Tecnologia\PainelTiController`), regra única
   `App\Services\Tecnologia\PainelTi` (`podeVer`: a permissão E enxergar a Tecnologia — o `*` de administrador de outra

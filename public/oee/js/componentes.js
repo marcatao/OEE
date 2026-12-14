@@ -1048,3 +1048,22 @@
   }
   document.querySelectorAll('[data-selecao]').forEach(montar);
 })();
+
+
+/*
+ * 11) [data-abrir-dialogo="id"] — abre o <dialog id="id"> (ex.: "Editar" de Plantas e linhas; 14/12/2026); dentro dele,
+ *     [data-fechar-dialogo] fecha. Clique no botão dentro de um <summary> não abre/fecha o <details>.
+ */
+(function () {
+  document.addEventListener('click', function (e) {
+    var abrir = e.target.closest('[data-abrir-dialogo]');
+    if (abrir) {
+      e.preventDefault();
+      var d = document.getElementById(abrir.dataset.abrirDialogo);
+      if (d && typeof d.showModal === 'function') d.showModal();
+      return;
+    }
+    var fechar = e.target.closest('[data-fechar-dialogo]');
+    if (fechar) { var dl = fechar.closest('dialog'); if (dl) dl.close(); }
+  });
+})();
