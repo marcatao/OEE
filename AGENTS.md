@@ -964,7 +964,8 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   formato do IIS gerado pelo gerenciador do site), PDFs no diretório virtual `/arquivos` do IIS. O **portal** fica TODO
   em `/oee`: rotas web com prefixo `oee` e API em `oee/api` (`bootstrap/app.php`), arquivos do portal em
   `public/oee/{css,js,img}` (`asset('oee/...')`), cookie da sessão só em `/oee`, `/OEE` (outra grafia) → `/oee`
-  (`RaizDaSubpasta`). `APP_URL=https://www.alumbra.com.br` (raiz; em HTTPS `aplicarEnderecoPublico()` força esse
+  (`RaizDaSubpasta`); `/intranet` (qualquer grafia, endereço antigo de todos; 14/12/2026) → `/oee` (302; `/intranet/x` →
+  `/oee/x` se a página existe no portal, senão `/oee`; `RaizDaSubpasta::APELIDOS`). `APP_URL=https://www.alumbra.com.br` (raiz; em HTTPS `aplicarEnderecoPublico()` força esse
   endereço) e `ENTRA_REDIRECT_URI=https://www.alumbra.com.br/oee/auth/callback` (o login recusa com explicação se o
   retorno não for `/oee/auth/callback`). Endereços públicos do portal, do app (`/oee/api/app`), do integrador
   (`/oee/api/iot`) e do Entra ID NÃO mudaram. Testes chamam o portal com `/oee/...` (`EnderecoPublicoTest`,

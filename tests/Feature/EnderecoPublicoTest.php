@@ -106,6 +106,18 @@ class EnderecoPublicoTest extends TestCase
             ->assertRedirectContains('post_logout_redirect_uri='.urlencode(self::PORTAL.'/'));
     }
 
+    public function test_intranet_leva_ao_portal(): void
+    {
+        $this->get(self::SITE.'/intranet')->assertRedirect(self::PORTAL)->assertStatus(302);
+        $this->get(self::SITE.'/intranet/')->assertRedirect(self::PORTAL);
+        $this->get(self::SITE.'/INTRANET')->assertRedirect(self::PORTAL);
+        $this->get(self::SITE.'/Intranet/integra?x=1')->assertRedirect(self::PORTAL.'/integra?x=1');
+        // Endereço da Intranet antiga que não existe no portal: página inicial do portal.
+        $this->get(self::SITE.'/intranet/public/index.php?pagina=2')->assertRedirect(self::PORTAL);
+        // "/intranetx" não é o apelido.
+        $this->get(self::SITE.'/intranetx')->assertStatus(404);
+    }
+
     public function test_oee_com_maiusculas_vai_para_a_grafia_certa(): void
     {
         $this->get(self::SITE.'/OEE/integra?x=1')->assertRedirect(self::PORTAL.'/integra?x=1')->assertStatus(301);
