@@ -31,3 +31,6 @@ Thumbs.db
 
 # Diagnóstico do PHP: nunca na pasta pública (o portal é aberto na internet)
 /public/phpinfo.php
+
+# Logs do Integrador MQTT: mudam o tempo todo no servidor e travavam o git pull (15/12/2026)
+MQTT/**/logs/
