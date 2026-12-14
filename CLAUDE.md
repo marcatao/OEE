@@ -664,12 +664,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `OperacaoPortaria::MODOS_GESTOR`: veículo do gestor (cadastro `portaria_gestor_veiculos` / `VeiculoGestor`, placa
   conferida, os usados antes no histórico aparecem como "usado antes" e entram no cadastro ao escolher), sem veículo
   (grava "ACESSO S/" + "VEÍCULO", como o sistema antigo), carona com um funcionário ("CARONA C/" + nome) ou
-  táxi/aplicativo; telas e relatório mostram `transporteGestor()`; registro aberto há mais de 24 h (histórico sem
+  táxi/aplicativo; telas e relatório mostram `transporteGestor()`; registro aberto de antes da data de corte (histórico sem
   saída) não conta como "na empresa" nem aparece no fluxo do dia; saída no 1º minuto depois da entrada é recusada
   (clique duplo); **entrada/saída sem repetir** (pedido do usuário em 14/12/2026): o formulário manda a `acao` que a tela
   mostrou (`OperacaoPortaria::ACOES_GESTOR`) e `movimentoGestor` confere com a situação real — entrada só de quem está
-  fora, saída só de quem está na empresa; o registro aberto vale em QUALQUER data (`gestorNaEmpresa`; o de mais de 24 h
-  só sai do fluxo do dia e a tela pede a saída antes da nova entrada), placa antiga e Mercosul,
+  fora, saída só de quem está na empresa; o registro aberto conta desde a DATA DE CORTE 14/12/2026 (`OperacaoPortaria::CORTE_GESTORES`,
+  `gestorNaEmpresa`; os abertos de antes são ignorados; o de mais de 24 h ganha aviso e aparece no fluxo do dia), placa antiga e Mercosul,
   placa antiga e Mercosul, NF pela chave de 44 dígitos (leitor do DANFE, DV conferido, número e CNPJ tirados da
   chave, várias NFs por entrada), registro de quem deu entrada e saída numa tabela própria (as PORT não mudam),
   relatórios no padrão do portal (mês atual, filtros salvos, paginação, permanência, totais, CSV) e consultas no

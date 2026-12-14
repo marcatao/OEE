@@ -33,11 +33,11 @@ class GestoresController extends Controller
             'veiculos' => $veiculos,
             'modos' => OperacaoPortaria::MODOS_GESTOR,
             'sugestao' => $this->sugestao($aberto ?? $ultimo, $veiculos),
-            // Fluxo do dia (fuso local) + quem entrou nas últimas 24 h e ainda não saiu. Registros antigos sem saída
-            // (sistema antigo) ficam só no relatório.
+            // Fluxo do dia (fuso local) + quem entrou desde a data de corte e ainda não saiu. Registros sem saída de antes
+            // do corte (histórico) ficam só no relatório.
             'fluxo' => MovimentoGestor::with('gestor:id,nome')
                 ->where(fn ($q) => $q->where('DT_IN', '>=', $inicioDia)
-                    ->orWhere(fn ($a) => $a->where('STATUS', 0)->where('DT_IN', '>=', now()->subHours(OperacaoPortaria::HORAS_GESTOR_ABERTO))))
+                    ->orWhere(fn ($a) => $a->where('STATUS', 0)->where('DT_IN', '>=', OperacaoPortaria::corteGestores())))
                 ->orderByDesc('DT_IN')->limit(300)->get(),
         ]);
     }

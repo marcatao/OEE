@@ -304,8 +304,20 @@ class OperacaoPortaria
 
     private const APLICATIVO = ['TÁXI/APLICATIVO', '-'];
 
-    /** Registro aberto há mais que isso fica fora do "Fluxo do dia" (mas continua exigindo a saída: ver gestorNaEmpresa). */
+    /** Registro aberto há mais que isso ganha o aviso "a saída nunca foi registrada" na tela do gestor. */
     public const HORAS_GESTOR_ABERTO = 24;
+
+    /**
+     * Data de corte (dia LOCAL) da regra "toda entrada precisa da saída" (pedido do usuário em 14/12/2026): entradas
+     * sem saída de ANTES deste dia (histórico) são ignoradas; a partir dele, toda entrada aberta conta.
+     */
+    public const CORTE_GESTORES = '2026-12-14';
+
+    /** Início do dia de corte em UTC (como as datas são gravadas). */
+    public static function corteGestores(): Carbon
+    {
+        return Carbon::parse(self::CORTE_GESTORES, config('oee.fuso_exibicao'))->startOfDay()->utc();
+    }
 
     /** Ações que o porteiro escolhe na tela (a tela manda a que mostrou; o servidor confere com a situação real). */
     public const ACOES_GESTOR = ['entrada' => 'Entrada', 'saida' => 'Saída'];
@@ -332,12 +344,13 @@ class OperacaoPortaria
     }
 
     /**
-     * Registro em aberto (entrada sem saída) do gestor, de QUALQUER data (pedido do usuário em 14/12/2026: para cada
-     * entrada tem de existir a saída registrada; gestor na empresa não entra de novo e quem saiu não sai de novo).
+     * Registro em aberto (entrada sem saída) do gestor desde a data de corte, de qualquer idade (pedido do usuário em
+     * 14/12/2026: para cada entrada tem de existir a saída registrada; gestor na empresa não entra de novo e quem saiu
+     * não sai de novo). Os abertos de antes do corte (histórico) são ignorados.
      */
     public function gestorNaEmpresa(int $gestorId): ?MovimentoGestor
     {
-        return MovimentoGestor::where('ID_FUNC', $gestorId)->where('STATUS', 0)->whereNotNull('DT_IN')
+        return MovimentoGestor::where('ID_FUNC', $gestorId)->where('STATUS', 0)->where('DT_IN', '>=', self::corteGestores())
             ->orderByDesc('DT_IN')->orderByDesc('ID')->first();
     }
 

@@ -14,6 +14,7 @@ use App\Models\Portaria\Visitante;
 use App\Models\Usuario;
 use App\Services\Portaria\OperacaoPortaria;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -173,31 +174,35 @@ class PortariaTelasTest extends TestCase
         $this->get(route('portaria.gestores', ['gestor' => $gestor]))->assertSee('value="'.$corolla->id.'" required data-rotulo="Veículo do gestor" checked', false);
     }
 
-    public function test_gestor_com_entrada_antiga_sem_saida_registra_a_saida_antes_de_entrar(): void
+    public function test_gestor_entrada_sem_saida_antes_do_corte_e_ignorada_e_depois_exige_a_saida(): void
     {
-        $gestor = $this->outroFuncionario->id;
-        // Histórico: entrada de 400 dias atrás sem saída, com placa válida.
-        $antigo = MovimentoGestor::create(['ID_FUNC' => $gestor, 'VEICULO_IN' => 'HILUX', 'PLACA_IN' => 'ABC-1234', 'DT_IN' => now()->subDays(400), 'STATUS' => 0]);
+        $this->travelTo(Carbon::parse('2026-12-20 12:00', 'UTC'));
+        $antes = $this->outroFuncionario->id;
+        $depois = $this->funcionario->id;
+        // Histórico: entrada de antes da data de corte (14/12/2026, local) sem saída, com placa válida — ignorada.
+        $historico = MovimentoGestor::create(['ID_FUNC' => $antes, 'VEICULO_IN' => 'HILUX', 'PLACA_IN' => 'ABC-1234',
+            'DT_IN' => OperacaoPortaria::corteGestores()->subMinute(), 'STATUS' => 0]);
+        // Depois do corte, há mais de 24 h, sem saída — conta: a saída tem de ser registrada antes.
+        $esquecido = MovimentoGestor::create(['ID_FUNC' => $depois, 'VEICULO_IN' => 'ACESSO S/', 'PLACA_IN' => 'VEÍCULO',
+            'DT_IN' => OperacaoPortaria::corteGestores()->addDays(2), 'STATUS' => 0]);
 
-        $this->actingAs($this->porteiro)->get(route('portaria.gestores', ['gestor' => $gestor]))->assertOk()
-            ->assertSee('Na empresa</span> desde', false)->assertSee('Registrar saída')->assertSee('A saída desta entrada nunca foi registrada')
-            ->assertSee('usado antes');
-        $this->get(route('portaria.gestores'))->assertDontSee('HILUX'); // fluxo do dia sem o registro antigo
-
-        // Toda entrada precisa da saída: nova entrada recusada enquanto a antiga está aberta.
-        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'acao' => 'entrada', 'modo' => 'veiculo', 'veiculo_gestor_id' => 'h:ABC1234'])
-            ->assertSessionHasErrors('gestor_id');
-        $this->assertSame(1, MovimentoGestor::count());
-        $this->assertSame(0, VeiculoGestor::count()); // nada gravado antes de conferir a ação
-
-        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'acao' => 'saida', 'modo' => 'veiculo', 'veiculo_gestor_id' => 'h:ABC1234'])->assertRedirect();
-        $this->assertSame(1, (int) $antigo->fresh()->STATUS);
-        $this->assertSame('historico', VeiculoGestor::where('usuario_id', $gestor)->value('origem'));
-
-        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'acao' => 'entrada', 'modo' => 'veiculo', 'veiculo_gestor_id' => 'h:ZZZ9999'])
+        $this->actingAs($this->porteiro)->get(route('portaria.gestores', ['gestor' => $antes]))->assertOk()
+            ->assertSee('Fora da empresa')->assertSee('Registrar entrada')->assertSee('usado antes')->assertDontSee('Na empresa</span> desde', false);
+        $this->get(route('portaria.gestores'))->assertDontSee('HILUX'); // fluxo sem o registro de antes do corte
+        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $antes, 'acao' => 'saida', 'modo' => 'sem_veiculo'])->assertSessionHasErrors('gestor_id');
+        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $antes, 'acao' => 'entrada', 'modo' => 'veiculo', 'veiculo_gestor_id' => 'h:ZZZ9999'])
             ->assertSessionHasErrors('veiculo_gestor_id');
-        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $gestor, 'acao' => 'entrada', 'modo' => 'sem_veiculo'])->assertRedirect();
-        $this->assertSame(2, MovimentoGestor::count());
+        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $antes, 'acao' => 'entrada', 'modo' => 'veiculo', 'veiculo_gestor_id' => 'h:ABC1234'])->assertRedirect();
+        $this->assertSame(0, (int) $historico->fresh()->STATUS); // o antigo não foi tratado como saída
+        $this->assertSame('historico', VeiculoGestor::where('usuario_id', $antes)->value('origem'));
+
+        $this->get(route('portaria.gestores', ['gestor' => $depois]))->assertOk()
+            ->assertSee('Na empresa</span> desde', false)->assertSee('Registrar saída')->assertSee('A saída desta entrada nunca foi registrada');
+        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $depois, 'acao' => 'entrada', 'modo' => 'sem_veiculo'])->assertSessionHasErrors('gestor_id');
+        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $depois, 'acao' => 'saida', 'modo' => 'sem_veiculo'])->assertRedirect();
+        $this->assertSame(1, (int) $esquecido->fresh()->STATUS);
+        $this->post(route('portaria.gestores.registrar'), ['gestor_id' => $depois, 'acao' => 'entrada', 'modo' => 'sem_veiculo'])->assertRedirect();
+        $this->assertSame(4, MovimentoGestor::count());
     }
 
     public function test_visitas_busca_ao_digitar_e_na_empresa_pela_ordem_de_chegada(): void
