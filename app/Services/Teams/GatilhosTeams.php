@@ -2,11 +2,14 @@
 
 namespace App\Services\Teams;
 
+use App\Models\Biblioteca\Emprestimo;
+use App\Models\Biblioteca\Reserva;
 use App\Models\FaltaProduto;
 use App\Models\ProdutoProtheus;
 use App\Models\Teams\AvisoGatilhoTeams;
 use App\Models\Teams\GatilhoTeams;
 use App\Models\Usuario;
+use App\Services\Biblioteca\GestaoBiblioteca;
 use App\Support\Formato;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -33,6 +36,14 @@ class GatilhosTeams
         'falta_produto_nova' => [
             'nome' => 'Falta de produto incluída',
             'descricao' => 'Falta de produtos (ZB5): avisa cada produto que entrou em falta.',
+        ],
+        'biblioteca_pedido' => [
+            'nome' => 'Pedido de livro (biblioteca)',
+            'descricao' => 'Biblioteca: avisa cada livro pedido, para a Gestão de RH separar.',
+        ],
+        'biblioteca_atrasos_semanal' => [
+            'nome' => 'Livros atrasados (semanal)',
+            'descricao' => 'Biblioteca: toda segunda às 08:00, a lista dos livros com devolução atrasada.',
         ],
         'falta_produto_atendida' => [
             'nome' => 'Falta de produto atendida',
@@ -70,7 +81,7 @@ class GatilhosTeams
             if ($ativo && ! $g->ativo) {
                 // Ligou agora: só o que acontecer daqui para frente vira mensagem.
                 $g->ativado_em = now();
-                $g->ultimo_id = (int) (FaltaProduto::max('id') ?? 0);
+                $g->ultimo_id = $this->ultimoIdAtual($g->chave);
             }
             $g->ativo = $ativo;
             $g->atualizado_por_id = $quem->id;
@@ -122,6 +133,8 @@ class GatilhosTeams
         return match ($g->chave) {
             'falta_produto_nova' => $this->detectarFaltaNova($g),
             'falta_produto_atendida' => $this->detectarFaltaAtendida($g),
+            'biblioteca_pedido' => $this->detectarPedidoLivro($g),
+            'biblioteca_atrasos_semanal' => $this->detectarAtrasosSemanal($g),
             default => 0,
         };
     }
@@ -181,6 +194,108 @@ class GatilhosTeams
             '**Atendido por:** '.$this->nome($f->zb5_atendi),
             '**Data do atendimento:** '.($f->atendido_em ? $this->quando($f->atendido_em) : 'não informada'),
         ], $this->linkFaltaProdutos());
+    }
+
+    // ---------------------------------------------------------------- Biblioteca (15/12/2026, pedido do usuário)
+
+    /** Dia e hora (local) em que sai o resumo semanal dos livros atrasados: segunda-feira, 08:00. */
+    public const ATRASOS_DIA_SEMANA = CarbonInterface::MONDAY;
+
+    public const ATRASOS_HORA = '08:00';
+
+    /** Até onde o gatilho já viu (ao ligar): o maior id da tabela que ele olha. */
+    private function ultimoIdAtual(string $chave): int
+    {
+        return (int) (match ($chave) {
+            'biblioteca_pedido' => Reserva::max('id'),
+            'biblioteca_atrasos_semanal' => 0,
+            default => FaltaProduto::max('id'),
+        } ?? 0);
+    }
+
+    /** Pedidos de livro feitos depois de ligar (um aviso por pedido). */
+    private function detectarPedidoLivro(GatilhoTeams $g): int
+    {
+        $novos = 0;
+        $pedidos = Reserva::query()->with(['livro.autor', 'livro.localizacao', 'usuario'])->where('id', '>', (int) $g->ultimo_id)
+            ->orderBy('id')->limit(200)->get();
+        foreach ($pedidos as $r) {
+            if ($r->livro) {
+                $novos += $this->criarAviso($g, 'reserva-'.$r->id, (int) $r->id, $this->textoPedidoLivro($r));
+            }
+            $g->ultimo_id = max((int) $g->ultimo_id, (int) $r->id);
+        }
+        $g->save();
+
+        return $novos;
+    }
+
+    /** Uma vez por semana (segunda, a partir das 08:00 local), se houver livro atrasado. */
+    private function detectarAtrasosSemanal(GatilhoTeams $g): int
+    {
+        $agora = now()->setTimezone((string) config('oee.fuso_exibicao'));
+        if ($agora->dayOfWeek !== self::ATRASOS_DIA_SEMANA || $agora->format('H:i') < self::ATRASOS_HORA) {
+            return 0;
+        }
+        $atrasados = app(GestaoBiblioteca::class)->atrasados();
+        if ($atrasados->isEmpty()) {
+            return 0;
+        }
+
+        return $this->criarAviso($g, 'atrasos-'.$agora->format('o-\WW'), 0, $this->textoAtrasos($atrasados));
+    }
+
+    /**
+     * Botão "Enviar agora" do Balcão (só a Gestão de RH): o resumo dos atrasados já, pelos destinos do gatilho semanal.
+     *
+     * @return array{enviado: bool, motivo: string}
+     */
+    public function enviarAtrasosAgora(): array
+    {
+        $g = $this->todos()->firstWhere('chave', 'biblioteca_atrasos_semanal');
+        if (! $g->ativo || $g->destinos->isEmpty()) {
+            return ['enviado' => false, 'motivo' => 'O gatilho "Livros atrasados (semanal)" está desligado ou sem destinatários. '
+                .'Peça ao Administrador de Tecnologia para ligá-lo em Segurança › Parâmetros do Teams.'];
+        }
+        $atrasados = app(GestaoBiblioteca::class)->atrasados();
+        if ($atrasados->isEmpty()) {
+            return ['enviado' => false, 'motivo' => 'Nenhum livro com devolução atrasada: nada foi enviado.'];
+        }
+        $this->criarAviso($g, 'atrasos-agora-'.now()->format('YmdHis'), 0, $this->textoAtrasos($atrasados));
+        $aviso = AvisoGatilhoTeams::with('gatilho.destinos.usuario')->where('gatilho_id', $g->id)->latest('id')->first();
+        $ok = $this->enviar($aviso);
+
+        return ['enviado' => $ok, 'motivo' => $ok
+            ? 'Resumo de '.$atrasados->count().' '.($atrasados->count() === 1 ? 'livro atrasado enviado' : 'livros atrasados enviado').' pelo Teams.'
+            : 'O Teams recusou o envio: '.Str::limit((string) $aviso->fresh()->erro, 200)];
+    }
+
+    public function textoPedidoLivro(Reserva $r): string
+    {
+        $livro = $r->livro;
+
+        return $this->mensagem('Pedido de livro na biblioteca', array_values(array_filter([
+            '**Livro:** '.$livro->tituloCompleto().' (nº '.$livro->codigoFormatado().')',
+            $livro->autor ? '**Autor:** '.$livro->autor->nome : null,
+            '**Onde está:** '.($livro->localizacao?->nome ?? 'localização não informada'),
+            '**Pedido por:** '.($r->usuario?->nome ?? 'não informado'),
+            '**Data do pedido:** '.$this->quando($r->criado_em ?? now()),
+            $r->observacao ? '**Observação:** '.$r->observacao : null,
+        ])), rescue(fn () => route('biblioteca.livro', $livro), null, false));
+    }
+
+    /** @param  \Illuminate\Support\Collection<int, Emprestimo>  $atrasados */
+    public function textoAtrasos($atrasados): string
+    {
+        $linhas = $atrasados->take(30)->map(fn (Emprestimo $e) => '• **'.Str::limit($e->livro->titulo, 60).'** (nº '.$e->livro->codigoFormatado()
+            .') — '.$e->nomeLeitor().' — devia voltar em '.$e->devolucao_prevista->format('d/m/Y').' ('.$e->diasDeAtraso().' '
+            .($e->diasDeAtraso() === 1 ? 'dia' : 'dias').' de atraso)')->all();
+        if ($atrasados->count() > 30) {
+            $linhas[] = '… e mais '.($atrasados->count() - 30);
+        }
+
+        return $this->mensagem('Livros com devolução atrasada ('.$atrasados->count().')', $linhas,
+            rescue(fn () => route('biblioteca.gestao.painel'), null, false));
     }
 
     /** @param  list<string>  $linhas */

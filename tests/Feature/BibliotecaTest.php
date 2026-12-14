@@ -4,22 +4,23 @@ namespace Tests\Feature;
 
 use App\Models\Biblioteca\Autor;
 use App\Models\Biblioteca\Categoria;
-use App\Models\Biblioteca\Configuracao;
 use App\Models\Biblioteca\Emprestimo;
 use App\Models\Biblioteca\Livro;
-use App\Models\Biblioteca\Localizacao;
 use App\Models\Biblioteca\Reserva;
 use App\Models\Grupo;
 use App\Models\Integra\Postagem;
 use App\Models\Portaria\DeParaUsuarioPortaria;
+use App\Models\Teams\AvisoGatilhoTeams;
+use App\Models\Teams\ContaTeams;
+use App\Models\Teams\GatilhoTeams;
 use App\Models\Usuario;
-use App\Services\Biblioteca\AvisosBiblioteca;
 use App\Services\Biblioteca\BuscaAcervo;
 use App\Services\Biblioteca\CapaLivroWeb;
 use App\Services\Biblioteca\GestaoBiblioteca;
 use App\Services\Biblioteca\ImportadorBiblioteca;
 use App\Services\Biblioteca\RegrasBiblioteca;
 use App\Services\Notificacoes\NotificacoesUsuario;
+use App\Services\Teams\GatilhosTeams;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -28,7 +29,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
-use Tests\Concerns\SmtpFalso;
 use Tests\TestCase;
 
 /**
@@ -213,71 +213,79 @@ class BibliotecaTest extends TestCase
         $this->assertContains('bib-reserva-gestao-'.$r->id, $ids($this->rh));
         $this->assertContains('bib-reserva-'.$r->id, $ids($this->ana));
 
-        // O parâmetro do Balcão desliga as notificações da biblioteca para todos.
-        $this->actingAs($this->rh)->post('/oee/biblioteca/gestao/avisos', ['ativo' => 0])->assertSessionHasNoErrors();
-        $this->assertNotContains('bib-reserva-gestao-'.$r->id, $ids($this->rh));
-        $this->assertNotContains('bib-reserva-'.$r->id, $ids($this->ana));
-        $this->actingAs($this->ana)->post('/oee/biblioteca/gestao/avisos', ['ativo' => 1]);
-        $this->assertFalse(Configuracao::atual()->aviso_atrasos_ativo); // só a gestão liga e desliga
-
         // Emprestar para quem pediu atende o pedido.
         $gestao->emprestar($this->rh, $livro, $this->ana);
         $this->assertSame(Reserva::ATENDIDA, $r->fresh()->situacao);
     }
 
-    /** Pedido concluído (15/12/2026): e-mail pelo SMTP para toda a Gestão de RH com o resumo; responder fala com quem pediu. */
-    public function test_pedido_concluido_manda_email_com_resumo_para_a_gestao_de_rh(): void
+    private function ligarGatilho(string $chave): GatilhoTeams
     {
-        $this->withoutDefer();
-        $smtp = SmtpFalso::instalar();
-        $carla = $this->usuario('carla', ['gestao_rh']);
-        $livro = $this->livro('Mindset', 'Carol Dweck', 'Psicologia', 42);
-        $livro->update(['localizacao_id' => app(GestaoBiblioteca::class)->apoio(Localizacao::class, 'Estante B')->id]);
+        ContaTeams::create(['conta_oid' => 'oid-remetente', 'conta_email' => 'oee@empresa.com', 'conta_nome' => 'OEE Alumbra',
+            'refresh_token' => 'rt', 'access_token' => 'at', 'token_expira_em' => now()->addDays(30), 'conectado_em' => now()]);
+        Http::preventStrayRequests();
+        Http::fake([
+            'graph.microsoft.com/v1.0/chats' => Http::response(['id' => '19:chat'], 201),
+            'graph.microsoft.com/v1.0/chats/*/messages' => Http::response(['id' => '1'], 201),
+        ]);
+        $this->rh->forceFill(['ultimo_login_em' => now()])->save();
+        $g = app(GatilhosTeams::class)->todos()->firstWhere('chave', $chave);
+        app(GatilhosTeams::class)->salvar($g, true, [$this->rh->id], [], $this->rh);
 
-        $this->actingAs($this->ana)->post("/oee/biblioteca/livros/{$livro->id}/reservar")->assertSessionHasNoErrors();
-
-        $this->assertCount(1, $smtp->enviadas);
-        $m = $smtp->enviadas[0];
-        $para = collect($m->to)->pluck('address')->sort()->values()->all();
-        $this->assertSame([$carla->email, $this->rh->email], $para);          // só a Gestão de RH
-        $this->assertSame($this->ana->email, $m->replyTo[0]['address']);      // responder = quem pediu
-        $this->assertStringContainsString('Mindset', $m->assunto);
-        $corpo = view($m->visao, $m->dados)->render();
-        foreach (['Mindset', '0042', 'Carol Dweck', 'Psicologia', 'Estante B', 'Ana', '14/12/2026'] as $trecho) {
-            $this->assertStringContainsString($trecho, $corpo);
-        }
-
-        // Pedir de novo o mesmo livro não manda outro e-mail; com as notificações desligadas, nada é enviado.
-        $this->actingAs($this->ana)->post("/oee/biblioteca/livros/{$livro->id}/reservar");
-        $this->assertCount(1, $smtp->enviadas);
-        app(AvisosBiblioteca::class)->alternar($this->rh, false);
-        $this->actingAs($this->beto)->post("/oee/biblioteca/livros/{$livro->id}/reservar")->assertSessionHasNoErrors();
-        $this->assertCount(1, $smtp->enviadas);
+        return $g->fresh();
     }
 
-    public function test_aviso_semanal_vai_para_a_gestao_de_rh_e_para_o_leitor_atrasado(): void
+    /** Pedido de livro (15/12/2026): aviso pelo gatilho do Teams (não mais por e-mail), um por pedido feito depois de ligar. */
+    public function test_pedido_de_livro_vira_aviso_no_gatilho_do_teams(): void
     {
-        $smtp = SmtpFalso::instalar();
-        $outraRh = $this->usuario('carla', ['gestao_rh']);
+        $livro = $this->livro('Mindset', 'Carol Dweck', 'Psicologia', 42);
+        $antigo = $this->livro('Sapiens');
+        app(GestaoBiblioteca::class)->reservar($this->beto, $antigo); // antes de ligar: não avisa
+        $g = $this->ligarGatilho('biblioteca_pedido');
+
+        $this->actingAs($this->ana)->post("/oee/biblioteca/livros/{$livro->id}/reservar")->assertSessionHasNoErrors();
+        $this->artisan('teams:gatilhos')->assertSuccessful();
+        $this->artisan('teams:gatilhos')->assertSuccessful(); // nunca duas vezes
+
+        $avisos = AvisoGatilhoTeams::where('gatilho_id', $g->id)->get();
+        $this->assertCount(1, $avisos);
+        $this->assertSame('enviado', $avisos[0]->situacao);
+        foreach (['**Pedido de livro na biblioteca**', 'Mindset (nº 0042)', '**Autor:** Carol Dweck', '**Pedido por:** Ana', '**Mais informações:**'] as $t) {
+            $this->assertStringContainsString($t, $avisos[0]->texto);
+        }
+    }
+
+    /** Livros atrasados (semanal): segunda a partir das 08:00, uma vez por semana; botão "Enviar agora" só da Gestão de RH. */
+    public function test_resumo_semanal_dos_atrasados_pelo_teams_e_botao_da_gestao(): void
+    {
         $gestao = app(GestaoBiblioteca::class);
         $gestao->emprestar($this->rh, $this->livro('Mindset'), $this->ana);
-        $gestao->emprestar($this->rh, $this->livro('Sapiens'), $this->beto); // este ainda no prazo
+        $gestao->emprestar($this->rh, $this->livro('Sapiens'), $this->beto); // no prazo
         Emprestimo::where('usuario_id', $this->ana->id)->update(['devolucao_prevista' => '2026-12-10']);
-        $avisos = app(AvisosBiblioteca::class);
 
-        $r = $avisos->enviarSemanal();
-        $this->assertTrue($r['enviado']);
-        $para = collect($smtp->enviadas)->map(fn ($m) => $m->to[0]['address'])->sort()->values()->all();
-        $this->assertSame([$this->ana->email, $outraRh->email, $this->rh->email], $para); // gestão (2) + só o leitor atrasado
-        $this->assertStringContainsString('1 livro atrasado', collect($smtp->enviadas)->firstWhere(fn ($m) => $m->to[0]['address'] === $this->rh->email)->assunto);
+        // Botão com o gatilho desligado: explica e não envia.
+        $this->actingAs($this->rh)->post('/oee/biblioteca/gestao/atrasos/enviar')->assertSessionHas('erro');
+        $g = $this->ligarGatilho('biblioteca_atrasos_semanal');
 
-        // Uma vez por semana; "Enviar agora" força; desligado não envia nada.
-        $this->assertFalse($avisos->enviarSemanal()['enviado']);
-        $this->actingAs($this->rh)->post('/oee/biblioteca/gestao/avisos', ['ativo' => 0]);
-        $antes = count($smtp->enviadas);
-        $this->assertFalse($avisos->enviarSemanal(forcar: true)['enviado']);
-        $this->assertSame($antes, count($smtp->enviadas));
-        $this->artisan('biblioteca:avisos')->assertSuccessful();
+        // Segunda, 14/12/2026, 07:59 local = ainda não; 08:00 = sai; de novo na mesma semana = não.
+        Carbon::setTestNow(Carbon::parse('2026-12-14 10:59:00', 'UTC'));
+        $this->artisan('teams:gatilhos');
+        $this->assertSame(0, AvisoGatilhoTeams::where('gatilho_id', $g->id)->count());
+        Carbon::setTestNow(Carbon::parse('2026-12-14 11:00:00', 'UTC'));
+        $this->artisan('teams:gatilhos');
+        Carbon::setTestNow(Carbon::parse('2026-12-14 15:00:00', 'UTC'));
+        $this->artisan('teams:gatilhos');
+        $avisos = AvisoGatilhoTeams::where('gatilho_id', $g->id)->get();
+        $this->assertCount(1, $avisos);
+        $this->assertSame('atrasos-2026-W51', $avisos[0]->chave);
+        $this->assertStringContainsString('**Livros com devolução atrasada (1)**', $avisos[0]->texto);
+        $this->assertStringContainsString('Mindset', $avisos[0]->texto);
+        $this->assertStringNotContainsString('Sapiens', $avisos[0]->texto);
+
+        // "Enviar agora": a Gestão de RH manda já; os outros não podem.
+        $resp = $this->actingAs($this->rh)->post('/oee/biblioteca/gestao/atrasos/enviar');
+        $resp->assertSessionHas('ok');
+        $this->assertSame(2, AvisoGatilhoTeams::where('gatilho_id', $g->id)->where('situacao', 'enviado')->count());
+        $this->actingAs($this->beto)->post('/oee/biblioteca/gestao/atrasos/enviar')->assertForbidden();
     }
 
     public function test_livro_fora_do_acervo_some_da_busca_e_nao_e_emprestado(): void
@@ -314,7 +322,7 @@ class BibliotecaTest extends TestCase
             ['post', "/oee/biblioteca/gestao/emprestimos/{$aberto->id}/devolver", []],
             ['get', '/oee/biblioteca/gestao/cadastros/autores', []],
             ['post', '/oee/biblioteca/gestao/cadastros/autores', ['id' => $autor->id, 'nome' => 'Trocado']],
-            ['post', '/oee/biblioteca/gestao/avisos', ['ativo' => 0]],
+            ['post', '/oee/biblioteca/gestao/atrasos/enviar', []],
         ];
 
         $semPerfil = $this->usuario('direto', ['admin_producao'], ['biblioteca_gerenciar']); // liberada direto, sem o perfil

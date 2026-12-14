@@ -883,11 +883,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Integra (`PublicacaoIntegra::publicarAutomatica`, que aceita postagem sem imagem; assunto "Biblioteca", público Todos,
   `autorizado: true`), com a capa; sem capa o portal tenta achar na web antes. Sino (`NotificacoesUsuario`, tipo
   `biblioteca`): leitor = reserva disponível para ele (1º da fila), devolução em até 2 dias ou atrasada; gestão = cada
-  reserva esperando. **E-mail do pedido** (15/12/2026): pedido NOVO concluído = `AvisosBiblioteca::avisarPedido` (chamado
-  por `defer()` no `GestaoBiblioteca::reservar`, depois da resposta) manda pelo SMTP UM e-mail para todos da Gestão de RH
-  (`emails.biblioteca-pedido`: livro, nº, autor, editora, categoria, onde está, quem pediu, data, observação; reply-to =
-  quem pediu); respeita o liga/desliga das notificações; falha só vai para o log. Aviso semanal: `biblioteca:avisos`. Gestão =
-  reserva esperando. **Importação** (Segurança › Importar Biblioteca, `perfil:admin_tecnologia`, rotas
+  reserva esperando. **Avisos pelo Teams** (15/12/2026; SEM e-mail — o e-mail do pedido e o aviso semanal por e-mail
+  saíram; a tabela `biblioteca_configuracao` ficou sem uso): gatilhos do `GatilhosTeams::CATALOGO` (Segurança › Parâmetros
+  do Teams liga e escolhe os destinos) — `biblioteca_pedido` (um aviso por pedido feito depois de ligar: livro, nº, autor,
+  onde está, quem pediu, data) e `biblioteca_atrasos_semanal` (segunda a partir de `ATRASOS_HORA` 08:00 local, um por
+  semana, chave `atrasos-AAAA-Wnn`, só se houver atraso; lista de `GestaoBiblioteca::atrasados`). Balcão: cartão "Avisos
+  pelo Teams" com a situação dos dois e o botão "Enviar agora o resumo dos atrasados" (rota `biblioteca.gestao.atrasos.enviar`,
+  só a Gestão de RH; `GatilhosTeams::enviarAtrasosAgora`, exige o gatilho ligado e com destinos).
+  **Importação** (Segurança › Importar Biblioteca, `perfil:admin_tecnologia`, rotas
   `admin.biblioteca.*`, `ImportacaoBibliotecaController`; comando `biblioteca:importar` [--sem-web] [--conferir]):
   regra única `ImportadorBiblioteca`, em etapas com estado no cache e trava `biblioteca-importar`, conexão `intranet` (só
   leitura); nunca duplica (cadastros por `intranet_id`, livros pelo `codigo`, empréstimos pelo CD_MOVIMENTO); pessoas pelo

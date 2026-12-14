@@ -371,13 +371,16 @@ class GestaoBiblioteca
             return $existente;
         }
 
-        $reserva = Reserva::create(['livro_id' => $livro->id, 'usuario_id' => $leitor->id, 'observacao' => $this->textoOuNulo($observacao, 300)]);
+        // O aviso à Gestão de RH sai pelo gatilho do Teams "Pedido de livro" (GatilhosTeams, agendador a cada minuto).
+        return Reserva::create(['livro_id' => $livro->id, 'usuario_id' => $leitor->id, 'observacao' => $this->textoOuNulo($observacao, 300)]);
+    }
 
-        // E-mail para a Gestão de RH com o resumo do pedido (15/12/2026). Depois da resposta: quem pede não espera o SMTP
-        // e uma falha no e-mail nunca desfaz o pedido.
-        defer(fn () => app(AvisosBiblioteca::class)->avisarPedido($reserva->id));
-
-        return $reserva;
+    /** Empréstimos atrasados, o mais antigo primeiro (resumo semanal do Teams e Balcão). @return Collection<int, Emprestimo> */
+    public function atrasados(): Collection
+    {
+        return Emprestimo::query()->abertos()->with(['livro', 'usuario'])
+            ->where('devolucao_prevista', '<', Emprestimo::hoje()->format('Y-m-d'))
+            ->orderBy('devolucao_prevista')->get();
     }
 
     /** Cancela a reserva: o próprio leitor ou a gestão. */

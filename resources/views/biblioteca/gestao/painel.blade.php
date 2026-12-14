@@ -118,31 +118,30 @@
   <section class="cartao bib-avisos" id="bib-avisos" aria-labelledby="bib-avisos-titulo">
     <div class="titulo-com-acao">
       <div>
-        <h2 id="bib-avisos-titulo">Notificações da biblioteca</h2>
-        <p class="suave">Toda <strong>segunda-feira às 08:00</strong>: a Gestão de RH ({{ $gestaoRh->count() }} {{ $gestaoRh->count() === 1 ? 'pessoa' : 'pessoas' }})
-          recebe a lista dos livros com devolução atrasada e cada leitor atrasado recebe o lembrete para devolver — por e-mail e pelo Teams.
-          Desligar aqui também tira os avisos da biblioteca do sino de todos.</p>
+        <h2 id="bib-avisos-titulo">Avisos pelo Teams</h2>
+        <p class="suave">Os avisos da biblioteca saem pelos gatilhos do Teams (ligados e com os destinatários escolhidos pelo
+          Administrador de Tecnologia em Segurança › Parâmetros do Teams):</p>
       </div>
-      <span @class(['etiqueta', 'bib-sit', 'bib-sit-disponivel' => $configuracao->aviso_atrasos_ativo, 'bib-sit-indisponivel' => ! $configuracao->aviso_atrasos_ativo])>
-        {{ $configuracao->aviso_atrasos_ativo ? 'Ligadas' : 'Desligadas' }}</span>
     </div>
+    <ul class="bib-gatilhos">
+      @foreach ([[$gatilhoPedido, 'Pedido de livro', 'a cada livro pedido'], [$gatilhoAtrasos, 'Livros atrasados (semanal)', 'toda segunda às '.\App\Services\Teams\GatilhosTeams::ATRASOS_HORA]] as [$g, $nome, $quando])
+        <li>
+          <span @class(['etiqueta', 'bib-sit', 'bib-sit-disponivel' => $g->ativo, 'bib-sit-indisponivel' => ! $g->ativo])>{{ $g->ativo ? 'Ligado' : 'Desligado' }}</span>
+          <span><strong>{{ $nome }}</strong> — {{ $quando }}
+            <small class="suave">· {{ $g->destinos->count() }} {{ $g->destinos->count() === 1 ? 'destinatário' : 'destinatários' }}</small></span>
+        </li>
+      @endforeach
+    </ul>
     <div class="acoes">
-      <form method="post" action="{{ route('biblioteca.gestao.avisos') }}"
-            data-confirmar-envio="{{ $configuracao->aviso_atrasos_ativo ? 'Desligar as notificações da biblioteca para todos?' : 'Ligar as notificações da biblioteca?' }}">
+      <form method="post" action="{{ route('biblioteca.gestao.atrasos.enviar') }}"
+            data-confirmar-envio="Enviar agora pelo Teams o resumo dos {{ $totalAtrasados }} livros atrasados?">
         @csrf
-        <input type="hidden" name="ativo" value="{{ $configuracao->aviso_atrasos_ativo ? 0 : 1 }}">
-        <button @class(['botao', 'secundario' => $configuracao->aviso_atrasos_ativo]) type="submit">
-          @include('layouts.partials.icone', ['nome' => 'sino']) {{ $configuracao->aviso_atrasos_ativo ? 'Desligar notificações' : 'Ligar notificações' }}</button>
+        <button class="botao secundario" type="submit" @disabled(! $gatilhoAtrasos->ativo || $totalAtrasados === 0)>
+          @include('layouts.partials.icone', ['nome' => 'mensagem']) Enviar agora o resumo dos atrasados ({{ $totalAtrasados }})</button>
       </form>
-      @if ($configuracao->aviso_atrasos_ativo)
-        <form method="post" action="{{ route('biblioteca.gestao.avisos.enviar') }}" data-confirmar-envio="Enviar agora o aviso dos livros atrasados?">
-          @csrf
-          <button class="botao secundario" type="submit">@include('layouts.partials.icone', ['nome' => 'envelope']) Enviar agora</button>
-        </form>
-      @endif
     </div>
-    @if ($configuracao->aviso_atrasos_resultado)
-      <p class="suave"><small>Último envio{{ $configuracao->aviso_atrasos_enviado_em ? ' em ' : '' }}@if ($configuracao->aviso_atrasos_enviado_em)@dataHora($configuracao->aviso_atrasos_enviado_em)@endif: {{ $configuracao->aviso_atrasos_resultado }}</small></p>
+    @if (! $gatilhoAtrasos->ativo)
+      <p class="suave"><small>O botão libera quando o gatilho "Livros atrasados (semanal)" estiver ligado.</small></p>
     @endif
   </section>
 

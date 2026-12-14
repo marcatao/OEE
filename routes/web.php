@@ -196,8 +196,7 @@ Route::middleware('auth')->group(function () {
         Route::post('emprestimos', [BibliotecaGestaoController::class, 'emprestar'])->name('emprestar');
         Route::post('emprestimos/{emprestimo}/prorrogar', [BibliotecaGestaoController::class, 'prorrogar'])->whereNumber('emprestimo')->name('prorrogar');
         Route::post('emprestimos/{emprestimo}/devolver', [BibliotecaGestaoController::class, 'devolver'])->whereNumber('emprestimo')->name('devolver');
-        Route::post('avisos', [BibliotecaGestaoController::class, 'avisos'])->name('avisos');
-        Route::post('avisos/enviar', [BibliotecaGestaoController::class, 'enviarAvisos'])->middleware('throttle:5,1')->name('avisos.enviar');
+        Route::post('atrasos/enviar', [BibliotecaGestaoController::class, 'enviarAtrasos'])->middleware('throttle:5,1')->name('atrasos.enviar');
         Route::get('cadastros/{tipo}', [BibliotecaGestaoController::class, 'cadastros'])->whereIn('tipo', array_keys(GestaoBiblioteca::APOIO))->name('cadastros');
         Route::post('cadastros/{tipo}', [BibliotecaGestaoController::class, 'salvarCadastro'])->whereIn('tipo', array_keys(GestaoBiblioteca::APOIO))->name('cadastros.salvar');
     });

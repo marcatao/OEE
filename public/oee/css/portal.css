@@ -3049,3 +3049,5 @@ img.bib-capa.grande { cursor:zoom-in; }
   .bib-lista-acoes { justify-content:flex-start; }
   .bib-grade { grid-template-columns:repeat(auto-fill, minmax(min(100%, 8rem), 1fr)); gap:1rem .7rem; }
 }
+.bib-gatilhos { list-style:none; margin:.6rem 0; padding:0; display:grid; gap:.45rem; }
+.bib-gatilhos li { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; }
