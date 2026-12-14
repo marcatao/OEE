@@ -101,6 +101,9 @@ return [
         // Cardápio (12/12/2026): todo usuário ativo vê o cardápio da semana e pede o prato light; quem publica no Integra
         // troca a imagem e vê a lista de pedidos.
         'cardapio' => 'Cardápio: ver o cardápio da semana e pedir o prato light',
+        // Gestão do cardápio (14/12/2026): perfil Gestão de RH (ou grupo/direto) troca a imagem, as opções do prato light e
+        // vê a lista de pedidos, sem precisar publicar no Integra.
+        'cardapio_gerenciar' => 'Cardápio: trocar o cardápio da semana, as opções do prato light e ver os pedidos do dia',
         // Sugestões e melhorias (12/12/2026): todo usuário ativo envia e acompanha as suas; quem gerencia vê todas e responde.
         'sugestoes' => 'Sugestões e melhorias: enviar ideias, melhorias e problemas e acompanhar as respostas',
         'sugestoes_gerenciar' => 'Sugestões e melhorias: ver todas, mudar a situação e responder (aviso no sino a cada nova)',
@@ -295,6 +298,14 @@ return [
             'descricao' => 'Vê o menu Faturamento: pedidos de venda por etapa e as regras das etapas dos pedidos.',
             'unidades' => [],
             'permissoes' => ['faturamento_pedidos', 'faturamento_etapas'],
+        ],
+        // ----- Gestão de RH (fora das três áreas; pedido do usuário em 14/12/2026) -----
+        'gestao_rh' => [
+            'rotulo' => 'Gestão de RH',
+            'area' => 'rh',
+            'descricao' => 'Cuida do Cardápio: troca o cardápio da semana (sai a postagem no Integra), as opções do prato light e vê os pedidos do dia.',
+            'unidades' => [],
+            'permissoes' => ['cardapio_gerenciar'],
         ],
     ],
 

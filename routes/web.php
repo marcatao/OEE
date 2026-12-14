@@ -147,13 +147,14 @@ Route::middleware('auth')->group(function () {
     });
 
     // Cardápio (12/12/2026; permissão `cardapio`: todo usuário ATIVO, mesmo sem perfil). Trocar a imagem, a lista de
-    // pedidos e as opções do prato light: quem publica no Integra (CardapioSemanal::podeGerenciar).
+    // pedidos e as opções do prato light: Gestão de RH (`cardapio_gerenciar`) ou quem publica no Integra
+    // (CardapioSemanal::podeGerenciar).
     Route::middleware('permissao:cardapio')->prefix('cardapio')->name('cardapio.')->group(function () {
         Route::get('/', [CardapioController::class, 'index'])->name('index');
         Route::get('imagens/{cardapio}', [CardapioController::class, 'imagem'])->whereNumber('cardapio')->name('imagem');
         Route::post('light', [CardapioController::class, 'pedir'])->middleware('throttle:30,1')->name('light.pedir');
         Route::delete('light', [CardapioController::class, 'cancelar'])->middleware('throttle:30,1')->name('light.cancelar');
-        Route::middleware('permissao:integra_publicar,integra_moderar')->group(function () {
+        Route::middleware('permissao:cardapio_gerenciar,integra_publicar,integra_moderar')->group(function () {
             Route::post('/', [CardapioController::class, 'trocar'])->middleware('throttle:20,1')->name('trocar');
             Route::post('opcoes', [CardapioController::class, 'criarOpcao'])->name('opcoes.criar');
             Route::patch('opcoes/{opcao}', [CardapioController::class, 'alternarOpcao'])->whereNumber('opcao')->name('opcoes.alternar');

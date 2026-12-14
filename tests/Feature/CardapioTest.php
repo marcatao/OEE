@@ -10,6 +10,7 @@ use App\Models\Integra\Postagem;
 use App\Models\Integra\PostagemPortal;
 use App\Models\Integra\PublicoPostagem;
 use App\Models\Usuario;
+use App\Services\Integra\AcessoIntegra;
 use App\Services\Integra\HtmlPostagem;
 use App\Services\Notificacoes\NotificacoesUsuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -101,6 +102,32 @@ class CardapioTest extends TestCase
         $this->actingAs($this->beto)->post('/oee/cardapio', ['imagem' => UploadedFile::fake()->image('x.jpg'), 'semana' => '2026-12-14'])
             ->assertForbidden();
         $this->assertSame(0, Cardapio::count());
+    }
+
+    public function test_gestao_de_rh_troca_o_cardapio_e_cuida_do_prato_light_sem_publicar_no_integra(): void
+    {
+        $rh = $this->usuario('rh', ['gestao_rh']);
+        $this->assertTrue($rh->pode('cardapio_gerenciar'));
+        $this->assertFalse($rh->pode('integra_publicar'));
+        $this->assertFalse($rh->pode('ordens_producao'));
+
+        $this->actingAs($rh)->get('/oee/cardapio')->assertOk()->assertSee('Publicar o cardápio');
+        $this->post('/oee/cardapio', ['imagem' => UploadedFile::fake()->image('cardapio.jpg', 800, 600), 'semana' => '2026-12-16'])
+            ->assertRedirect(route('cardapio.index'))->assertSessionHasNoErrors();
+        $c = Cardapio::latest('id')->firstOrFail();
+        $post = Postagem::findOrFail($c->id_post);
+        $this->assertSame(Postagem::PUBLICADA, (int) $post->STATUS);
+        $this->assertSame($rh->id, (int) $post->AUTOR);
+
+        // Opções do prato light e a lista de pedidos do dia.
+        $this->post('/oee/cardapio/opcoes', ['nome' => 'Salada completa'])->assertRedirect();
+        $this->assertTrue(OpcaoLight::where('nome', 'Salada completa')->exists());
+        $this->actingAs($this->ana)->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Salada completa')->id, 'observacao' => 'sem molho']);
+        $this->actingAs($rh)->get('/oee/cardapio')->assertOk()->assertSee('Pedidos de prato light')->assertSee('sem molho');
+
+        // A autorização vale só para a postagem do cardápio: no Integra ele não publica nem edita.
+        $this->post('/oee/integra/postagens')->assertForbidden();
+        $this->assertFalse(app(AcessoIntegra::class)->podeEditar($rh->fresh(), $post->fresh()));
     }
 
     public function test_pedido_de_prato_light_ate_as_dez_com_troca_e_cancelamento(): void

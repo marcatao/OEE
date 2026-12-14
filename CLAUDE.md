@@ -24,7 +24,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   permissão de APLICATIVO `GroupMember.Read.All`); "Entra manda": membros (transitivos) só no Entra, copiados a cada
   importação (`grupos.entra_id`; nome/descrição do Entra; grupo que some = inativo e sem membros, nunca apagado); no
   portal o administrador só escolhe situação, páginas e perfis; quem ENTRA num grupo ativo que dá perfil (ou quando o
-  administrador marca perfil no grupo) é desbloqueado (`ativo`); o cadastro do usuário não mexe nos grupos do Entra. **Módulos só com o perfil** (pedido do usuário em 03/12/2026; `oee.permissoes_exigem_perfil`, conferido em `Usuario::pode()`): Portaria (`portaria_*`, inclusive relatórios) só com o perfil `portaria`, Faturamento (`faturamento_*`) só com o perfil `faturamento` (área própria no cadastro do usuário) e a aba Tecnologia (`inventario_ti`) só com `admin_tecnologia` — nem o `*` dos administradores, nem grupo, nem liberação direta abrem sem o perfil; "Meus equipamentos" fica no Meu perfil e no aviso do termo. Perfil NOVO em `perfis_acesso` = migração que refaz a regra CHECK `ck_usuario_perfis_perfil` do SQL Server (sem ela o cadastro do usuário dá erro 500 só no servidor; `RegraPerfisBancoTest` confere). Usuário sem linhas em `usuario_perfis` segue a coluna antiga `perfil` (admin = todos os
+  administrador marca perfil no grupo) é desbloqueado (`ativo`); o cadastro do usuário não mexe nos grupos do Entra. **Módulos só com o perfil** (pedido do usuário em 03/12/2026; `oee.permissoes_exigem_perfil`, conferido em `Usuario::pode()`): Portaria (`portaria_*`, inclusive relatórios) só com o perfil `portaria`, Faturamento (`faturamento_*`) só com o perfil `faturamento` (área própria no cadastro do usuário; idem Gestão de RH, `gestao_rh`) e a aba Tecnologia (`inventario_ti`) só com `admin_tecnologia` — nem o `*` dos administradores, nem grupo, nem liberação direta abrem sem o perfil; "Meus equipamentos" fica no Meu perfil e no aviso do termo. Perfil NOVO em `perfis_acesso` = migração que refaz a regra CHECK `ck_usuario_perfis_perfil` do SQL Server (sem ela o cadastro do usuário dá erro 500 só no servidor; `RegraPerfisBancoTest` confere). Usuário sem linhas em `usuario_perfis` segue a coluna antiga `perfil` (admin = todos os
   perfis, operador = operador). Administrador de Tecnologia abre todas as PÁGINAS e é o único na aba **Segurança**
   (usuários, grupos, banco, aplicativo: `perfil:admin_tecnologia`; controle de acessos por permissão restrita, ver abaixo), mas DADOS só da Tecnologia: ninguém vê unidade que
   não está habilitada nos perfis dele (cadastros, filtros, listas, SS/OS, app; `AcessoOs::unidadesHabilitadas` =
@@ -805,6 +805,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `cardapio_pedidos_light` (`dia` texto AAAA-MM-DD; trocar/cancelar = `cancelado_em`) só até `oee.cardapio.light_ate`
   (10:00, `CARDAPIO_LIGHT_ATE`); lista do dia (com impressão) para quem publica; aviso no sino (`NotificacoesUsuario`,
   tipo `cardapio`, id muda a cada pedido) para quem postou o cardápio MAIS RECENTE.
+  **Gestão de RH** (perfil `gestao_rh`, área própria "Gestão de RH" no cadastro do usuário; pedido do usuário em
+  14/12/2026): permissão `cardapio_gerenciar` (também por grupo/direto) troca o cardápio, as opções do prato light e vê
+  os pedidos, SEM publicar no Integra (`CardapioSemanal::podeGerenciar` = `cardapio_gerenciar` OU quem publica no
+  Integra; rotas `permissao:cardapio_gerenciar,integra_publicar,integra_moderar`); a postagem do cardápio sai pelo
+  `publicarAutomatica(..., autorizado: true)`, que libera SÓ aquela postagem (`postagemAutorizada`) — depois ela segue
+  as regras do Integra.
   **Integra como rede social** (mesmo pedido): cartão no estilo Instagram (`integra._postagem`): pessoa + tempo
   relativo no topo, imagens tiradas do texto (`HtmlPostagem::separarImagens`) numa galeria de ponta a ponta (várias =
   carrossel com setas, contador e pontos, `[data-carrossel]` no `integra.js`), clique AMPLIA em tela cheia

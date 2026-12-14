@@ -44,10 +44,13 @@ class CardapioSemanal
         return Cardapio::query()->with('postadoPor')->orderByDesc('id')->first();
     }
 
-    /** Quem troca o cardápio e vê a lista de pedidos: quem publica (ou modera) no Integra. */
+    /**
+     * Quem troca o cardápio, as opções do prato light e vê a lista de pedidos: a permissão `cardapio_gerenciar` (perfil
+     * Gestão de RH, grupo ou direto; 14/12/2026) ou quem publica (ou modera) no Integra.
+     */
     public function podeGerenciar(?Usuario $u): bool
     {
-        return $u !== null && $this->acesso->podePublicar($u);
+        return $u !== null && ($u->pode('cardapio_gerenciar') || $this->acesso->podePublicar($u));
     }
 
     /**
@@ -80,7 +83,9 @@ class CardapioSemanal
 
         try {
             return DB::transaction(function () use ($u, $imagem, $inicio, $fim, $observacao, $caminho, $conteudo, $extensao, $tipo, $texto, $ip) {
-                $post = $this->publicacao->publicarAutomatica($u, self::TITULO_POSTAGEM, $texto, $imagem, self::ASSUNTO, 'cardapio', $ip);
+                // Já conferido acima (podeGerenciar): quem gerencia o cardápio publica a postagem do cardápio mesmo sem publicar no Integra.
+                $post = $this->publicacao->publicarAutomatica($u, self::TITULO_POSTAGEM, $texto, $imagem, self::ASSUNTO, 'cardapio', $ip,
+                    autorizado: true);
 
                 return Cardapio::create([
                     'semana_inicio' => $inicio->toDateString(), 'semana_fim' => $fim->toDateString(), 'arquivo' => $caminho,
