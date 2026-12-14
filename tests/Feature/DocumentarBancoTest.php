@@ -16,7 +16,7 @@ class DocumentarBancoTest extends TestCase
         $md = file_get_contents(base_path($arquivo));
 
         $this->assertStringContainsString('```mermaid', $md);
-        $this->assertStringContainsString('linhas ||--o{ maquinas : "linha_id"', $md);
+        $this->assertStringContainsString('linhas |o--o{ maquinas : "linha_id"', $md); // linha da máquina é opcional (FK que aceita vazio)
         $this->assertStringContainsString('centros_custo |o..o{ maquinas', $md); // ligação por código, sem FK
         $this->assertStringContainsString('| `entra_oid` | `nvarchar(36)` | não |', $md); // tipos do SQL Server
         $this->assertStringContainsString('`grupo_id, usuario_id`', $md); // PK composta
