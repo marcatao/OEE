@@ -772,7 +772,7 @@ function montarAviso(a, { aoFechar } = {}) {
   if(MQ_MEGA.addEventListener) MQ_MEGA.addEventListener('change',()=>document.querySelectorAll('.mega-cat').forEach(d=>{ d.open=MQ_MEGA.matches; }));
   function renderMenu(){
     const cols=siteCfg().menu, box=document.querySelector('#megaMenu .mega-in'); if(!cols||!box) return;
-    box.innerHTML=cols.map(c=>/^produtos$/i.test(String(c.titulo||'').trim())?megaLinhasHTML():`<div><h4>${escH(c.titulo)}</h4>${(c.itens||[]).map(it=>itemHTML(it,false)).join('')}</div>`).join('');
+    box.innerHTML=cols.map(c=>/^produtos$/i.test(String(c.titulo||'').trim())?megaLinhasHTML():`<div${c.so_celular?' class="mega-col-cel"':''}><h4>${escH(c.titulo)}</h4>${(c.itens||[]).map(it=>itemHTML(it,false)).join('')}</div>`).join('');
     box.querySelectorAll('[data-open-search]').forEach(b=>{ b.onclick=()=>{ const s=$('#openSearch'); if(s) s.click(); }; });
     applyContacts();
   }

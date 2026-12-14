@@ -1110,3 +1110,13 @@ a.tile{text-decoration:none}
 @media (max-width:480px){.lanc-card{flex-direction:row}.lanc-media{width:40%;aspect-ratio:auto;flex:none}.lanc-txt{padding:14px 16px 16px}.lanc-nome{font-size:1.2rem}.lanc-d{font-size:.92rem}.lanc-cta{display:none}}
 /* Tablet em pé (761–1020 px): a barra esconde a busca do menu; mostra o botão de busca do topo (antes só no celular) */
 @media (min-width:761px) and (max-width:1020px){.top-search-btn{display:inline-grid}}
+/* Janelas pequenas (Atenção a golpes e outras .modal): fora da grade de duas colunas da janela do produto,
+   texto na largura toda, sem rolagem lateral e com leitura confortável */
+.modal .drawer-body{display:block;padding:28px 32px 32px}
+.modal .drawer-body>*{min-width:0}
+.modal{overflow-x:hidden;width:min(620px,92vw)}
+.modal p,.modal li{line-height:1.6;overflow-wrap:anywhere}
+.modal .drawer-top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px}
+.modal h2{margin:0}
+/* Menu (dez/2026): Documentos, Empresa e Contato só no celular e tablet (no computador ficam nos botões do topo e no rodapé) */
+@media (min-width:1021px){.mega-in>.mega-col-cel{display:none}}
