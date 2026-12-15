@@ -1124,6 +1124,15 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `scripts/windows/atualizar-oee-remoto.ps1` (roda da máquina do usuário) leva junto pelo `git pull` (arquivo do site alterado
   direto no servidor é copiado para `C:\OEE-backups\site` e volta ao do git antes do pull). Nunca edite o site só no
   servidor.
+  **Atualização automática do servidor** (pedido do usuário em 15/12/2026): regra ÚNICA de atualização
+  `scripts/windows/atualizar-oee-servidor.ps1` (roda NO servidor, sem senha: `git fetch`; só com commit novo na main —
+  ou `-Sempre` — faz backup dos arquivos do site alterados no servidor, `git pull --ff-only`, `migrate --force`,
+  `optimize:clear`, config/route/view cache, `optimize` e confere o site; trava `Global\OEEAlumbraAtualizacao`;
+  registros em `C:\OEE-backups\logs`: `ultima-verificacao.txt`, `ultima-atualizacao.txt` OK|FALHOU e
+  `atualizacao-AAAA-MM.log`; falha também no Log de Eventos, fonte "OEE Alumbra"). Tarefa do Windows "OEE Alumbra -
+  Atualizacao automatica" pelo `instalar-atualizacao-automatica.ps1` (a cada `-Minutos`, padrão 10, com a conta que tem
+  o acesso ao GitHub — nunca SYSTEM). O `atualizar-oee-remoto.ps1` só chama esse script no servidor com `-Sempre`.
+  Consequência: commit na main entra no ar em até ~10 min, migrações incluídas.
   **Ajustes de 14/12/2026** (documento do usuário "Projeto site novo – reestruturação TI"; pendências em
   `docs/site-publico/PENDENCIAS-DEZ-2026.md`): feitos AQUI. Trocas
   iguais nas ~100 páginas (o HTML de cada uma repete o site inteiro). Banner de ponta a ponta, menu "Produtos por linha"
@@ -1138,7 +1147,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   **Selos oficiais** (15/12/2026, artes do Marketing em `public/img/selos/`): o selo de garantia é a ARTE para o prazo
   (`SELO_ARTE` no `seloSVG`: 12, 24, 60 e 60 + eletrônicos 12) e os extras (UV, antichama, IP40, 2 anos para canaletas)
   são `badges`; a regra por linha é `SELOS_REGRA` + `aplicarSelosOficiais` (fim do `applyProducts`, vale por cima do
-  gerenciador; linha fora da regra = `semSelo`). Selos extras aparecem também nas fotos da lista.
+  gerenciador; linha fora da regra = `semSelo`). Selos extras aparecem também nas fotos da lista. Tamanhos (15/12/2026,
+  Marketing): garantia e Proteção UV lado a lado (UV 20% maior); 2 anos para canaletas = `SELO_REDONDO`, do tamanho do
+  selo de garantia; antichama/IP40 = `SELO_QUADRADO`.
 - Nunca deixe em `public/` arquivos de diagnóstico como `phpinfo()`: o portal é público.
 - A pasta `php8.3/` (PHP do servidor, php.ini e DLLs do SQL Server) fica versionada de propósito, para a equipe
   compartilhar a configuração do PHP. Nunca coloque segredos nela.
