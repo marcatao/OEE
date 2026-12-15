@@ -114,7 +114,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   alguma aba). Notificação nova no sistema? Acrescente em `NotificacoesUsuario`. **Dispensar** (pedido do usuário em
   15/12/2026): cada item tem o "X" (excluir) e é clicável para abrir o lugar dele; as DUAS ações tiram o item da lista
   e atualizam o contador na hora (rota `notificacoes.dispensar`, POST, SO_LOGIN; `NotificacoesUsuario::dispensar`,
-  tabela `notificacoes_dispensadas` por usuário + id do item, motivo `excluida` | `aberta`). O id do item precisa ser
+  tabela `notificacoes_dispensadas` por usuário + id do item, motivo `excluida` | `aberta`). O "X" mantém a janela do sino ABERTA; abrir o item vai para o destino. O id do item precisa ser
   estável: item que MUDA ganha id novo e volta.
 - **Topo das páginas** (pedido do usuário em 11/12/2026): o alto do menu lateral mostra `config('oee.sigla')` =
   **INTRANET** (+ "Alumbra"); a barra do topo NÃO tem mais o logotipo branco da Alumbra nem "OEE · Eficiência Global dos

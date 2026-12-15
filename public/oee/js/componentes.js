@@ -512,7 +512,8 @@
       if (sim) { atualizarAtivar(); var primeiro = painel.querySelector('a, button:not([hidden])'); if (primeiro) primeiro.focus(); }
     }
     botao.addEventListener('click', function () { abrir(painel.hidden); });
-    document.addEventListener('click', function (e) { if (!painel.hidden && !caixa.contains(e.target)) abrir(false); });
+    document.addEventListener('click', function (e) { // Elemento que já saiu da página (o "X" redesenha a lista) não é "clique fora".
+      if (!painel.hidden && e.target.isConnected && !caixa.contains(e.target)) abrir(false); });
     caixa.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !painel.hidden) { abrir(false); botao.focus(); } });
 
     function atualizarAtivar() {
@@ -567,6 +568,7 @@
       var li = e.target.closest('li[data-notificacao-id]');
       if (!li) return;
       if (e.target.closest('[data-notificacao-excluir]')) {
+        e.stopPropagation(); // o "X" mantém a janela do sino aberta (15/12/2026); abrir o item segue para o destino
         var irmao = li.nextElementSibling || li.previousElementSibling, posicao = irmao && irmao.dataset.notificacaoId;
         dispensar(li.dataset.notificacaoId, 'excluida');
         // Foco no item vizinho (ou no sino, se a lista ficou vazia), para quem usa o teclado continuar.
