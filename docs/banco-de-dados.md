@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **152** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **153** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -892,6 +892,13 @@ erDiagram
         int r_e_c_n_o_ UK
         datetime sincronizado_em
         float(53) custo_medio
+    }
+    notificacoes_dispensadas {
+        bigint id PK
+        bigint usuario_id FK
+        nvarchar(190) notificacao_id
+        nvarchar(20) motivo
+        datetime dispensada_em
     }
     operadores {
         bigint id PK
@@ -2222,6 +2229,7 @@ erDiagram
     calendarios |o--o{ maquinas : "calendario_id"
     maquinas ||--o{ metas_producao_horas : "maquina_id"
     ordens_producao ||--o{ metas_producao_horas : "ordem_producao_id"
+    usuarios ||--o{ notificacoes_dispensadas : "usuario_id"
     usuarios ||--o{ operadores : "usuario_id"
     calendarios |o--o{ operadores : "calendario_id"
     maquinas ||--o{ operadores_responsaveis : "maquina_id"
@@ -2494,6 +2502,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`motivos_parada`](#motivos_parada) | Sistema | `id` | 10 | 2 |
 | [`movimentos_producao`](#movimentos_producao) | Protheus | `id` | 20 | 0 |
 | [`notas_fiscais_op`](#notas_fiscais_op) | Protheus | `id` | 20 | 0 |
+| [`notificacoes_dispensadas`](#notificacoes_dispensadas) | Sistema | `id` | 5 | 1 |
 | [`operadores`](#operadores) | Sistema | `id` | 18 | 4 |
 | [`operadores_responsaveis`](#operadores_responsaveis) | Sistema | `id` | 12 | 4 |
 | [`ordens_producao`](#ordens_producao) | Protheus | `id` | 30 | 0 |
@@ -4000,6 +4009,20 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `custo_medio` | `float(53)` | sim |  |  |
 
 **Índices:** `notas_fiscais_op_r_e_c_n_o__unique` único (r_e_c_n_o_) · `notas_fiscais_op_op_numero_d2_filial_index` (op_numero, d2_filial) · `notas_fiscais_op_d2_emissao_index` (d2_emissao)
+
+### notificacoes_dispensadas
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `usuario_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `notificacao_id` | `nvarchar(190)` | não |  |  |
+| `motivo` | `nvarchar(20)` | não |  |  |
+| `dispensada_em` | `datetime` | não |  |  |
+
+**Índices:** `uq_notificacoes_dispensadas` único (usuario_id, notificacao_id)
 
 ### operadores
 

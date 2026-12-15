@@ -5,6 +5,7 @@ namespace App\Services\Notificacoes;
 use App\Models\Manutencao\ComponenteOs;
 use App\Models\Manutencao\HistoricoOs;
 use App\Models\Manutencao\OrdemServico;
+use App\Models\Notificacoes\NotificacaoDispensada;
 use App\Models\Usuario;
 use App\Services\Aplicativo\OrdensServicoAplicativo;
 use App\Services\Biblioteca\GestaoBiblioteca;
@@ -25,6 +26,9 @@ use Throwable;
  *
  * Cada item tem um `id` estável (tipo + registro): o navegador só mostra o pop-up de ids que ainda não viu. Uma fonte
  * que falha (banco sem a tabela) fica de fora sem derrubar a página.
+ *
+ * Dispensar (15/12/2026): o "X" do item ou abrir o lugar dele (`dispensar`) grava o id em `notificacoes_dispensadas`
+ * e o item some da lista daquele usuário; se o item mudar (id novo: outro comentário, outro prazo…), volta.
  */
 class NotificacoesUsuario
 {
@@ -156,7 +160,28 @@ class NotificacoesUsuario
             }
         }
 
-        return $itens;
+        return $this->semDispensadas($u, $itens);
+    }
+
+    /** Tira o item do sino do usuário (motivo `excluida` = "X"; `aberta` = clicou no item). Repetir não duplica. */
+    public function dispensar(Usuario $u, string $id, string $motivo = 'excluida'): void
+    {
+        NotificacaoDispensada::firstOrCreate(['usuario_id' => $u->id, 'notificacao_id' => mb_substr($id, 0, 190)],
+            ['motivo' => in_array($motivo, NotificacaoDispensada::MOTIVOS, true) ? $motivo : 'excluida', 'dispensada_em' => now()]);
+    }
+
+    /** @param list<array<string, mixed>> $itens @return list<array<string, mixed>> */
+    private function semDispensadas(Usuario $u, array $itens): array
+    {
+        if ($itens === []) {
+            return [];
+        }
+        $ids = array_slice(array_values(array_unique(array_column($itens, 'id'))), 0, 1000);
+        $dispensadas = $this->fonte(fn () => NotificacaoDispensada::where('usuario_id', $u->id)
+            ->whereIn('notificacao_id', $ids)->pluck('notificacao_id')->all());
+        $fora = array_flip(is_array($dispensadas) ? $dispensadas : []);
+
+        return array_values(array_filter($itens, fn ($n) => ! isset($fora[$n['id']])));
     }
 
     /**

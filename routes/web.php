@@ -109,6 +109,8 @@ Route::middleware('auth')->group(function () {
 
     // Notificações do sino do topo (qualquer usuário logado: quem só tem termo para assinar também recebe).
     Route::get('notificacoes', [NotificacaoController::class, 'index'])->middleware('throttle:30,1')->name('notificacoes');
+    // "X" do item ou abrir o lugar dele: tira a notificação do sino só deste usuário (15/12/2026).
+    Route::post('notificacoes/dispensar', [NotificacaoController::class, 'dispensar'])->middleware('throttle:60,1')->name('notificacoes.dispensar');
 
     // Produção › Início (o antigo painel da página inicial; a página inicial do portal é o Integra desde 10/12/2026).
     Route::get('producao/inicio', [PortalController::class, 'producao'])

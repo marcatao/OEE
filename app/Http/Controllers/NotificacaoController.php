@@ -15,4 +15,19 @@ class NotificacaoController extends Controller
 
         return response()->json(['total' => count($itens), 'itens' => $itens])->header('Cache-Control', 'no-store');
     }
+
+    /**
+     * Tira um item do sino (pedido do usuário em 15/12/2026): o "X" (`excluida`) ou abrir o lugar dele (`aberta`).
+     * Devolve a lista atualizada.
+     */
+    public function dispensar(Request $request, NotificacoesUsuario $notificacoes): JsonResponse
+    {
+        $dados = $request->validate([
+            'id' => ['required', 'string', 'max:190'],
+            'motivo' => ['nullable', 'in:excluida,aberta'],
+        ]);
+        $notificacoes->dispensar($request->user(), $dados['id'], $dados['motivo'] ?? 'excluida');
+
+        return $this->index($request, $notificacoes);
+    }
 }

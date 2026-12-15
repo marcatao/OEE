@@ -162,6 +162,22 @@ class BibliotecaTest extends TestCase
         $this->assertSame(1.8, $regras->multa(5));
     }
 
+    /** Decisão confirmada pelo usuário em 15/12/2026: 15 dias de empréstimo + UMA renovação de 15 dias. */
+    public function test_regra_confirmada_15_dias_mais_uma_renovacao_de_15(): void
+    {
+        $this->assertSame(15, RegrasBiblioteca::PRAZO_DIAS);
+        $this->assertSame(15, RegrasBiblioteca::PRORROGACAO_DIAS);
+        $this->assertSame(1, RegrasBiblioteca::MAX_PRORROGACOES);
+
+        $regras = app(RegrasBiblioteca::class);
+        // Segunda 01/03/2027 + 15 = terça 16/03; renovada + 15 = quarta 31/03 (dias úteis, sem ajuste).
+        $prevista = $regras->devolucaoPrevista(Carbon::parse('2027-03-01 12:00:00', 'UTC'));
+        $this->assertSame('2027-03-16', $prevista->format('Y-m-d'));
+        $this->assertSame('2027-03-31', $regras->devolucaoProrrogada($prevista)->format('Y-m-d'));
+        $this->assertStringContainsString('Empréstimo de 15 dias', $regras->textoRegras());
+        $this->assertStringContainsString('1 prorrogação de 15 dias', $regras->textoRegras());
+    }
+
     public function test_emprestar_prorrogar_e_devolver_com_multa_e_abono(): void
     {
         $livro = $this->livro('Mindset', 'Carol Dweck');

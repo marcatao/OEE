@@ -528,25 +528,66 @@
       });
     });
 
+    // Itens tirados nesta página (15/12/2026): somem na hora, mesmo antes de o servidor confirmar.
+    var atuais = [], tirados = {};
     function desenhar(itens) {
+      itens = itens.filter(function (n) { return !tirados[n.id]; });
+      atuais = itens;
       contador.hidden = itens.length === 0; contador.textContent = itens.length > 99 ? '99+' : String(itens.length);
       botao.setAttribute('aria-label', 'Notificações' + (itens.length ? ' (' + itens.length + ' novas)' : ''));
       lista.textContent = '';
       if (!itens.length) { var v = document.createElement('li'); v.className = 'notificacoes-vazia suave'; v.textContent = 'Nenhuma notificação.'; lista.appendChild(v); return; }
       itens.forEach(function (n) {
         var li = document.createElement('li'), a = document.createElement('a'), s = document.createElement('strong'), sp = document.createElement('span');
+        var x = document.createElement('button');
         if (n.urgente) li.className = 'urgente';
+        li.dataset.notificacaoId = n.id;
         a.href = n.url; s.textContent = n.titulo; sp.textContent = n.texto;
-        a.appendChild(s); a.appendChild(sp); li.appendChild(a); lista.appendChild(li);
+        x.type = 'button'; x.className = 'notificacoes-excluir'; x.setAttribute('data-notificacao-excluir', '');
+        x.setAttribute('aria-label', 'Excluir a notificação: ' + n.titulo); x.title = 'Excluir'; x.textContent = '×';
+        a.appendChild(s); a.appendChild(sp); li.appendChild(a); li.appendChild(x); lista.appendChild(li);
       });
     }
+
+    // "X" ou abrir o item: tira do sino deste usuário (rota notificacoes.dispensar) e atualiza o contador na hora.
+    // keepalive: o pedido chega mesmo com a página indo para o destino do item.
+    function dispensar(id, motivo) {
+      if (!id || tirados[id]) return;
+      tirados[id] = true;
+      desenhar(atuais);
+      if (!caixa.dataset.dispensar) return;
+      var corpo = new FormData(); corpo.append('id', id); corpo.append('motivo', motivo);
+      fetch(caixa.dataset.dispensar, { method: 'POST', body: corpo, keepalive: true, credentials: 'same-origin',
+        headers: { 'X-CSRF-TOKEN': caixa.dataset.csrf || '', 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (d) { desenhar(d.itens || []); })
+        .catch(function () { delete tirados[id]; });
+    }
+    lista.addEventListener('click', function (e) {
+      var li = e.target.closest('li[data-notificacao-id]');
+      if (!li) return;
+      if (e.target.closest('[data-notificacao-excluir]')) {
+        var irmao = li.nextElementSibling || li.previousElementSibling, posicao = irmao && irmao.dataset.notificacaoId;
+        dispensar(li.dataset.notificacaoId, 'excluida');
+        // Foco no item vizinho (ou no sino, se a lista ficou vazia), para quem usa o teclado continuar.
+        var alvo = posicao && lista.querySelector('li[data-notificacao-id="' + (window.CSS && CSS.escape ? CSS.escape(posicao) : posicao) + '"] [data-notificacao-excluir]');
+        (alvo || botao).focus();
+      } else if (e.target.closest('a')) {
+        dispensar(li.dataset.notificacaoId, 'aberta');
+      }
+    });
+    // Clique do meio (abre em outra aba) também conta como aberto.
+    lista.addEventListener('auxclick', function (e) {
+      var li = e.target.closest('li[data-notificacao-id]');
+      if (li && e.button === 1 && e.target.closest('a')) dispensar(li.dataset.notificacaoId, 'aberta');
+    });
 
     function avisar(itens) {
       var vistas = lerVistas(), ids = itens.map(function (n) { return n.id; });
       if (vistas !== null && suporta && Notification.permission === 'granted' && (document.visibilityState !== 'visible' || !document.hasFocus())) {
         itens.filter(function (n) { return vistas.indexOf(n.id) < 0; }).slice(0, 5).forEach(function (n) {
           var pop = new Notification(n.titulo, { body: n.texto, icon: caixa.dataset.icone, tag: 'oee-' + n.id, requireInteraction: !!n.urgente });
-          pop.onclick = function () { window.focus(); location.href = n.url; pop.close(); };
+          pop.onclick = function () { window.focus(); dispensar(n.id, 'aberta'); location.href = n.url; pop.close(); };
         });
       }
       // Com a página à vista o usuário já vê o contador: conta como vista (sem pop-up depois).
@@ -562,6 +603,7 @@
 
     var iniciais = [];
     try { iniciais = JSON.parse(caixa.querySelector('[data-notificacoes-dados]').textContent || '[]'); } catch (e) {}
+    atuais = iniciais;
     avisar(iniciais);
     setInterval(buscar, 60000);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') buscar(); });

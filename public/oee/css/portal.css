@@ -1701,7 +1701,12 @@ a.kpi-link:hover { border-color:var(--primaria); }
 .notificacoes-dica { margin:0; padding:.5rem 1rem; font-size:.8rem; border-bottom:1px solid var(--borda); }
 .notificacoes-lista { list-style:none; margin:0; padding:0; }
 .notificacoes-lista li + li { border-top:1px solid var(--borda); }
-.notificacoes-lista a { display:flex; flex-direction:column; gap:.15rem; padding:.7rem 1rem; text-decoration:none; color:var(--texto); border-left:3px solid var(--alerta); }
+.notificacoes-lista li[data-notificacao-id] { display:flex; align-items:stretch; }
+.notificacoes-lista a { flex:1; min-width:0; display:flex; flex-direction:column; gap:.15rem; padding:.7rem 1rem; text-decoration:none; color:var(--texto); border-left:3px solid var(--alerta); }
+/* "X" do item (15/12/2026): tira a notificação do sino. */
+.notificacoes-excluir { flex:none; align-self:flex-start; margin:.45rem .5rem 0 0; width:1.9rem; height:1.9rem; display:inline-flex; align-items:center; justify-content:center; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--suave); font-size:1.25rem; line-height:1; cursor:pointer; }
+.notificacoes-excluir:hover { background:var(--primaria-suave); color:var(--texto); border-color:var(--borda-campo); }
+.notificacoes-excluir:focus-visible { outline:2px solid var(--primaria); outline-offset:1px; color:var(--texto); }
 .notificacoes-lista a:hover, .notificacoes-lista a:focus-visible { background:var(--primaria-suave); outline:none; }
 .notificacoes-lista li.urgente a { border-left-color:var(--erro); }
 .notificacoes-lista strong { font-size:.88rem; }

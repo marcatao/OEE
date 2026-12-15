@@ -15,13 +15,20 @@ use Illuminate\Support\Carbon;
  * - multa: a Intranet cobrava R$ 1,00 já no dia da devolução e R$ 0,20 por dia a mais, contando da retirada. Aqui conta
  *   da devolução PREVISTA (respeita a prorrogação): 1º dia de atraso = `MULTA_INICIAL`, cada dia seguinte +
  *   `MULTA_POR_DIA`; a gestão pode abonar dias na devolução (a Intranet também tinha o "desconto de dias").
+ *
+ * DECISÃO CONFIRMADA PELO USUÁRIO EM 15/12/2026: empréstimo de 15 dias com UMA renovação de mais 15 dias (no máximo
+ * 30 dias com o livro, fora o ajuste para o dia útil). Não mude estas três constantes sem um novo pedido do usuário
+ * (`BibliotecaTest::test_regra_confirmada_15_dias_mais_uma_renovacao_de_15` confere).
  */
 class RegrasBiblioteca
 {
+    /** Dias do empréstimo (confirmado em 15/12/2026). */
     public const PRAZO_DIAS = 15;
 
+    /** Dias a mais de cada renovação, contados da devolução prevista (confirmado em 15/12/2026). */
     public const PRORROGACAO_DIAS = 15;
 
+    /** Quantas renovações por empréstimo: UMA (confirmado em 15/12/2026). */
     public const MAX_PRORROGACOES = 1;
 
     public const MULTA_INICIAL = 1.00;

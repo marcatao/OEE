@@ -111,7 +111,11 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `App\Services\Notificacoes\NotificacoesUsuario` (SS para atender, OS para avaliar, termos para assinar; id estável
   por item); rota `notificacoes` (JSON, SO_LOGIN) consultada a cada minuto; item novo com o navegador minimizado ou sem
   foco = pop-up do Windows (Notification API, permissão pelo botão "Avisar no Windows"; só com o portal aberto em
-  alguma aba). Notificação nova no sistema? Acrescente em `NotificacoesUsuario`.
+  alguma aba). Notificação nova no sistema? Acrescente em `NotificacoesUsuario`. **Dispensar** (pedido do usuário em
+  15/12/2026): cada item tem o "X" (excluir) e é clicável para abrir o lugar dele; as DUAS ações tiram o item da lista
+  e atualizam o contador na hora (rota `notificacoes.dispensar`, POST, SO_LOGIN; `NotificacoesUsuario::dispensar`,
+  tabela `notificacoes_dispensadas` por usuário + id do item, motivo `excluida` | `aberta`). O id do item precisa ser
+  estável: item que MUDA ganha id novo e volta.
 - **Topo das páginas** (pedido do usuário em 11/12/2026): o alto do menu lateral mostra `config('oee.sigla')` =
   **INTRANET** (+ "Alumbra"); a barra do topo NÃO tem mais o logotipo branco da Alumbra nem "OEE · Eficiência Global dos
   Equipamentos": ao lado do botão do menu fica o MÓDULO da página ("Módulo Ordens de Serviço", "Módulo Produção"…;
@@ -872,7 +876,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Regra ÚNICA de gravação `App\Services\Biblioteca\GestaoBiblioteca`; prazos em `RegrasBiblioteca` (da Intranet:
   15 dias, devolução em dia útil — aprimorado: também pula feriado —, 1 prorrogação de +15 dias a partir da prevista,
   não prorroga atrasado nem com outra pessoa na fila; multa = R$ 1,00 no 1º dia de atraso + R$ 0,20 por dia seguinte, com
-  dias abonados — a Intranet cobrava já no dia da devolução). Disponível = no acervo e sem empréstimo em aberto.
+  dias abonados — a Intranet cobrava já no dia da devolução). **Decisão confirmada pelo usuário em 15/12/2026:
+  empréstimo de 15 dias com UMA renovação de +15 dias** (`PRAZO_DIAS`, `PRORROGACAO_DIAS`, `MAX_PRORROGACOES`; teste
+  `test_regra_confirmada_15_dias_mais_uma_renovacao_de_15`). Disponível = no acervo e sem empréstimo em aberto.
   **Busca** = regra única `BuscaAcervo` (índice montado em PHP, em cache até `esquecer()`; sem acento, começo de palavra,
   erro de digitação por levenshtein, todas as palavras em qualquer campo, relevância por campo, número/ISBN direto, "talvez"
   com alguma palavra); a tela troca só o resultado (`?parcial=1`). **Capa**: disco privado `biblioteca/capas/`
