@@ -1166,3 +1166,6 @@ img.selo-garantia.selo-arte{display:block;height:auto;flex:none}
 .btn-ver-todos:hover .ico{transform:translateX(3px)}
 .btn-ver-todos:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.btn-ver-todos,.btn-ver-todos .ico{transition:none}.btn-ver-todos:hover,.btn-ver-todos:hover .ico{transform:none}}
+
+/* Sombra sutil nos selos (15/12/2026): drop-shadow segue o contorno das artes transparentes */
+img.selo-arte,.selo-extra{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.18)) drop-shadow(0 2px 5px rgba(0,0,0,.10))}
