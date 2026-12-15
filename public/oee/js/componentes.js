@@ -1111,3 +1111,37 @@
     if (fechar) { var dl = fechar.closest('dialog'); if (dl) dl.close(); }
   });
 })();
+
+
+/*
+ * 12) [data-termo-folha] — termo de comodato numa folha A4 só (15/12/2026): mede a folha com a geometria exata do papel
+ *     (classe .termo-medindo: 210 mm de largura, margens do contrato) e, se passar de 297 mm, baixa --termo-fonte de
+ *     0,25 em 0,25 pt a partir de data-fonte até data-fonte-minima. Se nem assim couber, mostra [data-termo-aviso] (só
+ *     na tela). Roda ao abrir, depois de carregar as fontes e antes de imprimir.
+ */
+(function () {
+  var folhas = document.querySelectorAll('[data-termo-folha]');
+  if (!folhas.length) return;
+  var MM = 96 / 25.4;
+  function caber(folha) {
+    var fonte = parseFloat(folha.dataset.fonte) || 11.5;
+    var minima = parseFloat(folha.dataset.fonteMinima) || fonte;
+    var limite = 296 * MM; // 1 mm de folga para arredondamentos da impressão
+    folha.classList.add('termo-medindo');
+    folha.style.setProperty('--termo-fonte', fonte + 'pt');
+    while (folha.getBoundingClientRect().height > limite && fonte - 0.25 >= minima - 0.001) {
+      fonte = Math.round((fonte - 0.25) * 100) / 100;
+      folha.style.setProperty('--termo-fonte', fonte + 'pt');
+    }
+    var coube = folha.getBoundingClientRect().height <= limite;
+    folha.classList.remove('termo-medindo');
+    folha.dataset.fonteAplicada = fonte;
+    var aviso = document.querySelector('[data-termo-aviso]');
+    if (aviso) aviso.hidden = coube;
+  }
+  function todas() { folhas.forEach(caber); }
+  todas();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(todas);
+  window.addEventListener('load', todas);
+  window.addEventListener('beforeprint', todas);
+})();

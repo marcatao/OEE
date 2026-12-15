@@ -25,6 +25,7 @@
   --meta-boa:#16a34a; --meta-media:#b98003; --meta-ruim:#dc2626; /* barras da produção por hora × meta (≥ 90%, ≥ 50%, abaixo) */
   --falta-faltantes:#d97706; --falta-atendidas:#008650; /* gráfico faltantes × atendidas */
   --assinatura-fundo:#ffffff; --assinatura-tinta:#111111; /* quadro de assinatura (sempre claro: vira a imagem do termo) */
+  --papel:#ffffff; --papel-tinta:#000000; --papel-suave:#444444; --papel-sombra:rgba(0,0,0,.18); /* folha do termo de comodato (sempre papel branco, nos dois temas) */
   /* Painel de TI na TV (sempre escuro, igual nos dois temas; contraste AA sobre --tv-cartao) */
   --tv-fundo:#06100b; --tv-fundo-2:#0b1d14; --tv-cartao:#0f2018; --tv-cartao-2:#13291f; --tv-borda:#1f3b2c; --tv-texto:#e8f2ec; --tv-suave:#a3bcae;
   --tv-verde:#3fd18b; --tv-azul:#6cb6ff; --tv-ambar:#fbbf24; --tv-vermelho:#ff6b6b; --tv-roxo:#c4a5ff; --tv-cinza:#8ea397; --tv-escuro:#06100b;
@@ -1611,20 +1612,45 @@ a.kpi-link:hover { border-color:var(--primaria); }
 .ti-especificacao { white-space:pre-line; }
 .ti-acoes { display:flex; flex-wrap:wrap; gap:.5rem; }
 /* Termo de responsabilidade (tela e impressão) */
-.termo { max-width:52rem; margin:0 auto; }
-.termo h1 { text-align:center; }
-.termo-texto p { text-align:justify; }
-.termo-objeto { font-weight:650; }
-.termo-data { margin-top:1.5rem; }
-.termo-lacuna { display:inline-block; min-width:7rem; border-bottom:1px solid var(--texto); color:var(--suave); font-size:.8rem; text-align:center; }
-.termo-assinaturas { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap:2rem; margin-top:2rem; }
-.termo-assinaturas > div { display:flex; flex-direction:column; align-items:center; text-align:center; gap:.2rem; font-size:.85rem; }
-.termo-assinaturas > div > small:first-child { align-self:flex-start; font-weight:650; }
-.termo-espaco { width:100%; height:5.5rem; display:flex; align-items:flex-end; justify-content:center; }
-.termo-espaco img { max-width:min(100%, 18rem); max-height:100%; background:var(--assinatura-fundo); }
-.termo-linha { width:100%; border-top:1px solid var(--texto); }
-@media (max-width: 40rem) { .termo-texto p { text-align:left; } }
-.termo-testemunhas-titulo { margin:2rem 0 0; font-weight:650; }
+/* Termo de comodato (inventario-ti.termos.show): a FOLHA A4 como será impressa (aprovado pelo usuário em 15/12/2026):
+   Times New Roman 11,5 pt, espaçamento simples, recuo de 1,25 cm, margens 2,5 (sup.) / 2 (dir.) / 2 (inf.) / 2,5 (esq.) cm.
+   A fonte vem de --termo-fonte (componentes.js 12 baixa até 11 pt só se o contrato passar de uma folha). */
+.termo { max-width:58rem; margin:0 auto; }
+.termo-moldura { overflow-x:auto; padding:1rem; margin:0 -.25rem; background:var(--fundo); border:1px solid var(--borda); border-radius:12px; }
+.termo-folha {
+  --texto:var(--papel-tinta); --suave:var(--papel-suave); --assinatura-fundo:var(--papel);
+  box-sizing:border-box; width:210mm; min-height:297mm; margin:0 auto; padding:25mm 20mm 20mm 25mm;
+  background:var(--papel); color:var(--papel-tinta); box-shadow:0 2px 10px var(--papel-sombra);
+  font-family:"Times New Roman", Times, serif; font-size:var(--termo-fonte, 11.5pt); line-height:1.0;
+  orphans:2; widows:2; hyphens:manual; overflow-wrap:break-word;
+}
+.termo-folha h1 { font-family:inherit; font-size:1.2em; line-height:1.2; font-weight:700; letter-spacing:0; text-align:center; color:inherit; margin:0 0 6pt; }
+.termo-texto p { margin:0 0 1.5pt; text-align:justify; text-indent:1.25cm; }
+.termo-objeto { font-weight:700; }
+.termo-texto .termo-data { text-indent:0; text-align:right; margin:6pt 0 0; }
+.termo-cancelado { margin:0 0 6pt; padding:3pt 6pt; border:1.5pt solid var(--papel-tinta); font-weight:700; text-align:center; font-size:10pt; }
+.termo-lacuna { display:inline-block; min-width:28mm; border-bottom:1px solid var(--papel-tinta); text-indent:0; }
+.termo-assinaturas { display:grid; grid-template-columns:1fr 1fr; gap:3mm 15mm; margin-top:6mm; break-inside:avoid; page-break-inside:avoid; }
+.termo-assinaturas > div { display:flex; flex-direction:column; align-items:center; text-align:center; gap:.5pt; font-size:10pt; line-height:1.1; min-width:0; break-inside:avoid; }
+.termo-assinaturas strong, .termo-assinaturas span { overflow-wrap:anywhere; text-wrap:balance; }
+.termo-papel { align-self:flex-start; font-size:9pt; font-weight:700; }
+.termo-assinaturas small.suave { font-size:7.5pt; line-height:1.15; }
+.termo-espaco { width:100%; height:12mm; display:flex; align-items:flex-end; justify-content:center; }
+.termo-espaco img { max-width:min(100%, 60mm); max-height:100%; background:var(--papel); }
+.termo-linha { width:100%; border-top:1px solid var(--papel-tinta); }
+.termo-testemunhas-titulo { grid-column:1 / -1; margin:0 0 -2mm; line-height:1; }
+/* Tela estreita (celular): a folha vira texto corrido para ler e assinar sem rolar para o lado. */
+@media screen and (max-width: 56rem) {
+  .termo-moldura { padding:0; border:0; background:none; }
+  .termo-folha { width:auto; min-height:0; padding:1.25rem 1rem; box-shadow:none; border:1px solid var(--borda); border-radius:12px; }
+  .termo-texto p { text-align:left; text-indent:0; }
+  .termo-assinaturas { grid-template-columns:1fr; }
+}
+/* Medição do componentes.js 12: geometria exata da folha A4, em qualquer largura de tela (só durante a conta). */
+.termo-folha.termo-medindo { width:210mm !important; min-height:0 !important; padding:25mm 20mm 20mm 25mm !important; }
+.termo-folha.termo-medindo .termo-texto p { text-align:justify !important; text-indent:1.25cm !important; }
+.termo-folha.termo-medindo .termo-assinaturas { grid-template-columns:1fr 1fr !important; }
+.termo-folha.termo-medindo .nao-imprimir { display:none !important; }
 .termo-presencial { margin-top:1.25rem; padding:.75rem 1rem; border:1px solid var(--borda); border-radius:12px; background:var(--fundo); }
 .termo-presencial > summary { cursor:pointer; font-weight:600; color:var(--primaria-escura); }
 .termo-presencial .termo-assinar { margin-top:1rem; border-top:0; padding-top:0; }
@@ -1635,30 +1661,26 @@ a.kpi-link:hover { border-color:var(--primaria); }
 .assinatura-quadro.assinado canvas { border-style:solid; border-color:var(--primaria); }
 .assinatura-acoes { display:flex; justify-content:space-between; align-items:center; gap:.5rem; flex-wrap:wrap; }
 .termo-faltas ul { margin:.35rem 0; padding-left:1.2rem; }
-/* Termo de comodato impresso: UMA folha A4, tema claro forçado, assinaturas em duas colunas (14/12/2026). */
+/* Termo de comodato impresso: UMA folha A4, sem cabeçalho/rodapé (15/12/2026). A página do termo tem margem ZERO — sem
+   espaço, o Chrome e o Edge não imprimem data/hora, título, endereço e número da página (exige as margens "Padrão" na
+   janela de impressão) — e as margens ficam no padding da própria folha. O contador "Página X de Y" do @page geral
+   (Horas por setor) é desligado aqui. */
 @media print {
-  @page termo { size:A4 portrait; margin:12mm 14mm; }
-  html, body { background:#fff !important; color-scheme:light !important; }
-  /* Tema claro forçado na folha do termo (no tema escuro o fundo da página ficava escuro nas margens). */
-  body:has(.termo) { --fundo:#fff; --cartao:#fff; --texto:#000; }
-  body:has(.termo) .area-principal, body:has(.termo) main { background:#fff !important; }
-  .assinatura-quadro, .termo-assinar, .termo-presencial, .termo-faltas, .trilha .etiqueta { display:none !important; }
-  .termo {
-    page:termo; max-width:none; margin:0; padding:0 !important; border:0 !important; box-shadow:none !important;
-    --texto:#000; --suave:#333; --fundo:#fff; --cartao:#fff; --borda:#999; --assinatura-fundo:#fff;
-    background:#fff !important; color:#000; font-family:Arial, Helvetica, sans-serif; font-size:10pt; line-height:1.3;
+  @page termo {
+    size:A4 portrait; margin:0;
+    @top-left { content:none; } @top-center { content:none; } @top-right { content:none; }
+    @bottom-left { content:none; } @bottom-center { content:none; } @bottom-right { content:none; }
   }
-  .termo h1 { font-size:12.5pt; margin:0 0 5pt; color:#000; }
-  .termo-texto p { margin:0 0 3.5pt; text-align:justify; }
-  .termo-data { margin-top:5pt; }
-  .termo-lacuna { min-width:32mm; border-bottom:1px solid #000; }
-  .termo-assinaturas { grid-template-columns:1fr 1fr; gap:3mm 10mm; margin-top:4mm; break-inside:avoid; page-break-inside:avoid; }
-  .termo-assinaturas > div { font-size:8.5pt; gap:1pt; break-inside:avoid; }
-  .termo-assinaturas small.suave { font-size:6.5pt; line-height:1.2; }
-  .termo-espaco { height:13mm; }
-  .termo-espaco img { max-height:13mm; background:#fff; }
-  .termo-linha { border-top-color:#000; }
-  .termo-testemunhas-titulo { margin:3mm 0 0; break-after:avoid; }
+  html, body { background:#fff !important; color-scheme:light !important; }
+  body:has(.termo) { --fundo:var(--papel); --cartao:var(--papel); --texto:var(--papel-tinta); }
+  body:has(.termo) .area-principal, body:has(.termo) main { background:var(--papel) !important; margin:0 !important; padding:0 !important; }
+  .assinatura-quadro, .termo-assinar, .termo-presencial, .termo-faltas, .trilha .etiqueta { display:none !important; }
+  .termo { page:termo; max-width:none; margin:0 !important; padding:0 !important; border:0 !important; box-shadow:none !important; background:var(--papel) !important; }
+  .termo-moldura { padding:0; margin:0; border:0; border-radius:0; background:none; overflow:visible; }
+  .termo-folha { width:210mm; min-height:0; margin:0; padding:25mm 20mm 20mm 25mm; box-shadow:none; border:0; border-radius:0; }
+  .termo-texto p { text-align:justify; text-indent:1.25cm; }
+  .termo-texto .termo-data { text-indent:0; text-align:right; }
+  .termo-assinaturas { grid-template-columns:1fr 1fr; }
 }
 
 /* ---------- Ciclos da máquina (Dashboard por máquina, IOT001; dashboard._ciclos-iot) ---------- */

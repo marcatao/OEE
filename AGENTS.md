@@ -630,7 +630,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   contrato (`conteudo.contrato`, `TermosResponsabilidade::contratoAtual|contratoDo`; termo antigo sem ele = texto atual):
   mudar cadastro ou modelo depois não muda o termo. Dado que falta = linha em branco sem rótulo (`.termo-lacuna`) e aviso
   só para quem gera (`faltasDocumentos`, link para a seção); o formulário de assinatura vem preenchido (o que ele confirma
-  completa o congelado). Impressão = UMA folha A4 (`@page termo`, tema claro forçado, assinaturas em 2 colunas). Fonte
+  completa o congelado). Impressão = UMA folha A4 (aprovado pelo usuário em 15/12/2026: Times 11,5 pt, espaçamento simples, recuo 1,25 cm, margens 2,5/2/2/2,5 cm DENTRO da `.termo-folha`, cláusulas numeradas só na tela/papel; `@page termo` com margem ZERO = Chrome/Edge não imprimem data, título, endereço nem "Página X de Y"; `componentes.js` 12 confere a altura e baixa a fonte até 11 pt só se passar; IP da assinatura só na tela; a tela mostra a folha como sai no papel). Fonte
   pelo Protheus (SRA) ainda NÃO existe: depende de o usuário confirmar a chave de ligação usuário ↔ funcionário. o responsável assina no
   portal (celular ou computador, quadro `[data-assinatura]` de `componentes.js`; PNG conferido por `App\Support\AssinaturaPng`,
   o mesmo do app). Aviso no topo de todas as telas

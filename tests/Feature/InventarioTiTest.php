@@ -146,13 +146,31 @@ class InventarioTiTest extends TestCase
         $this->assertSame(['assinado', false, 'Ana'], [$termo->status, $termo->presencial, $termo->nome_assinante]);
         $this->assertSame('529.982.247-25', $termo->conteudo['comodatario']['cpf']);
         $this->get("/oee/tecnologia/termos/{$termo->id}")->assertOk()->assertSee('Assinado eletronicamente')->assertSee('529.982.247-25')
-            ->assertSee('Rua das Flores, 10');
+            ->assertSee('Rua das Flores, 10')
+            // Folha A4 com as cláusulas numeradas; o IP de quem assinou fica só na tela, não vai para o papel (LGPD).
+            ->assertSee('data-termo-folha', false)->assertSee('CLÁUSULA 1ª –')
+            ->assertSee('<span class="nao-imprimir"> · IP 127.0.0.1</span>', false);
         // Assinado não assina de novo.
         $this->post("/oee/tecnologia/termos/{$termo->id}/assinar", ['assinatura' => $this->png(), 'aceite' => '1'] + $q)->assertForbidden();
 
         // Outro usuário (sem o inventário) não abre o termo da Ana; nem o inventário.
         $this->actingAs($this->usuario(['operador'], 'op@empresa.com'))->get("/oee/tecnologia/termos/{$termo->id}")->assertNotFound();
         $this->get('/oee/tecnologia/inventario')->assertForbidden();
+    }
+
+    /**
+     * Impressão do termo (15/12/2026): UMA folha A4 em Times 11,5 pt, sem cabeçalho/rodapé do navegador — a página do
+     * termo tem margem zero (o Chrome/Edge não imprime data, título e endereço) e o "Página X de Y" do @page geral fica
+     * desligado nela; as margens do contrato ficam na própria folha.
+     */
+    public function test_impressao_do_termo_numa_folha_sem_cabecalho_e_rodape(): void
+    {
+        $css = (string) file_get_contents(public_path('oee/css/portal.css'));
+        $this->assertMatchesRegularExpression('/@page termo \{\s*size:A4 portrait; margin:0;/', $css);
+        $this->assertMatchesRegularExpression('/@page termo \{.*?@bottom-right \{ content:none; \}/s', $css);
+        $this->assertStringContainsString('font-family:"Times New Roman", Times, serif; font-size:var(--termo-fonte, 11.5pt)', $css);
+        $this->assertStringContainsString('padding:25mm 20mm 20mm 25mm', $css);
+        $this->assertStringContainsString('[data-termo-folha]', (string) file_get_contents(public_path('oee/js/componentes.js')));
     }
 
     public function test_trocar_responsavel_cancela_o_termo_pendente_e_gera_outro_e_baixa_tira_o_responsavel(): void
