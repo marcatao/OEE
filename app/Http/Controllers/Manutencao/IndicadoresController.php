@@ -37,6 +37,9 @@ class IndicadoresController extends Controller
             $de = $ate->subDays(400);
         }
         $setor = array_key_exists((string) $request->query('setor'), IndicadoresManutencao::SETOR_POR) ? (string) $request->query('setor') : IndicadoresManutencao::SETOR_PADRAO;
+        // Tempos de atendimento e reparo (15/12/2026): "Só máquina parada" e "Média | Soma".
+        $soParada = $request->boolean('parada');
+        $tempo = $request->query('tempo') === 'soma' ? 'soma' : 'media';
 
         return view('manutencao.indicadores', [
             'unidades' => $unidades,
@@ -45,8 +48,10 @@ class IndicadoresController extends Controller
             'de' => $de,
             'ate' => $ate,
             'setor' => $setor,
+            'soParada' => $soParada,
+            'tempo' => $tempo,
             'mesAtual' => $de->equalTo($hoje->startOfMonth()) && $ate->equalTo($hoje),
-        ] + $indicadores->dados($u, $unidade, $de, $ate, $setor));
+        ] + $indicadores->dados($u, $unidade, $de, $ate, $setor, $soParada));
     }
 
     public function salvarPadrao(Request $request): RedirectResponse

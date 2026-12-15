@@ -850,18 +850,32 @@ class OrdensServicoTest extends TestCase
         $os($soJunho, '2026-12-29', 'cancelada');
 
         $resposta = $this->actingAs($admin)->get('/oee/ordens-de-servico/preventivas?ano=2026');
-        $resposta->assertOk()->assertSee('Mês')->assertSee('OS de preventiva');
-        // Contadores: 2 em aberto (hoje + em execução), 1 atrasada, 1 programada no mês atual (a cancelada fica de fora).
-        $this->assertSame(['aberta' => 2, 'atrasada' => 1, 'programada_mes' => 1], array_intersect_key($resposta->viewData('contadores'), array_flip(['aberta', 'atrasada', 'programada_mes'])));
-        // Ordem: atrasadas, em aberto, programadas e feitas; cada grupo pela data.
-        $this->assertSame([$atrasada->id, $emAberto->id, $emExecucao->id, $programada->id, $feita->id],
+        $resposta->assertOk()->assertSee('Mês')->assertSee('OS de preventiva')->assertSee('Painel das preventivas')->assertSee('Evolução das preventivas');
+        // Painel (15/12/2026): em aberto = hoje + em execução + programada; 1 atrasada; nenhuma concluída no mês; vencem em
+        // 7 dias = a de hoje (a cancelada fica de fora).
+        $painel = $resposta->viewData('painel');
+        $this->assertSame([3, 1, 0, 1], [$painel['em_aberto'], $painel['atrasada'], $painel['feita_mes'], $painel['vencendo']]);
+        $this->assertSame('2026-12-01', $painel['atrasada_desde']->format('Y-m-d'));
+        $resposta->assertSee('1 preventiva atrasada')->assertDontSee('Tudo em dia!');
+        // Evolução: 6 meses (jul a dez); novembro = 1 feita; dezembro = 3 em aberto + 1 atrasada.
+        $evolucao = collect($painel['evolucao'])->mapWithKeys(fn ($m) => [$m['mes']->format('Y-m') => [$m['feita'], $m['em_aberto'], $m['atrasada']]]);
+        $this->assertSame(['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'], $evolucao->keys()->all());
+        $this->assertSame([[1, 0, 0], [0, 3, 1]], [$evolucao['2026-11'], $evolucao['2026-12']]);
+        // Situação padrão do painel: em aberto + atrasadas (sem as feitas), na ordem atrasadas, em aberto, programadas.
+        $this->assertSame('abertas_atrasadas', $resposta->viewData('situacao'));
+        $this->assertSame([$atrasada->id, $emAberto->id, $emExecucao->id, $programada->id],
             collect($resposta->viewData('ordensPreventiva')->items())->pluck('id')->map(fn ($i) => (int) $i)->all());
+        // "Todas": atrasadas, em aberto, programadas e feitas; cada grupo pela data.
+        $this->assertSame([$atrasada->id, $emAberto->id, $emExecucao->id, $programada->id, $feita->id],
+            collect($this->get('/oee/ordens-de-servico/preventivas?sit=todas')->viewData('ordensPreventiva')->items())->pluck('id')->map(fn ($i) => (int) $i)->all());
 
         // Filtros da lista: situação, período e responsável juntos.
         $ids = fn (string $q) => collect($this->get('/oee/ordens-de-servico/preventivas?'.$q)->assertOk()->viewData('ordensPreventiva')->items())->pluck('id')->map(fn ($i) => (int) $i)->all();
         $this->assertSame([$atrasada->id], $ids('sit=atrasada'));
         $this->assertSame([$programada->id], $ids('sit=programada&de=2026-12-01&ate=2026-12-31'));
         $this->assertSame([$emExecucao->id], $ids('resp='.$bruno->id));
+        $this->assertSame([$feita->id], $ids('sit=feita'));
+        $this->assertSame([$emAberto->id, $emExecucao->id, $programada->id], $ids('sit=em_aberto'));
         $this->assertSame([$emAberto->id], $ids('sit=aberta&ate=2026-12-15'));
         // Centro de custo (14/12/2026): lista com busca dos CC das OS de preventiva.
         $programada->forceFill(['centro_custo' => '2002'])->saveQuietly();
@@ -875,6 +889,40 @@ class OrdensServicoTest extends TestCase
         $this->assertSame(['PREV-JUN', 'PREV-MAR'], $planosDe(12)); // as duas têm OS em dezembro
         $this->assertSame([], $planosDe(8));
         $this->get('/oee/ordens-de-servico/preventivas?ano=2026&mes=3')->assertSee('mes-destaque', false);
+        // Situação vale para a tabela PAMP: "Concluídas" = só a que tem OS feita no ano; "Atrasadas" idem.
+        $planosSit = fn (string $sit) => $this->get("/oee/ordens-de-servico/preventivas?ano=2026&sit={$sit}")->viewData('planos')->pluck('codigo')->all();
+        $this->assertSame(['PREV-MAR'], $planosSit('feita'));
+        $this->assertSame(['PREV-MAR'], $planosSit('atrasada'));
+        $this->assertSame(['PREV-JUN', 'PREV-MAR'], $planosSit('em_aberto'));
+
+        // Concluída no mês (pela data de conclusão) conta no card; sem atrasada = "Tudo em dia!".
+        $feita->forceFill(['concluida_em' => now()])->saveQuietly();
+        $atrasada->forceFill(['status' => 'concluida', 'concluida_em' => now()])->saveQuietly();
+        $resposta = $this->get('/oee/ordens-de-servico/preventivas');
+        $this->assertSame([2, 0], [$resposta->viewData('painel')['feita_mes'], $resposta->viewData('painel')['atrasada']]);
+        $resposta->assertSee('Tudo em dia!');
+    }
+
+    public function test_preventivas_unidade_com_padrao_salvo_por_usuario(): void
+    {
+        $admin = $this->usuario(['admin_producao', 'admin_tecnologia'], 'adm-prev-unidade@empresa.com');
+        $plano = fn (string $unidade, string $codigo) => PlanoPreventiva::create(['unidade' => $unidade, 'codigo' => $codigo, 'descricao' => "Plano {$codigo}",
+            'area_executante_id' => $this->mecanica->id, 'periodicidade' => 'meses', 'meses' => '111111111111', 'centro_custo' => '1001']);
+        $plano('manutencao', 'PREV-MAN');
+        $plano('tecnologia', 'PREV-TI');
+        $codigos = fn (string $q = '') => $this->get('/oee/ordens-de-servico/preventivas?sit=todas'.$q)->assertOk()->viewData('planos')->pluck('codigo')->all();
+
+        $this->actingAs($admin);
+        $this->assertSame(['PREV-MAN', 'PREV-TI'], $codigos());
+        $this->assertSame(['PREV-TI'], $codigos('&unidade=tecnologia'));
+        $this->get('/oee/ordens-de-servico/preventivas?unidade=tecnologia')->assertSee('Usar Tecnologia como padrão');
+        // "Usar como padrão": a tela passa a abrir na unidade escolhida (sem unidade no endereço).
+        $this->post('/oee/ordens-de-servico/preventivas/unidade-padrao', ['unidade' => 'tecnologia'])
+            ->assertRedirect(route('os.preventivas.index', ['unidade' => 'tecnologia']));
+        $this->assertSame(['PREV-TI'], $codigos());
+        $this->assertSame(['PREV-MAN', 'PREV-TI'], $codigos('&unidade=todas'));
+        // Unidade que não é do usuário: recusada.
+        $this->post('/oee/ordens-de-servico/preventivas/unidade-padrao', ['unidade' => 'ferramentaria'])->assertSessionHasErrors('unidade');
     }
 
     public function test_sugestoes_do_titulo_por_unidade_maquina_e_local(): void

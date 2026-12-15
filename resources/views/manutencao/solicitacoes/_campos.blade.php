@@ -62,12 +62,15 @@
       </div>
     </fieldset>
 
-    <fieldset class="ss-etapa">
-      <legend><span class="ss-passo">2</span> Onde</legend>
+    <fieldset class="ss-etapa ss-etapa-onde">
+      {{-- Visual da etapa (15/12/2026, pedido do usuário): passo + ícone de camadas + título e subtítulo alinhados; "O chamado
+           é para:" numa faixa de largura total; Local e Centro de custo lado a lado (um embaixo do outro em tela estreita). --}}
+      <legend><span class="ss-passo">2</span>@include('layouts.partials.icone', ['nome' => 'camadas', 'classe' => 'ss-etapa-icone']) Onde</legend>
+      <p class="suave ss-ajuda ss-subtitulo">Selecione o local onde o serviço será realizado.</p>
       {{-- O chamado é para: as opções da unidade escolhida (RecursosChamado::POR_UNIDADE); os campos de baixo mudam com ela.
            Com máquina, o centro de custo vem do cadastro dela; nos outros casos, informe (ou vem do item/ativo/local). --}}
       <div class="ss-chamado-para">
-        <label for="ss-recurso">O chamado é para:</label>
+        <label for="ss-recurso">@include('layouts.partials.icone', ['nome' => 'camadas']) O chamado é para:</label>
         <select name="recurso" id="ss-recurso" required data-rotulo="O chamado é para" data-padrao='@json(\App\Support\RecursosChamado::PADRAO)' data-sem-risco="{{ implode(',', \App\Support\RecursosChamado::SEM_RISCO) }}">
           <option value="">Escolha…</option>
           @foreach (\App\Support\RecursosChamado::ROTULOS as $valor => $rotulo)
@@ -127,7 +130,9 @@
         </label>
         {{-- Local (sala, banheiro, escritório…, 09/12/2026): em todas as unidades, sozinho ou junto do recurso escolhido
              acima (ex.: projetor da sala de reunião). Lista os ativos da unidade escolhida e os de "Todas". --}}
-        <label class="largo-2" id="ss-local-campo">Local
+      </div>
+      <div class="campos ss-campos alinhar-topo ss-onde-dupla">
+        <label class="largo-2" id="ss-local-campo"><span class="ss-rotulo-icone">@include('layouts.partials.icone', ['nome' => 'pin']) Local</span>
           <select name="local_id" id="ss-local" data-busca="Buscar local por código, nome, tipo ou edificação…" data-rotulo="Local">
             <option value="" data-cc="">Sem local específico</option>
             @foreach ($locais as $lo)
@@ -136,7 +141,7 @@
           </select>
           <small id="ss-local-info" class="suave"></small>
         </label>
-        <label class="largo-2">Centro de custo
+        <label class="largo-2"><span class="ss-rotulo-icone">@include('layouts.partials.icone', ['nome' => 'banco']) Centro de custo</span>
           @php($ccAtual = old('centro_custo', trim((string) $ss->centro_custo) ?: (string) $ccUsuario))
           <select name="centro_custo" id="ss-cc" data-busca="Buscar centro de custo por código ou nome…">
             <option value="">Escolha o centro de custo…</option>

@@ -464,6 +464,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   ano do "Até" com a meta da área e a OS de maior tempo — a MESMA conta do Painel (`PainelManutencao::linhasDeTempo`,
   público); distribuição por área (dias úteis seg–sex sem `Feriados`, colaboradores = mantenedores ativos de hora
   homem da área, OS emitidas, OS por colaborador/dia/dia por colaborador, horas).
+  **Ajustes de 15/12/2026** (pedido do usuário): card do setor com título SÓ do nome (`titulo`; por centro de custo, a
+  descrição sem o código — o código fica na chave `nome`); rosca, legenda, filtro e coluna agrupam pelo **"Onde"**
+  (`IndicadoresManutencao::onde`: máquina > item de TI > ativo > ferramenta/molde > serviço geral pelo local; sem local =
+  "Serviço geral"; chave `maquina:id`, `item_ti:id`, `ativo:id`, `ferramenta:id`, `local:id`, `geral`). Tempos por
+  área: caixa "Só máquina parada" (`?parada=1`, filtra só a consulta dos tempos; o Painel não muda) e "Média | Soma"
+  (`?tempo=soma`: soma mensal e do ano, sem a meta e sem dentro/fora).
 - **Listas de OS e SS em painel** (pedido do usuário em 04/12/2026): sem rolagem lateral (`.tabela-chamados`,
   `table-layout:fixed`; em tela estreita cada linha vira cartão com `data-rotulo`), colunas Nº (OS + SS) · Título ·
   Solicitante (foto + setor, `partials.pessoa-cartao` = botão com cartão `popover` de detalhes; mantenedores em
@@ -488,7 +494,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   e os administradores da unidade. **Tipo de hora do mantenedor**: `os_mantenedores.tipo_hora` homem | maquina
   (`Mantenedor::TIPOS_HORA`, os antigos = homem pelo padrão da coluna); o box separa hora homem × hora máquina.
 - **"O chamado é para:"** (pedido do usuário em 14/12/2026; regra ÚNICA no CÓDIGO `App\Support\RecursosChamado`, portal,
-  validação e API do app 0.29.0+ `chamado_para`): select próprio com realce, obrigatório e vazio (Tecnologia já vem com
+  validação e API do app 0.29.0+ `chamado_para`): select próprio numa faixa discreta de largura total (15/12/2026: fundo
+  da página, borda fina, verde só no foco; etapa "2 Onde" com ícone e subtítulo, Local e Centro de custo lado a lado em
+  `.ss-onde-dupla`), obrigatório e vazio (Tecnologia já vem com
   item de TI), campo `recurso` (maquina | ativo | ferramenta | item_ti | geral). Manutenção: máquina/componentes, ativo,
   serviço geral; Ferramentaria: ferramenta/molde (SÓ nela), máquina/componentes, serviço geral; Tecnologia: item de TI e
   serviço geral (sem máquina, sem "Oferece risco à integridade" — gravado Não). A escolha descarta os campos das outras;
@@ -957,7 +965,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
 - **Pedido de 10/12/2026 (blocos 1–12, feitos um por vez)**: **Preventivas** com VÁRIOS responsáveis
   (`os_plano_preventiva_responsaveis`, `PlanoPreventiva::responsaveis|definirResponsaveis`; `responsavel_id` = o
   principal; só mantenedores ativos da área, `AcessoOs::mantenedorAtendeArea`) e `centro_custo` (com máquina = o dela;
-  sem máquina obrigatório); a OS gerada leva todos e o CC. Lista: filtro Mês, contadores e seção "OS de preventiva" —
+  sem máquina obrigatório); a OS gerada leva todos e o CC. Lista (refeita em 15/12/2026, pedido do usuário): abas de
+  Unidade com "Usar como padrão" (`UnidadePadraoTela`, tela `os_preventivas`, rota `os.preventivas.padrao`); PAINEL
+  (`SituacaoPreventiva::painel`: cards Em aberto = em aberto + programadas, Atrasadas, Concluídas no mês pela
+  `concluida_em`, Vencem nos próximos `DIAS_VENCENDO` dias; gráfico de linhas dos últimos `MESES_EVOLUCAO` meses = OS
+  previstas em cada mês pela situação de hoje, `preventivas._evolucao`; "Tudo em dia!" ou alerta das atrasadas) com o
+  filtro Situação (`FILTROS_PAINEL`, padrão Em aberto + Atrasadas; `?sit=`) que vale para o painel e para as duas
+  tabelas (na PAMP: preventivas com alguma OS do ano na situação; programação ainda sem OS conta como programada);
+  depois "OS de preventiva" e por último a tabela PAMP com o filtro Mês —
   situações pela regra única `App\Services\Manutencao\SituacaoPreventiva` (feita, atrasada, programada = gerada antes e
   não começou, em aberto). **Apontar horas** (portal e "Minhas OS" do app): "Apontar como" e filtros pela regra única
   `App\Services\Manutencao\FilaApontamento` (quem aprova OS aponta pelos mantenedores das mesmas áreas; "lançado por" =

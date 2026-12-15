@@ -23,9 +23,11 @@
     <h1>Indicadores da manutenção</h1>
   </div>
   @include('manutencao._abas-unidade', ['unidades' => $unidades, 'atual' => $unidade, 'padrao' => $unidadePadrao,
-    'rota' => 'os.indicadores', 'rotaPadrao' => 'os.indicadores.padrao', 'manter' => array_filter(['setor' => $setor !== IndicadoresManutencao::SETOR_PADRAO ? $setor : null])])
+    'rota' => 'os.indicadores', 'rotaPadrao' => 'os.indicadores.padrao', 'manter' => array_filter(['setor' => $setor !== IndicadoresManutencao::SETOR_PADRAO ? $setor : null, 'parada' => $soParada ? 1 : null, 'tempo' => $tempo === 'soma' ? 'soma' : null])])
   <form method="get" class="filtros painel-periodo">
     <input type="hidden" name="unidade" value="{{ $unidade }}">
+    @if ($soParada)<input type="hidden" name="parada" value="1">@endif
+    @if ($tempo === 'soma')<input type="hidden" name="tempo" value="soma">@endif
     <label>De <input type="date" name="de" value="{{ $de->format('Y-m-d') }}" required></label>
     <label>Até <input type="date" name="ate" value="{{ $ate->format('Y-m-d') }}" required></label>
     <label>Setor por
@@ -68,7 +70,7 @@
         $variacao = $s['anterior'] > 0 ? ($s['minutos'] - $s['anterior']) / $s['anterior'] : null;
       @endphp
       <article class="ind-setor" data-ind-setor>
-        <header><h3>{{ $s['nome'] }}</h3><small class="suave">{{ $s['os'] }} OS</small></header>
+        <header><h3 title="{{ $s['nome'] }}">{{ $s['titulo'] }}</h3><small class="suave">{{ $s['os'] }} OS</small></header>
         <div class="ind-setor-topo">
           <dl class="ind-numeros">
             <div><dt>Período</dt><dd class="ind-destaque-num">{{ $hh($s['minutos']) }}</dd></div>
@@ -76,28 +78,29 @@
               @if ($variacao !== null)<small @class(['ind-var', 'ind-var-sobe' => $variacao > 0, 'ind-var-desce' => $variacao < 0])>{{ $variacao > 0 ? '▲' : ($variacao < 0 ? '▼' : '') }} {{ number_format(abs($variacao) * 100, 0, ',', '.') }}%</small>@endif</dd></div>
             <div><dt>Média</dt><dd>{{ $hh($s['media']) }}</dd></div>
           </dl>
-          @include('manutencao.indicadores._rosca', ['partes' => $s['maquinas']->map(fn ($m) => ['id' => (int) ($m['maquina']?->id ?? 0), 'codigo' => $m['nome'], 'rotulo' => $m['descricao'] ?: $m['nome'], 'minutos' => $m['minutos']])->all(), 'total' => $s['minutos']])
+          @include('manutencao.indicadores._rosca', ['partes' => $s['maquinas']->map(fn ($m) => ['id' => $m['chave'], 'codigo' => $m['nome'], 'rotulo' => $m['descricao'] ?: $m['nome'], 'minutos' => $m['minutos']])->all(), 'total' => $s['minutos']])
         </div>
-        {{-- Lista de TODAS as OS do setor (mais horas primeiro), filtrável por máquina no navegador (09/12/2026). --}}
+        {{-- Lista de TODAS as OS do setor (mais horas primeiro), filtrável por "Onde" no navegador (09/12/2026; desde 15/12/2026
+             máquinas, itens de TI, ativos, ferramentas e serviço geral juntos). --}}
         <div class="ind-filtro">
-          <label>Máquina
-            <select data-ind-maquina @if ($s['maquinas']->count() > 8) data-busca data-compacto @endif aria-label="Filtrar as OS de {{ $s['nome'] }} por máquina">
-              <option value="">Todas</option>
+          <label>Onde
+            <select data-ind-maquina @if ($s['maquinas']->count() > 8) data-busca data-compacto @endif aria-label="Filtrar as OS de {{ $s['titulo'] }} por onde foi o serviço">
+              <option value="">Todos</option>
               @foreach ($s['maquinas'] as $m)
-                <option value="{{ (int) ($m['maquina']?->id ?? 0) }}">{{ $m['maquina'] ? trim(trim((string) $m['maquina']->codigo).' — '.trim((string) $m['maquina']->nome), ' —') : 'Sem máquina' }} ({{ $hh($m['minutos']) }})</option>
+                <option value="{{ $m['chave'] }}">{{ $m['tipo'] === 'Serviço geral' || $m['tipo'] === 'Máquina' ? $m['rotulo'] : $m['tipo'].' — '.$m['rotulo'] }} ({{ $hh($m['minutos']) }})</option>
               @endforeach
             </select></label>
           <span class="ind-filtro-total"><span data-ind-qtd>{{ $s['ordens']->count() }}</span> OS · <strong data-ind-total>{{ $hh($s['minutos']) }}</strong></span>
         </div>
-        <div class="ind-lista" tabindex="0" role="region" aria-label="Ordens de serviço de {{ $s['nome'] }}">
+        <div class="ind-lista" tabindex="0" role="region" aria-label="Ordens de serviço de {{ $s['titulo'] }}">
           <table class="tabela ind-tabela">
-            <thead><tr><th>OS</th><th class="num">Horas</th><th>Máquina</th><th>Descrição da OS</th></tr></thead>
+            <thead><tr><th>OS</th><th class="num">Horas</th><th>Onde</th><th>Descrição da OS</th></tr></thead>
             <tbody>
             @foreach ($s['ordens'] as $o)
-              <tr data-maquina="{{ $o['maquina_id'] }}" data-minutos="{{ $o['minutos'] }}">
+              <tr data-maquina="{{ $o['onde'] }}" data-minutos="{{ $o['minutos'] }}">
                 <td>@if ($o['os'])<a href="{{ route('os.ordens.show', $o['os']->id) }}">{{ $o['os']->numeroFormatado() }}</a>@endif</td>
                 <td class="num">{{ $hh($o['minutos']) }}</td>
-                <td>{{ $o['maquina'] }}</td>
+                <td>{{ $o['onde_rotulo'] }}</td>
                 <td class="ind-os-texto">{{ \Illuminate\Support\Str::limit($o['os']?->titulo ?: $o['os']?->descricao, 90) }}</td>
               </tr>
             @endforeach
@@ -108,8 +111,8 @@
     @endforeach
   </div>
   <script>
-    // Filtro de máquina de cada card (independente): mostra só as OS da máquina e refaz o total. Clicar numa fatia ou
-    // num item da legenda da rosca escolhe a máquina; clicar de novo volta para "Todas".
+    // Filtro "Onde" de cada card (independente): mostra só as OS daquele lugar e refaz o total. Clicar numa fatia ou
+    // num item da legenda da rosca escolhe; clicar de novo volta para "Todos".
     document.addEventListener('DOMContentLoaded', function () {
       function hhmm(min) { return Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0'); }
       document.querySelectorAll('[data-ind-setor]').forEach(function (card) {
@@ -142,32 +145,53 @@
   @endif
 </section>
 
-{{-- 3 e 4. Tempo de atendimento e de reparo por área executante --}}
+{{-- 3 e 4. Tempo de atendimento e de reparo por área executante. "Só máquina parada" e "Média | Soma" (15/12/2026) valem
+     para os dois quadros; no modo Soma não há meta (a meta da área é por OS). --}}
+@php
+  $somaTempo = $tempo === 'soma';
+  $estadoTempos = array_filter(['unidade' => $unidade, 'de' => $de->format('Y-m-d'), 'ate' => $ate->format('Y-m-d'),
+    'setor' => $setor !== IndicadoresManutencao::SETOR_PADRAO ? $setor : null]);
+@endphp
 @foreach (['atendimento' => ['Tempo de atendimento', 'Da abertura do chamado (SS; preventiva: emissão da OS) ao 1º apontamento de horas.'],
            'reparo' => ['Tempo de reparo', 'Do 1º apontamento de horas à conclusão da OS (relógio corrido: o tempo aguardando material ou o solicitante conta).']] as $tipo => [$titulo, $explica])
-<section class="cartao">
+<section class="cartao" id="tempo-{{ $tipo }}">
   <h2>{{ $titulo }} por área executante</h2>
-  <p class="suave">{{ $explica }} Média das OS concluídas em cada mês de {{ $ano }}; a linha tracejada é a meta da área (Ordens de serviço › Áreas executantes). A mesma conta do Painel.</p>
+  <p class="suave">{{ $explica }} {{ $somaTempo ? 'Soma' : 'Média' }} das OS concluídas em cada mês de {{ $ano }}{{ $soParada ? ', só as com máquina parada' : '' }}@unless ($somaTempo); a linha tracejada é a meta da área (Ordens de serviço › Áreas executantes)@endunless. A mesma conta do Painel.</p>
+  <form method="get" class="ind-tempo-controles" action="{{ route('os.indicadores') }}#tempo-{{ $tipo }}">
+    @foreach ($estadoTempos as $campo => $valor)<input type="hidden" name="{{ $campo }}" value="{{ $valor }}">@endforeach
+    @if ($somaTempo)<input type="hidden" name="tempo" value="soma">@endif
+    <label class="ind-caixa"><input type="checkbox" name="parada" value="1" @checked($soParada) onchange="this.form.submit()"> Só máquina parada</label>
+    <span class="ind-alternar" role="group" aria-label="Mostrar a média ou a soma">
+      <a href="{{ route('os.indicadores', $estadoTempos + array_filter(['parada' => $soParada ? 1 : null])) }}#tempo-{{ $tipo }}" @class(['ativo' => ! $somaTempo]) @unless ($somaTempo) aria-current="true" @endunless>Média</a>
+      <a href="{{ route('os.indicadores', $estadoTempos + array_filter(['parada' => $soParada ? 1 : null, 'tempo' => 'soma'])) }}#tempo-{{ $tipo }}" @class(['ativo' => $somaTempo]) @if ($somaTempo) aria-current="true" @endif>Soma</a>
+    </span>
+    <noscript><button class="botao pequeno secundario" type="submit">Aplicar</button></noscript>
+  </form>
   @if ($tempos->isEmpty())
-    <p class="suave">Nenhuma OS concluída com apontamento de horas em {{ $ano }}.</p>
+    <p class="suave">Nenhuma OS concluída{{ $soParada ? ' com máquina parada' : '' }} com apontamento de horas em {{ $ano }}.</p>
   @else
   <div class="ind-areas">
     @foreach ($tempos as $a)
       @php
-        $meta = $a['meta_'.$tipo];
+        $meta = $somaTempo ? null : $a['meta_'.$tipo];
         $media = $a['media_'.$tipo];
+        $soma = $a['soma_'.$tipo];
         $maior = $a['maior_'.$tipo];
       @endphp
       <article class="ind-area">
         <header>
           <h3>{{ $a['nome'] }}</h3>
           <div class="ind-area-metas">
-            @if ($meta)<span class="ind-chip-meta">Meta {{ $hh($meta) }}</span>@endif
-            <span @class(['ind-chip-media', 'ind-fora' => $meta && $media > $meta, 'ind-dentro' => $meta && $media !== null && $media <= $meta])>Média {{ $hh($media) }}</span>
+            @if ($somaTempo)
+              <span class="ind-chip-media">Soma {{ $hh($soma) }}</span>
+            @else
+              @if ($meta)<span class="ind-chip-meta">Meta {{ $hh($meta) }}</span>@endif
+              <span @class(['ind-chip-media', 'ind-fora' => $meta && $media > $meta, 'ind-dentro' => $meta && $media !== null && $media <= $meta])>Média {{ $hh($media) }}</span>
+            @endif
           </div>
         </header>
-        @include('manutencao.indicadores._meses', ['valores' => collect($a['meses'])->map(fn ($m) => $m[$tipo])->all(), 'meta' => $meta,
-          'periodo' => $periodoMeses, 'rotulo' => $titulo.' de '.$a['nome'].' mês a mês em '.$ano])
+        @include('manutencao.indicadores._meses', ['valores' => collect($a['meses'])->map(fn ($m) => $somaTempo ? $m['soma_'.$tipo] : $m[$tipo])->all(), 'meta' => $meta,
+          'periodo' => $periodoMeses, 'rotulo' => $titulo.' de '.$a['nome'].' mês a mês em '.$ano.($somaTempo ? ' (soma)' : ' (média)')])
         @if ($maior && $maior['os'])
           <p class="ind-maior">Maior {{ $tipo === 'atendimento' ? 'atendimento' : 'reparo' }} no período:
             <a href="{{ route('os.ordens.show', $maior['os']->id) }}">{{ $maior['os']->numeroFormatado() }}</a> —

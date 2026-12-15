@@ -45,7 +45,8 @@ final class IndicadoresManutencao
     }
 
     /** @return array<string, mixed> */
-    public function dados(Usuario $u, string $unidade, CarbonImmutable $deLocal, CarbonImmutable $ateLocal, string $setorPor = self::SETOR_PADRAO): array
+    /** @param bool $soParada tempos de atendimento e reparo só das OS com máquina parada (15/12/2026) */
+    public function dados(Usuario $u, string $unidade, CarbonImmutable $deLocal, CarbonImmutable $ateLocal, string $setorPor = self::SETOR_PADRAO, bool $soParada = false): array
     {
         $deLocal = $deLocal->startOfDay();
         $ateLocal = $ateLocal->startOfDay();
@@ -74,13 +75,16 @@ final class IndicadoresManutencao
             ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes()->with(['linha' => fn ($l) => $l->withoutGlobalScopes()->with(['planta' => fn ($p) => $p->withoutGlobalScopes(), 'edificacao' => fn ($e) => $e->withoutGlobalScopes()])])])
             // Local (sala, banheiro…, 09/12/2026): a OS sem máquina entra no CC/edificação do local.
             ->with(['local' => fn ($q) => $q->with(['edificacao' => fn ($e) => $e->with(['planta' => fn ($p) => $p->withoutGlobalScopes()])])])
-            ->get(['id', 'titulo', 'descricao', 'solucao', 'maquina_id', 'local_id', 'centro_custo', 'area_executante_id', 'unidade'])->keyBy('id');
+            // "Onde" (15/12/2026): item de TI, ativo e ferramenta/molde da OS sem máquina.
+            ->with(['itemTi' => fn ($q) => $q->with(['tipo', 'responsavel']), 'ativoManutencao', 'ferramenta'])
+            ->get(['id', 'titulo', 'descricao', 'solucao', 'maquina_id', 'local_id', 'item_ti_id', 'ativo_manutencao_id', 'ferramenta_id', 'centro_custo', 'area_executante_id', 'unidade'])->keyBy('id');
 
-        // Tempos (regra do Painel): OS concluídas no ano do "Até".
+        // Tempos (regra do Painel): OS concluídas no ano do "Até"; com "Só máquina parada", só as OS com máquina parada.
         $ano = $ateLocal->year;
         $anoDe = CarbonImmutable::create($ano, 1, 1, 0, 0, 0, $fuso);
         [$linhasTempo] = $this->painel->linhasDeTempo($os()->whereIn('status', ['concluida', 'encerrada'])
-            ->where('concluida_em', '>=', $anoDe->utc())->where('concluida_em', '<', $anoDe->addYear()->utc()));
+            ->where('concluida_em', '>=', $anoDe->utc())->where('concluida_em', '<', $anoDe->addYear()->utc())
+            ->when($soParada, fn ($q) => $q->where('maquina_parada', true)));
         $linhasPeriodo = $linhasTempo->filter(fn ($l) => $l['mes'] >= $deLocal->format('Y-m') && $l['mes'] <= $ateLocal->format('Y-m'));
 
         return [
@@ -174,16 +178,32 @@ final class IndicadoresManutencao
         $antes = $aps->filter(fn ($a) => $a->dia_local < $de->startOfMonth()->format('Y-m-d'));
         $mesesComDados = max(1, $antes->map(fn ($a) => substr($a->dia_local, 0, 7))->unique()->count());
 
-        return $atual->groupBy($setor)->map(function (Collection $g, string $nome) use ($anterior, $antes, $setor, $mesesComDados, $ordens) {
+        // Título de cada setor: por centro de custo, só a descrição ("TORNEARIA"); o código fica só na chave do grupo.
+        $titulos = [];
+        if ($por === 'centro_custo') {
+            foreach ($ccs as $codigo => $descricao) {
+                if ($descricao !== '') {
+                    $titulos[trim($codigo.' '.$descricao)] = $descricao;
+                }
+            }
+        }
+
+        return $atual->groupBy($setor)->map(function (Collection $g, string $nome) use ($anterior, $antes, $setor, $mesesComDados, $ordens, $titulos) {
             $total = (int) $g->sum('min');
-            $porMaquina = $g->groupBy(fn ($a) => (int) ($ordens[(int) $a->ordem_servico_id]?->maquina_id ?? 0))
-                ->map(function (Collection $gm, int $mid) use ($ordens) {
+            // "Onde" (15/12/2026): máquinas, itens de TI, ativos, ferramentas/moldes e serviço geral (pelo local; sem
+            // local = "Serviço geral") juntos, para mostrar o que mais consome horas no setor.
+            $porMaquina = $g->groupBy(fn ($a) => self::onde($ordens[(int) $a->ordem_servico_id] ?? null)['chave'])
+                ->map(function (Collection $gm, string $chave) use ($ordens) {
                     $o = $ordens[(int) $gm->first()->ordem_servico_id] ?? null;
+                    $onde = self::onde($o);
 
                     return [
-                        'maquina' => $mid ? $o?->maquina : null,
-                        'nome' => $mid ? ($o?->maquina?->codigo ? trim($o->maquina->codigo) : $o?->maquina?->nome) : 'Sem máquina',
-                        'descricao' => $mid ? $o?->maquina?->nome : null,
+                        'chave' => $chave,
+                        'tipo' => $onde['tipo'],
+                        'maquina' => $o?->maquina,
+                        'nome' => $onde['codigo'],
+                        'descricao' => $onde['descricao'],
+                        'rotulo' => $onde['rotulo'],
                         'minutos' => (int) $gm->sum('min'),
                         'ordens' => $gm->groupBy(fn ($a) => (int) $a->ordem_servico_id)
                             ->map(fn ($go, $oid) => ['os' => $ordens[$oid] ?? null, 'minutos' => (int) $go->sum('min')])
@@ -193,6 +213,8 @@ final class IndicadoresManutencao
 
             return [
                 'nome' => $nome,
+                // Título do card (15/12/2026): só o nome do setor ("TORNEARIA", sem o código do centro de custo).
+                'titulo' => $titulos[$nome] ?? $nome,
                 'minutos' => $total,
                 'anterior' => (int) $anterior->filter(fn ($a) => $setor($a) === $nome)->sum('min'),
                 'media' => (int) round($antes->filter(fn ($a) => $setor($a) === $nome)->sum('min') / $mesesComDados),
@@ -202,20 +224,51 @@ final class IndicadoresManutencao
                 'ordens' => $g->groupBy(fn ($a) => (int) $a->ordem_servico_id)
                     ->map(function (Collection $go, int $oid) use ($ordens) {
                         $o = $ordens[$oid] ?? null;
-                        $m = $o?->maquina;
+                        $onde = self::onde($o);
 
                         return [
                             'os' => $o,
                             'minutos' => (int) $go->sum('min'),
-                            'maquina_id' => (int) ($m?->id ?? 0),
-                            // Sem máquina: o local da OS (sala, banheiro…), se houver.
-                            'maquina' => $m ? trim(trim((string) $m->codigo).' — '.trim((string) $m->nome), ' —')
-                                : ($o?->local ? 'Local: '.$o->local->rotuloCurto() : 'Sem máquina'),
+                            'onde' => $onde['chave'],
+                            'onde_rotulo' => $onde['rotulo'],
                         ];
                     })->sortByDesc('minutos')->values(),
                 'os' => $g->pluck('ordem_servico_id')->unique()->count(),
             ];
         })->sortByDesc('minutos')->values();
+    }
+
+    /**
+     * "Onde" da OS (15/12/2026): o que recebeu o serviço — máquina, item do inventário de TI, ativo (não produtivo),
+     * ferramenta/molde ou serviço geral (pelo local; sem local = "Serviço geral").
+     *
+     * @return array{chave: string, tipo: string, codigo: string, descricao: ?string, rotulo: string}
+     */
+    public static function onde(?OrdemServico $o): array
+    {
+        $item = fn (string $chave, string $tipo, string $codigo, ?string $descricao) => ['chave' => $chave, 'tipo' => $tipo,
+            'codigo' => $codigo !== '' ? $codigo : (string) $descricao, 'descricao' => $descricao ?: null,
+            'rotulo' => trim($codigo.($descricao && $descricao !== $codigo ? ' — '.$descricao : ''), ' —')];
+        if ($m = $o?->maquina) {
+            return $item('maquina:'.$m->id, 'Máquina', trim((string) $m->codigo), trim((string) $m->nome));
+        }
+        if ($i = $o?->itemTi) {
+            $nomeTi = trim(trim((string) $i->tipo?->nome).' '.trim((string) $i->modelo)) ?: trim((string) $i->descricao);
+
+            return $item('item_ti:'.$i->id, 'Item de TI', $i->codigo(), trim($nomeTi.($i->responsavel?->nome ? ' de '.$i->responsavel->nome : '')));
+        }
+        if ($a = $o?->ativoManutencao) {
+            return $item('ativo:'.$a->id, 'Ativo', trim((string) $a->codigo), trim((string) $a->descricao));
+        }
+        if ($f = $o?->ferramenta) {
+            return $item('ferramenta:'.$f->id, 'Ferramenta', $f->codigo(), trim((string) $f->h4_descri));
+        }
+        if ($l = $o?->local) {
+            return ['chave' => 'local:'.$l->id, 'tipo' => 'Serviço geral', 'codigo' => trim((string) $l->codigo),
+                'descricao' => trim((string) $l->nome), 'rotulo' => 'Serviço geral — '.$l->rotuloCurto()];
+        }
+
+        return ['chave' => 'geral', 'tipo' => 'Serviço geral', 'codigo' => 'Serviço geral', 'descricao' => null, 'rotulo' => 'Serviço geral'];
     }
 
     private function temposPorArea(Collection $linhas, CarbonImmutable $de, CarbonImmutable $ate): Collection
@@ -239,6 +292,9 @@ final class IndicadoresManutencao
                 $meses[$m] = [
                     'atendimento' => $doMes->isNotEmpty() ? $doMes->avg('atendimento') : null,
                     'reparo' => ($r = $doMes->pluck('reparo')->filter(fn ($v) => $v !== null))->isNotEmpty() ? $r->avg() : null,
+                    // Soma do mês (15/12/2026, seletor "Média | Soma" da tela).
+                    'soma_atendimento' => $doMes->isNotEmpty() ? $doMes->sum('atendimento') : null,
+                    'soma_reparo' => $r->isNotEmpty() ? $r->sum() : null,
                     'os' => $doMes->count(),
                 ];
             }
@@ -253,6 +309,8 @@ final class IndicadoresManutencao
                 'meta_reparo' => $area?->meta_reparo_min,
                 'media_atendimento' => $g->avg('atendimento'),
                 'media_reparo' => ($r = $g->pluck('reparo')->filter(fn ($v) => $v !== null))->isNotEmpty() ? $r->avg() : null,
+                'soma_atendimento' => $g->sum('atendimento'),
+                'soma_reparo' => $r->isNotEmpty() ? $r->sum() : null,
                 'maior_atendimento' => $maiores($periodo, 'atendimento'),
                 'maior_reparo' => $maiores($periodo, 'reparo'),
             ];

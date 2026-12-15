@@ -1,6 +1,6 @@
-{{-- Rosca das máquinas que mais consumiram horas no setor (as 3 maiores + "outras"). Parâmetros: $partes (lista de
+{{-- Rosca do que mais consumiu horas no setor (as 3 maiores + "outras"; máquinas, itens de TI, ativos, ferramentas e serviço geral). Parâmetros: $partes (lista de
      ['id', 'codigo', 'rotulo', 'minutos'] — rotulo = descrição da máquina, a mesma da tabela; sem descrição, o código;
-     id = máquina, 0 = sem máquina) e $total (minutos). Legenda numa linha só com reticências; a dica (title) da legenda
+     id = chave do "Onde", ex.: maquina:12, item_ti:3, local:5, geral) e $total (minutos). Legenda numa linha só com reticências; a dica (title) da legenda
      e da fatia traz "código – descrição". Cores só do tema (classes ind-cor-N). Fatias e itens da legenda levam
      data-rosca-maquina: na tela dos indicadores, clicar filtra a lista de OS do card por aquela máquina. --}}
 @php
@@ -9,14 +9,14 @@
       $rotulo = trim((string) ($p['rotulo'] ?? '')) ?: $codigo;
       $dica = $codigo !== '' && $codigo !== $rotulo ? $codigo.' – '.$rotulo : $rotulo;
 
-      return ['id' => array_key_exists('id', $p) ? (int) $p['id'] : null, 'rotulo' => $rotulo, 'dica' => $dica, 'minutos' => $p['minutos'], 'classe' => null];
+      return ['id' => array_key_exists('id', $p) ? (string) $p['id'] : null, 'rotulo' => $rotulo, 'dica' => $dica, 'minutos' => $p['minutos'], 'classe' => null];
   });
   $resto = $total - $fatias->sum('minutos');
-  if ($resto > 0) { $fatias->push(['id' => null, 'rotulo' => 'Outras', 'dica' => 'Outras máquinas do setor', 'minutos' => $resto, 'classe' => 'outras']); }
+  if ($resto > 0) { $fatias->push(['id' => null, 'rotulo' => 'Outras', 'dica' => 'Outros lugares do setor', 'minutos' => $resto, 'classe' => 'outras']); }
   $acumulado = 0;
 @endphp
 <div class="ind-rosca">
-  <svg viewBox="0 0 42 42" role="img" aria-label="Divisão das horas por máquina">
+  <svg viewBox="0 0 42 42" role="img" aria-label="Divisão das horas por onde foi o serviço">
     <circle cx="21" cy="21" r="15.915" class="ind-rosca-trilha" />
     @foreach ($fatias as $i => $f)
       @php $pct = $total > 0 ? $f['minutos'] / $total * 100 : 0; @endphp

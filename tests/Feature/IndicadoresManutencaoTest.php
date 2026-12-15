@@ -112,14 +112,27 @@ class IndicadoresManutencaoTest extends TestCase
         // Lista simples de TODAS as OS do setor, da que tem mais horas para a que tem menos (sem agrupar por máquina).
         $this->assertSame([(int) $resistencia->id, (int) $canhao->id], $inj['ordens']->map(fn ($o) => (int) $o['os']->id)->all());
         $this->assertSame([180, 60], $inj['ordens']->pluck('minutos')->all());
-        $this->assertSame('INJ-031 — Injetora 31', $inj['ordens'][0]['maquina']);
-        $this->assertSame((int) $inj31->id, $inj['ordens'][0]['maquina_id']);
+        // "Onde" (15/12/2026): máquina pela chave maquina:id.
+        $this->assertSame('INJ-031 — Injetora 31', $inj['ordens'][0]['onde_rotulo']);
+        $this->assertSame('maquina:'.$inj31->id, $inj['ordens'][0]['onde']);
+        $this->assertSame(['maquina:'.$inj31->id, 'maquina:'.$inj21->id], $inj['maquinas']->pluck('chave')->all());
 
         // Tempos da Elétrica: outubro = 1:30 de atendimento e 2:00 de reparo; setembro = 0:20 e 3:40; maior do período = a OS do fio.
         $ele = $dados['tempos']->firstWhere('nome', 'Elétrica');
         $this->assertEquals([90, 120, 20, 220], [$ele['meses'][10]['atendimento'], $ele['meses'][10]['reparo'], $ele['meses'][9]['atendimento'], $ele['meses'][9]['reparo']]);
         $this->assertSame([60, 180], [$ele['meta_atendimento'], $ele['meta_reparo']]);
         $this->assertSame((int) $resistencia->id, (int) $ele['maior_atendimento']['os']->id);
+        // Soma (15/12/2026): por mês e no ano (atendimento 90 + 20; reparo 120 + 220).
+        $this->assertEquals([90, 120], [$ele['meses'][10]['soma_atendimento'], $ele['meses'][10]['soma_reparo']]);
+        $this->assertEquals([110, 340], [$ele['soma_atendimento'], $ele['soma_reparo']]);
+        // "Só máquina parada" (15/12/2026): a OS de setembro sem máquina parada sai da conta dos tempos.
+        $setembro->forceFill(['maquina_parada' => false])->saveQuietly();
+        $parada = app(IndicadoresManutencao::class)->dados($adm->fresh(), 'manutencao',
+            CarbonImmutable::parse('2026-10-01', config('oee.fuso_exibicao')), CarbonImmutable::parse('2026-10-31', config('oee.fuso_exibicao')), 'linha', true);
+        $eleParada = $parada['tempos']->firstWhere('nome', 'Elétrica');
+        $this->assertNull($eleParada['meses'][9]['atendimento']);
+        $this->assertEquals([90, 90], [$eleParada['meses'][10]['atendimento'], $eleParada['soma_atendimento']]);
+        $setembro->forceFill(['maquina_parada' => true])->saveQuietly();
 
         // Distribuição: outubro/2026 = 21 dias úteis (12/10 é feriado), 1 colaborador de hora homem (o torno não conta).
         $dist = $dados['distribuicao']->first(fn ($d) => (int) $d['area']->id === (int) $eletrica->id);

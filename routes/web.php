@@ -514,6 +514,7 @@ Route::middleware('auth')->group(function () {
             Route::get('preventivas/{preventiva}/editar', [PlanoPreventivaController::class, 'edit'])->whereNumber('preventiva')->name('preventivas.edit');
             Route::put('preventivas/{preventiva}', [PlanoPreventivaController::class, 'update'])->whereNumber('preventiva')->name('preventivas.update');
             Route::delete('preventivas/{preventiva}', [PlanoPreventivaController::class, 'destroy'])->whereNumber('preventiva')->name('preventivas.destroy');
+            Route::post('preventivas/unidade-padrao', [PlanoPreventivaController::class, 'salvarPadrao'])->name('preventivas.padrao');
             Route::post('preventivas/gerar', [PlanoPreventivaController::class, 'gerar'])->name('preventivas.gerar');
         });
         Route::middleware('permissao:os_relatorios')->group(function () {

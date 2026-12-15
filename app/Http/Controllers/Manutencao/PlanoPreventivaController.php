@@ -14,6 +14,7 @@ use App\Services\Manutencao\GeradorPreventivas;
 use App\Services\Manutencao\SituacaoPreventiva;
 use App\Support\AcessoOs;
 use App\Support\CentrosCustoLista;
+use App\Support\UnidadePadraoTela;
 use App\Support\Unidades;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -31,11 +32,23 @@ class PlanoPreventivaController extends Controller
     /** Teto técnico de itens PREENCHIDOS no checklist de um plano (lista dinâmica; pedido do usuário em 09/12/2026). */
     public const MAX_ITENS = 50;
 
+    /** Tela da unidade padrão (filtros_usuarios), como nas listas de OS e SS. */
+    public const TELA = 'os_preventivas';
+
     public function index(Request $request): View
     {
+        $u = $request->user();
         $ano = max(2000, min(2100, $request->integer('ano') ?: (int) now(config('oee.fuso_exibicao'))->year));
-        // Filtro de unidade: só as do login; escolhida uma, os planos dela e os de "Todas".
-        [$unidades, $unidade] = AcessoOs::filtroUnidade($request->user(), $request->query('unidade'));
+        // Unidade (15/12/2026): abas "Todas" + as do login, com "Usar como padrão" (UnidadePadraoTela); vale para o painel e
+        // para as duas tabelas. Escolhida uma, os planos dela e os de "Todas"; as OS da unidade.
+        $unidades = AcessoOs::unidadesHabilitadas($u);
+        $unidadeAba = UnidadePadraoTela::escolhida($u, self::TELA, $unidades, $request->query('unidade'));
+        $unidade = $unidadeAba === UnidadePadraoTela::TODAS ? '' : $unidadeAba;
+        // Situação do painel (15/12/2026): vale para o painel e para as duas tabelas; padrão "Em aberto + Atrasadas".
+        $situacao = array_key_exists((string) $request->query('sit'), SituacaoPreventiva::FILTROS_PAINEL)
+            || array_key_exists((string) $request->query('sit'), SituacaoPreventiva::SITUACOES)
+            ? (string) $request->query('sit') : SituacaoPreventiva::FILTRO_PADRAO;
+
         $planos = PlanoPreventiva::naoExcluidas()->when($unidade !== '', fn ($q) => $q->whereIn('unidade', [$unidade, 'ambos']))->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(),
             'responsavel' => fn ($q) => $q->withoutGlobalScopes(), 'responsaveis'])->withCount('itens')
             ->orderByDesc('ativo')->orderBy('codigo')->get();
@@ -49,6 +62,20 @@ class PlanoPreventivaController extends Controller
             $calendario[$os->plano_preventiva_id][(int) $os->prevista_para->format('n')][] = $os;
         }
 
+        // Situação na tabela PAMP: só as preventivas com alguma OS do ano nessa situação ("Todas" = todas, até sem OS).
+        if ($situacao !== 'todas') {
+            $hoje = SituacaoPreventiva::hoje();
+            $aceitas = SituacaoPreventiva::situacoesDoFiltro($situacao);
+            $comSituacao = $ordens->filter(fn ($os) => in_array(SituacaoPreventiva::de($os, $hoje), $aceitas, true))
+                ->pluck('plano_preventiva_id')->map(fn ($id) => (int) $id)->unique()->all();
+            // Programação ainda sem OS conta como programada = em aberto (a preventiva recém-cadastrada não some da lista):
+            // "P" do calendário (por meses), a próxima data no ano ou, nas outras periodicidades, a preventiva ativa.
+            $programada = fn ($p) => $p->ativo && in_array('programada', $aceitas, true)
+                && ($p->periodicidade !== 'meses' || ($p->proxima_em && (int) $p->proxima_em->format('Y') === $ano)
+                    || collect(range(1, 12))->contains(fn ($m) => empty($calendario[$p->id][$m]) && $p->temNoMes($m)));
+            $planos = $planos->filter(fn ($p) => in_array((int) $p->id, $comSituacao, true) || $programada($p))->values();
+        }
+
         // Filtro de mês: só as preventivas com programação ou OS naquele mês do ano exibido.
         $mes = $request->integer('mes');
         $mes = $mes >= 1 && $mes <= 12 ? $mes : 0;
@@ -56,31 +83,43 @@ class PlanoPreventivaController extends Controller
             $planos = $planos->filter(fn ($p) => ! empty($calendario[$p->id][$mes]) || ($p->ativo && $p->temNoMes($mes)))->values();
         }
 
-        return view('manutencao.preventivas.index', compact('planos', 'ano', 'mes', 'calendario', 'unidades', 'unidade')
-            + $this->ordensDePreventiva($request));
+        return view('manutencao.preventivas.index', compact('planos', 'ano', 'mes', 'calendario', 'unidades', 'unidade', 'unidadeAba', 'situacao')
+            + ['unidadePadrao' => UnidadePadraoTela::gravada($u, self::TELA)]
+            + $this->ordensDePreventiva($request, $unidade, $situacao));
+    }
+
+    /** Grava a unidade padrão da tela de preventivas (a aba que abre primeiro). */
+    public function salvarPadrao(Request $request): RedirectResponse
+    {
+        $u = $request->user();
+        $dados = $request->validate(['unidade' => ['required', Rule::in([UnidadePadraoTela::TODAS, ...AcessoOs::unidadesHabilitadas($u)])]]);
+        UnidadePadraoTela::salvar($u, self::TELA, $dados['unidade']);
+
+        return redirect()->route('os.preventivas.index', ['unidade' => $dados['unidade']])->with('ok', 'Unidade padrão das preventivas: '
+            .($dados['unidade'] === UnidadePadraoTela::TODAS ? 'todas' : (config('oee.unidades')[$dados['unidade']] ?? $dados['unidade'])).'.');
     }
 
     /**
-     * Seção "OS de preventiva": contadores do topo + lista com filtros (situação, período, unidade, área e responsável),
-     * com o que o usuário pode ver (AcessoOs::filtrar). Situações pela regra única SituacaoPreventiva.
+     * Painel (cards, evolução de 6 meses, status) + seção "OS de preventiva" com os filtros dela (período, área,
+     * responsável e centro de custo); unidade e situação vêm do topo. Só o que o usuário pode ver (AcessoOs::filtrar).
+     * Situações pela regra única SituacaoPreventiva.
      */
-    private function ordensDePreventiva(Request $request): array
+    private function ordensDePreventiva(Request $request, string $unidade, string $situacao): array
     {
         $u = $request->user();
         $f = [
-            'sit' => array_key_exists((string) $request->query('sit'), SituacaoPreventiva::SITUACOES) ? (string) $request->query('sit') : '',
+            'sit' => $situacao,
             'de' => $this->data($request->query('de')), 'ate' => $this->data($request->query('ate')),
-            'os_unidade' => AcessoOs::filtroUnidade($u, $request->query('os_unidade'))[1],
             'area' => $request->integer('area') ?: null, 'resp' => $request->integer('resp') ?: null,
             'cc' => mb_substr(trim((string) $request->query('cc', '')), 0, 20) ?: null,
         ];
-        $base = AcessoOs::filtrar(OrdemServico::query(), $u)->where('ordens_servico.tipo', 'preventiva')->whereNotNull('ordens_servico.plano_preventiva_id');
-        $contadores = SituacaoPreventiva::contadores(clone $base);
+        $base = AcessoOs::filtrar(OrdemServico::query(), $u)->where('ordens_servico.tipo', 'preventiva')->whereNotNull('ordens_servico.plano_preventiva_id')
+            ->when($unidade !== '', fn ($q) => $q->where('ordens_servico.unidade', $unidade));
+        $painel = SituacaoPreventiva::painel(clone $base);
 
         $consulta = SituacaoPreventiva::filtrar(clone $base, $f['sit'])
             ->when($f['de'], fn ($q, $d) => $q->where('ordens_servico.prevista_para', '>=', $d))
             ->when($f['ate'], fn ($q, $d) => $q->where('ordens_servico.prevista_para', '<', CarbonImmutable::parse($d)->addDay()->format('Y-m-d')))
-            ->when($f['os_unidade'] !== '', fn ($q) => $q->where('ordens_servico.unidade', $f['os_unidade']))
             ->when($f['area'], fn ($q, $a) => $q->where('ordens_servico.area_executante_id', $a))
             ->when($f['cc'], fn ($q, $cc) => $q->where('ordens_servico.centro_custo', $cc))
             ->when($f['resp'], fn ($q, $r) => $q->where(fn ($w) => $w->where('ordens_servico.responsavel_id', $r)
@@ -91,7 +130,7 @@ class PlanoPreventivaController extends Controller
             ->paginate(20, ['ordens_servico.*'], 'pagina_os')->withQueryString()->fragment('os-preventiva');
 
         return [
-            'contadores' => $contadores, 'filtroOs' => $f, 'ordensPreventiva' => $ordensPreventiva,
+            'painel' => $painel, 'filtroOs' => $f, 'ordensPreventiva' => $ordensPreventiva,
             'areasFiltro' => AcessoOs::areas(), 'mantenedoresFiltro' => AcessoOs::mantenedores(),
             'centrosFiltro' => CentrosCustoLista::daConsulta(clone $base, 'ordens_servico.centro_custo'),
         ];

@@ -214,7 +214,26 @@ class LocaisManutencaoTest extends TestCase
         $d = app(IndicadoresManutencao::class)->dados($adm, 'manutencao', $hoje->startOfMonth(), $hoje);
         $setor = $d['setores']->first();
         $this->assertStringStartsWith('2002', $setor['nome']);
-        $this->assertSame('Local: BAN-RH — Banheiro do RH', $setor['ordens'][0]['maquina']);
+        // Título do card só com o nome do setor (15/12/2026) e "Onde" = serviço geral pelo local.
+        $this->assertSame('RH', $setor['titulo']);
+        $this->assertSame('Serviço geral — BAN-RH — Banheiro do RH', $setor['ordens'][0]['onde_rotulo']);
+        $this->assertSame('local:'.$ban->id, $setor['ordens'][0]['onde']);
+
+        // Sem local = "Serviço geral"; ativo e item de TI entram no mesmo "Onde" (com o tipo).
+        $geral = OrdemServico::create(['unidade' => 'manutencao', 'tipo' => 'corretiva', 'titulo' => 'Pintura', 'descricao' => 'x', 'status' => 'aberta',
+            'area_executante_id' => $this->mecanica->id, 'centro_custo' => '2002', 'prioridade' => 'baixa']);
+        $ar = AtivoManutencao::create(['codigo' => 'AC-01', 'descricao' => 'Ar-condicionado', 'tipo' => 'Ar-condicionado', 'centro_custo' => '2002']);
+        $comAtivo = OrdemServico::create(['unidade' => 'manutencao', 'tipo' => 'corretiva', 'titulo' => 'Ar', 'descricao' => 'x', 'status' => 'aberta',
+            'area_executante_id' => $this->mecanica->id, 'ativo_manutencao_id' => $ar->id, 'centro_custo' => '2002', 'prioridade' => 'baixa']);
+        foreach ([[$geral, 30], [$comAtivo, 90]] as [$o, $min]) {
+            ApontamentoHoras::create(['ordem_servico_id' => $o->id, 'mantenedor_id' => $m->id,
+                'inicio' => now()->subHours(2), 'fim' => now()->subHour(), 'minutos_normais' => $min, 'minutos_extras' => 0]);
+        }
+        $onde = collect(app(IndicadoresManutencao::class)->dados($adm, 'manutencao', $hoje->startOfMonth(), $hoje, 'centro_custo')['setores']->first()['maquinas'])
+            ->map(fn ($x) => [$x['chave'], $x['tipo'], $x['minutos']])->all();
+        $this->assertSame([['ativo:'.$ar->id, 'Ativo', 90], ['local:'.$ban->id, 'Serviço geral', 60], ['geral', 'Serviço geral', 30]], $onde);
+        $this->get('/oee/ordens-de-servico/indicadores?unidade=manutencao&setor=centro_custo')->assertOk()
+            ->assertSee('<h3 title="2002 RH">RH</h3>', false)->assertSee('<th>Onde</th>', false)->assertSee('value="ativo:'.$ar->id.'"', false);
     }
 
     public function test_previa_dos_ativos_que_sao_lugares_nao_grava_nada(): void
