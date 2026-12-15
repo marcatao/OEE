@@ -1157,3 +1157,12 @@ img.selo-garantia.selo-arte{display:block;height:auto;flex:none}
 .selo-slide .selo-extra.selo-redondo{height:auto;width:clamp(50px,4.5vw,78px)}
 @media (max-width:560px){.d-selo{max-width:140px}.d-selo .selo-extra{height:24px}.d-selo .selo-extra.selo-quadrado{height:35px}.d-selo .selo-extra.selo-redondo{width:53px}.tile-selo{max-width:96px}.tile-selo .selo-extra.selo-redondo{width:35px}}
 @media (max-width:700px){.selo-slide{max-width:120px}.selo-slide .selo-extra{height:20px}.selo-slide .selo-extra.selo-quadrado{height:31px}.selo-slide .selo-extra.selo-redondo{width:45px}}
+
+/* Botão "Ver todos os produtos" da página inicial (15/12/2026): centralizado, verde da marca, seta que anda no hover */
+.ver-todos{display:flex;justify-content:center;margin:clamp(28px,4vw,44px) 0 0}
+.btn-ver-todos{background:var(--brand);color:var(--brand-ink);padding:.95em 1.9em;letter-spacing:.01em;box-shadow:0 6px 18px -8px color-mix(in srgb,var(--brand) 70%,transparent);transition:transform .2s ease,box-shadow .2s ease,background .2s ease}
+.btn-ver-todos .ico{width:1.05em;height:1.05em;transition:transform .2s ease}
+.btn-ver-todos:hover{transform:translateY(-1px);box-shadow:0 10px 24px -10px color-mix(in srgb,var(--brand) 80%,transparent);background:color-mix(in srgb,var(--brand) 88%,#000)}
+.btn-ver-todos:hover .ico{transform:translateX(3px)}
+.btn-ver-todos:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.btn-ver-todos,.btn-ver-todos .ico{transition:none}.btn-ver-todos:hover,.btn-ver-todos:hover .ico{transform:none}}
