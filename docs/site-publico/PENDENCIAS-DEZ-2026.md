@@ -16,6 +16,7 @@ risque a pendência e avise na conversa "Website".
 | Busca por nome, código e referência | A busca procura por nome, categoria, descrição e assunto, sem se importar com acentos. Agora também procura pela referência (Ref.) e pelo código de barras de 417 itens do Catálogo Geral 2026. Com 3 ou mais dígitos, mostra o item e abre o catálogo na página dele. |
 | Testar em celulares e tablets | Testado em iPhone 13, Galaxy S9+, iPad Mini e iPad Pro (10 páginas cada): nenhuma página rola para o lado e não há erro de JavaScript. Corrigido: no tablet em pé (761–1020 px) não havia botão de busca no topo. |
 | SEO, URLs e redirecionamentos | Conferidos: as 102 páginas estão no `sitemap.xml`, cada uma com endereço canônico, título, descrição e dados de compartilhamento. O `robots.txt` está certo e os 77 endereços antigos redirecionam (301). |
+| Botão "Ver todos os produtos" (15/12/2026) | Na página inicial, ficou centralizado, verde da marca e com seta que anda ao passar o mouse. |
 | Ícone do LinkedIn no lugar do ícone do site | Trocado no rodapé e nos dados para o Google (`sameAs`): https://www.linkedin.com/company/alumbra-br/ |
 
 ## Pendências que dependem do Marketing (imagens e arquivos)
