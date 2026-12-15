@@ -57,7 +57,7 @@ Há dois formatos de banner. Mande um ou outro para cada linha.
     ALBR6, IDR, DPS, Chave de partida, Disjuntor caixa moldada, Barramentos, Caixa de proteção individual e Caixas de
     embutir;
   - **Antichama + IP40:** Quadros;
-  - **2 anos para canaletas:** Pro Fácil;
+  - **2 anos para canaletas:** retirado do Pro Fácil em 15/12/2026 (pedido do usuário: só 5 anos + Proteção UV);
   - **2 anos:** EV Charger.
 - As linhas fora da regra ficaram sem selo; o texto da garantia continua na página. São elas: Placas para condulete,
   Tradicional, Sensor de presença, Tampas e portas, Caixas de passagem, Contatores, Disjuntor motor, Relés térmicos,

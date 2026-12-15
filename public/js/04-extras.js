@@ -211,7 +211,7 @@ function montarGaleria(cfg, opcoes = {}) {
     cinco.forEach(id=>{ r[id]={g:60,e:12,b:[]}; }); um.forEach(id=>{ r[id]={g:12,e:null,b:[]}; });
     uv.forEach(id=>{ r[id].b.push('selo_uv_verde'); });
     ['quadro','quadrosdist'].forEach(id=>{ r[id].b.push('selo_antichama','selo_ip40'); });
-    r.profacil.b.push('selo_garantia_24_canaletas'); r.evcharger={g:24,e:null,b:[]};
+    r.evcharger={g:24,e:null,b:[]};
     return r; })();
   function aplicarSelosOficiais(){ Object.keys(byId).forEach(id=>{ const p=byId[id], r=SELOS_REGRA[id];
     if(!r){ p.semSelo=true; p.badges=[]; return; }

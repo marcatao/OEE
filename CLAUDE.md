@@ -1149,7 +1149,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   são `badges`; a regra por linha é `SELOS_REGRA` + `aplicarSelosOficiais` (fim do `applyProducts`, vale por cima do
   gerenciador; linha fora da regra = `semSelo`). Selos extras aparecem também nas fotos da lista. Tamanhos (15/12/2026,
   Marketing): garantia e Proteção UV lado a lado (UV 20% maior); 2 anos para canaletas = `SELO_REDONDO`, do tamanho do
-  selo de garantia; antichama/IP40 = `SELO_QUADRADO`.
+  selo de garantia (o Pro Fácil NÃO usa mais: só 5 anos + UV, pedido do usuário em 15/12/2026); antichama/IP40 = `SELO_QUADRADO`.
 - Nunca deixe em `public/` arquivos de diagnóstico como `phpinfo()`: o portal é público.
 - A pasta `php8.3/` (PHP do servidor, php.ini e DLLs do SQL Server) fica versionada de propósito, para a equipe
   compartilhar a configuração do PHP. Nunca coloque segredos nela.
