@@ -7,6 +7,7 @@ use App\Http\Controllers\Aplicativo\MaquinasAplicativoController;
 use App\Http\Controllers\Aplicativo\OrdensServicoAplicativoController as OsApp;
 use App\Http\Controllers\Aplicativo\PerdasAplicativoController;
 use App\Http\Controllers\IntegradorIotController;
+use App\Services\Aplicativo\OrdensServicoAplicativo;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -69,11 +70,14 @@ Route::prefix('app')->name('api.app.')->group(function () {
             });
         });
 
-        // Ordens de serviço: só quem tem um perfil de MANTENEDOR no login (oee.mantenedores_area), mais as mesmas
-        // permissões das telas de OS do portal.
-        Route::prefix('os')->name('os.')->middleware('perfil:'.implode(',', config('oee.mantenedores_area')))->group(function () {
+        // Ordens de serviço: quem tem um perfil de MANTENEDOR (oee.mantenedores_area) ou de SOLICITANTE (perfil que
+        // "solicita" em alguma unidade; 15/12/2026: vê as SS/OS dele e do centro de custo e abre SS), mais as mesmas
+        // permissões das telas de OS do portal. Avaliar/assumir/apontar continuam só com os_aprovar/solicitacoes_manutencao.
+        Route::prefix('os')->name('os.')->middleware('perfil:'.implode(',', OrdensServicoAplicativo::perfisComOs()))->group(function () {
             Route::middleware('permissao:os_solicitar,os_aprovar,solicitacoes_manutencao,os_almoxarifado')->group(function () {
                 Route::get('resumo', [OsApp::class, 'resumo'])->name('resumo');
+                // app 0.30.0+: "Meus chamados" (SS e OS que o usuário vê: as dele e as do centro de custo).
+                Route::get('chamados', [OsApp::class, 'chamados'])->name('chamados');
                 Route::get('solicitacoes', [OsApp::class, 'solicitacoes'])->name('solicitacoes');
                 Route::get('formulario', [OsApp::class, 'formulario'])->name('formulario');
                 Route::post('solicitacoes', [OsApp::class, 'abrir'])->name('abrir');

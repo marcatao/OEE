@@ -226,9 +226,12 @@ class AplicativoOrdensServicoTest extends TestCase
 
     public function test_os_no_app_so_para_quem_tem_perfil_de_mantenedor(): void
     {
-        // Só solicitante: não entra nas Ordens de serviço do app.
-        $this->api($this->solicitante, 'GET', 'resumo')->assertForbidden();
-        $this->api($this->solicitante, 'GET', 'formulario')->assertForbidden();
+        // Só solicitante (15/12/2026): entra nas Ordens de serviço do app no modo "só solicitante" (vê as SS/OS dele e do
+        // centro de custo e abre SS), mas não avalia SS, não aponta e não recebe o alerta.
+        $this->api($this->solicitante, 'GET', 'resumo')->assertOk()->assertJsonPath('so_solicitante', true)->assertJsonPath('alerta', []);
+        $this->api($this->solicitante, 'GET', 'formulario')->assertOk();
+        $this->api($this->solicitante, 'GET', 'alerta')->assertForbidden();
+        $this->api($this->solicitante, 'GET', 'ordens')->assertForbidden();
 
         // Mantenedor que também é solicitante abre SS pelo app, com as regras do portal (CC da máquina). A injetora é
         // inativa: só aparece para chamado por ser do Protheus com "Liberado para SS" = Sim (padrão).
@@ -619,6 +622,129 @@ class AplicativoOrdensServicoTest extends TestCase
     }
 
     /** PNG válido com mais de 100 bytes (uma imagem 20x20). */
+    /** Ids das notificações de SS do sino do portal para o usuário. @return list<string> */
+    private function sinoSs(Usuario $u): array
+    {
+        app('auth')->forgetGuards();
+
+        return collect($this->actingAs($u)->getJson(route('notificacoes'))->assertOk()->json('itens'))
+            ->where('tipo', 'ss')->pluck('id')->values()->all();
+    }
+
+    public function test_alerta_e_sino_so_com_cadastro_de_mantenedor_ativo_da_unidade_da_ss(): void
+    {
+        $ss = $this->abrirSs(); // Manutenção
+        // João: perfil + cadastro ativo da Manutenção = alerta no app e sino no portal.
+        $this->assertSame([$ss->id], array_column($this->api($this->joao, 'GET', 'alerta')->json('pendentes'), 'id'));
+        $this->assertSame(["ss-{$ss->id}"], $this->sinoSs($this->joao));
+        $this->assertSame([$ss->id], array_column($this->api($this->joao, 'GET', 'resumo')->json('alerta'), 'id'));
+
+        // Pedro: cadastro de mantenedor INATIVO = nem alerta nem sino (continua vendo a SS para avaliar na lista).
+        $this->mPedro->update(['ativo' => false]);
+        $this->assertSame([], $this->api($this->pedro, 'GET', 'alerta')->json('pendentes'));
+        $this->assertSame([], $this->sinoSs($this->pedro));
+        $this->assertSame([$ss->id], array_column($this->api($this->pedro, 'GET', 'resumo')->json('pendentes'), 'id'));
+
+        // Cadastro de mantenedor de OUTRA unidade (Ferramentaria) com perfil da Manutenção: não avisa da SS da Manutenção.
+        $this->mPedro->update(['ativo' => true, 'unidade' => 'ferramentaria']);
+        $this->pedro->definirPerfis(['mantenedor_producao', 'mantenedor_ferramentaria']);
+        $this->assertSame([], $this->api($this->pedro->fresh(), 'GET', 'alerta')->json('pendentes'));
+        $this->assertSame([], $this->sinoSs($this->pedro->fresh()));
+
+        // Administrador da área SEM cadastro de mantenedor: avalia pela lista, mas não é avisado.
+        $adm = $this->usuario(['admin_producao'], 'adm@alumbra.com.br');
+        $this->assertSame([], $this->sinoSs($adm));
+        $this->assertFalse($this->actingAs($adm)->getJson('/oee/api/app/eu', ['Authorization' => 'Bearer '.$this->token($adm)])->json('usuario.funcoes.alerta_ss'));
+        app('auth')->forgetGuards();
+        $this->assertTrue($this->getJson('/oee/api/app/eu', ['Authorization' => 'Bearer '.$this->token($this->joao)])->json('usuario.funcoes.alerta_ss'));
+    }
+
+    public function test_solicitante_no_app_ve_as_suas_e_as_do_centro_de_custo_e_abre_ss(): void
+    {
+        $colega = $this->usuario(['solicitante_manutencao'], 'bia@alumbra.com.br', '1001'); // mesmo CC da Ana
+        $outroCc = $this->usuario(['solicitante_manutencao'], 'caio@alumbra.com.br', '2002');
+        CentroCusto::create(['ctt_custo' => '2002', 'ctt_desc01' => 'MONTAGEM']);
+        AcessoOs::limparCache();
+        $daAna = $this->abrirSs();
+        $doCaio = SolicitacaoServico::create(['titulo' => 'Porta', 'unidade' => 'manutencao', 'solicitante_id' => $outroCc->id,
+            'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id, 'centro_custo' => '2002', 'prioridade' => 'baixa',
+            'maquina_parada' => false, 'descricao' => 'Porta emperrada', 'status' => 'pendente']);
+        $this->api($this->joao, 'POST', "solicitacoes/{$daAna->id}/assumir")->assertOk();
+        $osAna = $daAna->fresh()->ordemServico;
+
+        // /eu: Ordens de serviço liberada para o solicitante, sem alerta.
+        $eu = $this->getJson('/oee/api/app/eu', ['Authorization' => 'Bearer '.$this->token($colega)])->assertOk();
+        $this->assertSame([true, false, true], [$eu->json('usuario.funcoes.ordens_servico'), $eu->json('usuario.funcoes.alerta_ss'),
+            $eu->json('usuario.funcoes.so_solicitante')]);
+
+        // A colega (mesmo CC) vê a OS da Ana; o Caio (outro CC) não, e vê só a dele.
+        $bia = $this->api($colega, 'GET', 'chamados')->assertOk();
+        $this->assertSame([$osAna->id], array_column($bia->json('os'), 'id'));
+        $this->assertFalse($bia->json('os.0.minha'));
+        $this->assertSame([], $bia->json('ss'));
+        $caio = $this->api($outroCc, 'GET', 'chamados')->assertOk();
+        $this->assertSame([], $caio->json('os'));
+        $this->assertSame([[$doCaio->id, true]], array_map(fn ($s) => [$s['id'], $s['minha']], $caio->json('ss')));
+        $this->api($outroCc, 'GET', "ordens/{$osAna->id}")->assertNotFound();
+        $this->api($colega, 'GET', "ordens/{$osAna->id}")->assertOk()->assertJsonPath('pode_executar', false);
+
+        // Abre SS pelo app em nome dele (sem poder trocar o solicitante).
+        $form = $this->api($colega, 'GET', 'formulario')->assertOk();
+        $this->assertSame([[], ['manutencao']], [$form->json('unidades_trocar_solicitante'), $form->json('unidades_eu_mesmo')]);
+        $this->api($colega, 'POST', 'solicitacoes', ['titulo' => 'Lâmpada queimada', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
+            'recurso' => 'geral', 'centro_custo' => '1001', 'prioridade' => 'baixa', 'descricao' => 'Lâmpada do corredor'])->assertSuccessful();
+        $this->assertSame((int) $colega->id, (int) SolicitacaoServico::where('titulo', 'Lâmpada queimada')->value('solicitante_id'));
+        $this->api($colega, 'POST', 'solicitacoes', ['titulo' => 'Outra', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
+            'recurso' => 'geral', 'centro_custo' => '1001', 'prioridade' => 'baixa', 'descricao' => 'x', 'solicitante_id' => $this->solicitante->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('solicitante_id');
+    }
+
+    public function test_mantenedor_ativo_abre_ss_em_nome_de_um_solicitante_que_recebe_as_notificacoes(): void
+    {
+        // João: só perfil de mantenedor (não é Solicitante) + cadastro ativo da Manutenção.
+        $form = $this->api($this->joao, 'GET', 'formulario')->assertOk();
+        $this->assertSame([['manutencao'], []], [$form->json('unidades_trocar_solicitante'), $form->json('unidades_eu_mesmo')]);
+        $this->assertSame(['manutencao'], array_column($form->json('unidades'), 'valor'));
+        $nomes = array_column($this->api($this->joao, 'GET', 'solicitantes?unidade=manutencao')->assertOk()->json('solicitantes'), 'nome');
+        $this->assertContains('Ana', $nomes);
+        $this->assertNotContains('Joao', $nomes);
+
+        $dados = ['titulo' => 'Vazamento', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id, 'recurso' => 'maquina',
+            'maquina_id' => $this->injetora->id, 'prioridade' => 'alta', 'descricao' => 'Óleo no chão'];
+        $this->injetora->forceFill(['r_e_c_n_o_' => 501])->save();
+        // Em nome dele mesmo: recusado (não é Solicitante da Manutenção).
+        $this->api($this->joao, 'POST', 'solicitacoes', $dados)->assertUnprocessable()->assertJsonValidationErrors('solicitante_id');
+        // Em nome da Ana: aberta, ela é a solicitante.
+        $this->api($this->joao, 'POST', 'solicitacoes', $dados + ['solicitante_id' => $this->solicitante->id])->assertSuccessful();
+        $ss = SolicitacaoServico::where('titulo', 'Vazamento')->firstOrFail();
+        $this->assertSame((int) $this->solicitante->id, (int) $ss->solicitante_id);
+        $this->assertTrue(HistoricoOs::where('solicitacao_id', $ss->id)->where('observacao', 'like', '%em nome de Ana%')->exists());
+
+        // A OS concluída avisa a Ana (sino do portal), e ela vê a SS/OS no app como dela.
+        $this->api($this->joao, 'POST', "solicitacoes/{$ss->id}/assumir")->assertOk();
+        $os = $ss->fresh()->ordemServico;
+        $os->forceFill(['status' => 'concluida', 'concluida_em' => now()])->save();
+        app('auth')->forgetGuards();
+        $sino = collect($this->actingAs($this->solicitante)->getJson(route('notificacoes'))->assertOk()->json('itens'))->pluck('id')->all();
+        $this->assertContains("os-avaliar-{$os->id}", $sino);
+        $this->assertTrue($this->api($this->solicitante, 'GET', 'chamados')->json('os.0.minha'));
+
+        // Portal: o mesmo mantenedor abre a SS em nome da Ana; sem escolher, a tela recusa.
+        app('auth')->forgetGuards();
+        $this->actingAs($this->joao)->get(route('os.solicitacoes.create'))->assertOk()->assertSee('id="ss-solicitante-campo"', false)
+            ->assertSee('data-eu=""', false);
+        $portal = ['unidade' => 'manutencao', 'titulo' => 'Pelo portal', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
+            'recurso' => 'maquina', 'maquina_id' => $this->injetora->id, 'prioridade' => 'baixa', 'descricao' => 'Teste'];
+        $this->post(route('os.solicitacoes.store'), $portal)->assertSessionHasErrors('solicitante_id');
+        $this->post(route('os.solicitacoes.store'), $portal + ['solicitante_id' => $this->solicitante->id])->assertRedirect();
+        $this->assertSame((int) $this->solicitante->id, (int) SolicitacaoServico::where('titulo', 'Pelo portal')->value('solicitante_id'));
+
+        // Sem cadastro de mantenedor ativo: não troca o solicitante (nem abre, sem ser Solicitante).
+        $this->mJoao->update(['ativo' => false]);
+        $this->api($this->joao->fresh(), 'POST', 'solicitacoes', $dados + ['titulo' => 'Bloqueada', 'solicitante_id' => $this->solicitante->id])
+            ->assertStatus(403);
+    }
+
     private function pngGrande(): string
     {
         $img = imagecreatetruecolor(20, 20);

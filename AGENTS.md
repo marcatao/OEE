@@ -111,7 +111,11 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `App\Services\Notificacoes\NotificacoesUsuario` (SS para atender, OS para avaliar, termos para assinar; id estável
   por item); rota `notificacoes` (JSON, SO_LOGIN) consultada a cada minuto; item novo com o navegador minimizado ou sem
   foco = pop-up do Windows (Notification API, permissão pelo botão "Avisar no Windows"; só com o portal aberto em
-  alguma aba). Notificação nova no sistema? Acrescente em `NotificacoesUsuario`.
+  alguma aba). Notificação nova no sistema? Acrescente em `NotificacoesUsuario`. **Dispensar** (pedido do usuário em
+  15/12/2026): cada item tem o "X" (excluir) e é clicável para abrir o lugar dele; as DUAS ações tiram o item da lista
+  e atualizam o contador na hora (rota `notificacoes.dispensar`, POST, SO_LOGIN; `NotificacoesUsuario::dispensar`,
+  tabela `notificacoes_dispensadas` por usuário + id do item, motivo `excluida` | `aberta`). O "X" mantém a janela do sino ABERTA; abrir o item vai para o destino. O id do item precisa ser
+  estável: item que MUDA ganha id novo e volta.
 - **Topo das páginas** (pedido do usuário em 11/12/2026): o alto do menu lateral mostra `config('oee.sigla')` =
   **INTRANET** (+ "Alumbra"); a barra do topo NÃO tem mais o logotipo branco da Alumbra nem "OEE · Eficiência Global dos
   Equipamentos": ao lado do botão do menu fica o MÓDULO da página ("Módulo Ordens de Serviço", "Módulo Produção"…;
@@ -460,6 +464,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   ano do "Até" com a meta da área e a OS de maior tempo — a MESMA conta do Painel (`PainelManutencao::linhasDeTempo`,
   público); distribuição por área (dias úteis seg–sex sem `Feriados`, colaboradores = mantenedores ativos de hora
   homem da área, OS emitidas, OS por colaborador/dia/dia por colaborador, horas).
+  **Ajustes de 15/12/2026** (pedido do usuário): card do setor com título SÓ do nome (`titulo`; por centro de custo, a
+  descrição sem o código — o código fica na chave `nome`); rosca, legenda, filtro e coluna agrupam pelo **"Onde"**
+  (`IndicadoresManutencao::onde`: máquina > item de TI > ativo > ferramenta/molde > serviço geral pelo local; sem local =
+  "Serviço geral"; chave `maquina:id`, `item_ti:id`, `ativo:id`, `ferramenta:id`, `local:id`, `geral`). Tempos por
+  área: caixa "Só máquina parada" (`?parada=1`, filtra só a consulta dos tempos; o Painel não muda) e "Média | Soma"
+  (`?tempo=soma`: soma mensal e do ano, sem a meta e sem dentro/fora).
 - **Listas de OS e SS em painel** (pedido do usuário em 04/12/2026): sem rolagem lateral (`.tabela-chamados`,
   `table-layout:fixed`; em tela estreita cada linha vira cartão com `data-rotulo`), colunas Nº (OS + SS) · Título ·
   Solicitante (foto + setor, `partials.pessoa-cartao` = botão com cartão `popover` de detalhes; mantenedores em
@@ -484,7 +494,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   e os administradores da unidade. **Tipo de hora do mantenedor**: `os_mantenedores.tipo_hora` homem | maquina
   (`Mantenedor::TIPOS_HORA`, os antigos = homem pelo padrão da coluna); o box separa hora homem × hora máquina.
 - **"O chamado é para:"** (pedido do usuário em 14/12/2026; regra ÚNICA no CÓDIGO `App\Support\RecursosChamado`, portal,
-  validação e API do app 0.29.0+ `chamado_para`): select próprio com realce, obrigatório e vazio (Tecnologia já vem com
+  validação e API do app 0.29.0+ `chamado_para`): select próprio numa faixa discreta de largura total (15/12/2026: fundo
+  da página, borda fina, verde só no foco; etapa "2 Onde" com ícone e subtítulo, Local e Centro de custo lado a lado em
+  `.ss-onde-dupla`), obrigatório e vazio (Tecnologia já vem com
   item de TI), campo `recurso` (maquina | ativo | ferramenta | item_ti | geral). Manutenção: máquina/componentes, ativo,
   serviço geral; Ferramentaria: ferramenta/molde (SÓ nela), máquina/componentes, serviço geral; Tecnologia: item de TI e
   serviço geral (sem máquina, sem "Oferece risco à integridade" — gravado Não). A escolha descarta os campos das outras;
@@ -507,8 +519,10 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`?ativo=`); listas em `AcessoOs::ativosManutencao()`; exibição no `manutencao._maquina` (`$ativoManutencao`).
   **Abertura da SS = regra ÚNICA** `SolicitacaoController::abrir($request, $origem)` (portal `store` e API do app): campo
   opcional `solicitante_id` (abrir em nome de outra pessoa — usuário ATIVO que é Solicitante da unidade,
-  `App\Services\Manutencao\SolicitantesUnidade::podeSer`; quem está logado também precisa ser Solicitante dela e, desde
-  11/12/2026, ter cadastro de MANTENEDOR ATIVO na unidade — `SolicitantesUnidade::unidadesQueTrocam|podeTrocar`, regra
+  `App\Services\Manutencao\SolicitantesUnidade::podeSer`; quem está logado precisa ter cadastro de MANTENEDOR ATIVO
+  na unidade (desde 15/12/2026 NÃO precisa ser Solicitante dela: `SolicitantesUnidade::unidadesMantenedorAtivo` =
+  `unidadesQueTrocam|podeTrocar`; abre SS nas `unidadesParaAbrir` = Solicitante ∪ mantenedor ativo; onde não é
+  Solicitante o campo é obrigatório — `unidades_eu_mesmo` no app 0.30.0+), regra
   única: campo "Solicitante" do portal só nessas unidades, `unidades_trocar_solicitante` no formulário do app 0.26.0+; o CC
   padrão passa a ser o do solicitante; histórico "Aberta por X em nome de Y") e `anexos[]` = **fotos e vídeos**
   (pedido do usuário em 03/12/2026; `App\Services\Manutencao\AnexosSolicitacao`: só imagem/vídeo, até `MAX_ARQUIVOS`,
@@ -855,6 +869,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`oee.permissoes_todos_ativos`). Mostra num `<iframe>` (mesma origem; a CSP tem `object-src 'none'`) o PDF do site
   `IgualdadeSalarialController::PDF` (`/arquivos/documentos/relatorio-de-transparencia-e-igualdade-salarial.pdf`, diretório
   virtual do IIS) + "Abrir em tela cheia" e "Baixar PDF"; relatório novo = trocar o arquivo no site.
+- **GRHNET** (pedido do usuário em 15/12/2026): link EXTERNO no menu lateral logo abaixo da Biblioteca, para todos com menu,
+  em nova aba (`config('oee.grhnet_url')`, env `GRHNET_URL`, padrão https://alumbra.dtm.com.br/grhnet/; ícone `relogio`) —
+  portal de ponto e salário do colaborador. Igualdade salarial fica no FIM do menu (continua para todos).
 - **Biblioteca** (pedido do usuário em 14/12/2026; menu logo abaixo da Igualdade salarial + atalho no Integra; ícone
   `livro`; rotas `biblioteca.*`, `BibliotecaController` (acervo, ficha, capa, reservas) e `BibliotecaGestaoController`
   (`biblioteca.gestao.*`: Balcão, Empréstimos, Novo livro, Cadastros), telas `biblioteca.*`, JS `public/oee/js/biblioteca.js`,
@@ -869,7 +886,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Regra ÚNICA de gravação `App\Services\Biblioteca\GestaoBiblioteca`; prazos em `RegrasBiblioteca` (da Intranet:
   15 dias, devolução em dia útil — aprimorado: também pula feriado —, 1 prorrogação de +15 dias a partir da prevista,
   não prorroga atrasado nem com outra pessoa na fila; multa = R$ 1,00 no 1º dia de atraso + R$ 0,20 por dia seguinte, com
-  dias abonados — a Intranet cobrava já no dia da devolução). Disponível = no acervo e sem empréstimo em aberto.
+  dias abonados — a Intranet cobrava já no dia da devolução). **Decisão confirmada pelo usuário em 15/12/2026:
+  empréstimo de 15 dias com UMA renovação de +15 dias** (`PRAZO_DIAS`, `PRORROGACAO_DIAS`, `MAX_PRORROGACOES`; teste
+  `test_regra_confirmada_15_dias_mais_uma_renovacao_de_15`). Disponível = no acervo e sem empréstimo em aberto.
   **Busca** = regra única `BuscaAcervo` (índice montado em PHP, em cache até `esquecer()`; sem acento, começo de palavra,
   erro de digitação por levenshtein, todas as palavras em qualquer campo, relevância por campo, número/ISBN direto, "talvez"
   com alguma palavra); a tela troca só o resultado (`?parcial=1`). **Capa**: disco privado `biblioteca/capas/`
@@ -880,7 +899,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Integra (`PublicacaoIntegra::publicarAutomatica`, que aceita postagem sem imagem; assunto "Biblioteca", público Todos,
   `autorizado: true`), com a capa; sem capa o portal tenta achar na web antes. Sino (`NotificacoesUsuario`, tipo
   `biblioteca`): leitor = reserva disponível para ele (1º da fila), devolução em até 2 dias ou atrasada; gestão = cada
-  reserva esperando. **Importação** (Segurança › Importar Biblioteca, `perfil:admin_tecnologia`, rotas
+  reserva esperando. **Avisos pelo Teams** (15/12/2026; SEM e-mail — o e-mail do pedido e o aviso semanal por e-mail
+  saíram; a tabela `biblioteca_configuracao` ficou sem uso): gatilhos do `GatilhosTeams::CATALOGO` (Segurança › Parâmetros
+  do Teams liga e escolhe os destinos) — `biblioteca_pedido` (um aviso por pedido feito depois de ligar: livro, nº, autor,
+  onde está, quem pediu, data) e `biblioteca_atrasos_semanal` (segunda a partir de `ATRASOS_HORA` 08:00 local, um por
+  semana, chave `atrasos-AAAA-Wnn`, só se houver atraso; lista de `GestaoBiblioteca::atrasados`). Balcão: cartão "Avisos
+  pelo Teams" com a situação dos dois e o botão "Enviar agora o resumo dos atrasados" (rota `biblioteca.gestao.atrasos.enviar`,
+  só a Gestão de RH; `GatilhosTeams::enviarAtrasosAgora`, exige o gatilho ligado e com destinos).
+  **Importação** (Segurança › Importar Biblioteca, `perfil:admin_tecnologia`, rotas
   `admin.biblioteca.*`, `ImportacaoBibliotecaController`; comando `biblioteca:importar` [--sem-web] [--conferir]):
   regra única `ImportadorBiblioteca`, em etapas com estado no cache e trava `biblioteca-importar`, conexão `intranet` (só
   leitura); nunca duplica (cadastros por `intranet_id`, livros pelo `codigo`, empréstimos pelo CD_MOVIMENTO); pessoas pelo
@@ -941,7 +967,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
 - **Pedido de 10/12/2026 (blocos 1–12, feitos um por vez)**: **Preventivas** com VÁRIOS responsáveis
   (`os_plano_preventiva_responsaveis`, `PlanoPreventiva::responsaveis|definirResponsaveis`; `responsavel_id` = o
   principal; só mantenedores ativos da área, `AcessoOs::mantenedorAtendeArea`) e `centro_custo` (com máquina = o dela;
-  sem máquina obrigatório); a OS gerada leva todos e o CC. Lista: filtro Mês, contadores e seção "OS de preventiva" —
+  sem máquina obrigatório); a OS gerada leva todos e o CC. Lista (refeita em 15/12/2026, pedido do usuário): abas de
+  Unidade com "Usar como padrão" (`UnidadePadraoTela`, tela `os_preventivas`, rota `os.preventivas.padrao`); PAINEL
+  (`SituacaoPreventiva::painel`: cards Em aberto = em aberto + programadas, Atrasadas, Concluídas no mês pela
+  `concluida_em`, Vencem nos próximos `DIAS_VENCENDO` dias; gráfico de linhas dos últimos `MESES_EVOLUCAO` meses = OS
+  previstas em cada mês pela situação de hoje, `preventivas._evolucao`; "Tudo em dia!" ou alerta das atrasadas) com o
+  filtro Situação (`FILTROS_PAINEL`, padrão Em aberto + Atrasadas; `?sit=`) que vale para o painel e para as duas
+  tabelas (na PAMP: preventivas com alguma OS do ano na situação; programação ainda sem OS conta como programada);
+  depois "OS de preventiva" e por último a tabela PAMP com o filtro Mês —
   situações pela regra única `App\Services\Manutencao\SituacaoPreventiva` (feita, atrasada, programada = gerada antes e
   não começou, em aberto). **Apontar horas** (portal e "Minhas OS" do app): "Apontar como" e filtros pela regra única
   `App\Services\Manutencao\FilaApontamento` (quem aprova OS aponta pelos mantenedores das mesmas áreas; "lançado por" =
@@ -1019,7 +1052,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   A cada mudança no app: suba `codigo` (e ajuste `nome`) em `app-movel/android/versao.properties`, registre em
   `app-movel/VERSOES.md` e gere o APK. A chave em `app-movel/android/keystore/` fica no repositório com autorização do
   usuário (só assina o APK) e nunca deve ser trocada. Plano e regras em `app-movel/README.md`. Acesso no app (e na
-  API): Máquinas SÓ com o perfil `operador`; Ordens de serviço SÓ com um perfil de `oee.mantenedores_area`. Alertas com
+  API): Máquinas SÓ com o perfil `operador`; Ordens de serviço com um perfil de `oee.mantenedores_area` OU de
+  Solicitante (`OrdensServicoAplicativo::perfisComOs`; 15/12/2026). Quem é SÓ solicitante (`soSolicitante`: sem perfil de
+  mantenedor, sem `os_aprovar`/`solicitacoes_manutencao`) vê "Meus chamados" (`GET /api/app/os/chamados`, pelo
+  `AcessoOs::filtrar`: as dele e as do centro de custo) e abre SS. **Alerta de SS** (app e sino do portal, regra única
+  `OrdensServicoAplicativo::pendentesParaAlerta`): só para quem tem cadastro de MANTENEDOR ATIVO e só as SS da unidade
+  dele (`/eu` funcoes `ordens_servico`, `alerta_ss`, `so_solicitante`; `resumo.alerta`). Alertas com
   o app fechado: só SS para mantenedores; os das máquinas só com a tela daquela máquina aberta. Função Máquinas
   (operador): `App\Services\Aplicativo\MaquinasAplicativo` — máquinas ativas com IoT ativo, apontamento com legenda
   `oee.app.legenda_sem_motivo` (98, do IoT) obriga escolher um motivo do tipo parada (troca a legenda só dele), máquina
@@ -1093,6 +1131,15 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `scripts/windows/atualizar-oee-remoto.ps1` (roda da máquina do usuário) leva junto pelo `git pull` (arquivo do site alterado
   direto no servidor é copiado para `C:\OEE-backups\site` e volta ao do git antes do pull). Nunca edite o site só no
   servidor.
+  **Atualização automática do servidor** (pedido do usuário em 15/12/2026): regra ÚNICA de atualização
+  `scripts/windows/atualizar-oee-servidor.ps1` (roda NO servidor, sem senha: `git fetch`; só com commit novo na main —
+  ou `-Sempre` — faz backup dos arquivos do site alterados no servidor, `git pull --ff-only`, `migrate --force`,
+  `optimize:clear`, config/route/view cache, `optimize` e confere o site; trava `Global\OEEAlumbraAtualizacao`;
+  registros em `C:\OEE-backups\logs`: `ultima-verificacao.txt`, `ultima-atualizacao.txt` OK|FALHOU e
+  `atualizacao-AAAA-MM.log`; falha também no Log de Eventos, fonte "OEE Alumbra"). Tarefa do Windows "OEE Alumbra -
+  Atualizacao automatica" pelo `instalar-atualizacao-automatica.ps1` (a cada `-Minutos`, padrão 10, com a conta que tem
+  o acesso ao GitHub — nunca SYSTEM). O `atualizar-oee-remoto.ps1` só chama esse script no servidor com `-Sempre`.
+  Consequência: commit na main entra no ar em até ~10 min, migrações incluídas.
   **Ajustes de 14/12/2026** (documento do usuário "Projeto site novo – reestruturação TI"; pendências em
   `docs/site-publico/PENDENCIAS-DEZ-2026.md`): feitos AQUI. Trocas
   iguais nas ~100 páginas (o HTML de cada uma repete o site inteiro). Banner de ponta a ponta, menu "Produtos por linha"
@@ -1104,6 +1151,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `ContatosSite::receber` (ver **Webmaster**); o `ContatoSiteController` saiu. Busca por
   código: `public/dados/codigos-catalogo.json` (Ref. + EAN + página, tirados do Catálogo Geral; abre o PDF na página).
   CSS novo no FIM de `public/css/site.css` (bloco "Ajustes de dez/2026").
+  **Selos oficiais** (15/12/2026, artes do Marketing em `public/img/selos/`): o selo de garantia é a ARTE para o prazo
+  (`SELO_ARTE` no `seloSVG`: 12, 24, 60 e 60 + eletrônicos 12) e os extras (UV, antichama, IP40, 2 anos para canaletas)
+  são `badges`; a regra por linha é `SELOS_REGRA` + `aplicarSelosOficiais` (fim do `applyProducts`, vale por cima do
+  gerenciador; linha fora da regra = `semSelo`). Selos extras aparecem também nas fotos da lista. Tamanhos (15/12/2026,
+  Marketing): garantia e Proteção UV lado a lado (UV 20% maior); 2 anos para canaletas = `SELO_REDONDO`, do tamanho do
+  selo de garantia (o Pro Fácil NÃO usa mais: só 5 anos + UV, pedido do usuário em 15/12/2026); antichama/IP40 = `SELO_QUADRADO`.
 - Nunca deixe em `public/` arquivos de diagnóstico como `phpinfo()`: o portal é público.
 - A pasta `php8.3/` (PHP do servidor, php.ini e DLLs do SQL Server) fica versionada de propósito, para a equipe
   compartilhar a configuração do PHP. Nunca coloque segredos nela.

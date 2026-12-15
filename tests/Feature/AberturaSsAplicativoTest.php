@@ -194,7 +194,7 @@ class AberturaSsAplicativoTest extends TestCase
         $galeria = $this->api($this->joao, 'GET', "ordens/{$os->id}/imagens")->assertOk()->json('anexos');
         $this->assertSame([true, false], array_column($galeria, 'imagem'));
         $this->api($this->joao, 'GET', "interacoes/anexos/{$galeria[0]['id']}")->assertOk();
-        $this->api($outra, 'GET', "ordens/{$os->id}/imagens")->assertForbidden();
+        $this->api($outra, 'GET', "ordens/{$os->id}/imagens")->assertNotFound(); // solicitante de outra unidade: não vê a OS
 
         // "Ver chat": a mesma conversa do portal (mensagens e histórico) e enviar mensagem com foto pelo app.
         $conversa = $this->api($this->joao, 'GET', "ordens/{$os->id}/conversa")->assertOk();

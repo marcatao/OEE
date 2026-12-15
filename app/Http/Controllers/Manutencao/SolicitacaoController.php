@@ -432,8 +432,11 @@ class SolicitacaoController extends Controller
             $dasAreas = AcessoOs::areas()->pluck('unidade')->all();
             $unidades = in_array('ambos', $dasAreas, true) ? Unidades::areas() : $dasAreas;
             $unidades = array_intersect($unidades, AcessoOs::unidadesHabilitadas($u));
-        } else {
+        } elseif ($ss->exists) {
             $unidades = AcessoOs::unidadesSolicitante($u);
+        } else {
+            // Abertura: as em que é Solicitante + as do cadastro de mantenedor ativo (abre em nome de um Solicitante).
+            $unidades = SolicitantesUnidade::unidadesParaAbrir($u);
         }
         if ($ss->exists && $ss->unidade) {
             $unidades[] = $ss->unidade;
@@ -480,6 +483,10 @@ class SolicitacaoController extends Controller
             // Abrir em nome de outra pessoa (só na abertura): unidades em que o login pode trocar o solicitante e, de
             // cada uma, os usuários que podem ser solicitantes dela.
             'trocaSolicitante' => $ss->exists ? [] : $this->solicitantesPorUnidade($u),
+            // Unidades em que troca (cadastro de mantenedor ativo) e em que pode ser ele mesmo (é Solicitante): nas
+            // outras o campo "Solicitante" fica obrigatório, sem "Eu mesmo".
+            'unidadesTroca' => $ss->exists ? [] : SolicitantesUnidade::unidadesQueTrocam($u),
+            'unidadesEuMesmo' => AcessoOs::unidadesSolicitante($u),
             // Com unidade, máquina e local de cada uma: a tela filtra (SugestaoDescricao::escolher, a mesma regra do app).
             'sugestoes' => SugestaoDescricao::paraTela(),
         ];
@@ -703,8 +710,16 @@ class SolicitacaoController extends Controller
         $dados['centro_custo'] = $cc;
         $dados['unidade'] = $unidade;
         $ehAprovadorEditando = $ss->exists && (int) $ss->solicitante_id !== (int) $request->user()->id && AcessoOs::podeAprovar($request->user(), $ss);
-        if (! $ehAprovadorEditando && ! in_array($dados['unidade'], AcessoOs::unidadesSolicitante($request->user()), true)) {
-            throw ValidationException::withMessages(['area_executante_id' => 'Você não é solicitante de '.(config('oee.unidades')[$dados['unidade']] ?? $dados['unidade']).'.']);
+        $nomeUnidade = config('oee.unidades')[$dados['unidade']] ?? $dados['unidade'];
+        $podeUnidade = $ss->exists ? AcessoOs::unidadesSolicitante($request->user()) : SolicitantesUnidade::unidadesParaAbrir($request->user());
+        if (! $ehAprovadorEditando && ! in_array($dados['unidade'], $podeUnidade, true)) {
+            throw ValidationException::withMessages(['area_executante_id' => 'Você não é solicitante de '.$nomeUnidade.'.']);
+        }
+        // Mantenedor ativo que NÃO é Solicitante da unidade (15/12/2026): abre só em nome de um Solicitante ativo dela.
+        if (! $ss->exists && (int) $ss->solicitante_id === (int) $request->user()->id
+            && ! in_array($dados['unidade'], AcessoOs::unidadesSolicitante($request->user()), true)) {
+            throw ValidationException::withMessages(['solicitante_id' => 'Você não é solicitante de '.$nomeUnidade
+                .': escolha no campo "Solicitante" a pessoa (solicitante ativo da unidade) em nome de quem a SS será aberta.']);
         }
         // Abertura em nome de outra pessoa: só quem tem cadastro de mantenedor ATIVO na unidade escolhida troca o
         // solicitante, e a pessoa escolhida também tem de ser Solicitante (ativa) dela.

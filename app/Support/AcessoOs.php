@@ -13,6 +13,7 @@ use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Maquina;
 use App\Models\Usuario;
+use App\Services\Manutencao\SolicitantesUnidade;
 use App\Services\Manutencao\SsAutomatica;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -49,9 +50,13 @@ final class AcessoOs
         return array_values(array_unique($unidades));
     }
 
+    /**
+     * Pode abrir SS? Quem é Solicitante de alguma unidade ou quem tem cadastro de mantenedor ativo (abre em nome de um
+     * Solicitante da unidade; SolicitantesUnidade::unidadesParaAbrir).
+     */
     public static function podeSolicitar(Usuario $u): bool
     {
-        return self::unidadesSolicitante($u) !== [];
+        return SolicitantesUnidade::unidadesParaAbrir($u) !== [];
     }
 
     /** Unidades em que o usuário é administrador da área. @return list<string> */
@@ -447,7 +452,8 @@ final class AcessoOs
     /** Áreas executantes para as quais o usuário pode abrir SS (da unidade dele como solicitante, ou "ambos"). */
     public static function areasParaSolicitar(Usuario $u): Collection
     {
-        $unidades = self::unidadesSolicitante($u);
+        // As unidades em que abre SS: Solicitante ou cadastro de mantenedor ativo (em nome de um Solicitante).
+        $unidades = SolicitantesUnidade::unidadesParaAbrir($u);
 
         return self::areas()->filter(fn ($a) => $a->unidade === 'ambos' ? $unidades !== [] : in_array($a->unidade, $unidades, true))->values();
     }

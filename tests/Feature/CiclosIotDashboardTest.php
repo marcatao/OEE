@@ -62,7 +62,7 @@ class CiclosIotDashboardTest extends TestCase
             ->assertSee('data-grafico-ciclos', false)
             ->assertSee('Paradas grandes do dia (1; maior: 10 min)');
         $this->assertStringContainsString('['.($t + 630).',104,1,600,600,2]', $r->getContent());
-        $this->assertStringNotContainsString('999', $r->getContent());
+        $this->assertStringNotContainsString(',999,', $r->getContent()); // (só os dados: o "?v=" dos arquivos pode ter 999)
         // O gráfico fica acima do cartão "Dispositivos IoT".
         $this->assertLessThan(strpos($r->getContent(), '<h3>Dispositivos IoT</h3>'), strpos($r->getContent(), 'Ciclos da máquina'));
 

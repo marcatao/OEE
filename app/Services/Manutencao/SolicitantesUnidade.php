@@ -57,13 +57,12 @@ final class SolicitantesUnidade
     }
 
     /**
-     * Unidades em que quem está logado pode TROCAR o solicitante da SS (abrir em nome de outra pessoa; pedido do usuário
-     * em 11/12/2026): as do cadastro de MANTENEDOR ATIVO ligado ao login ("Todas" = todas), só entre as em que ele é
-     * Solicitante. Regra única do portal e do app.
+     * Unidades do cadastro de MANTENEDOR ATIVO ligado ao login ("Todas" = todas), dentro das unidades habilitadas nos
+     * perfis dele. Regra única do alerta de SS no aplicativo, das notificações do portal e da troca do solicitante.
      *
      * @return list<string>
      */
-    public static function unidadesQueTrocam(Usuario $u): array
+    public static function unidadesMantenedorAtivo(Usuario $u): array
     {
         $doMantenedor = Mantenedor::withoutGlobalScopes()->where('usuario_id', $u->id)->where('ativo', true)->pluck('unidade')->all();
         if ($doMantenedor === []) {
@@ -71,7 +70,29 @@ final class SolicitantesUnidade
         }
         $unidades = in_array('ambos', $doMantenedor, true) ? Unidades::areas() : $doMantenedor;
 
-        return array_values(array_intersect(AcessoOs::unidadesSolicitante($u), $unidades));
+        return array_values(array_intersect(Unidades::areas(), $unidades, AcessoOs::unidadesHabilitadas($u)));
+    }
+
+    /**
+     * Unidades em que quem está logado pode TROCAR o solicitante da SS (abrir em nome de outra pessoa; pedidos do usuário
+     * em 11/12/2026 e 15/12/2026): as do cadastro de MANTENEDOR ATIVO dele, mesmo que ele não seja Solicitante da
+     * unidade (aí ele escolhe obrigatoriamente um Solicitante ativo dela). Regra única do portal e do app.
+     *
+     * @return list<string>
+     */
+    public static function unidadesQueTrocam(Usuario $u): array
+    {
+        return self::unidadesMantenedorAtivo($u);
+    }
+
+    /**
+     * Unidades em que o login pode ABRIR SS: as em que é Solicitante (em nome dele) + as em que troca o solicitante.
+     *
+     * @return list<string>
+     */
+    public static function unidadesParaAbrir(Usuario $u): array
+    {
+        return array_values(array_intersect(Unidades::areas(), [...AcessoOs::unidadesSolicitante($u), ...self::unidadesQueTrocam($u)]));
     }
 
     public static function podeTrocar(Usuario $u, string $unidade): bool

@@ -189,7 +189,14 @@ data class ResumoOs(
     val avaliacoes: Int,
     val rodando: ApontamentoOs?,
     val rodandoOs: OsApp?,
+    /** 0.30.0+: as SS que TOCAM (cadastro de mantenedor ativo da unidade); portal antigo = [pendentes]. */
+    val alerta: List<SsApp> = pendentes,
+    /** 0.30.0+: só solicitante (lista "Meus chamados" no lugar das abas do mantenedor). */
+    val soSolicitante: Boolean = false,
 )
+
+/** 0.30.0+: "Meus chamados" — SS e OS que o usuário vê (as dele e as do centro de custo dele). */
+data class ChamadosOs(val ss: List<SsApp>, val os: List<OsApp>, val minhasSs: Set<Int>, val minhasOs: Set<Int>)
 
 data class Opcao(val valor: String, val rotulo: String)
 
@@ -278,7 +285,20 @@ fun resumoDe(j: JSONObject) = ResumoOs(
     avaliacoes = j.optInt("avaliacoes"),
     rodando = apontamentoOsDe(j.optJSONObject("rodando")),
     rodandoOs = j.optJSONObject("rodando")?.optJSONObject("os")?.let(::osDe),
+    alerta = if (j.has("alerta")) j.optJSONArray("alerta").lista(::ssDe) else j.optJSONArray("pendentes").lista(::ssDe),
+    soSolicitante = j.optBoolean("so_solicitante"),
 )
+
+fun chamadosDe(j: JSONObject): ChamadosOs {
+    val ss = j.optJSONArray("ss")
+    val os = j.optJSONArray("os")
+    return ChamadosOs(
+        ss = ss.lista(::ssDe),
+        os = os.lista(::osDe),
+        minhasSs = ss.lista { it }.filter { it.optBoolean("minha") }.map { it.optInt("id") }.toSet(),
+        minhasOs = os.lista { it }.filter { it.optBoolean("minha") }.map { it.optInt("id") }.toSet(),
+    )
+}
 
 fun listaSsDe(j: JSONObject, chave: String) = j.optJSONArray(chave).lista(::ssDe)
 

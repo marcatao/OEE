@@ -25,6 +25,11 @@ class OrdensServicoAplicativoController extends Controller
         return response()->json($this->os->resumo($request->user()));
     }
 
+    public function chamados(Request $request): JsonResponse
+    {
+        return response()->json($this->os->chamados($request->user()));
+    }
+
     public function solicitacoes(Request $request): JsonResponse
     {
         $u = $request->user();

@@ -65,6 +65,10 @@ fun TelaOrdensServico(
     aoAtualizarResumo: () -> Unit,
     aoPerderAcesso: (String) -> Unit,
 ) {
+    if (resumo?.soSolicitante == true) {
+        MeusChamados(repositorio, resumo, aoVoltar, aoAbrirOs, aoAbrirSs, aoAtualizarResumo, aoPerderAcesso)
+        return
+    }
     var aba by rememberSaveable { mutableIntStateOf(0) }
     var pendentes by remember { mutableStateOf<List<SsApp>?>(null) }
     var minhasSs by remember { mutableStateOf<List<SsApp>>(emptyList()) }
@@ -174,6 +178,76 @@ fun TelaOrdensServico(
                 )
             }
             if (resumo?.podeSolicitar == true) {
+                ExtendedFloatingActionButton(
+                    onClick = aoAbrirSs,
+                    icon = { Icon(Icons.Filled.Add, null) },
+                    text = { Text("Abrir SS") },
+                    modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 0.30.0+: quem é SÓ solicitante (não avalia nem aponta) vê as SS e OS dele e as do centro de custo dele, nas unidades
+ * em que é Solicitante (a mesma regra do portal, `AcessoOs::filtrar`), e abre SS.
+ */
+@Composable
+private fun MeusChamados(
+    repositorio: RepositorioOs,
+    resumo: ResumoOs,
+    aoVoltar: () -> Unit,
+    aoAbrirOs: (Int) -> Unit,
+    aoAbrirSs: () -> Unit,
+    aoAtualizarResumo: () -> Unit,
+    aoPerderAcesso: (String) -> Unit,
+) {
+    var aba by rememberSaveable { mutableIntStateOf(0) }
+    var dados by remember { mutableStateOf<ChamadosOs?>(null) }
+    var erro by remember { mutableStateOf<String?>(null) }
+    var recarregar by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(recarregar) {
+        try {
+            dados = repositorio.chamados()
+            erro = null
+        } catch (e: ErroApi) {
+            if (e.semAcesso) aoPerderAcesso(e.message ?: "") else erro = e.message
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        BarraTopo("Meus chamados", "Suas SS e OS e as do seu centro de custo", aoVoltar) {
+            IconButton(onClick = { recarregar++; aoAtualizarResumo() }) { Icon(Icons.Filled.Refresh, "Atualizar", tint = CoresOee.atual.heroiTexto) }
+        }
+        val d = dados
+        TabRow(selectedTabIndex = aba, containerColor = MaterialTheme.colorScheme.surface) {
+            listOf(
+                "Solicitações" + (d?.ss?.size?.takeIf { it > 0 }?.let { " ($it)" } ?: ""),
+                "Ordens de serviço" + (d?.os?.size?.takeIf { it > 0 }?.let { " ($it)" } ?: ""),
+            ).forEachIndexed { i, t -> Tab(selected = aba == i, onClick = { aba = i }, text = { Text(t, maxLines = 1) }) }
+        }
+        if (erro != null) Aviso(erro!!, Situacao.ERRO, Modifier.padding(16.dp))
+        Box(Modifier.weight(1f)) {
+            LazyColumn(
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.navigationBarsPadding(),
+            ) {
+                if (aba == 0) {
+                    item { Text("SS AGUARDANDO AVALIAÇÃO E RECUSADAS", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (d != null && d.ss.isEmpty()) item { Vazio("Nenhuma solicitação aguardando. As aprovadas viram OS na outra aba.") }
+                    items(d?.ss.orEmpty(), key = { "s${it.id}" }) { CartaoSs(it, assumindo = false, aoAssumir = null) }
+                } else {
+                    if (d != null && d.os.isEmpty()) item { Vazio("Nenhuma ordem de serviço.") }
+                    items(d?.os.orEmpty(), key = { "o${it.id}" }) { CartaoOs(it) { aoAbrirOs(it.id) } }
+                }
+            }
+            if (resumo.podeSolicitar) {
                 ExtendedFloatingActionButton(
                     onClick = aoAbrirSs,
                     icon = { Icon(Icons.Filled.Add, null) },

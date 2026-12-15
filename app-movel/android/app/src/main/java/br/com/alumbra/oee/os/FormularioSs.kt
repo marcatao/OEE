@@ -36,6 +36,11 @@ data class FormularioSs(
      * portal antigo, que não manda a lista (vale a regra antiga: troca em todas).
      */
     val unidadesTrocarSolicitante: List<String>? = null,
+    /**
+     * 0.30.0+: unidades em que quem está logado pode ser ele mesmo o solicitante (é Solicitante delas). Nas outras
+     * (mantenedor ativo que não é Solicitante) a escolha de outro solicitante é obrigatória. null = portal antigo: todas.
+     */
+    val unidadesEuMesmo: List<String>? = null,
     val maxAnexos: Int = 8,
     val maxBytesAnexos: Long = 20L * 1024 * 1024,
     /** 0.27.0+: "O chamado é para:" do portal (RecursosChamado). null = portal antigo (vale [recursos]). */
@@ -181,6 +186,7 @@ fun formularioDe(j: JSONObject): FormularioSs {
         centroCustoUsuario = j.texto("centro_custo_usuario"),
         solicitante = j.optJSONObject("solicitante")?.let(::pessoaDe),
         unidadesTrocarSolicitante = j.optJSONArray("unidades_trocar_solicitante")?.let { a -> List(a.length()) { a.getString(it) } },
+        unidadesEuMesmo = j.optJSONArray("unidades_eu_mesmo")?.let { a -> List(a.length()) { a.getString(it) } },
         chamadoPara = j.optJSONObject("chamado_para")?.let { c ->
             val pu = c.optJSONObject("por_unidade")
             val pd = c.optJSONObject("padrao")

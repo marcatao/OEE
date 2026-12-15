@@ -107,7 +107,7 @@ class ServicoAlertas : Service() {
             var titulo: String? = null
             var texto: String? = null
             try {
-                if (!usuario.mantenedor) {
+                if (!usuario.alertaSs) {
                     parar()
                     return
                 }
@@ -160,7 +160,7 @@ class ServicoAlertas : Service() {
         toque = escopo.launch {
             var forte = urgente
             while (isActive) {
-                if (usuario != null && usuario.mantenedor) {
+                if (usuario != null && usuario.alertaSs) {
                     val atuais = runCatching { os.alerta() }.getOrNull()
                     if (atuais != null && atuais.isEmpty()) {
                         cancelarAlerta()

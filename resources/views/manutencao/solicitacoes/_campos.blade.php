@@ -4,7 +4,8 @@
 @php($unidadeAtual = (string) old('unidade', $ss->unidade ?: (count($unidadesSs) === 1 ? $unidadesSs[0] : '')))
 @php($ferramentas ??= collect())
 @php($trocaSolicitante ??= [])
-@php($unidadesTroca = array_values(array_unique(array_merge(...array_values(array_map(fn ($p) => $p['unidades'], $trocaSolicitante)) ?: [[]]))))
+@php($unidadesTroca ??= array_values(array_unique(array_merge(...array_values(array_map(fn ($p) => $p['unidades'], $trocaSolicitante)) ?: [[]]))))
+@php($unidadesEuMesmo ??= \App\Support\AcessoOs::unidadesSolicitante(auth()->user()))
 @php($itensTi ??= collect())
 @php($ativos ??= collect())
 {{-- A SS revisada que já tinha um ativo (mesmo desativado depois) continua com ele na lista. --}}
@@ -46,17 +47,18 @@
           </select>
           <small id="ss-area-info" class="suave"></small>
         </label>
-        @if ($trocaSolicitante)
-          {{-- Abrir em nome de outra pessoa: só nas unidades em que o login tem cadastro de mantenedor ativo. --}}
-          <label class="largo-2" id="ss-solicitante-campo" data-unidades="{{ implode(',', $unidadesTroca) }}" hidden>Solicitante
-            <select name="solicitante_id" id="ss-solicitante" data-busca="Buscar solicitante por nome…">
-              <option value="" data-cc="{{ $ccUsuario }}">Eu mesmo — {{ auth()->user()->nome }}</option>
+        @if ($unidadesTroca)
+          {{-- Abrir em nome de outra pessoa: só nas unidades em que o login tem cadastro de mantenedor ativo. Onde ele não é
+               Solicitante, "Eu mesmo" sai e a escolha é obrigatória (data-eu = unidades em que pode ser ele mesmo). --}}
+          <label class="largo-2" id="ss-solicitante-campo" data-unidades="{{ implode(',', $unidadesTroca) }}" data-eu="{{ implode(',', $unidadesEuMesmo) }}" data-nome="{{ auth()->user()->nome }}" hidden>Solicitante
+            <select name="solicitante_id" id="ss-solicitante" data-busca="Buscar solicitante por nome…" data-rotulo="Solicitante">
+              <option value="" data-cc="{{ $ccUsuario }}" data-eu-mesmo>Eu mesmo — {{ auth()->user()->nome }}</option>
               @foreach ($trocaSolicitante as $id => $p)
                 @continue($id === (int) auth()->id())
                 <option value="{{ $id }}" data-unidades="{{ implode(',', $p['unidades']) }}" data-cc="{{ $p['cc'] }}" @selected((int) old('solicitante_id') === $id)>{{ $p['nome'] }}{{ $p['detalhe'] !== '' ? ' — '.$p['detalhe'] : '' }}</option>
               @endforeach
             </select>
-            <small class="suave">Abrir em nome de outra pessoa (solicitantes ativos desta unidade).</small>
+            <small class="suave" id="ss-solicitante-ajuda">Abrir em nome de outra pessoa (solicitantes ativos desta unidade).</small>
           </label>
         @endif
       </div>
@@ -344,9 +346,16 @@
       var aplicarSolicitante = function (inicio) {
         var un = unidade.value, atual = sol.value;
         var pode = un && campoSol.dataset.unidades.split(',').indexOf(un) >= 0;
+        var eu = un && (campoSol.dataset.eu || '').split(',').indexOf(un) >= 0;
         campoSol.hidden = !pode;
         pessoas.forEach(function (o) { if (o.parentNode) o.remove(); });
         if (pode) pessoas.filter(function (o) { return o.dataset.unidades.split(',').indexOf(un) >= 0; }).forEach(function (o) { sol.add(o); });
+        // Mantenedor que não é Solicitante desta unidade: sem "Eu mesmo", escolha obrigatória.
+        var opEu = sol.querySelector('option[data-eu-mesmo]');
+        if (opEu) opEu.textContent = pode && !eu ? 'Escolha o solicitante…' : 'Eu mesmo — ' + (campoSol.dataset.nome || '');
+        sol.required = !!(pode && !eu);
+        var ajuda = document.getElementById('ss-solicitante-ajuda');
+        if (ajuda) ajuda.textContent = pode && !eu ? 'Você não é solicitante desta unidade: escolha em nome de quem a SS será aberta (solicitantes ativos).' : 'Abrir em nome de outra pessoa (solicitantes ativos desta unidade).';
         sol.value = Array.prototype.some.call(sol.options, function (o) { return o.value === atual; }) ? atual : '';
         if (!inicio || sol.value !== '') sol.dispatchEvent(new Event('change'));
       };

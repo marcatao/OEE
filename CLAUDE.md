@@ -519,8 +519,10 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`?ativo=`); listas em `AcessoOs::ativosManutencao()`; exibição no `manutencao._maquina` (`$ativoManutencao`).
   **Abertura da SS = regra ÚNICA** `SolicitacaoController::abrir($request, $origem)` (portal `store` e API do app): campo
   opcional `solicitante_id` (abrir em nome de outra pessoa — usuário ATIVO que é Solicitante da unidade,
-  `App\Services\Manutencao\SolicitantesUnidade::podeSer`; quem está logado também precisa ser Solicitante dela e, desde
-  11/12/2026, ter cadastro de MANTENEDOR ATIVO na unidade — `SolicitantesUnidade::unidadesQueTrocam|podeTrocar`, regra
+  `App\Services\Manutencao\SolicitantesUnidade::podeSer`; quem está logado precisa ter cadastro de MANTENEDOR ATIVO
+  na unidade (desde 15/12/2026 NÃO precisa ser Solicitante dela: `SolicitantesUnidade::unidadesMantenedorAtivo` =
+  `unidadesQueTrocam|podeTrocar`; abre SS nas `unidadesParaAbrir` = Solicitante ∪ mantenedor ativo; onde não é
+  Solicitante o campo é obrigatório — `unidades_eu_mesmo` no app 0.30.0+), regra
   única: campo "Solicitante" do portal só nessas unidades, `unidades_trocar_solicitante` no formulário do app 0.26.0+; o CC
   padrão passa a ser o do solicitante; histórico "Aberta por X em nome de Y") e `anexos[]` = **fotos e vídeos**
   (pedido do usuário em 03/12/2026; `App\Services\Manutencao\AnexosSolicitacao`: só imagem/vídeo, até `MAX_ARQUIVOS`,
@@ -1050,7 +1052,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   A cada mudança no app: suba `codigo` (e ajuste `nome`) em `app-movel/android/versao.properties`, registre em
   `app-movel/VERSOES.md` e gere o APK. A chave em `app-movel/android/keystore/` fica no repositório com autorização do
   usuário (só assina o APK) e nunca deve ser trocada. Plano e regras em `app-movel/README.md`. Acesso no app (e na
-  API): Máquinas SÓ com o perfil `operador`; Ordens de serviço SÓ com um perfil de `oee.mantenedores_area`. Alertas com
+  API): Máquinas SÓ com o perfil `operador`; Ordens de serviço com um perfil de `oee.mantenedores_area` OU de
+  Solicitante (`OrdensServicoAplicativo::perfisComOs`; 15/12/2026). Quem é SÓ solicitante (`soSolicitante`: sem perfil de
+  mantenedor, sem `os_aprovar`/`solicitacoes_manutencao`) vê "Meus chamados" (`GET /api/app/os/chamados`, pelo
+  `AcessoOs::filtrar`: as dele e as do centro de custo) e abre SS. **Alerta de SS** (app e sino do portal, regra única
+  `OrdensServicoAplicativo::pendentesParaAlerta`): só para quem tem cadastro de MANTENEDOR ATIVO e só as SS da unidade
+  dele (`/eu` funcoes `ordens_servico`, `alerta_ss`, `so_solicitante`; `resumo.alerta`). Alertas com
   o app fechado: só SS para mantenedores; os das máquinas só com a tela daquela máquina aberta. Função Máquinas
   (operador): `App\Services\Aplicativo\MaquinasAplicativo` — máquinas ativas com IoT ativo, apontamento com legenda
   `oee.app.legenda_sem_motivo` (98, do IoT) obriga escolher um motivo do tipo parada (troca a legenda só dele), máquina

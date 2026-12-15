@@ -6,7 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Usuario;
 use App\Services\Aplicativo\HorarioAcessoApp;
 use App\Services\Aplicativo\LoginAplicativo;
+use App\Services\Aplicativo\OrdensServicoAplicativo;
 use App\Services\Aplicativo\VersoesAplicativo;
+use App\Services\Manutencao\SolicitantesUnidade;
+use App\Support\AcessoOs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -100,6 +103,11 @@ class ApiAplicativoController extends Controller
                     'operador' => $usuario->temPerfil('operador') && $usuario->pode('apontamentos'),
                     'timeline' => $usuario->pode('timeline'),
                     'mantenedor' => $usuario->temPerfil(...array_values(config('oee.mantenedores_area'))),
+                    // app 0.30.0+: Ordens de serviço também para quem é só Solicitante (as SS/OS dele e do centro de
+                    // custo, e abrir SS); o alerta de SS só toca com cadastro de mantenedor ATIVO (da unidade da SS).
+                    'ordens_servico' => $usuario->temPerfil(...OrdensServicoAplicativo::perfisComOs()),
+                    'alerta_ss' => SolicitantesUnidade::unidadesMantenedorAtivo($usuario) !== [] && AcessoOs::podeAprovar($usuario),
+                    'so_solicitante' => OrdensServicoAplicativo::soSolicitante($usuario),
                     'aprovar_os' => $usuario->pode('os_aprovar'),
                     'solicitar_os' => $usuario->pode('os_solicitar'),
                 ],

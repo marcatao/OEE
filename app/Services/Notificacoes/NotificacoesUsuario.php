@@ -41,8 +41,9 @@ class NotificacoesUsuario
     {
         $itens = [];
 
-        // SS esperando quem atende (mantenedor / administrador da área executante): a mesma lista do alerta do app.
-        foreach ($this->fonte(fn () => $this->os->pendentesParaAprovar($u)) as $ss) {
+        // SS esperando quem atende: a MESMA regra do alerta do app (só quem tem cadastro de mantenedor ativo, só as SS da
+        // unidade desse cadastro; 15/12/2026).
+        foreach ($this->fonte(fn () => $this->os->pendentesParaAlerta($u)) as $ss) {
             $maquina = $ss->maquina ? trim(rtrim((string) $ss->maquina->codigo).' · '.$ss->maquina->nome) : null;
             $itens[] = $this->item('ss-'.$ss->id, 'ss', $ss->maquina_parada ? 'Nova SS — máquina parada' : 'Nova SS para atender',
                 $ss->numeroFormatado().' — '.Str::limit((string) $ss->titulo, 60).($maquina ? ' ('.$maquina.')' : ''),

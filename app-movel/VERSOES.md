@@ -1,5 +1,15 @@
 # Versões do aplicativo
 
+## 0.30.0 (build 50)
+
+- MUDANÇA — **Alerta de SS só para mantenedor cadastrado e ativo**: o alerta (com o app aberto ou fechado) toca só para
+  quem tem cadastro de mantenedor ATIVO e só para as SS da unidade desse cadastro. O sino do portal segue a mesma regra.
+- NOVO — **Solicitante no app**: quem é só Solicitante de SS entra em "Meus chamados" — as SS e OS dele e as abertas no
+  centro de custo dele (nas unidades em que é Solicitante), com o detalhe da OS — e abre chamados ("Abrir SS").
+- MUDANÇA — **Abrir em nome de outra pessoa**: mantenedor com cadastro ativo escolhe o solicitante entre os Solicitantes
+  ativos da unidade escolhida (mesmo onde ele mesmo não é Solicitante — aí a escolha é obrigatória). O solicitante
+  escolhido recebe as notificações dele normalmente.
+
 ## 0.29.0 (build 49)
 
 - MUDANÇA — **Abrir SS: "O chamado é para:"** (a mesma regra do portal): campo próprio, com realce, obrigatório e vazio

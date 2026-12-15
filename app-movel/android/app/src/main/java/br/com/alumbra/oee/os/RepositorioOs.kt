@@ -31,6 +31,9 @@ class RepositorioOs(private val token: () -> String?) {
         return listaOsDe(j) to apontarComoDe(j.optJSONObject("apontar_como"))
     }
 
+    /** 0.30.0+: "Meus chamados" (as SS e OS do usuário e as do centro de custo dele). */
+    suspend fun chamados(): ChamadosOs = chamadosDe(ApiPortal.get("os/chamados", token()))
+
     suspend fun avaliacoes(): List<OsApp> = listaOsDe(ApiPortal.get("os/avaliacoes", token()))
 
     suspend fun detalhe(id: Int): OsApp = osDe(ApiPortal.get("os/ordens/$id", token()))

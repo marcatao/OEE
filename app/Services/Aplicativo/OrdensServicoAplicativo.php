@@ -67,6 +67,10 @@ class OrdensServicoAplicativo
             'pode_executar' => AcessoOs::podeExecutar($u),
             'pode_solicitar' => AcessoOs::podeSolicitar($u),
             'pendentes' => $this->comRecusa($pendentes, $u),
+            // app 0.30.0+: as que TOCAM (só com cadastro de mantenedor ativo, da unidade dele; pendentesParaAlerta).
+            'alerta' => $this->comRecusa($this->pendentesParaAlerta($u), $u),
+            // app 0.30.0+: sem perfil de mantenedor = só solicitante (vê as SS/OS dele e do centro de custo e abre SS).
+            'so_solicitante' => self::soSolicitante($u),
             'minhas_abertas' => $m ? $this->minhasOrdens($u, $m)->count() : 0,
             'avaliacoes' => $m ? $this->paraAvaliar($u, $m)->count() : 0,
             'rodando' => ($ap = $this->rodando($m)) ? $this->apontamento($ap) + ['os' => $this->osResumo($ap->ordemServico)] : null,
@@ -81,7 +85,7 @@ class OrdensServicoAplicativo
     {
         $recusadas = $this->recusadas($u);
 
-        return $this->pendentesParaAprovar($u)->reject(fn ($ss) => in_array((int) $ss->id, $recusadas, true))
+        return $this->pendentesParaAlerta($u)->reject(fn ($ss) => in_array((int) $ss->id, $recusadas, true))
             ->map(fn ($ss) => ['id' => $ss->id, 'maquina_parada' => (bool) $ss->maquina_parada, 'titulo' => $ss->titulo,
                 'maquina' => $ss->maquina ? trim(rtrim((string) $ss->maquina->codigo).' · '.$ss->maquina->nome) : null])
             ->values()->all();
@@ -145,6 +149,69 @@ class OrdensServicoAplicativo
             ->filter(fn ($ss) => AcessoOs::podeAprovar($u, $ss))->values();
     }
 
+    /**
+     * SS que AVISAM (alerta do aplicativo e sino do portal; pedido do usuário em 15/12/2026): só para quem tem cadastro
+     * de MANTENEDOR ATIVO ligado ao login e só as SS da unidade desse cadastro (SolicitantesUnidade::unidadesMantenedorAtivo).
+     * Administrador ou aprovador sem cadastro de mantenedor ainda avalia pela lista, mas não é avisado.
+     */
+    public function pendentesParaAlerta(Usuario $u): Collection
+    {
+        $unidades = SolicitantesUnidade::unidadesMantenedorAtivo($u);
+        if ($unidades === []) {
+            return collect();
+        }
+
+        return $this->pendentesParaAprovar($u)->filter(fn ($ss) => in_array((string) $ss->unidade, $unidades, true))->values();
+    }
+
+    /**
+     * Perfis que abrem a função Ordens de serviço no app: os de mantenedor e os que "solicitam" em alguma unidade
+     * (regra única das rotas da API e do `funcoes.ordens_servico` do /eu). @return list<string>
+     */
+    public static function perfisComOs(): array
+    {
+        return array_values(array_unique([...array_values(config('oee.mantenedores_area')),
+            ...array_keys(array_filter(config('oee.perfis_acesso'), fn ($p) => ! empty($p['solicita'])))]));
+    }
+
+    /**
+     * Só solicitante no app (sem perfil de mantenedor e sem aprovar/executar OS): vê as SS/OS dele e do centro de custo
+     * (AcessoOs::filtrar) e abre SS; não avalia SS, não aponta horas e não recebe o alerta.
+     */
+    public static function soSolicitante(Usuario $u): bool
+    {
+        return ! $u->temPerfil(...array_values(config('oee.mantenedores_area')))
+            && ! $u->pode('os_aprovar') && ! $u->pode('solicitacoes_manutencao');
+    }
+
+    /**
+     * "Meus chamados" do app (0.30.0+; pedido do usuário em 15/12/2026): as SS e as OS que o usuário VÊ pela regra única
+     * AcessoOs::filtrar — o solicitante vê as que abriu (ou foram abertas em nome dele) e as do centro de custo dele.
+     * SS: as que ainda não viraram OS (pendentes e rejeitadas recentes); OS: as em aberto primeiro, depois as últimas.
+     *
+     * @return array{ss: list<array<string, mixed>>, os: list<array<string, mixed>>}
+     */
+    public function chamados(Usuario $u): array
+    {
+        $ss = $this->visiveis(SolicitacaoServico::query(), $u)->whereIn('status', ['pendente', 'rejeitada'])
+            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante'])
+            ->orderByRaw("CASE status WHEN 'pendente' THEN 0 ELSE 1 END")->orderByDesc('id')->limit(40)->get();
+        $abertos = OrdemServico::STATUS_ABERTOS;
+        $os = $this->visiveis(OrdemServico::query(), $u)->with([...$this->relacoes(), 'mantenedores'])
+            ->orderByRaw('CASE WHEN status IN ('.implode(',', array_fill(0, count($abertos), '?')).') THEN 0 ELSE 1 END', $abertos)
+            ->orderByDesc('id')->limit(60)->get();
+        $fuso = config('oee.fuso_exibicao');
+
+        return [
+            'ss' => $ss->map(fn ($s) => $this->ss($s) + ['minha' => (int) $s->solicitante_id === (int) $u->id])->values()->all(),
+            'os' => $os->map(fn ($o) => $this->osResumo($o) + [
+                'emitida_em' => $o->criado_em?->setTimezone($fuso)->format('d/m/Y'),
+                'mantenedores_nomes' => $o->mantenedoresAtribuidos()->map(fn ($mt) => $mt->nomeExibicao())->values()->all(),
+                'minha' => (int) $o->solicitante_id === (int) $u->id,
+            ])->values()->all(),
+        ];
+    }
+
     /** SS do próprio usuário (as últimas 30). */
     public function minhasSolicitacoes(Usuario $u): Collection
     {
@@ -193,7 +260,7 @@ class OrdensServicoAplicativo
         $areas = AcessoOs::areasParaSolicitar($u);
 
         return $this->montarFormulario($u, AcessoOs::podeSolicitar($u),
-            array_values(array_intersect(Unidades::areas(), AcessoOs::unidadesSolicitante($u))), $areas, AcessoOs::maquinasDasAreas($areas));
+            SolicitantesUnidade::unidadesParaAbrir($u), $areas, AcessoOs::maquinasDasAreas($areas));
     }
 
     /**
@@ -334,6 +401,9 @@ class OrdensServicoAplicativo
             // login tem cadastro de mantenedor ativo (SolicitantesUnidade::unidadesQueTrocam; app 0.26.0+).
             'solicitante' => $this->pessoa($u),
             'unidades_trocar_solicitante' => SolicitantesUnidade::unidadesQueTrocam($u),
+            // app 0.30.0+: unidades em que pode ser ele mesmo o solicitante; nas outras (mantenedor que não é Solicitante
+            // da unidade) a escolha de outro solicitante é obrigatória.
+            'unidades_eu_mesmo' => AcessoOs::unidadesSolicitante($u),
             'anexos' => [
                 'max_arquivos' => AnexosSolicitacao::MAX_ARQUIVOS,
                 // O envio inteiro (todos os arquivos juntos) cabe no limite de upload do servidor (com folga para os campos).

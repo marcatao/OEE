@@ -188,7 +188,7 @@ fun TelaPrincipal(
                     }
                 }
                 inicio.oee?.let { PainelOee(it, agora) }
-                inicio.os?.let { PainelOs(it, usuario.mantenedor, aoAbrirOs) { aoAbrirFuncao("ordens_servico") } }
+                inicio.os?.let { PainelOs(it, usuario.ordensServico, aoAbrirOs) { aoAbrirFuncao("ordens_servico") } }
                 inicio.integra?.takeIf { it.isNotEmpty() }?.let { PainelIntegra(it, fonte, agora, aoAbrirPostagem) }
                 inicio.cardapio?.let { PainelCardapio(it, fonte, enviandoLight, aoPedirLight, aoCancelarLight) }
             }
@@ -398,8 +398,8 @@ private fun AcessoRapido(
 
     val atalhos = buildList {
         if (usuario.operador) add(Atalho("Máquinas", "Paradas e OP", R.drawable.ic_maquina, null, 0, !bloqueada) { aoAbrirFuncao("maquinas") })
-        if (usuario.mantenedor) {
-            add(Atalho("Serviços", "SS e OS", null, Icons.Filled.Build, pendenciasOs, !bloqueada) { aoAbrirFuncao("ordens_servico") })
+        if (usuario.ordensServico) {
+            add(Atalho(if (usuario.soSolicitante) "Meus chamados" else "Serviços", "SS e OS", null, Icons.Filled.Build, pendenciasOs, !bloqueada) { aoAbrirFuncao("ordens_servico") })
             if (podeAbrirSs) add(Atalho("Abrir SS", "Pedir serviço", null, Icons.Filled.Add, 0, !bloqueada) { aoAbrirFuncao("abrir_ss") })
         }
         add(Atalho("Meu perfil", "Foto e contato", null, Icons.Filled.Person, 0, true, aoAbrirPerfil))

@@ -21,6 +21,12 @@ data class UsuarioApp(
     val mantenedor: Boolean,
     val aprovarOs: Boolean,
     val solicitarOs: Boolean,
+    /** 0.30.0+: função Ordens de serviço (mantenedor ou Solicitante). Portal antigo: = [mantenedor]. */
+    val ordensServico: Boolean = mantenedor,
+    /** 0.30.0+: o alerta de SS toca (cadastro de mantenedor ATIVO; só as SS da unidade dele). Portal antigo: = [mantenedor]. */
+    val alertaSs: Boolean = mantenedor,
+    /** 0.30.0+: só solicitante (vê as SS/OS dele e do centro de custo e abre SS; não avalia nem aponta). */
+    val soSolicitante: Boolean = false,
     // Perfil (0.27.0+): dados do "Meu perfil" do portal e a foto.
     val id: Int = 0,
     val setor: String? = null,
@@ -51,6 +57,9 @@ data class UsuarioApp(
                 mantenedor = funcoes.optBoolean("mantenedor"),
                 aprovarOs = funcoes.optBoolean("aprovar_os"),
                 solicitarOs = funcoes.optBoolean("solicitar_os"),
+                ordensServico = if (funcoes.has("ordens_servico")) funcoes.optBoolean("ordens_servico") else funcoes.optBoolean("mantenedor"),
+                alertaSs = if (funcoes.has("alerta_ss")) funcoes.optBoolean("alerta_ss") else funcoes.optBoolean("mantenedor"),
+                soSolicitante = funcoes.optBoolean("so_solicitante"),
                 id = u.optInt("id"),
                 setor = u.texto("setor"),
                 cargo = u.texto("cargo"),

@@ -160,7 +160,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         relogio // lido aqui para recompor quando o app volta
                         val bloqueada = sessao.bloqueadaPorTempo()
-                        val usaOs = u.mantenedor
+                        val usaOs = u.ordensServico
                         LaunchedEffect(u, bloqueada, atualizarResumo) { if (usaOs && !bloqueada) acompanharOs() }
                         val resumo = resumoOs
                         val pendentes = alertaSs
@@ -267,8 +267,8 @@ class MainActivity : ComponentActivity() {
                         else -> Tela.Os
                     }
                 },
-                pendenciasOs = (resumo?.pendentes?.size ?: 0) + (resumo?.avaliacoes ?: 0),
-                itensAlerta = if (u.mantenedor) itensAlerta else null,
+                pendenciasOs = if (resumo?.soSolicitante == true) 0 else (resumo?.alerta?.size ?: 0) + (resumo?.avaliacoes ?: 0),
+                itensAlerta = if (u.alertaSs) itensAlerta else null,
                 cartaoAtualizacao = atualizacao?.takeIf { it.info.temNova }?.let { e ->
                     { br.com.alumbra.oee.atualizacao.CartaoAtualizacao(e, ::atualizarApp) }
                 },
@@ -428,7 +428,7 @@ class MainActivity : ComponentActivity() {
      */
     private fun ligarAlertas() {
         val u = sessao.usuario ?: return
-        if (!u.mantenedor) return // só as SS dos mantenedores tocam com o app fechado
+        if (!u.alertaSs) return // só tocam as SS para quem tem cadastro de mantenedor ativo (da unidade da SS)
         val ajustes = getSharedPreferences("ajustes", MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             pedirNotificacoes.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -459,7 +459,7 @@ class MainActivity : ComponentActivity() {
                     val r = repositorioOs.resumo()
                     r.servidorAgoraMs?.let { diferencaServidor = it - (antes + System.currentTimeMillis()) / 2 }
                     resumoOs = r
-                    alertaSs = r.pendentes.filterNot { it.recusada }
+                    alertaSs = if (sessao.usuario?.alertaSs == false) emptyList() else r.alerta.filterNot { it.recusada }
                     // O portal já encerrou (ex.: pelo computador): descarta o encerramento guardado.
                     if (r.rodando == null && encerramento != null) reenviarOuDescartar()
                 } catch (e: ErroApi) {
@@ -635,7 +635,7 @@ class MainActivity : ComponentActivity() {
         itensAlerta = br.com.alumbra.oee.alertas.ConferenciaAlertas.itens(this)
         // Religa o serviço de alertas a cada abertura (o sistema pode tê-lo matado).
         val u = sessao.usuario
-        if (sessao.token != null && u != null && u.mantenedor) runCatching { ServicoAlertas.iniciar(this) }
+        if (sessao.token != null && u != null && u.alertaSs) runCatching { ServicoAlertas.iniciar(this) }
         tentativaRede++
         relogio++
     }

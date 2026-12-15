@@ -67,6 +67,13 @@ class EstadoAbrirSs(val form: FormularioSs) {
     val podeTrocarSolicitante: Boolean
         get() = unidade != null && (form.unidadesTrocarSolicitante?.contains(unidade) ?: true)
 
+    /**
+     * Quem está logado pode ser o solicitante nesta unidade? (é Solicitante dela). Mantenedor ativo que não é: abre só
+     * em nome de um Solicitante da unidade (a escolha é obrigatória; a mesma regra do portal).
+     */
+    val podeSerEuMesmo: Boolean
+        get() = unidade == null || (form.unidadesEuMesmo?.contains(unidade) ?: true)
+
     val areas: List<AreaForm> get() = form.areasDa(unidade)
     val tiposRecurso: List<TipoRecurso> get() = form.tiposDeRecurso(unidade)
     val itensRecurso: List<RecursoForm> get() = tipoRecurso?.let { form.itensDe(it, unidade) }.orEmpty()
@@ -94,7 +101,14 @@ class EstadoAbrirSs(val form: FormularioSs) {
         recurso = recurso?.takeIf { r -> itensRecurso.any { it.id == r.id } }
         componente = componente?.takeIf { c -> componentes.any { it.id == c.id } }
         local = local?.takeIf { l -> locais.any { it.id == l.id } }
-        if (!revisao && !podeTrocarSolicitante && solicitante?.id != form.solicitante?.id) solicitante = form.solicitante
+        if (!revisao) {
+            val souEu = solicitante?.id == form.solicitante?.id
+            when {
+                !podeSerEuMesmo && souEu -> solicitante = null // escolher um Solicitante da unidade
+                !podeTrocarSolicitante && !souEu -> solicitante = form.solicitante
+                podeSerEuMesmo && solicitante == null -> solicitante = form.solicitante
+            }
+        }
         sugerirCc()
     }
 
@@ -194,7 +208,9 @@ class EstadoAbrirSs(val form: FormularioSs) {
     fun faltas(): Map<String, String> = buildMap {
         if (unidade == null) put("unidade", "Escolha a unidade.")
         if (unidade != null && area == null) put("area", if (areas.isEmpty()) "Nenhuma área executante nesta unidade." else "Escolha a área executante.")
-        if (solicitante == null) put("solicitante", "Escolha o solicitante.")
+        if (solicitante == null) {
+            put("solicitante", if (podeSerEuMesmo) "Escolha o solicitante." else "Você não é solicitante desta unidade: escolha em nome de quem abrir.")
+        }
         if (unidade != null && tipoRecurso == null && tiposRecurso.isNotEmpty()) put("tipo_recurso", "Escolha para o que é o chamado.")
         if (precisaEscolha(tipoRecurso) && recurso == null) put("recurso", "Escolha: ${tipoRecurso!!.rotulo.lowercase()}.")
         // Portal novo: em "Máquina / Componentes da máquina" é preciso a máquina OU o componente (sem eles = "Serviço geral").
