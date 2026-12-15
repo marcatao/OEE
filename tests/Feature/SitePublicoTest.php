@@ -122,4 +122,15 @@ class SitePublicoTest extends TestCase
             $this->assertIsInt($item['p']);
         }
     }
+
+    public function test_selos_oficiais_de_garantia_existem_e_estao_na_regra(): void
+    {
+        foreach (['garantia-1-ano', 'garantia-2-anos', 'garantia-2-anos-canaletas', 'garantia-5-anos',
+            'garantia-5-anos-eletronicos-1-ano', 'protecao-uv', 'antichama', 'ip40'] as $selo) {
+            $this->assertFileExists(public_path('img/selos/'.$selo.'.webp'));
+        }
+        $js = (string) file_get_contents(public_path('js/04-extras.js'));
+        $this->assertStringContainsString('const SELOS_REGRA=', $js);
+        $this->assertStringContainsString('r.evcharger={g:24', $js);
+    }
 }

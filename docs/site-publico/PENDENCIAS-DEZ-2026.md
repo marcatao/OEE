@@ -45,9 +45,23 @@ Há dois formatos de banner. Mande um ou outro para cada linha.
 - PDFs com o nome da linha (ex.: `ficha-tecnica-murano.pdf`) e uma lista dizendo a que linha cada um pertence.
 - Os arquivos vão para a pasta de arquivos do site (`D:\Alumbra\arquivos`, publicada em `/arquivos/`), e a TI liga cada um à linha.
 
-### 4. Selos de garantia atualizados
-- Arte de cada selo em **SVG** (ou PNG transparente com 600 px), com o prazo de cada linha (1, 2 e 5 anos e a faixa "eletrônicos 1 ano"). Mande também os selos extras: proteção UV, antichama e IP.
-- Hoje o selo de garantia é desenhado pelo site a partir do prazo de cada linha.
+### 4. ~~Selos de garantia atualizados~~ — **feito em 15/12/2026**
+- O Marketing mandou as artes oficiais, que estão em `public/img/selos/`: 1 ano, 2 anos, 2 anos para canaletas, 5 anos,
+  5 anos com eletrônicos 1 ano, proteção UV, antichama e IP40.
+- A regra de cada linha está em `SELOS_REGRA`, no `public/js/04-extras.js`:
+  - **5 anos, eletrônicos 1 ano:** Murano, Siena Matte, Inova Pro Class, Gracia Fácil, Módulos Gracia e Gracia Maxx,
+    Gracia, Gracia Maxx, Módulos Pro, Inova Pro, Bliss Pro, Bianco Pro, Pro Fácil, Móvel Pro, VDI, Siena, Bari, Smart
+    Tec e Plugues e adaptadores;
+  - **Proteção UV:** as mesmas, menos VDI, Siena, Bari, Smart Tec e Plugues;
+  - **1 ano:** Vivax, Eletrônicos e sensores, Quadros (de embutir e sobrepor e de distribuição), Disjuntores ALBR3 e
+    ALBR6, IDR, DPS, Chave de partida, Disjuntor caixa moldada, Barramentos, Caixa de proteção individual e Caixas de
+    embutir;
+  - **Antichama + IP40:** Quadros;
+  - **2 anos para canaletas:** Pro Fácil;
+  - **2 anos:** EV Charger.
+- As linhas fora da regra ficaram sem selo; o texto da garantia continua na página. São elas: Placas para condulete,
+  Tradicional, Sensor de presença, Tampas e portas, Caixas de passagem, Contatores, Disjuntor motor, Relés térmicos,
+  Infoline, Fitas isolantes, Fita autofusão e Abraçadeiras.
 
 ### 5. Lista oficial de códigos
 - Planilha com **código/referência, código de barras (EAN), descrição e linha** de cada item.

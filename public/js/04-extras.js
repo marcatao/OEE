@@ -80,16 +80,20 @@
   function descreverGarantia(m){ m=Number(m); const anos=m%12===0, n=anos?m/12:m; const un=anos?(n===1?'ANO':'ANOS'):(n===1?'MÊS':'MESES'); return {n,un,texto:n+' '+un.toLowerCase()}; }
   const WARRANTY_ELE_DEFAULT={"murano": 12, "smarttec": 12};   /* faixa "ELETRÔNICOS N ANO*": sugerida onde o catálogo a mostra; o gerenciador liga, desliga ou edita em cada linha */
   const BADGES_DEFAULT={"murano": ["selo_uv_verde"], "siena_matte": ["selo_uv_verde"], "vivax": ["selo_uv_verde"], "class": ["selo_uv_verde"], "graciafacil": ["selo_uv_verde"], "modulosgracia": ["selo_uv_verde"], "gracia": ["selo_uv_verde"], "graciamaxx": ["selo_uv_verde"], "modulospro": ["selo_uv_verde"], "condulete": ["selo_uv_verde"], "inovapro": ["selo_uv_verde"], "blisspro": ["selo_uv_verde"], "biancopro": ["selo_uv_verde"], "profacil": ["selo_uv_verde"], "movelpro": ["selo_uv_verde"], "siena": ["selo_uv_verde"], "bari": ["selo_uv_verde"], "quadro": ["selo_antichama", "selo_ip40"], "smarttec": ["selo_antichama"]};   /* selos extras ao lado da garantia, do catálogo 2026; o gerenciador muda por linha */
-  const ALT_BADGE={"selo_uv":"Proteção contra raios UV","selo_uv_verde":"Proteção contra raios UV","selo_antichama":"Material anti chama","selo_ip40":"IP40, grau de proteção"};
-  function showSeal(p,ctx){ const s=p&&p.sealShow; return !s||s[ctx]!==false; }
-  function showBadge(p,k,ctx){ const b=p&&p.badgeShow&&p.badgeShow[k]; return b?b[ctx]!==false:(ctx==='carousel'||ctx==='detail'); }
+  const SELO_QUADRADO={selo_antichama:1,selo_ip40:1,selo_garantia_24_canaletas:1};
+  const ALT_BADGE={"selo_uv":"Proteção contra raios UV","selo_uv_verde":"Proteção contra raios UV","selo_antichama":"Material anti chama","selo_ip40":"IP40, grau de proteção","selo_garantia_24_canaletas":"Selo 2 anos de garantia para canaletas"};
+  function showSeal(p,ctx){ if(p&&p.semSelo) return false; const s=p&&p.sealShow; return !s||s[ctx]!==false; }
+  function showBadge(p,k,ctx){ const b=p&&p.badgeShow&&p.badgeShow[k]; return b?b[ctx]!==false:true; }   /* selos extras (UV, antichama, IP40, canaletas) também nas fotos da lista desde 15/12/2026 */
   function specsHTML(p){ const l=p&&p.specs; return l&&l.length?'<section class="d-specs" aria-labelledby="dSpecs"><h3 id="dSpecs">Especificações</h3><dl>'+l.map(x=>'<dt>'+escH(x.label)+'</dt><dd>'+escH(x.value)+'</dd>').join('')+'</dl></section>':''; }
-  function badgesHTML(p,ctx){ const l=((p&&p.badges)||[]).filter(k=>!ctx||showBadge(p,k,ctx)); return l.map(k=>'<img class="selo-extra" src="'+mediaSrc(k)+'" alt="'+escH(((typeof CFG!=='undefined'&&CFG&&CFG.mediaAlt)||{})[k]||ALT_BADGE[k]||'Selo')+'">').join(''); }
+  function badgesHTML(p,ctx){ const l=((p&&p.badges)||[]).filter(k=>!ctx||showBadge(p,k,ctx)); return l.map(k=>'<img class="selo-extra'+(SELO_QUADRADO[k]?' selo-quadrado':'')+'" src="'+mediaSrc(k)+'" alt="'+escH(((typeof CFG!=='undefined'&&CFG&&CFG.mediaAlt)||{})[k]||ALT_BADGE[k]||'Selo')+'">').join(''); }
   const CAT_COR_DEFAULT={"Interruptores e tomadas":"#00A03A","Automação e mobilidade":"#423C78","Quadros":"#0E6AAC","Comando e proteção":"#0667AA","Acessórios de instalação":"#4C9A3F"};
   function corSelo(p){ return '#00A03A'; }
   function eleTxt(p){ const g=(typeof CFG!=='undefined'&&CFG&&CFG.site&&CFG.site.selos&&CFG.site.selos.faixa)||''; return (p&&p.warrantyEleText)||g||'ELETRÔNICOS {prazo}*'; }
   function faixaTxt(e,txt){ return escH(String(txt||'ELETRÔNICOS {prazo}*').replace('{prazo}',e.n+' '+e.un)); }
-  function seloSVG(meses,larg,ele,cor,txt){ const d=descreverGarantia(meses), dig=String(d.n).length, F='Outfit,Poppins,Segoe UI,system-ui,sans-serif', cp=larg<48, e=ele?descreverGarantia(ele):null, fx=!!e&&!cp, tl=!!e&&cp, K=/^#[0-9A-Fa-f]{6}$/.test(cor||'')?cor:'#00A03A'; const tam=dig===1?98:dig===2?56:34, x=dig===1?26:dig===2?16:10, fs=d.un.length>4?13:15, c=' font-family="'+F+'" font-weight="800" fill="#fff" text-rendering="geometricPrecision"'; const H=fx?148:(tl?150:120), VW=tl?180:120, SW=tl?Math.round(larg*1.5):larg; return '<svg class="selo-garantia" viewBox="0 0 '+VW+' '+H+'" width="'+SW+'" height="'+Math.round(SW*H/VW)+'" role="img" aria-label="Garantia de '+d.texto+(e?'. Itens eletrônicos: '+e.texto:'')+'" focusable="false">' +'<rect x="2" y="2" width="116" height="116" rx="17" fill="'+K+'"/>' +'<text x="'+x+'" y="104" font-family="'+F+'" font-size="'+tam+'" font-weight="800" fill="#fff" transform="skewX(-9)">'+d.n+'</text>' +(cp?'<text'+c+' transform="translate(108 108) rotate(-90)" font-size="'+(d.un.length>4?25:31)+'" letter-spacing=".5">'+d.un+'</text>' :'<text'+c+' transform="translate(93 108) rotate(-90)" font-size="'+fs+'" letter-spacing=".3">'+d.un+' DE</text><text'+c+' transform="translate(111 108) rotate(-90)" font-size="'+fs+'" letter-spacing=".3">GARANTIA</text>') +(tl?'<rect x="0" y="124" width="176" height="26" rx="13" fill="'+K+'"/><text'+c+' x="88" y="143" font-size="16.5" text-anchor="middle" textLength="160" lengthAdjust="spacingAndGlyphs">'+faixaTxt(e,txt)+'</text>':'') +(fx?'<rect x="6" y="124" width="108" height="22" rx="11" fill="'+K+'"/><text'+c+' x="60" y="139.8" font-size="11" text-anchor="middle" textLength="100" lengthAdjust="spacingAndGlyphs">'+faixaTxt(e,txt)+'</text>':'')+'</svg>'; } const escH=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  /* Selos oficiais da Alumbra (dez/2026): o selo de garantia é a ARTE do Marketing (img/selos) para o prazo da linha;
+     só um prazo sem arte cai no selo desenhado abaixo. */
+  const SELO_ARTE={'12|0':'selo_garantia_12','24|0':'selo_garantia_24','60|0':'selo_garantia_60','60|12':'selo_garantia_60_12'};
+  function seloSVG(meses,larg,ele,cor,txt){ { const k=SELO_ARTE[Number(meses)+'|'+(Number(ele)||0)]; if(k){ const d=descreverGarantia(meses), e=ele?descreverGarantia(ele):null; return '<img class="selo-garantia selo-arte" src="'+mediaSrc(k)+'" alt="Selo '+d.texto+' de garantia'+(e?', eletrônicos '+e.texto:'')+'" width="'+larg+'" decoding="async">'; } } const d=descreverGarantia(meses), dig=String(d.n).length, F='Outfit,Poppins,Segoe UI,system-ui,sans-serif', cp=larg<48, e=ele?descreverGarantia(ele):null, fx=!!e&&!cp, tl=!!e&&cp, K=/^#[0-9A-Fa-f]{6}$/.test(cor||'')?cor:'#00A03A'; const tam=dig===1?98:dig===2?56:34, x=dig===1?26:dig===2?16:10, fs=d.un.length>4?13:15, c=' font-family="'+F+'" font-weight="800" fill="#fff" text-rendering="geometricPrecision"'; const H=fx?148:(tl?150:120), VW=tl?180:120, SW=tl?Math.round(larg*1.5):larg; return '<svg class="selo-garantia" viewBox="0 0 '+VW+' '+H+'" width="'+SW+'" height="'+Math.round(SW*H/VW)+'" role="img" aria-label="Garantia de '+d.texto+(e?'. Itens eletrônicos: '+e.texto:'')+'" focusable="false">' +'<rect x="2" y="2" width="116" height="116" rx="17" fill="'+K+'"/>' +'<text x="'+x+'" y="104" font-family="'+F+'" font-size="'+tam+'" font-weight="800" fill="#fff" transform="skewX(-9)">'+d.n+'</text>' +(cp?'<text'+c+' transform="translate(108 108) rotate(-90)" font-size="'+(d.un.length>4?25:31)+'" letter-spacing=".5">'+d.un+'</text>' :'<text'+c+' transform="translate(93 108) rotate(-90)" font-size="'+fs+'" letter-spacing=".3">'+d.un+' DE</text><text'+c+' transform="translate(111 108) rotate(-90)" font-size="'+fs+'" letter-spacing=".3">GARANTIA</text>') +(tl?'<rect x="0" y="124" width="176" height="26" rx="13" fill="'+K+'"/><text'+c+' x="88" y="143" font-size="16.5" text-anchor="middle" textLength="160" lengthAdjust="spacingAndGlyphs">'+faixaTxt(e,txt)+'</text>':'') +(fx?'<rect x="6" y="124" width="108" height="22" rx="11" fill="'+K+'"/><text'+c+' x="60" y="139.8" font-size="11" text-anchor="middle" textLength="100" lengthAdjust="spacingAndGlyphs">'+faixaTxt(e,txt)+'</text>':'')+'</svg>'; } const escH=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const GaleriaLib = (function(){
 // Galeria de imagens da linha (detalhe do produto). Sem dependências: o mesmo código roda na prévia do gerenciador e no site.
 // Cada imagem tem: transição (como entra: fade, slide, zoom, none) e apresentação (como é mostrada: contain, cover, zoom-in, zoom-out).
@@ -199,6 +203,20 @@ function montarGaleria(cfg, opcoes = {}) {
     return {autoplay:true,interval:5,items:ks.map(k=>({media:k,alt:MEDIA_ALT[k],transition:'fade',fit:k==='hero_room'?'cover':'contain'}))};
   }
 
+  /* Regra dos selos (Marketing, 15/12/2026). g = garantia em meses, e = faixa "eletrônicos" em meses, b = selos extras.
+     Linha fora da regra fica SEM selo (o texto da garantia na página continua). */
+  const SELOS_REGRA=(()=>{ const r={}, cinco=['murano','siena_matte','class','graciafacil','modulosgracia','gracia','graciamaxx','modulospro','inovapro','blisspro','biancopro','profacil','movelpro','vdi','siena','bari','smarttec','plugues'],
+      uv=['murano','siena_matte','class','graciafacil','modulosgracia','gracia','graciamaxx','modulospro','inovapro','blisspro','biancopro','profacil','movelpro'],
+      um=['vivax','sensores','quadro','quadrosdist','albr3','idr','dps','chave','disjuntor','barramentos','dpi','alvenaria'];
+    cinco.forEach(id=>{ r[id]={g:60,e:12,b:[]}; }); um.forEach(id=>{ r[id]={g:12,e:null,b:[]}; });
+    uv.forEach(id=>{ r[id].b.push('selo_uv_verde'); });
+    ['quadro','quadrosdist'].forEach(id=>{ r[id].b.push('selo_antichama','selo_ip40'); });
+    r.profacil.b.push('selo_garantia_24_canaletas'); r.evcharger={g:24,e:null,b:[]};
+    return r; })();
+  function aplicarSelosOficiais(){ Object.keys(byId).forEach(id=>{ const p=byId[id], r=SELOS_REGRA[id];
+    if(!r){ p.semSelo=true; p.badges=[]; return; }
+    p.semSelo=false; p.warranty=r.g; p.warrantyEle=r.e; p.warrantyEleText=null; p.badges=r.b.slice(); p.sealShow=null; p.badgeShow=null;
+    if(r.e&&!p.warrantyNote) p.warrantyNote='Contra defeitos de fabricação.'; }); }
   let PALL=null, customIds=[];
   function applyProducts(){
     if(!PALL) PALL=P.slice();
@@ -219,6 +237,7 @@ function montarGaleria(cfg, opcoes = {}) {
       if(v.group&&Array.isArray(v.options)) p.options=v.options.filter(x=>byId[x]&&x!==id);
       if(v.d!==undefined||v.name){ p.warranty=v.warranty||null; p.warrantyEle=v.warrantyEle||null; p.badges=Array.isArray(v.badges)?v.badges:[]; p.warrantyEleText=v.warrantyEleText||null; p.sealShow=v.sealShow||null; p.badgeShow=v.badgeShow||null; p.specs=Array.isArray(v.specs)?v.specs:null; p.warrantyNote=v.warrantyNote?escH(v.warrantyNote):null; p.gallery=v.gallery||null; }   /* entrada completa do gerenciador: vale como veio */
       else { if(v.warranty!==undefined) p.warranty=v.warranty||null; if(v.warrantyEle!==undefined) p.warrantyEle=v.warrantyEle||null; if(Array.isArray(v.badges)) p.badges=v.badges; if(v.warrantyEleText!==undefined) p.warrantyEleText=v.warrantyEleText||null; if(v.sealShow) p.sealShow=v.sealShow; if(v.badgeShow) p.badgeShow=v.badgeShow; if(Array.isArray(v.specs)) p.specs=v.specs; if(v.warrantyNote!==undefined) p.warrantyNote=v.warrantyNote?escH(v.warrantyNote):null; if(v.gallery) p.gallery=v.gallery; } });
+    aplicarSelosOficiais();
     Object.keys(byId).forEach(id=>{ delete byId[id].parent; });
     Object.keys(byId).forEach(gid=>{ const g=byId[gid]; if(g.options) g.options.forEach(oid=>{ if(byId[oid]) byId[oid].parent=gid; }); });
     /* lista visível: na ordem definida no gerenciador (sem ela, a original), sem as removidas */
@@ -929,8 +948,8 @@ function montarAviso(a, { aoFechar } = {}) {
       agendado=false;
       REGRAS.forEach(([sel,frac])=>document.querySelectorAll(sel).forEach(el=>{
         const pai=el.parentElement; if(!pai) return; const filhos=[...el.children]; filhos.forEach(c=>{ c.style.display=''; });
-        const limite=Math.max(70,pai.clientHeight*frac); let acc=0;
-        filhos.forEach((c,i)=>{ acc+=c.getBoundingClientRect().height+(i?6:0); if(i>0&&acc>limite) c.style.display='none'; });
+        const limite=Math.max(70,pai.clientHeight*frac), topo=el.getBoundingClientRect().top;
+        filhos.forEach((c,i)=>{ if(i>0&&c.getBoundingClientRect().bottom-topo>limite) c.style.display='none'; });   /* pela posição real: selos lado a lado não somam altura */
       }));
     }
     const agenda=()=>{ if(!agendado){ agendado=true; requestAnimationFrame(ajusta); } };
