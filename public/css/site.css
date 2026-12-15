@@ -1139,3 +1139,21 @@ img.selo-garantia.selo-arte{display:block;height:auto;flex:none}
 .d-selo{flex-direction:row;flex-wrap:wrap;align-items:center;max-width:105px;gap:6px}
 .d-selo img.selo-arte{flex-basis:100%;max-width:67px}
 @media (max-width:560px){.d-selo{max-width:84px}.d-selo img.selo-arte{max-width:53px}}
+/* Selos (15/12/2026, pedido do Marketing): garantia e Proteção UV LADO A LADO; UV 20% maior; o de 2 anos para canaletas
+   no mesmo tamanho do selo de garantia (fica na linha de baixo). */
+.tile-selo,.d-selo,.selo-slide{flex-direction:row;flex-wrap:wrap;align-items:center}
+.tile-selo{max-width:106px;gap:4px}
+.tile-selo .selo-extra{height:18px}
+.tile-selo .selo-extra.selo-quadrado{height:28px}
+.tile-selo .selo-extra.selo-redondo{height:auto;width:40px}
+.d-selo{max-width:172px;gap:6px}
+.d-selo img.selo-arte{flex-basis:auto;max-width:none}
+.d-selo .selo-extra{height:29px}
+.d-selo .selo-extra.selo-quadrado{height:43px}
+.d-selo .selo-extra.selo-redondo{height:auto;width:67px}
+.selo-slide{justify-content:flex-end;max-width:clamp(118px,10.8vw,180px)}
+.selo-slide .selo-extra{height:clamp(22px,2vw,32px)}
+.selo-slide .selo-extra.selo-quadrado{height:clamp(32px,2.9vw,48px)}
+.selo-slide .selo-extra.selo-redondo{height:auto;width:clamp(50px,4.5vw,78px)}
+@media (max-width:560px){.d-selo{max-width:140px}.d-selo .selo-extra{height:24px}.d-selo .selo-extra.selo-quadrado{height:35px}.d-selo .selo-extra.selo-redondo{width:53px}.tile-selo{max-width:96px}.tile-selo .selo-extra.selo-redondo{width:35px}}
+@media (max-width:700px){.selo-slide{max-width:120px}.selo-slide .selo-extra{height:20px}.selo-slide .selo-extra.selo-quadrado{height:31px}.selo-slide .selo-extra.selo-redondo{width:45px}}
