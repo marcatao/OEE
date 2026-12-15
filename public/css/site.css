@@ -1169,3 +1169,20 @@ img.selo-garantia.selo-arte{display:block;height:auto;flex:none}
 
 /* Sombra sutil nos selos (15/12/2026): drop-shadow segue o contorno das artes transparentes */
 img.selo-arte,.selo-extra{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.18)) drop-shadow(0 2px 5px rgba(0,0,0,.10))}
+
+/* Trilho de linhas e movimento (15/12/2026): barra de progresso fina no lugar da barra de rolagem, entrada suave dos blocos */
+html{scroll-behavior:smooth}
+.rail{scrollbar-width:none;overscroll-behavior-x:contain}
+.rail::-webkit-scrollbar{display:none}
+.rail-progresso{position:relative;height:3px;margin:22px auto 0;max-width:420px;border-radius:99px;background:color-mix(in srgb,var(--ink) 12%,transparent);cursor:pointer;touch-action:none;transition:height .2s ease}
+.rail-progresso::before{content:"";position:absolute;inset:-10px 0}   /* área de toque maior que a linha */
+.rail-progresso span{position:absolute;left:0;top:0;bottom:0;border-radius:inherit;background:var(--brand);will-change:transform;transition:transform .12s linear}
+.rail-progresso:hover,.rail-progresso.arrastando{height:5px}
+.rail-progresso.arrastando span{transition:none}
+.rail-progresso.sem{visibility:hidden}
+.rail-ctrl .icon-btn{transition:background .2s ease,opacity .2s ease,transform .2s ease}
+.rail-ctrl .icon-btn:not(:disabled):active{transform:scale(.94)}
+.rail-ctrl .icon-btn:disabled{opacity:.35;cursor:default;background:transparent}
+.rv{opacity:0;transform:translateY(18px)}
+.rv.rv-in{opacity:1;transform:none;transition:opacity .6s ease var(--rv-atraso,0ms),transform .7s cubic-bezier(.2,.7,.2,1) var(--rv-atraso,0ms)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.rail-progresso span{transition:none}.rv{opacity:1;transform:none}}

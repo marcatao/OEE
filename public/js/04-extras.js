@@ -426,6 +426,35 @@ function montarGaleria(cfg, opcoes = {}) {
   const rail=$('#rail');
   $('#railPrev').onclick=()=>rail.scrollBy({left:-rail.clientWidth*.8,behavior:reduce?'auto':'smooth'});
   $('#railNext').onclick=()=>rail.scrollBy({left:rail.clientWidth*.8,behavior:reduce?'auto':'smooth'});
+  /* Barra de progresso fina no lugar da barra de rolagem do navegador (15/12/2026): mostra onde está, clica ou arrasta para ir */
+  { const bar=document.createElement('div'); bar.className='rail-progresso'; bar.setAttribute('aria-hidden','true'); bar.innerHTML='<span></span>';
+    rail.after(bar); const th=bar.firstChild, pv=$('#railPrev'), nx=$('#railNext'); let raf=0;
+    const upd=()=>{ raf=0; const max=rail.scrollWidth-rail.clientWidth, r=Math.min(1,rail.clientWidth/Math.max(1,rail.scrollWidth));
+      bar.classList.toggle('sem',max<=2); th.style.width=(r*100)+'%';
+      th.style.transform=`translateX(${max>0?(rail.scrollLeft/max)*(1/r-1)*100:0}%)`;
+      if(pv) pv.disabled=rail.scrollLeft<=2; if(nx) nx.disabled=rail.scrollLeft>=max-2; };
+    const pede=()=>{ if(!raf) raf=requestAnimationFrame(upd); };
+    rail.addEventListener('scroll',pede,{passive:true}); addEventListener('resize',pede);
+    if(window.ResizeObserver) new ResizeObserver(pede).observe(rail);
+    const irPara=(x,suave)=>{ const b=bar.getBoundingClientRect(), r=rail.clientWidth/rail.scrollWidth, tw=b.width*r;
+      const f=Math.max(0,Math.min(1,(x-b.left-tw/2)/Math.max(1,b.width-tw)));
+      rail.scrollTo({left:f*(rail.scrollWidth-rail.clientWidth),behavior:suave&&!reduce?'smooth':'instant'}); };
+    let arr=false;
+    bar.addEventListener('pointerdown',e=>{ arr=true; bar.classList.add('arrastando'); bar.setPointerCapture(e.pointerId); rail.style.scrollSnapType='none'; irPara(e.clientX,e.target!==th); });
+    bar.addEventListener('pointermove',e=>{ if(arr) irPara(e.clientX,false); });
+    const solta=()=>{ if(!arr) return; arr=false; bar.classList.remove('arrastando'); rail.style.scrollSnapType=''; };
+    bar.addEventListener('pointerup',solta); bar.addEventListener('pointercancel',solta);
+    upd(); setTimeout(upd,600); }
+
+  /* Entrada suave dos blocos ao rolar (15/12/2026): só o que ainda está fora da tela; sem animação para quem pediu menos movimento */
+  if(!reduce && 'IntersectionObserver' in window){
+    const io=new IntersectionObserver(es=>es.forEach(e=>{ const el=e.target;
+      if(e.isIntersecting){ if(el.classList.contains('rv')) el.classList.add('rv-in'); io.unobserve(el); }
+      else if(!el.classList.contains('rv')) el.classList.add('rv'); }),{rootMargin:'0px 0px -8% 0px',threshold:.08});
+    document.querySelectorAll('section.sec > .wrap > *, .eco-band > *, .br > *, .lanc-card').forEach((el,i)=>{
+      if(el.classList.contains('lanc-card')) el.style.setProperty('--rv-atraso',(Array.prototype.indexOf.call(el.parentNode.children,el)*70)+'ms');
+      io.observe(el); });
+  }
 
   /* ---------- Catálogo ---------- */
   const state={cat:'Todos',q:'',subject:null};
@@ -840,7 +869,7 @@ function montarAviso(a, { aoFechar } = {}) {
     else { $('#produtoBody').innerHTML=''; if(page==='produtos'){ if(ro.produto&&!cat&&pp){ if(abertoId!==pp.id||!drawer.open) openProduct(pp.id,null,true); } else if(drawer.open) drawer.close(); } }
     titulos(ro);
     if(page!=='documento'){ document.title = seoTitulo(page); seoDescricao(page); if(PATHMODE) cabeca(ro); }
-    window.scrollTo(0,0); renderAvisos(page);
+    window.scrollTo({top:0,left:0,behavior:'instant'}); renderAvisos(page);
     if(window.__rotaFeita){ const hh=document.querySelector('[data-page="'+visivel+'"] [data-h1]'); if(hh){ if(!hh.hasAttribute('tabindex')) hh.setAttribute('tabindex','-1'); hh.focus({preventScroll:true}); } const an=document.getElementById('rotaAnuncio'); if(an) an.textContent=document.title; }
     window.__rotaFeita=true; }
   function prodPorSlug(s){ return P.concat(GROUPS).find(p=>slugify(semTags(p.name))===s); }
