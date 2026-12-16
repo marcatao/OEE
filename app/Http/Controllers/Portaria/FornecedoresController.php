@@ -88,7 +88,10 @@ class FornecedoresController extends Controller
             $formas[self::cnpj($c)] = $c;
         }
         $resultado = [];
-        NotaFiscalPortaria::query()->whereIn('CNPJ', array_keys($formas))->where('STATUS', '<>', 9)
+        // Chave só de dígitos vira INTEIRO no array do PHP: sem o strval o SQL Server converte a coluna CNPJ para bigint
+        // e quebra nos CNPJs com pontuação (erro 500 de 16/12/2026; o SQLite dos testes não pega).
+        $valores = array_map('strval', array_keys($formas));
+        NotaFiscalPortaria::query()->whereIn('CNPJ', $valores)->where('STATUS', '<>', 9)
             ->groupBy('CNPJ')->selectRaw('CNPJ, COUNT(*) as total, MAX(DATA_IN) as ultima')->get()
             ->each(function ($linha) use ($formas, &$resultado) {
                 $c = $formas[$linha->CNPJ] ?? null;

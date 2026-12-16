@@ -601,6 +601,18 @@ class PortariaTelasTest extends TestCase
         $this->get(route('portaria.fornecedores', ['situacao' => 'confirmados']))->assertOk()->assertSee('ONA ELECTROEROSION S.A.')
             ->assertSee('Histórico de correções (2)')->assertSee('motivo: Ponto na sigla')->assertSee('44.106.466/0001-41');
         $this->get(route('portaria.fornecedores', ['situacao' => 'pendentes']))->assertOk()->assertSee('Nenhum fornecedor encontrado');
+
+        // CNPJ vai para a consulta das notas SEMPRE como texto: número faria o SQL Server converter a coluna para bigint
+        // (erro 500 de 16/12/2026, que o SQLite não mostra).
+        $tipos = [];
+        DB::listen(function ($q) use (&$tipos) {
+            if (str_contains($q->sql, 'PORT007') && str_contains($q->sql, 'group by')) {
+                $tipos = array_merge($tipos, array_map('gettype', array_slice($q->bindings, 0, -1)));
+            }
+        });
+        $this->get(route('portaria.fornecedores'))->assertOk()->assertSee('44.106.466/0001-41');
+        $this->assertNotEmpty($tipos);
+        $this->assertSame(['string'], array_values(array_unique($tipos)));
     }
 
     public function test_duracao_e_data_vazia_da_intranet(): void
