@@ -96,6 +96,8 @@ final class PainelTi
         $concluidasHoje = $os()->whereIn('status', ['concluida', 'encerrada'])->where('concluida_em', '>=', $hoje->utc())->count();
         $concluidasMes = $os()->whereIn('status', ['concluida', 'encerrada'])->where('concluida_em', '>=', $inicioMes->utc())->count();
 
+        $mantenedores = $this->mantenedores($andamento, $agoraAtendendo);
+
         return [
             'agora' => $agora,
             'pendentes' => $pendentes,
@@ -113,7 +115,8 @@ final class PainelTi
                 'concluidas_hoje' => $concluidasHoje,
                 'concluidas_mes' => $concluidasMes,
             ],
-            'mantenedores' => $this->mantenedores($andamento, $agoraAtendendo),
+            'mantenedores' => $mantenedores,
+            'agenda' => $this->agenda($mantenedores, $fuso, $agora),
             'grafico' => $this->grafico($ss(), $os(), $hoje),
             'iot' => $this->dispositivos(),
         ];
@@ -139,6 +142,36 @@ final class PainelTi
             ])
             ->sortBy(fn ($l) => [$l['atendendo'] ? 0 : 1, -$l['chamados']->count(), mb_strtolower($l['mantenedor']->nomeExibicao())])
             ->values();
+    }
+
+    /**
+     * Compromissos do Office 365 dos mantenedores (`AgendaMantenedores`), por dia local ("Hoje", "Amanhã"), cada um com
+     * os mantenedores envolvidos e se já passou ou está acontecendo agora.
+     *
+     * @return array{dias: list<array{rotulo: string, eventos: list<array<string, mixed>>}>, total: int, erro: ?string, sem_conta: list<string>}
+     */
+    private function agenda(Collection $mantenedores, string $fuso, CarbonImmutable $agora): array
+    {
+        $porId = $mantenedores->mapWithKeys(fn ($l) => [(int) $l['mantenedor']->id => $l['mantenedor']]);
+        $lido = app(AgendaMantenedores::class)->compromissos($porId->values(), $fuso);
+        $hoje = $agora->format('Y-m-d');
+        $dias = collect($lido['eventos'])->map(function ($e) use ($porId, $fuso, $agora) {
+            $inicio = CarbonImmutable::parse($e['inicio'])->setTimezone($fuso);
+            $fim = CarbonImmutable::parse($e['fim'])->setTimezone($fuso);
+
+            return $e + [
+                'inicio_local' => $inicio,
+                'fim_local' => $fim,
+                'pessoas' => collect($e['mantenedores'])->map(fn ($id) => $porId[$id] ?? null)->filter()->values(),
+                'agora' => ! $e['dia_todo'] && $inicio->lte($agora) && $fim->gt($agora),
+                'passou' => ! $e['dia_todo'] && $fim->lte($agora),
+            ];
+        })->groupBy('dia')->map(fn ($eventos, $dia) => [
+            'rotulo' => $dia === $hoje ? 'Hoje' : ($dia === $agora->addDay()->format('Y-m-d') ? 'Amanhã' : CarbonImmutable::parse($dia)->format('d/m')),
+            'eventos' => $eventos->values()->all(),
+        ])->values()->all();
+
+        return ['dias' => $dias, 'total' => count($lido['eventos']), 'erro' => $lido['erro'], 'sem_conta' => $lido['sem_conta']];
     }
 
     /** SS abertas × OS concluídas por dia (local), nos últimos DIAS_GRAFICO dias. @return list<array<string, mixed>> */

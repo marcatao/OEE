@@ -148,8 +148,7 @@
     </div>
   </section>
 
-  {{-- ===== Mantenedores + gráfico + IoT (compacto) ===== --}}
-  <div class="tv-direita">
+  {{-- ===== Mantenedores (do topo ao fim) ===== --}}
     <section class="tv-painel tv-painel-mant" aria-labelledby="tv-titulo-mant">
       <header class="tv-painel-topo">
         <h2 id="tv-titulo-mant"><span class="tv-marcador tv-marcador-roxo" aria-hidden="true"></span>Mantenedores</h2>
@@ -207,6 +206,63 @@
         @empty
           <div class="tv-vazio"><strong>Nenhum mantenedor de TI cadastrado</strong></div>
         @endforelse
+      </div>
+    </section>
+
+  {{-- ===== Agenda do Office 365 + gráfico + IoT (compacto) ===== --}}
+  <div class="tv-direita">
+    <section class="tv-painel tv-painel-agenda" aria-labelledby="tv-titulo-agenda">
+      <header class="tv-painel-topo">
+        <h2 id="tv-titulo-agenda"><span class="tv-marcador tv-marcador-azul" aria-hidden="true"></span>Agenda</h2>
+        <span class="tv-agenda-fonte">Office 365</span>
+      </header>
+      <div class="tv-lista tv-agenda" data-tv-rolar tabindex="0" role="region" aria-label="Compromissos dos mantenedores">
+        @if ($agenda['erro'])
+          <p class="tv-agenda-aviso">{{ $agenda['erro'] }}</p>
+        @endif
+        @forelse ($agenda['dias'] as $dia)
+          <h3 class="tv-agenda-dia">{{ $dia['rotulo'] }} <span>{{ count($dia['eventos']) }}</span></h3>
+          @foreach ($dia['eventos'] as $e)
+            <article @class(['tv-agenda-item', 'tv-agenda-agora' => $e['agora'], 'tv-agenda-passou' => $e['passou'], 'tv-agenda-particular' => $e['particular']])>
+              <div class="tv-agenda-hora">
+                @if ($e['dia_todo'])
+                  <strong>Dia todo</strong>
+                @else
+                  <strong>{{ $e['inicio_local']->format('H:i') }}</strong>
+                  <span>{{ $e['fim_local']->format('H:i') }}</span>
+                @endif
+              </div>
+              <div class="tv-agenda-corpo">
+                <h4>@if ($e['agora'])<span class="tv-chip tv-chip-verde">Agora</span> @endif{{ $e['titulo'] }}</h4>
+                @if ($e['local'] || $e['online'])
+                  <p class="tv-agenda-local">
+                    @if ($e['online'])<span class="tv-agenda-online">● Online</span>@endif
+                    @if ($e['local']){{ $e['local'] }}@endif
+                  </p>
+                @endif
+                <div class="tv-agenda-pessoas">
+                  @foreach ($e['pessoas'] as $m)
+                    <span class="tv-agenda-pessoa">
+                      @if ($m->usuario)@include('partials.avatar', ['usuario' => $m->usuario, 'classe' => 'tv-avatar tv-avatar-mini'])@endif
+                      {{ $m->nomeExibicao() }}
+                    </span>
+                  @endforeach
+                </div>
+              </div>
+            </article>
+          @endforeach
+        @empty
+          @unless ($agenda['erro'])
+            <div class="tv-vazio">
+              <span class="tv-vazio-icone" aria-hidden="true">📅</span>
+              <strong>Agenda livre</strong>
+              <span>Nenhum compromisso hoje nem amanhã.</span>
+            </div>
+          @endunless
+        @endforelse
+        @if ($agenda['sem_conta'])
+          <p class="tv-agenda-semconta">Sem conta do Office 365: {{ implode(', ', $agenda['sem_conta']) }}</p>
+        @endif
       </div>
     </section>
 

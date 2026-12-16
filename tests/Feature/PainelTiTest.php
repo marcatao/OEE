@@ -12,8 +12,10 @@ use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Maquina;
 use App\Models\Planta;
 use App\Models\Usuario;
+use App\Services\Manutencao\HorasManutencao;
 use App\Services\Tecnologia\PainelTi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /** Painel de TI para a TV (pedido do usuário em 11/12/2026). */
@@ -120,6 +122,62 @@ class PainelTiTest extends TestCase
             ->assertSee('Mantenedores')->assertSee('João Suporte')->assertSee('Lia Redes')
             ->assertSee('Atendendo '.$os[1]->numeroFormatado())->assertSee($os[2]->numeroFormatado())->assertSee($os[0]->solicitacao->numeroFormatado())
             ->assertSee('Câmera da portaria')->assertDontSee('Mecânico da Produção')->assertDontSee('Técnico Desligado')->assertDontSee('Já resolvida');
+    }
+
+    public function test_agenda_do_office_365_junta_a_mesma_reuniao(): void
+    {
+        config(['services.azure.tenant' => '11111111-1111-1111-1111-111111111111', 'services.azure.client_id' => 'x', 'services.azure.client_secret' => 'y']);
+        $admin = $this->usuario(['admin_tecnologia'], 'Bia');
+        $uJoao = Usuario::create(['entra_oid' => 'oid-joao', 'nome' => 'João Suporte', 'email' => 'joao@empresa.com']);
+        $uLia = Usuario::create(['entra_oid' => 'oid-lia', 'nome' => 'Lia Redes', 'email' => 'lia@empresa.com']);
+        Mantenedor::withoutGlobalScopes()->create(['nome' => 'João Suporte', 'unidade' => 'tecnologia', 'ativo' => true, 'usuario_id' => $uJoao->id]);
+        Mantenedor::withoutGlobalScopes()->create(['nome' => 'Lia Redes', 'unidade' => 'tecnologia', 'ativo' => true, 'usuario_id' => $uLia->id]);
+        Mantenedor::withoutGlobalScopes()->create(['nome' => 'Sem Conta', 'unidade' => 'tecnologia', 'ativo' => true]);
+
+        $hoje = now(HorasManutencao::fuso())->startOfDay();
+        $ev = fn (string $uid, string $assunto, int $h, array $extra = []) => $extra + ['iCalUId' => $uid, 'subject' => $assunto,
+            'start' => ['dateTime' => $hoje->copy()->addHours($h)->utc()->format('Y-m-d\TH:i:s.0000000'), 'timeZone' => 'UTC'],
+            'end' => ['dateTime' => $hoje->copy()->addHours($h + 1)->utc()->format('Y-m-d\TH:i:s.0000000'), 'timeZone' => 'UTC'],
+            'isAllDay' => false, 'location' => ['displayName' => 'Sala 2'], 'isOnlineMeeting' => false, 'showAs' => 'busy', 'sensitivity' => 'normal', 'isCancelled' => false];
+        Http::fake([
+            'login.microsoftonline.com/*' => Http::response(['access_token' => 'tk']),
+            'graph.microsoft.com/v1.0/users/oid-joao/*' => Http::response(['value' => [
+                $ev('reuniao-1', 'Reunião de TI', 9, ['isOnlineMeeting' => true]),
+                $ev('medico', 'Consulta médica', 14, ['sensitivity' => 'private']),
+                $ev('cancelada', 'Cancelada', 16, ['isCancelled' => true]),
+            ]]),
+            'graph.microsoft.com/v1.0/users/oid-lia/*' => Http::response(['value' => [
+                $ev('reuniao-1', 'Reunião de TI', 9),
+                $ev('fornecedor', 'Visita do fornecedor de rede', 11),
+            ]]),
+        ]);
+
+        $agenda = app(PainelTi::class)->dados($admin)['agenda'];
+        $eventos = collect($agenda['dias'])->flatMap(fn ($d) => $d['eventos']);
+        $this->assertSame(['Reunião de TI', 'Visita do fornecedor de rede', 'Compromisso particular'], $eventos->pluck('titulo')->all());
+        $this->assertSame(['João Suporte', 'Lia Redes'], $eventos[0]['pessoas']->map(fn ($m) => $m->nome)->all()); // a mesma reunião uma vez só
+        $this->assertNull($eventos[2]['local']); // particular sem local
+        $this->assertSame(['Sem Conta'], $agenda['sem_conta']);
+        $this->assertSame('Hoje', $agenda['dias'][0]['rotulo']);
+
+        $this->actingAs($admin)->get('/oee/tecnologia/painel?parcial=1')->assertOk()
+            ->assertSee('Reunião de TI')->assertSee('Visita do fornecedor de rede')->assertSee('Compromisso particular')
+            ->assertDontSee('Consulta médica')->assertDontSee('Cancelada')->assertSee('Sem conta do Office 365: Sem Conta');
+        // Em cache: a TV atualiza sem consultar a Microsoft de novo.
+        Http::assertSentCount(3);
+    }
+
+    public function test_agenda_sem_permissao_vira_aviso(): void
+    {
+        config(['services.azure.tenant' => '11111111-1111-1111-1111-111111111111', 'services.azure.client_id' => 'x', 'services.azure.client_secret' => 'y']);
+        $admin = $this->usuario(['admin_tecnologia'], 'Bia');
+        $u = Usuario::create(['entra_oid' => 'oid-joao', 'nome' => 'João', 'email' => 'joao@empresa.com']);
+        Mantenedor::withoutGlobalScopes()->create(['nome' => 'João', 'unidade' => 'tecnologia', 'ativo' => true, 'usuario_id' => $u->id]);
+        Http::fake([
+            'login.microsoftonline.com/*' => Http::response(['access_token' => 'tk']),
+            'graph.microsoft.com/*' => Http::response(['error' => ['code' => 'ErrorAccessDenied']], 403),
+        ]);
+        $this->actingAs($admin)->get('/oee/tecnologia/painel')->assertOk()->assertSee('Calendars.Read');
     }
 
     public function test_quem_ve_o_painel(): void

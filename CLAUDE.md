@@ -1030,8 +1030,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   "nova" < 15 min, barra de espera × meta de atendimento da área), OS abertas (quem está com o cronômetro aberto
   primeiro), MANTENEDORES (16/12/2026; ativos da Tecnologia e "Todas", cada um com o atendimento aberto agora e as OS em
   aberto atribuídas a ele — principal ou equipe, `mantenedoresAtribuidos` — com o nº da SS; atendendo primeiro, livres no
-  fim), gráfico de 14 dias e uma faixa COMPACTA de IoT ("2/2 online" + só os com problema; TODOS os dispositivos ativos
-  de qualquer unidade — a infraestrutura IoT é da TI). Atualiza só a área de dados a cada 30 s
+  fim), AGENDA do Office 365 dos mantenedores (16/12/2026, `App\Services\Tecnologia\AgendaMantenedores`: Graph
+  `calendarView` de hoje e amanhã com o token do APLICATIVO — permissão de aplicativo `Calendars.Read`, sem ela o painel
+  mostra o aviso —; a mesma reunião, mesmo `iCalUId`, aparece UMA vez com todos os envolvidos; particular = "Compromisso
+  particular" sem assunto/local; cancelado fora; cache de 5 min), gráfico de 14 dias e uma faixa COMPACTA de IoT ("2/2
+  online" + só os com problema; TODOS os dispositivos ativos de qualquer unidade — a infraestrutura IoT é da TI). Grade de
+  4 colunas (`.tv-layout`): indicadores (fila, em andamento, abertas hoje, concluídas; sem tempo médio e satisfação desde
+  16/12/2026) sobre SS e Em andamento; Mantenedores e Agenda do topo ao fim. Música ambiente no topo (`PainelTi::RADIOS`,
+  rádios SomaFM; estação/volume/ligada no `localStorage` da TV; o navegador pode exigir um clique para tocar). Atualiza só a área de dados a cada 30 s
   (`?parcial=1` = `_conteudo`), recarrega a cada 6 h, relógio no navegador, rola sozinha as listas que não cabem.
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no
