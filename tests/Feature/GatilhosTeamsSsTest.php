@@ -169,7 +169,7 @@ class GatilhosTeamsSsTest extends TestCase
         $this->assertStringStartsWith('**Lembrete: avalie o atendimento da ordem de serviço**', $aviso->texto);
     }
 
-    public function test_tela_lista_avisos_e_mensagens_em_uma_linha_10_por_pagina_e_em_grupos_que_se_escondem(): void
+    public function test_tela_lista_avisos_e_mensagens_em_uma_linha_10_por_pagina_e_em_grupos_recolhidos(): void
     {
         $g = $this->ligar('ss_os_concluida');
         foreach (range(1, 12) as $i) {
@@ -180,8 +180,8 @@ class GatilhosTeamsSsTest extends TestCase
         }
 
         $pagina1 = $this->get(route('admin.teams'))->assertOk()
-            ->assertSee('id="ultimos-avisos" data-teams-lembrar="avisos" open', false)
-            ->assertSee('id="mensagens-enviadas" data-teams-lembrar="mensagens" open', false)
+            ->assertSee('id="ultimos-avisos" data-teams-grupo>', false)->assertSee('id="enviar" data-teams-grupo >', false)
+            ->assertSee('id="mensagens-enviadas" data-teams-grupo>', false)
             ->assertSee('12 avisos')->assertSee('12 mensagens')
             ->assertSee('Aviso número 12 · Chamado: OS 12')                 // uma linha, sem as marcas
             ->assertDontSee('Aviso número 2 · Chamado')->assertDontSee('Mensagem número 2<', false);

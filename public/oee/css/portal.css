@@ -2486,7 +2486,15 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .teams-grupos-info { margin:.4rem 0 0; }
 .teams-envio label:not(.opcao) { display:flex; flex-direction:column; gap:.3rem; color:var(--suave); font-size:.88rem; }
 .teams-envio label:not(.opcao) select, .teams-envio textarea { width:100%; color:var(--texto); font-size:.9375rem; }
-.teams-conta small { display:block; margin-top:.15rem; }
+.teams-topo h1 { margin:0; }
+.teams-topo .trilha { margin:0 0 .15rem; }
+.teams-topo-linha { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem 1.5rem; }
+.teams-topo-acoes { display:flex; flex-wrap:wrap; gap:.5rem; }
+.teams-topo-acoes form { margin:0; }
+.teams-topo > .teams-conta-linha { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem .6rem; margin:.75rem 0 0; font-size:.9rem; max-width:none; }
+.teams-conta-sep { color:var(--suave); }
+.teams-topo .teams-config { margin-top:.6rem; font-size:.9rem; }
+.teams-topo .teams-config > p { margin:.6rem 0 0; }
 .etiqueta.teams-erro { color:var(--erro); background:var(--erro-suave); border-color:transparent; }
 /* Gatilhos em tabela compacta: Gatilho · Usuários · Grupos do Teams · Ligado · Salvar (uma linha por gatilho). */
 .teams-gt-filtros { display:flex; flex-wrap:wrap; gap:.75rem 1rem; align-items:flex-end; margin:.5rem 0 .75rem; }
@@ -2519,7 +2527,7 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .teams-texto strong { color:var(--texto); }
 /* Últimos avisos e Mensagens enviadas (16/12/2026): grupo que se esconde, uma linha por registro, clique abre a mensagem. */
 .teams-grupo { margin-top:1.25rem; }
-.teams-grupo-titulo { display:flex; align-items:center; gap:.75rem; cursor:pointer; list-style:none; }
+.teams-grupo-titulo { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .75rem; cursor:pointer; list-style:none; }
 .teams-grupo-titulo::-webkit-details-marker { display:none; }
 .teams-grupo-titulo::before { content:""; width:.55rem; height:.55rem; border-right:2px solid var(--suave); border-bottom:2px solid var(--suave); transform:rotate(-45deg); transition:transform .15s; flex:none; }
 .teams-grupo[open] > .teams-grupo-titulo::before { transform:rotate(45deg); }

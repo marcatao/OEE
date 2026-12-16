@@ -3,41 +3,45 @@
 @section('titulo', 'Parâmetros do Teams')
 
 @section('conteudo')
-<section class="cartao">
-  <p class="trilha">Segurança</p>
-  <h1>Parâmetros do Teams</h1>
-  <p class="suave">O portal envia mensagens no Microsoft Teams em nome de uma <strong>conta remetente</strong> do Office 365
-    (a Microsoft não deixa um sistema mandar chat sozinho). Conecte a conta uma vez; daqui saem os testes agora e, nas
-    próximas etapas, os avisos, relatórios e mensagens agendadas.</p>
-
-  <h2>Conta remetente</h2>
-  <div class="pm-panorama teams-conta">
-    <div><span>Situação</span><strong>
-      @if ($conectada)<span class="etiqueta situacao-online">Conectada</span>@elseif ($conta)<span class="etiqueta situacao-inativo">Desconectada</span>@else<span class="etiqueta situacao-inativo">Nunca conectada</span>@endif
-    </strong></div>
-    <div><span>Conta</span><strong>{{ $conta?->conta_nome ?: '—' }}</strong>@if ($conta?->conta_email)<small class="suave">{{ $conta->conta_email }}</small>@endif</div>
-    <div><span>Conectada em</span><strong>@if ($conta?->conectado_em)@dataHora($conta->conectado_em)@else — @endif</strong>@if ($conta?->conectadoPor)<small class="suave">por {{ $conta->conectadoPor->nome }}</small>@endif</div>
-    <div><span>Último uso</span><strong>@if ($conta?->ultimo_uso_em)@dataHora($conta->ultimo_uso_em)@else — @endif</strong></div>
+<section class="cartao teams-topo">
+  {{-- 16/12/2026 (pedido do usuário): topo compacto para sobrar espaço aos gatilhos; a explicação fica no "Como funciona". --}}
+  <div class="teams-topo-linha">
+    <div>
+      <p class="trilha">Segurança</p>
+      <h1>Parâmetros do Teams</h1>
+    </div>
+    <div class="teams-topo-acoes">
+      <form method="post" action="{{ route('admin.teams.conectar') }}">
+        @csrf
+        <button class="botao pequeno" type="submit">@include('layouts.partials.icone', ['nome' => 'perfil']) {{ $conectada ? 'Trocar a conta remetente' : 'Conectar conta remetente' }}</button>
+      </form>
+      @if ($conectada)
+        <form method="post" action="{{ route('admin.teams.desconectar') }}"
+              onsubmit="return confirm('Desconectar a conta remetente? Nenhuma mensagem sai do portal até conectar de novo.')">
+          @csrf
+          <button class="botao pequeno secundario" type="submit">Desconectar</button>
+        </form>
+      @endif
+    </div>
   </div>
+  <p class="teams-conta-linha">
+    <span class="suave">Conta remetente</span>
+    @if ($conectada)<span class="etiqueta situacao-online">Conectada</span>@elseif ($conta)<span class="etiqueta situacao-inativo">Desconectada</span>@else<span class="etiqueta situacao-inativo">Nunca conectada</span>@endif
+    @if ($conta)
+      <strong>{{ $conta->conta_nome ?: '—' }}</strong>@if ($conta->conta_email) <span class="suave">{{ $conta->conta_email }}</span>@endif
+      @if ($conta->conectado_em)<span class="teams-conta-sep" aria-hidden="true">·</span><span>conectada em @dataHora($conta->conectado_em)@if ($conta->conectadoPor) <span class="suave">por {{ $conta->conectadoPor->nome }}</span>@endif</span>@endif
+      @if ($conta->ultimo_uso_em)<span class="teams-conta-sep" aria-hidden="true">·</span><span>último uso @dataHora($conta->ultimo_uso_em)</span>@endif
+    @endif
+  </p>
   @if ($conta?->ultimo_erro)
     <p class="aviso erro" role="alert">Último erro da conta: {{ $conta->ultimo_erro }}</p>
   @endif
-  <div class="acoes">
-    <form method="post" action="{{ route('admin.teams.conectar') }}" style="display:inline">
-      @csrf
-      <button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'perfil']) {{ $conectada ? 'Trocar a conta remetente' : 'Conectar conta remetente' }}</button>
-    </form>
-    @if ($conectada)
-      <form method="post" action="{{ route('admin.teams.desconectar') }}" style="display:inline"
-            onsubmit="return confirm('Desconectar a conta remetente? Nenhuma mensagem sai do portal até conectar de novo.')">
-        @csrf
-        <button class="botao secundario" type="submit">Desconectar</button>
-      </form>
-    @endif
-  </div>
 
   <details class="teams-config">
-    <summary>Configuração no Entra ID (uma vez, pelo administrador do Microsoft 365)</summary>
+    <summary>Como funciona e configuração no Entra ID (uma vez, pelo administrador do Microsoft 365)</summary>
+    <p class="suave">O portal envia mensagens no Microsoft Teams em nome de uma <strong>conta remetente</strong> do Office 365
+      (a Microsoft não deixa um sistema mandar chat sozinho). Conecte a conta uma vez; daqui saem os testes, os avisos dos
+      gatilhos e as mensagens agendadas.</p>
     <ol>
       <li>No registro do aplicativo do portal (o mesmo do login), em <strong>Autenticação › Web › URIs de redirecionamento</strong>, acrescente:
         <br><code>{{ $retorno }}</code></li>
@@ -52,8 +56,13 @@
   </details>
 </section>
 
-<section class="cartao" style="margin-top:1.25rem" id="enviar">
-  <h2 style="margin-top:0">Enviar mensagem</h2>
+{{-- Enviar mensagem, Últimos avisos e Mensagens enviadas começam RECOLHIDOS (pedido do usuário em 16/12/2026); abrem
+     pelo endereço (#enviar, paginação) e o Enviar abre sozinho com erro do envio. --}}
+<details class="cartao teams-grupo" id="enviar" data-teams-grupo @if ($errors->hasAny(['destino', 'usuario_id', 'grupo', 'texto']) || old('texto') !== null) open @endif>
+  <summary class="teams-grupo-titulo">
+    <h2>Enviar mensagem</h2>
+    <span class="suave">para um usuário do portal ou um grupo do Teams</span>
+  </summary>
   @unless ($conectada)
     <p class="aviso alerta" role="status">Conecte a conta remetente para enviar.</p>
   @endunless
@@ -98,7 +107,7 @@
       <div class="acoes"><button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'mensagem']) Enviar pelo Teams</button></div>
     </fieldset>
   </form>
-</section>
+</details>
 
 <section class="cartao" style="margin-top:1.25rem" id="gatilhos">
   <h2 style="margin-top:0">Gatilhos</h2>
@@ -186,9 +195,9 @@
 
 </section>
 
-{{-- 16/12/2026 (pedido do usuário): avisos e mensagens em grupos que se escondem (lembrado no navegador), uma linha por
-     registro (clique abre a mensagem inteira) e 10 por página. --}}
-<details class="cartao teams-grupo" id="ultimos-avisos" data-teams-lembrar="avisos" open>
+{{-- 16/12/2026 (pedido do usuário): avisos e mensagens em grupos recolhidos, uma linha por registro (clique abre a
+     mensagem inteira) e 10 por página. --}}
+<details class="cartao teams-grupo" id="ultimos-avisos" data-teams-grupo>
   <summary class="teams-grupo-titulo">
     <h2>Últimos avisos dos gatilhos</h2>
     <span class="suave">{{ $ultimosAvisos->total() }} {{ $ultimosAvisos->total() === 1 ? 'aviso' : 'avisos' }}</span>
@@ -232,7 +241,7 @@
   @endif
 </details>
 
-<details class="cartao teams-grupo" id="mensagens-enviadas" data-teams-lembrar="mensagens" open>
+<details class="cartao teams-grupo" id="mensagens-enviadas" data-teams-grupo>
   <summary class="teams-grupo-titulo">
     <h2>Mensagens enviadas</h2>
     <span class="suave">{{ $historico->total() }} {{ $historico->total() === 1 ? 'mensagem' : 'mensagens' }}</span>
@@ -275,13 +284,14 @@
 </details>
 
 <script>
-  // Grupos "Últimos avisos" e "Mensagens enviadas": aberto/fechado lembrado neste navegador.
+  // Grupos recolhidos: o do endereço (#enviar, #ultimos-avisos, #mensagens-enviadas — a paginação volta para ele) abre.
   (function () {
-    document.querySelectorAll('[data-teams-lembrar]').forEach(function (d) {
-      var chave = 'oee-teams-grupo-' + d.dataset.teamsLembrar;
-      try { if (localStorage.getItem(chave) === 'fechado' && location.hash !== '#' + d.id) d.open = false; } catch (e) {}
-      d.addEventListener('toggle', function () { try { localStorage.setItem(chave, d.open ? 'aberto' : 'fechado'); } catch (e) {} });
-    });
+    function abrir() {
+      var d = location.hash ? document.getElementById(location.hash.slice(1)) : null;
+      if (d && d.matches('[data-teams-grupo]')) { d.open = true; }
+    }
+    abrir();
+    window.addEventListener('hashchange', abrir);
   })();
 </script>
 
