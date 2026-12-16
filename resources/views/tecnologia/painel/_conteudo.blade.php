@@ -209,8 +209,28 @@
       </div>
     </section>
 
-  {{-- ===== Agenda do Office 365 + gráfico + IoT (compacto) ===== --}}
+  {{-- ===== IoT (compacto) + agenda do Office 365 + gráfico ===== --}}
   <div class="tv-direita">
+    {{-- IoT compacto: só "2/2 online" e, se houver, os que estão com problema. --}}
+    @php
+      $problemas = $iot['lista']->filter(fn ($i) => $i['situacao'] !== 'online')->values();
+      $nivelIot = ! $totalIot ? 'nunca' : ($iot['online'] === $totalIot ? 'online' : ($iot['sem_sinal'] ? 'sem_sinal' : 'nunca'));
+    @endphp
+    <section class="tv-iot-mini tv-iot-{{ $nivelIot }}" aria-label="Dispositivos IoT: {{ $iot['online'] }} de {{ $totalIot }} online">
+      <span class="tv-iot-luz" aria-hidden="true"></span>
+      <span class="tv-iot-mini-rotulo">Dispositivos IoT</span>
+      <strong class="tv-iot-mini-valor">{{ $iot['online'] }}/{{ $totalIot }} <small>online</small></strong>
+      @if ($totalIot)
+        <span class="tv-iot-mini-barra" aria-hidden="true"><span style="width: {{ 100 * $iot['online'] / $totalIot }}%"></span></span>
+      @endif
+      @if ($problemas->isNotEmpty())
+        <span class="tv-iot-mini-problemas">
+          @foreach ($problemas->take(3) as $p)<span>{{ $p['dispositivo']->nome ?: $p['dispositivo']->codigo }} · {{ $p['dispositivo']->rotuloSituacao() }}</span>@endforeach
+          @if ($problemas->count() > 3)<span>+{{ $problemas->count() - 3 }}</span>@endif
+        </span>
+      @endif
+    </section>
+
     <section class="tv-painel tv-painel-agenda" aria-labelledby="tv-titulo-agenda">
       <header class="tv-painel-topo">
         <h2 id="tv-titulo-agenda"><span class="tv-marcador tv-marcador-azul" aria-hidden="true"></span>Agenda</h2>
@@ -291,26 +311,6 @@
           <text class="tv-grafico-dia {{ $loop->last ? 'tv-grafico-hoje' : '' }}" x="{{ $x + $w / 2 }}" y="116">{{ $loop->last ? 'hoje' : $d['dia']->format('d') }}</text>
         @endforeach
       </svg>
-    </section>
-
-    {{-- IoT compacto: só "2/2 online" e, se houver, os que estão com problema. --}}
-    @php
-      $problemas = $iot['lista']->filter(fn ($i) => $i['situacao'] !== 'online')->values();
-      $nivelIot = ! $totalIot ? 'nunca' : ($iot['online'] === $totalIot ? 'online' : ($iot['sem_sinal'] ? 'sem_sinal' : 'nunca'));
-    @endphp
-    <section class="tv-iot-mini tv-iot-{{ $nivelIot }}" aria-label="Dispositivos IoT: {{ $iot['online'] }} de {{ $totalIot }} online">
-      <span class="tv-iot-luz" aria-hidden="true"></span>
-      <span class="tv-iot-mini-rotulo">Dispositivos IoT</span>
-      <strong class="tv-iot-mini-valor">{{ $iot['online'] }}/{{ $totalIot }} <small>online</small></strong>
-      @if ($totalIot)
-        <span class="tv-iot-mini-barra" aria-hidden="true"><span style="width: {{ 100 * $iot['online'] / $totalIot }}%"></span></span>
-      @endif
-      @if ($problemas->isNotEmpty())
-        <span class="tv-iot-mini-problemas">
-          @foreach ($problemas->take(3) as $p)<span>{{ $p['dispositivo']->nome ?: $p['dispositivo']->codigo }} · {{ $p['dispositivo']->rotuloSituacao() }}</span>@endforeach
-          @if ($problemas->count() > 3)<span>+{{ $problemas->count() - 3 }}</span>@endif
-        </span>
-      @endif
     </section>
   </div>
 </div>
