@@ -139,7 +139,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Equipamentos": ao lado do botão do menu fica o MÓDULO da página ("Módulo Ordens de Serviço", "Módulo Produção"…;
   Meu perfil = "Meu perfil"). Regra ÚNICA `App\Support\ModuloAtual` (`MODULOS`: chave do bloco do menu → nome + padrões
   das rotas; `eh()` abre a seção do menu, `titulo()` o topo) — rota nova numa seção do menu: acrescente o padrão lá.
-  Sem menu lateral (visitante, sem perfil) o topo mostra a marca INTRANET (`marca` com `comMarca`).
+  Sem menu lateral (visitante ou usuário bloqueado) o topo mostra a marca INTRANET (`marca` com `comMarca`).
+  **Menu para quem não tem perfil** (pedido do usuário em 16/12/2026): o menu lateral aparece para todo usuário ATIVO
+  (`Usuario::temMenu()`; dados e telas continuam no `temAcesso()`); sem perfil ele mostra só os itens públicos
+  (`oee.permissoes_todos_ativos`: Integra e Recursos humanos, com o GRHNET), porque cada item confere `pode()` — item
+  novo no menu SEMPRE dentro do `@if ($u->pode(...))`. O aviso "Sem perfil cadastrado" continua no Integra. A tela para
+  gerenciar quais páginas são públicas ficou para depois (hoje só no config).
 - Telas em Blade com `layouts.portal` e o CSS de `public/css/portal.css`. Sem etapa de build com Node.
   Listas longas (centro de custo, máquina, usuário, mantenedor): use `<select data-busca>` (lista com busca) e, para
   marcar vários, o partial `partials.escolha-multipla` (abre/fecha, com busca) — ambos em `public/js/componentes.js`.

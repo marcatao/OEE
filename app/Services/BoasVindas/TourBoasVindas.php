@@ -48,6 +48,12 @@ class TourBoasVindas
                 'Aqui ficam os módulos que você pode usar. Cada seção (Produção, Ordens de serviço, Portaria…) abre e fecha ao clicar no título.',
                 'Você só vê o que o seu perfil libera. No celular, o menu abre pelo botão ☰ no canto de cima.',
             ], ['.menu-lateral nav']);
+        } elseif ($u->temMenu()) {
+            // Sem perfil (16/12/2026): o menu já aparece, só com os módulos públicos.
+            $passos[] = $this->passo('menu', 'Menu dos módulos', [
+                'Aqui ficam os módulos que você já pode usar: o Integra e, em Recursos humanos, Aniversariantes, Cardápio, Biblioteca, GRHNET e Igualdade salarial.',
+                'Os outros módulos aparecem neste menu assim que o administrador cadastrar o seu perfil. No celular, o menu abre pelo botão ☰ no canto de cima.',
+            ], ['.menu-lateral nav']);
         } else {
             $passos[] = $this->passo('menu', 'O seu acesso está sendo liberado', [
                 'Por enquanto você já pode usar o Integra, o Cardápio e enviar sugestões.',

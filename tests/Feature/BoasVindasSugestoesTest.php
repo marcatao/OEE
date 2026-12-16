@@ -52,7 +52,7 @@ class BoasVindasSugestoesTest extends TestCase
     {
         $tour = app(TourBoasVindas::class);
         $semPerfil = collect($tour->passos($this->usuario('bia')))->keyBy('chave');
-        $this->assertSame([], $semPerfil['menu']['alvo']);      // sem menu lateral: cartão no centro
+        $this->assertSame(['.menu-lateral nav'], $semPerfil['menu']['alvo']); // menu só com os públicos (16/12/2026)
         $this->assertSame([], $semPerfil['chamado']['alvo']);   // não abre SS: explica como pedir
         $this->assertStringContainsString('Solicitante', implode(' ', $semPerfil['chamado']['texto']));
 

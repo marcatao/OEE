@@ -87,6 +87,30 @@ class AdminTest extends TestCase
         $this->assertSame([], AcessoOs::unidadesHabilitadas($u));
     }
 
+    public function test_usuario_ativo_sem_perfil_ve_menu_so_com_os_modulos_publicos(): void
+    {
+        // Pedido do usuário em 16/12/2026: ativo e sem perfil = menu lateral só com os módulos de todos os ativos.
+        $u = $this->usuario('sem_acesso', 'novo@empresa.com');
+        $this->assertTrue($u->temMenu());
+        $this->assertFalse($u->temAcesso());
+
+        $html = $this->actingAs($u)->get('/oee/integra')->assertOk()->assertSee('menu-lateral', false)->getContent();
+        foreach (['aniversariantes.index', 'cardapio.index', 'biblioteca.index', 'igualdade-salarial'] as $rota) {
+            $this->assertStringContainsString('href="'.route($rota).'"', $html, $rota);
+        }
+        $this->assertStringContainsString(e(config('oee.grhnet_url')), $html);
+        // Nenhuma seção que exige perfil.
+        foreach (['dashboards', 'producao', 'faturamento', 'portaria', 'ordens-servico', 'webmaster', 'tecnologia', 'seguranca'] as $bloco) {
+            $this->assertStringNotContainsString('data-bloco="'.$bloco.'"', $html, $bloco);
+        }
+        $this->assertStringNotContainsString('href="'.route('calculadora').'"', $html);
+        $this->assertStringContainsString('Sem perfil cadastrado', $html);
+
+        // Bloqueado continua sem menu.
+        $u->forceFill(['ativo' => false])->save();
+        $this->assertFalse($u->fresh()->temMenu());
+    }
+
     public function test_admin_libera_usuario_com_varios_perfis_e_coloca_em_grupos(): void
     {
         $admin = $this->usuario('admin', 'admin@empresa.com');

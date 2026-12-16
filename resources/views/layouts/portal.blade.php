@@ -19,7 +19,8 @@
 </head>
 <body>
 @php($u = auth()->user())
-@if ($u && $u->temAcesso())
+{{-- Menu para todo usuário ATIVO (16/12/2026): sem perfil, só os itens públicos aparecem (cada item confere pode()). --}}
+@if ($u && $u->temMenu())
   {{-- No celular o menu abre pelo botão do topo (checkbox, sem JavaScript). No computador ele recolhe para só ícones. --}}
   <input type="checkbox" id="menu-aberto" class="menu-alternar" aria-hidden="true">
   <div class="estrutura">
@@ -405,6 +406,10 @@
       </header>
       <main>
         @include('layouts.partials.avisos')
+        {{-- Sem perfil não há a aba Tecnologia: o link de "Meus equipamentos" continua aqui, como antes do menu. --}}
+        @if (! $u->temAcesso() && ! request()->routeIs('inventario-ti.*') && rescue(fn () => \App\Services\InventarioTi\TermosResponsabilidade::temEquipamentos($u), false, false))
+          <p><a href="{{ route('inventario-ti.meus') }}">Meus equipamentos</a></p>
+        @endif
         @yield('conteudo')
       </main>
     </div>
@@ -424,7 +429,7 @@
     })();
   </script>
 @else
-  {{-- Visitante ou usuário ainda sem acesso: sem menu (a tela de entrada não tem barra no topo) --}}
+  {{-- Visitante ou usuário bloqueado: sem menu (a tela de entrada não tem barra no topo) --}}
   @unless (! $u && request()->routeIs('inicio'))
   <header class="topo">
     @include('layouts.partials.marca', ['comMarca' => true])

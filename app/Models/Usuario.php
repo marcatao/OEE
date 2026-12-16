@@ -188,6 +188,16 @@ class Usuario extends Authenticatable
         return $this->ativo && $this->perfisAcesso() !== [];
     }
 
+    /**
+     * Mostra o menu lateral? Todo usuário ATIVO (pedido do usuário em 16/12/2026): quem ainda não tem perfil vê só os
+     * módulos públicos (`oee.permissoes_todos_ativos`: Integra, Recursos humanos…), porque cada item do menu confere
+     * `pode()`. Dados e telas continuam presos ao `temAcesso()`.
+     */
+    public function temMenu(): bool
+    {
+        return (bool) $this->ativo;
+    }
+
     /** Áreas que o usuário enxerga (manutencao, tecnologia, ferramentaria). @return list<string> */
     public function unidades(): array
     {
