@@ -76,6 +76,17 @@
   @if ($gerencia)
     <section class="cartao aniv-gestao nao-imprimir" aria-labelledby="aniv-gestao-titulo">
       <h2 id="aniv-gestao-titulo">Gestão de RH</h2>
+      @php($classeSituacao = ['publicada' => 'ok', 'erro' => 'erro', 'pendente' => 'alerta', 'sem_lista' => 'alerta', 'sem_autor' => 'erro'][$situacaoHoje['situacao']] ?? 'info')
+      <div class="aviso {{ $classeSituacao }} aniv-situacao-hoje" role="status">
+        <p><strong>Postagem de hoje no Integra:</strong> {{ $situacaoHoje['texto'] }}
+          @if (! empty($situacaoHoje['id_post'])) <a href="{{ route('integra.show', $situacaoHoje['id_post']) }}">Ver a postagem</a>@endif</p>
+        @if (in_array($situacaoHoje['situacao'], ['pendente', 'erro'], true))
+          <form method="post" action="{{ route('aniversariantes.publicar-hoje') }}">
+            @csrf
+            <button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'bolo']) Publicar agora</button>
+          </form>
+        @endif
+      </div>
       <form method="post" action="{{ route('aniversariantes.importar') }}" enctype="multipart/form-data" class="aniv-form"
             @if ($lista) data-confirmar-envio="Trocar a lista de {{ $titulo }}? A planilha nova passa a valer (a anterior fica no histórico)." @endif>
         @csrf

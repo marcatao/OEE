@@ -529,10 +529,11 @@ Schedule::command('biblioteca:buscar-capas --limite=100')->hourly()->withoutOver
 // Recursos humanos › Aniversariantes (16/12/2026): a postagem "Feliz aniversário!" do dia no Integra (uma por dia, a
 // partir das 07:00 locais). Roda a cada hora até a noite: se a lista do mês chegar mais tarde, a postagem sai na hora seguinte.
 Artisan::command('aniversariantes:postar', function (Aniversariantes $aniversariantes) {
-    $registro = $aniversariantes->postarDoDia();
+    $registro = $aniversariantes->garantirPostagemDeHoje(forcar: true);
     $this->info($registro ? "Postagem dos aniversariantes de {$registro->dia} publicada no Integra ({$registro->total} pessoa(s))."
         : 'Nada a publicar agora (sem aniversariante hoje, já publicada ou antes das '.Aniversariantes::POSTAR_A_PARTIR_DE.').');
 
     return 0;
 })->purpose('Publica no Integra os aniversariantes do dia (uma postagem por dia)');
-Schedule::command('aniversariantes:postar')->hourlyAt(4)->between('07:00', '20:00')->withoutOverlapping(30)->runInBackground();
+// Sem runInBackground: roda rápido e o erro fica no log do agendador. Também tenta ao abrir o Integra e a página.
+Schedule::command('aniversariantes:postar')->everyFifteenMinutes()->between('07:00', '22:00')->withoutOverlapping(10);

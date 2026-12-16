@@ -30,6 +30,7 @@ class AniversariantesController extends Controller
         $lista = $this->aniversariantes->listaDoMes($mes->year, $mes->month);
         $pessoas = $this->aniversariantes->pessoasDoMes($mes->year, $mes->month);
         $gerencia = $this->aniversariantes->podeGerenciar($u);
+        $this->aniversariantes->garantirPostagemDeHoje();
         $dados = [
             'mes' => $mes, 'lista' => $lista, 'pessoas' => $pessoas, 'porDia' => $this->aniversariantes->porDia($pessoas),
             'hoje' => $hoje, 'ehMesAtual' => $mes->isSameMonth($hoje), 'gerencia' => $gerencia,
@@ -37,6 +38,7 @@ class AniversariantesController extends Controller
             'anterior' => $mes->copy()->subMonthNoOverflow(), 'proximo' => $mes->copy()->addMonthNoOverflow(),
         ];
         if ($gerencia) {
+            $dados['situacaoHoje'] = $this->aniversariantes->situacaoDeHoje();
             $dados['usuarios'] = Usuario::query()->where('ativo', true)->orderBy('nome')->get(['id', 'nome', 'setor', 'departamento']);
             $dados['envios'] = ListaAniversariantes::query()->with('criadoPor')->where('ano', $mes->year)->where('mes', $mes->month)
                 ->orderByDesc('id')->limit(10)->get();
@@ -65,10 +67,26 @@ class AniversariantesController extends Controller
         [$ano, $mes] = array_map('intval', explode('-', $dados['mes']));
         $lista = $this->aniversariantes->importar($request->user(), $request->file('planilha'), $ano, $mes);
         $ligados = $lista->pessoas()->whereNotNull('usuario_id')->count();
+        $this->aniversariantes->garantirPostagemDeHoje();
 
         return redirect()->route('aniversariantes.index', ['mes' => $dados['mes']])
             ->with('ok', 'Lista de '.$this->aniversariantes->nomeMes($mes, $ano).' atualizada: '.$lista->total.' aniversariante(s), '
                 .$ligados.' ligado(s) ao login do portal.');
+    }
+
+    /** "Publicar agora" (Gestão de RH): tenta a postagem de hoje e mostra o motivo se não sair. */
+    public function publicarHoje(Request $request): RedirectResponse
+    {
+        abort_unless($this->aniversariantes->podeGerenciar($request->user()), 403, 'Só a Gestão de RH publica os aniversariantes.');
+        try {
+            $registro = $this->aniversariantes->garantirPostagemDeHoje(forcar: true);
+        } catch (\Throwable $e) {
+            return redirect()->route('aniversariantes.index')->with('erro', 'A postagem não saiu: '.$e->getMessage());
+        }
+        $situacao = $this->aniversariantes->situacaoDeHoje();
+
+        return redirect()->route('aniversariantes.index')->with($situacao['situacao'] === 'publicada' ? 'ok' : 'erro',
+            $registro ? 'Postagem dos aniversariantes de hoje publicada no Integra.' : $situacao['texto']);
     }
 
     public function vincular(Request $request): RedirectResponse

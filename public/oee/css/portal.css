@@ -3327,6 +3327,9 @@ img.bib-capa.grande { cursor:zoom-in; }
 .aniv-rodape { text-align:center; color:var(--suave); margin:0; font-size:.95rem; }
 
 .aniv-gestao h2 { margin-top:0; }
+.aniv-situacao-hoje { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem 1rem; margin-bottom:1rem; }
+.aniv-situacao-hoje p { margin:0; }
+.aniv-situacao-hoje form { margin:0; }
 .aniv-form { display:flex; flex-wrap:wrap; gap:.75rem 1rem; align-items:flex-end; margin-bottom:1rem; }
 .aniv-form label { display:grid; gap:.3rem; min-width:min(100%, 14rem); }
 .aniv-form-arquivo { flex:1 1 18rem; }

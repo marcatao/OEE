@@ -7,6 +7,7 @@ use App\Models\RecursosHumanos\Aniversariante;
 use App\Models\RecursosHumanos\ListaAniversariantes;
 use App\Models\RecursosHumanos\PostagemAniversario;
 use App\Models\Usuario;
+use App\Services\Integra\PublicacaoIntegra;
 use App\Services\RecursosHumanos\Aniversariantes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -200,6 +201,48 @@ class AniversariantesTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-12-08 13:00:00', 'UTC'));
         Artisan::call('aniversariantes:postar');
         $this->assertSame(1, PostagemAniversario::count());
+    }
+
+    public function test_abrir_o_integra_publica_a_postagem_do_dia_se_o_agendador_nao_publicou(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-07 09:30:00', 'UTC')); // 06:30 local: envio antes da hora
+        $this->enviar();
+        $this->assertSame(0, PostagemAniversario::count());
+
+        Carbon::setTestNow(Carbon::parse('2026-12-07 12:00:00', 'UTC')); // 09:00 local
+        $this->actingAs($this->ana)->get('/oee/integra')->assertOk()->assertSee('Feliz aniversário!');
+        $this->assertSame(1, PostagemAniversario::count());
+    }
+
+    public function test_falha_fica_registrada_e_a_gestao_de_rh_publica_pelo_botao(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-07 09:30:00', 'UTC'));
+        $this->enviar();
+        Carbon::setTestNow(Carbon::parse('2026-12-07 12:00:00', 'UTC'));
+
+        $falha = \Mockery::mock(PublicacaoIntegra::class);
+        $falha->shouldReceive('publicarAutomatica')->andThrow(new \RuntimeException('banco fora do ar'));
+        $this->app->instance(PublicacaoIntegra::class, $falha);
+        $this->app->forgetScopedInstances();
+        $this->actingAs($this->ana)->get('/oee/integra')->assertOk(); // não quebra o mural
+        $this->assertSame(0, PostagemAniversario::count());
+        $this->actingAs($this->rh)->get('/oee/aniversariantes')->assertOk()
+            ->assertSee('A última tentativa falhou: banco fora do ar')->assertSee('Publicar agora');
+
+        $this->app->forgetInstance(PublicacaoIntegra::class);
+        $this->app->forgetScopedInstances();
+        $this->actingAs($this->rh)->post('/oee/aniversariantes/publicar-hoje')->assertRedirect()
+            ->assertSessionHas('ok', 'Postagem dos aniversariantes de hoje publicada no Integra.');
+        $this->assertSame(1, PostagemAniversario::count());
+        $this->actingAs($this->rh)->get('/oee/aniversariantes')->assertSee('A postagem de hoje já saiu no Integra');
+        $this->actingAs($this->ana)->post('/oee/aniversariantes/publicar-hoje')->assertForbidden();
+    }
+
+    public function test_situacao_sem_aniversariante_hoje(): void
+    {
+        $this->enviar();
+        Carbon::setTestNow(Carbon::parse('2026-12-08 13:00:00', 'UTC'));
+        $this->actingAs($this->rh)->get('/oee/aniversariantes')->assertSee('não há aniversariante na lista do mês');
     }
 
     public function test_antes_das_7_nao_posta(): void

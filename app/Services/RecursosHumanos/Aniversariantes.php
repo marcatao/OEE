@@ -10,11 +10,13 @@ use App\Services\Integra\PublicacaoIntegra;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Throwable;
 
 /**
  * Recursos humanos › Aniversariantes (pedido do usuário em 16/12/2026) — regra ÚNICA do módulo:
@@ -36,6 +38,12 @@ class Aniversariantes
     public const POSTAR_A_PARTIR_DE = '07:00';
 
     public const TAMANHO_MAX_KB = 5120;
+
+    /** Depois de uma tentativa que falhou, espera estes minutos antes de tentar de novo sozinho (abrir o Integra etc.). */
+    public const ESPERA_APOS_ERRO_MIN = 10;
+
+    /** Cache com a última falha da postagem do dia (para a Gestão de RH ver o motivo na página). */
+    private const CHAVE_ERRO = 'aniversariantes.postagem.erro';
 
     public const MESES = [1 => 'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro',
         'Outubro', 'Novembro', 'Dezembro'];
@@ -598,6 +606,79 @@ class Aniversariantes
 
             return $registro;
         });
+    }
+
+    /**
+     * Garante a postagem de hoje sem nunca quebrar quem chama (agendador, abrir o Integra ou a página, enviar a planilha):
+     * tenta publicar e, se falhar, guarda o motivo (situacaoDeHoje) e só tenta de novo sozinho depois de
+     * ESPERA_APOS_ERRO_MIN minutos. $forcar (botão "Publicar agora") ignora a espera e devolve o erro.
+     */
+    public function garantirPostagemDeHoje(bool $forcar = false): ?PostagemAniversario
+    {
+        $agora = $this->agora();
+        $dia = $agora->toDateString();
+        if ($agora->format('H:i') < self::POSTAR_A_PARTIR_DE || PostagemAniversario::query()->where('dia', $dia)->exists()) {
+            return null;
+        }
+        $espera = 'aniversariantes.postagem.espera.'.$dia;
+        if (! $forcar && Cache::has($espera)) {
+            return null;
+        }
+        try {
+            $registro = $this->postarDoDia($agora);
+            if ($registro) {
+                Cache::forget(self::CHAVE_ERRO);
+            }
+
+            return $registro;
+        } catch (Throwable $e) {
+            Log::error('Aniversariantes: a postagem do dia '.$dia.' no Integra falhou: '.$e->getMessage(), ['exception' => $e]);
+            Cache::put(self::CHAVE_ERRO, ['dia' => $dia, 'quando' => now()->toIso8601String(),
+                'mensagem' => Str::limit($e->getMessage(), 500)], now()->addDays(2));
+            Cache::put($espera, true, now()->addMinutes(self::ESPERA_APOS_ERRO_MIN));
+            if ($forcar) {
+                throw $e;
+            }
+
+            return null;
+        }
+    }
+
+    /**
+     * Situação da postagem de hoje, para a Gestão de RH: publicada | antes | sem_lista | sem_aniversariante |
+     * sem_autor | erro | pendente, com o texto explicando.
+     *
+     * @return array{situacao: string, texto: string, id_post?: int}
+     */
+    public function situacaoDeHoje(): array
+    {
+        $agora = $this->agora();
+        $dia = $agora->toDateString();
+        $registro = PostagemAniversario::query()->where('dia', $dia)->first();
+        if ($registro) {
+            return ['situacao' => 'publicada', 'id_post' => (int) $registro->id_post,
+                'texto' => 'A postagem de hoje já saiu no Integra ('.$registro->total.' aniversariante(s)).'];
+        }
+        $lista = $this->listaDoMes((int) $agora->year, (int) $agora->month);
+        if (! $lista) {
+            return ['situacao' => 'sem_lista', 'texto' => 'Ainda não há lista de '.$this->nomeMes((int) $agora->month, (int) $agora->year)
+                .': sem ela não sai a postagem de hoje. Envie a planilha do mês abaixo.'];
+        }
+        if ($this->doDia($agora)->isEmpty()) {
+            return ['situacao' => 'sem_aniversariante', 'texto' => 'Hoje ('.$agora->format('d/m').') não há aniversariante na lista do mês: não sai postagem.'];
+        }
+        if ($agora->format('H:i') < self::POSTAR_A_PARTIR_DE) {
+            return ['situacao' => 'antes', 'texto' => 'A postagem de hoje sai a partir das '.self::POSTAR_A_PARTIR_DE.'.'];
+        }
+        if (! $this->autorDaPostagem($lista)) {
+            return ['situacao' => 'sem_autor', 'texto' => 'Não há usuário ativo da Gestão de RH para assinar a postagem.'];
+        }
+        $erro = Cache::get(self::CHAVE_ERRO);
+        if (is_array($erro) && ($erro['dia'] ?? '') === $dia) {
+            return ['situacao' => 'erro', 'texto' => 'A última tentativa falhou: '.($erro['mensagem'] ?? 'erro desconhecido')];
+        }
+
+        return ['situacao' => 'pendente', 'texto' => 'A postagem de hoje ainda não saiu: ela sai na próxima conferência (a cada hora) ou agora pelo botão.'];
     }
 
     /** Texto da postagem (o cartão animado do Integra mostra as fotos; o texto fica para a busca e a lista). */

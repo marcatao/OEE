@@ -7,6 +7,7 @@ use App\Models\Integra\ImagemIntegra;
 use App\Models\Integra\Postagem;
 use App\Services\Integra\AcessoIntegra;
 use App\Services\Integra\MuralIntegra;
+use App\Services\RecursosHumanos\Aniversariantes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -24,6 +25,10 @@ class IntegraController extends Controller
     public function index(Request $request): View
     {
         $filtros = $this->filtros($request);
+        // Aniversariantes (16/12/2026): a postagem do dia também sai ao abrir o mural, se o agendador ainda não publicou.
+        if (! $request->boolean('parcial')) {
+            app(Aniversariantes::class)->garantirPostagemDeHoje();
+        }
         $pagina = max(1, (int) $request->query('pagina', 1));
         $postagens = $this->mural->feed($request->user(), $filtros, $pagina);
         $dados = ['postagens' => $postagens, 'filtros' => $filtros, 'pagina' => $pagina];

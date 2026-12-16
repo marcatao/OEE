@@ -931,8 +931,11 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   ativos primeiro, setor desempata; só um candidato liga); o RH liga/desliga à mão (vale também na próxima planilha do mês)
   e "Procurar de novo". Página: capa festiva, "Hoje é aniversário de", dias em cartões com foto (rota
   `aniversariantes.foto`, a foto do login ligado) ou iniciais e o setor; impressão A4 para o mural (`@page aniv`, sem a
-  gestão). **Postagem do dia no Integra**: `aniversariantes:postar` (agendador, de hora em hora 07:04–20:04 local; a
-  partir de `POSTAR_A_PARTIR_DE` 07:00) publica UMA por dia (`rh_aniversarios_postagens`, dia único) por
+  gestão). **Postagem do dia no Integra**: `aniversariantes:postar` (agendador a cada 15 min 07:00–22:00 local, SEM runInBackground; a
+  partir de `POSTAR_A_PARTIR_DE` 07:00; também ao abrir o Integra, a página e ao enviar a planilha — regra única
+  `garantirPostagemDeHoje`: falha não quebra quem chama, vai para o log + cache e só tenta de novo sozinho após
+  `ESPERA_APOS_ERRO_MIN`; a Gestão de RH vê `situacaoDeHoje` na página e tem "Publicar agora", rota
+  `aniversariantes.publicar-hoje`, que mostra o erro; 16/12/2026: no 1º dia a postagem não saiu sozinha) publica UMA por dia (`rh_aniversarios_postagens`, dia único) por
   `publicarAutomatica(..., autorizado: true)`, assunto "Aniversariantes", público Todos, autor = quem enviou a lista (ou
   outro ativo da Gestão de RH); o `integra._postagem` reconhece a postagem (`diaDaPostagem`) e mostra o cartão animado
   `aniversariantes._postagem-integra` (confete, balões, bolo, fotos, setor; parado com prefers-reduced-motion) no lugar
