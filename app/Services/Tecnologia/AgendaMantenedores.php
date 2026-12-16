@@ -45,7 +45,12 @@ final class AgendaMantenedores
         $hoje = CarbonImmutable::now($fuso)->startOfDay();
         $chave = 'painel-ti.agenda.'.md5($hoje->format('Y-m-d').'|'.$comConta->map(fn ($m) => $m->id.':'.$m->usuario->entra_oid)->implode(','));
 
-        $lido = Cache::remember($chave, now()->addMinutes(self::MINUTOS_CACHE), fn () => $this->ler($comConta, $hoje, $fuso));
+        $lido = Cache::get($chave);
+        if (! is_array($lido)) {
+            $lido = $this->ler($comConta, $hoje, $fuso);
+            // Com erro guarda só 1 minuto: depois de dar a permissão no Entra ID a agenda aparece logo.
+            Cache::put($chave, $lido, now()->addMinutes($lido['erro'] ? 1 : self::MINUTOS_CACHE));
+        }
 
         return $lido + ['sem_conta' => $semConta];
     }
@@ -78,8 +83,9 @@ final class AgendaMantenedores
                 continue;
             }
             if ($resposta->status() === 401 || $resposta->status() === 403) {
-                $erro = 'Agenda não conectada: o aplicativo do portal precisa da permissão Calendars.Read (aplicativo) no Entra ID.';
-                Log::warning('Painel de TI: agenda recusada pelo Graph', ['status' => $resposta->status(), 'mantenedor' => $m->id]);
+                $codigo = (string) ($resposta->json('error.code') ?? $resposta->status());
+                $erro = 'Agenda não conectada: o aplicativo do portal precisa da permissão Calendars.Read do tipo APLICATIVO (não delegada), com consentimento do administrador, no Entra ID. Código da Microsoft: '.$codigo.'.';
+                Log::warning('Painel de TI: agenda recusada pelo Graph', ['status' => $resposta->status(), 'codigo' => $codigo, 'mensagem' => $resposta->json('error.message'), 'mantenedor' => $m->id]);
 
                 break;
             }
