@@ -56,4 +56,16 @@ class FavoritosMenuTest extends TestCase
         $this->actingAs($ana)->postJson('/oee/favoritos', ['rota' => 'cardapio.index'])->assertOk();
         $this->actingAs($beto)->get('/oee/integra')->assertOk()->assertSee('data-rotas=\'[]\'', false);
     }
+
+    /** O SQL Server não tem insertOrIgnore ("does not support inserting while ignoring errors"; erro de 16/12/2026). */
+    public function test_codigo_nao_usa_insert_or_ignore(): void
+    {
+        $usos = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path())) as $arq) {
+            if ($arq->isFile() && $arq->getExtension() === 'php' && str_contains((string) file_get_contents($arq->getPathname()), '->insertOrIgnore(')) {
+                $usos[] = $arq->getPathname();
+            }
+        }
+        $this->assertSame([], $usos);
+    }
 }

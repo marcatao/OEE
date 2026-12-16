@@ -85,13 +85,50 @@
     </div>
 
     <h2>Foto de perfil</h2>
-    <div class="foto-campos">
-      <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" aria-label="Escolher foto">
-      <small class="suave">JPG, PNG ou WEBP, até 3 MB. Se você não escolher uma foto, usamos a do Microsoft 365 (quando houver).</small>
+    {{-- Recorte da foto (pedido do usuário em 16/12/2026): escolhida a imagem, abre o quadro para mover, aproximar e
+         girar (public/oee/js/recorte-foto.js); o recorte vai no lugar do arquivo e o formulário é salvo. A foto vai
+         também para o Microsoft 365 (Entra ID), e a trocada lá chega aqui sozinha (usuarios:sincronizar-fotos). --}}
+    <div class="foto-campos" data-recorte-foto>
+      <div class="foto-linha">
+        @include('partials.avatar', ['usuario' => $u, 'classe' => 'grande'])
+        <div class="foto-botoes">
+          <label class="botao secundario">
+            @include('layouts.partials.icone', ['nome' => 'camera']) Escolher foto
+            <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" class="visualmente-oculto" data-recorte-arquivo aria-label="Escolher foto">
+          </label>
+          @if ($u->temFoto())
+            <button type="button" class="botao secundario" data-recorte-atual="{{ $u->urlFoto() }}">Ajustar a foto atual</button>
+          @endif
+        </div>
+      </div>
+      <small class="suave">JPG, PNG ou WEBP. Depois de escolher, você ajusta o enquadramento. A foto também é trocada no
+        Microsoft 365 (Teams, Outlook) e, se você trocar lá, ela aparece aqui sozinha em até meia hora.</small>
       @if ($u->temFoto())
         <label class="opcao"><input type="checkbox" name="remover_foto" value="1"> <span>Remover a foto atual</span></label>
       @endif
     </div>
+
+    <dialog class="dialogo recorte-dialogo" data-recorte-dialogo aria-labelledby="recorte-titulo">
+      <h2 id="recorte-titulo">Ajustar a foto</h2>
+      <p class="suave recorte-dica">Arraste para mover. Use o controle (ou a rodinha do mouse) para aproximar.</p>
+      <div class="recorte-area" data-recorte-area tabindex="0" role="application"
+           aria-label="Área do recorte: setas movem, + e − aproximam e afastam">
+        <canvas data-recorte-canvas></canvas>
+        <span class="recorte-mascara" aria-hidden="true"></span>
+      </div>
+      <div class="recorte-controles">
+        <button type="button" class="botao secundario pequeno" data-recorte-zoom="-1" aria-label="Afastar">−</button>
+        <input type="range" min="1" max="4" step="0.01" value="1" data-recorte-zoom-faixa aria-label="Aproximar">
+        <button type="button" class="botao secundario pequeno" data-recorte-zoom="1" aria-label="Aproximar">+</button>
+        <button type="button" class="botao secundario pequeno" data-recorte-girar>@include('layouts.partials.icone', ['nome' => 'atualizar']) Girar</button>
+        <button type="button" class="botao secundario pequeno" data-recorte-centralizar>Centralizar</button>
+      </div>
+      <p class="aviso erro" data-recorte-erro hidden></p>
+      <div class="acoes">
+        <button type="button" class="botao" data-recorte-usar>@include('layouts.partials.icone', ['nome' => 'check']) Salvar foto</button>
+        <button type="button" class="botao secundario" data-recorte-cancelar>Cancelar</button>
+      </div>
+    </dialog>
 
     <h2>Identificação <small class="suave">(somente leitura)</small></h2>
     <div class="campos">
@@ -132,4 +169,5 @@
     </div>
   </form>
 </section>
+<script src="{{ asset('oee/js/recorte-foto.js') }}?v={{ @filemtime(public_path('oee/js/recorte-foto.js')) }}" defer></script>
 @endsection

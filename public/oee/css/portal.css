@@ -11,6 +11,7 @@
   --heroi-inicio:#00663d; --heroi-fim:#087f4e; --heroi-texto:#ffffff; --heroi-suave:rgba(255,255,255,.8);
   --logo-filtro:none; --trilha-medidor:#e3ebe6; --fundo-escurecido:rgba(0,0,0,.45);
   --ampliar-fundo:rgba(5,10,7,.92); --ampliar-texto:#ffffff; /* imagem ampliada (igual nos dois temas) */
+  --recorte-mascara:rgba(5,10,7,.62); --recorte-fundo:#0d130f; --recorte-guia:rgba(255,255,255,.85); /* recorte da foto (igual nos dois temas) */
   /* Capas "desenhadas" dos livros sem foto (Biblioteca; iguais nos dois temas, texto branco ≥ 4,5:1) */
   --bib-capa-1:#0b5d3b; --bib-capa-2:#1d4f8a; --bib-capa-3:#6a2c70; --bib-capa-4:#8a3b12; --bib-capa-5:#0f5e59; --bib-capa-6:#4a4a12; --bib-capa-texto:#ffffff;
   /* Aniversariantes (16/12/2026): capa festiva, confete e iniciais sem foto — iguais nos dois temas (texto branco ≥ 4,5:1) */
@@ -401,6 +402,20 @@ a.kpi:hover { border-color:var(--primaria); }
 .perfil-grupo-inativo { opacity:.6; text-decoration:line-through; }
 @media (max-width: 36rem) { .perfil-acessos { grid-template-columns:minmax(0, 1fr); } }
 .foto-campos { display:flex; flex-direction:column; gap:.5rem; }
+/* Recorte da foto de perfil (16/12/2026, public/oee/js/recorte-foto.js) */
+.foto-linha { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
+.foto-botoes { display:flex; gap:.5rem; flex-wrap:wrap; }
+.foto-botoes label.botao { cursor:pointer; }
+.foto-botoes label.botao:focus-within { outline:2px solid var(--primaria); outline-offset:2px; }
+.recorte-dialogo { width:min(26rem, 94vw); }
+.recorte-dica { margin:.25rem 0 .75rem; font-size:.9rem; }
+.recorte-area { position:relative; width:100%; aspect-ratio:1/1; border-radius:.6rem; overflow:hidden; background:var(--recorte-fundo); cursor:grab; touch-action:none; user-select:none; }
+.recorte-area.arrastando { cursor:grabbing; }
+.recorte-area:focus-visible { outline:3px solid var(--primaria); outline-offset:2px; }
+.recorte-area canvas { display:block; width:100%; height:100%; }
+.recorte-mascara { position:absolute; inset:0; border-radius:50%; box-shadow:0 0 0 100vmax var(--recorte-mascara); border:2px solid var(--recorte-guia); pointer-events:none; }
+.recorte-controles { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; margin-top:.75rem; }
+.recorte-controles input[type=range] { flex:1 1 8rem; accent-color:var(--primaria); }
 
 /* ---------- Timeline ---------- */
 .tl-topo { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; }

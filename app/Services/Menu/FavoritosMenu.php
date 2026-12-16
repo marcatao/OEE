@@ -3,6 +3,7 @@
 namespace App\Services\Menu;
 
 use App\Models\Usuario;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
@@ -44,12 +45,18 @@ class FavoritosMenu
         if ($total >= self::MAXIMO) {
             throw ValidationException::withMessages(['rota' => 'Você já tem '.self::MAXIMO.' favoritos. Tire a estrela de algum antes.']);
         }
-        DB::table('usuario_favoritos')->insertOrIgnore([
-            'usuario_id' => $u->id,
-            'rota' => $rota,
-            'ordem' => (int) DB::table('usuario_favoritos')->where('usuario_id', $u->id)->max('ordem') + 1,
-            'criado_em' => now(),
-        ]);
+        // Sem insertOrIgnore: o SQL Server não tem ("does not support inserting while ignoring errors"). A chave única
+        // segura o clique duplo.
+        try {
+            DB::table('usuario_favoritos')->insert([
+                'usuario_id' => $u->id,
+                'rota' => $rota,
+                'ordem' => (int) DB::table('usuario_favoritos')->where('usuario_id', $u->id)->max('ordem') + 1,
+                'criado_em' => now(),
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            // já estava favorita: outro clique chegou antes
+        }
 
         return true;
     }

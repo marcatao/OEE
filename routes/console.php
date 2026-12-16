@@ -10,6 +10,7 @@ use App\Services\Assistente\ClienteClaude;
 use App\Services\Assistente\DiagnosticoErro;
 use App\Services\Compras\PedidoCompraMuro;
 use App\Services\Estrutura\OrganizacaoEdificacoes;
+use App\Services\FotoPerfil;
 use App\Services\HorarioApontamento;
 use App\Services\ImportadorGruposEntra;
 use App\Services\ImportadorUsuariosEntra;
@@ -242,6 +243,20 @@ Artisan::command('usuarios:importar-entra', function (ImportadorUsuariosEntra $i
     $this->info("Entra ID: {$r['lidos']} contas lidas, {$r['criados']} cadastradas bloqueadas, {$r['existentes']} já existiam, {$r['ignorados']} ignoradas.");
 })->purpose('Cadastra todas as contas do Entra ID que ainda não estão no portal, bloqueadas até a liberação');
 Schedule::command('usuarios:importar-entra')->dailyAt('04:47')->withoutOverlapping()->runInBackground();
+
+// Foto de perfil Entra ID → portal (pedido do usuário em 16/12/2026): troca no portal a foto que mudou no Entra ID.
+// O sentido portal → Entra ID acontece na hora, ao trocar a foto no Meu perfil ou no app (FotoPerfil::trocar).
+Artisan::command('usuarios:sincronizar-fotos {--usuario= : id de um usuário só}', function (FotoPerfil $fotos) {
+    try {
+        $r = $fotos->sincronizarDoEntra($this->option('usuario') ? (int) $this->option('usuario') : null);
+    } catch (RuntimeException $e) { // Entra ID não configurado ou token recusado
+        $this->warn($e->getMessage());
+
+        return;
+    }
+    $this->info("Fotos: {$r['lidos']} usuários lidos, {$r['trocadas']} trocadas pelo Entra ID, {$r['marcadas']} só marcadas (1ª vez), {$r['sem_foto']} sem foto no Entra ID, {$r['erros']} erros.");
+})->purpose('Traz para o portal as fotos de perfil que mudaram no Microsoft Entra ID');
+Schedule::command('usuarios:sincronizar-fotos')->everyThirtyMinutes()->withoutOverlapping()->runInBackground();
 
 // Grupos de SEGURANÇA do Entra ID e os membros ("Entra manda": inclusão e exclusão só no Entra); depois dos usuários.
 Artisan::command('grupos:importar-entra', function (ImportadorGruposEntra $importador) {

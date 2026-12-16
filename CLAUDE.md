@@ -254,7 +254,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `IntegraController`), `cardapio/imagem`, `POST cardapio/light|light/cancelar`, `usuarios/{id}/foto`, `POST perfil` e
   `POST perfil/foto`. **Foto** = regra única `App\Services\FotoPerfil` (portal "Meu perfil" e app): JPEG quadrado de até
   648 px no portal + `PUT /users/{entra_oid}/photo/$value` no Graph com o token do APLICATIVO (permissão
-  `ProfilePhoto.ReadWrite.All`; `ENTRA_ATUALIZAR_FOTO`); falha no Entra ID só devolve o aviso.
+  `ProfilePhoto.ReadWrite.All`; `ENTRA_ATUALIZAR_FOTO`); falha no Entra ID só devolve o aviso. **Recorte no portal** (16/12/2026): escolhida a foto (ou "Ajustar a foto atual"), o quadro `[data-recorte-dialogo]` (`public/oee/js/recorte-foto.js`, classes `.recorte-*`, variáveis `--recorte-*`) move, aproxima até 4× e gira; "Salvar foto" troca o arquivo por um JPEG quadrado de 800 px e envia o formulário. **Entra ID → portal**: `usuarios:sincronizar-fotos` (agendador, 30 min; `FotoPerfil::sincronizarDoEntra`, token do aplicativo) compara `usuarios.foto_entra_etag` com o `@odata.mediaEtag` de `GET /users/{oid}/photo` e baixa a que mudou (sem foto no Entra = não apaga; 1ª vez com foto no portal = só guarda a versão); o envio do portal grava a versão nova para não voltar.
   No app (0.27.0, build 46): pacote `inicio` (`DadosInicio`, `RepositorioInicio` = também `FonteImagens`, cache de
   imagens por caminho da API; `TelaPostagem`) e `perfil` (`TelaPerfil`/`ConteudoPerfil`, `TelaRecorteFoto` com
   `CalculoRecorte` testado: arrastar, zoom até 4×, girar, JPEG quadrado de 800 px); `TelaPrincipal` = topo com foto e
@@ -919,7 +919,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   ao passar o mouse; acesa = favorita; `layouts.partials.menu-link`, `favoritavel` false só no Integra) → grupo "Meus
   favoritos" logo abaixo do Integra, sempre aberto, na ordem em que foram marcadas. Regra ÚNICA
   `App\Services\Menu\FavoritosMenu` (scoped; tabela `usuario_favoritos` = usuário + NOME DA ROTA; tirar a estrela apaga a
-  linha; até `MAXIMO` 20; só rota GET sem parâmetro obrigatório), rota `favoritos.alternar` (POST JSON, SO_LOGIN). O grupo
+  linha; até `MAXIMO` 20; só rota GET sem parâmetro obrigatório), rota `favoritos.alternar` (POST JSON, SO_LOGIN). NUNCA `insertOrIgnore` (o SQL Server não tem; erro de 16/12/2026): `insert` + `UniqueConstraintViolationException`, conferido por teste em todo o `app/`. O grupo
   é COPIADO no navegador dos links que o menu já desenhou (script do `layouts.portal`), então só mostra o que a pessoa
   pode abrir. Link novo no menu = use o `menu-link` e ele já ganha a estrela.
 - **Postagem "Livro novo na biblioteca"** (16/12/2026, no molde da dos aniversariantes): o `integra._postagem` reconhece
