@@ -31,7 +31,8 @@
  * - D12010 → dbo.pedidos_venda_wms: serviços do WMS (D12_ORIGEM = 'SC9'; D12_DOC = pedido, D12_SERIE = item; liga à
  *   liberação pelo D12_IDDCF = C9_IDDCF), com o nome do operador (DCD010.DCD_NOMFUN pelo D12_RECHUM);
  * - DCU010 → dbo.pedidos_venda_volumes: montagem de volumes / conferência (pelo DCU_PEDIDO, ou pela DCU_CARGA quando a
- *   montagem é por carga), com o embalador (DCU_OPERAD / DCU_NOMOPE);
+ *   montagem é por carga), com o embalador (DCU_OPERAD; nome da DCD010 — DCU_NOMOPE é virtual). Campos da DCU que
+ *   não existem como coluna (virtuais) vêm vazios: a leitura confere o INFORMATION_SCHEMA antes;
  * - SD2010 → dbo.pedidos_venda_notas: itens faturados (D2_PEDIDO + D2_ITEMPV), para o faturado do dia.
  *   Cada uma: MERGE pelo R_E_C_N_O_; apaga as da janela que não vieram, só se a leitura trouxe alguma linha.
  * ETAPAS: no fim, chama dbo.sp_calcular_etapas_pedidos_venda (etapa de cada pedido em dbo.pedidos_venda_etapas, só com
@@ -269,10 +270,24 @@ BEGIN
         dcu_origem nvarchar(1) COLLATE DATABASE_DEFAULT NOT NULL, dcu_docto nvarchar(9) COLLATE DATABASE_DEFAULT NOT NULL,
         c5_emissao nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL, r_e_c_n_o_ int NOT NULL PRIMARY KEY
     );
-    SET @remota = N'SELECT DCU.DCU_FILIAL, DCU.DCU_PEDIDO, DCU.DCU_CARGA, DCU.DCU_CODMNT, DCU.DCU_CODVOL, DCU.DCU_DATINI, DCU.DCU_HORINI, '
-        + N'DCU.DCU_DATFIM, DCU.DCU_HORFIM, DCU.DCU_OPERAD, DCU.DCU_NOMOPE, DCU.DCU_STCONF, DCU.DCU_ORIGEM, DCU.DCU_DOCTO, '
-        + N'ISNULL(P.C5_EMISSAO, K.C5_EMISSAO) AS EMISSAO, DCU.R_E_C_N_O_ AS DCU_RECNO '
+    -- Campos da DCU010 que podem não existir como coluna (virtuais no dicionário, como DCU_NOMOPE): só os que existem;
+    -- os outros vêm vazios. O nome do embalador vem da DCD010 pelo DCU_OPERAD (como o operador da D12).
+    CREATE TABLE #colunasDcu (coluna nvarchar(30) COLLATE DATABASE_DEFAULT);
+    SET @remota = N'SELECT COLUMN_NAME FROM CMT8F4_145045_PR_PD.INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = ''DCU010''';
+    SET @sql = N'INSERT INTO #colunasDcu (coluna) SELECT UPPER(COLUMN_NAME) FROM OPENQUERY(ALUMBRAPRD, '''
+        + REPLACE(@remota, N'''', N'''''') + N''')';
+    EXEC sp_executesql @sql;
+    DECLARE @dcuOpcionais nvarchar(max) = STUFF((
+        SELECT N', ' + CASE WHEN EXISTS (SELECT 1 FROM #colunasDcu k WHERE k.coluna = v.campo) THEN N'DCU.' + v.campo ELSE N'''''' END + N' AS ' + v.campo
+        FROM (VALUES (1, N'DCU_CODMNT'), (2, N'DCU_CODVOL'), (3, N'DCU_HORINI'), (4, N'DCU_DATFIM'), (5, N'DCU_HORFIM'),
+                     (6, N'DCU_STCONF'), (7, N'DCU_ORIGEM'), (8, N'DCU_DOCTO')) v (ordem, campo)
+        ORDER BY v.ordem FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, N'');
+    SET @remota = N'SELECT DCU.DCU_FILIAL, DCU.DCU_PEDIDO, DCU.DCU_CARGA, DCU.DCU_DATINI, DCU.DCU_OPERAD, ' + @dcuOpcionais + N', '
+        + N'ISNULL(F.DCD_NOMFUN, '''') AS NOMOPE, ISNULL(P.C5_EMISSAO, K.C5_EMISSAO) AS EMISSAO, DCU.R_E_C_N_O_ AS DCU_RECNO '
         + N'FROM CMT8F4_145045_PR_PD.dbo.DCU010 DCU '
+        + N'OUTER APPLY (SELECT TOP 1 DCD_NOMFUN FROM CMT8F4_145045_PR_PD.dbo.DCD010 DCD WHERE DCD.DCD_CODFUN = DCU.DCU_OPERAD '
+        + N'AND DCU.DCU_OPERAD <> '' '' AND DCD.D_E_L_E_T_ = '' '' AND (DCD.DCD_FILIAL = DCU.DCU_FILIAL OR DCD.DCD_FILIAL = '' '') '
+        + N'ORDER BY DCD.DCD_FILIAL DESC) F '
         + N'OUTER APPLY (SELECT TOP 1 C5.C5_EMISSAO FROM CMT8F4_145045_PR_PD.dbo.SC5010 C5 WHERE C5.C5_FILIAL = DCU.DCU_FILIAL '
         + N'AND C5.C5_NUM = DCU.DCU_PEDIDO AND DCU.DCU_PEDIDO <> '' '' AND C5.D_E_L_E_T_ = '' '') P '
         + N'OUTER APPLY (SELECT MAX(C5.C5_EMISSAO) AS C5_EMISSAO FROM CMT8F4_145045_PR_PD.dbo.SC9010 C9 '
@@ -281,7 +296,7 @@ BEGIN
         + N'WHERE DCU.D_E_L_E_T_ = '' '' AND ISNULL(P.C5_EMISSAO, K.C5_EMISSAO) >= ''' + @corte + N'''';
     SET @sql = N'INSERT INTO #dcu SELECT LEFT(RTRIM(DCU_FILIAL), 8), LEFT(RTRIM(DCU_PEDIDO), 10), LEFT(RTRIM(DCU_CARGA), 6), '
         + N'LEFT(RTRIM(DCU_CODMNT), 6), LEFT(RTRIM(DCU_CODVOL), 10), LEFT(RTRIM(DCU_DATINI), 8), LEFT(RTRIM(DCU_HORINI), 8), '
-        + N'LEFT(RTRIM(DCU_DATFIM), 8), LEFT(RTRIM(DCU_HORFIM), 8), LEFT(RTRIM(DCU_OPERAD), 6), LEFT(RTRIM(DCU_NOMOPE), 30), '
+        + N'LEFT(RTRIM(DCU_DATFIM), 8), LEFT(RTRIM(DCU_HORFIM), 8), LEFT(RTRIM(DCU_OPERAD), 6), LEFT(RTRIM(NOMOPE), 30), '
         + N'LEFT(RTRIM(DCU_STCONF), 1), LEFT(RTRIM(DCU_ORIGEM), 1), LEFT(RTRIM(DCU_DOCTO), 9), LEFT(RTRIM(EMISSAO), 8), DCU_RECNO '
         + N'FROM OPENQUERY(ALUMBRAPRD, ''' + REPLACE(@remota, N'''', N'''''') + N''')';
     EXEC sp_executesql @sql;
