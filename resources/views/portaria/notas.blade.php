@@ -7,9 +7,14 @@
   <p class="trilha">Portaria</p>
   <div class="titulo-com-acao">
     <h1>Notas fiscais</h1>
-    @unless ($motorista)
-      <a class="botao secundario" href="{{ route('portaria.notas', ['cadastrar' => 1]) }}">@include('layouts.partials.icone', ['nome' => 'mais']) <span>Cadastrar novo motorista</span></a>
-    @endunless
+    <div class="acoes">
+      @if (auth()->user()->pode('portaria_remover'))
+        <a class="botao secundario" href="{{ route('portaria.fornecedores') }}">@include('layouts.partials.icone', ['nome' => 'maleta']) <span>Fornecedores</span></a>
+      @endif
+      @unless ($motorista)
+        <a class="botao secundario" href="{{ route('portaria.notas', ['cadastrar' => 1]) }}">@include('layouts.partials.icone', ['nome' => 'mais']) <span>Cadastrar novo motorista</span></a>
+      @endunless
+    </div>
   </div>
   @if ($motorista)
     {{-- Motorista escolhido: a caixa fica compacta e o foco vai para a entrada da NF. --}}
@@ -107,13 +112,16 @@
             <small class="aviso-chave" data-aviso-chave></small></td>
           <td><input data-numero readonly tabindex="-1" aria-label="Número da nota (da chave)" size="10" placeholder="da chave"></td>
           <td><input data-cnpj readonly tabindex="-1" aria-label="CNPJ do fornecedor (da chave)" size="16" placeholder="da chave"></td>
-          <td><input name="notas[{{ $i }}][fornecedor]" value="{{ $n['fornecedor'] ?? '' }}" data-fornecedor readonly tabindex="-1" maxlength="50"
-              data-rotulo="Fornecedor" aria-label="Fornecedor" placeholder="da chave">
+          <td class="portaria-fornecedor-celula">
             {{-- Correção do nome (16/12/2026): uma vez só; depois de confirmado, só o Administrador de Tecnologia, com motivo.
-                 O CNPJ nunca se corrige (vem da chave). --}}
+                 O CNPJ nunca se corrige (vem da chave). Campo e botão lado a lado; motivo e aviso embaixo. --}}
+            <div class="portaria-fornecedor-linha">
+              <input name="notas[{{ $i }}][fornecedor]" value="{{ $n['fornecedor'] ?? '' }}" data-fornecedor readonly tabindex="-1" maxlength="50"
+                data-rotulo="Fornecedor" aria-label="Fornecedor" placeholder="da chave">
+              <button class="botao secundario pequeno portaria-corrigir-nome" type="button" data-botao-corrigir hidden>Corrigir nome</button>
+            </div>
             <input type="hidden" name="notas[{{ $i }}][corrigir_nome]" value="{{ ! empty($n['corrigir_nome']) ? 1 : 0 }}" data-corrigir-nome>
-            <button class="botao secundario pequeno portaria-corrigir-nome" type="button" data-botao-corrigir hidden>Corrigir nome</button>
-            <input name="notas[{{ $i }}][motivo_correcao]" value="{{ $n['motivo_correcao'] ?? '' }}" maxlength="150" data-motivo-correcao hidden disabled
+            <input class="portaria-motivo-correcao" name="notas[{{ $i }}][motivo_correcao]" value="{{ $n['motivo_correcao'] ?? '' }}" maxlength="150" data-motivo-correcao hidden disabled
               data-rotulo="Motivo da correção" aria-label="Motivo da nova correção do nome" placeholder="Motivo da nova correção">
             <small class="aviso-chave" data-aviso-fornecedor></small></td>
           <td class="portaria-nota-tirar"><button class="portaria-tirar-nota" type="button" data-remover-linha title="Tirar esta nota" aria-label="Tirar esta nota">@include('layouts.partials.icone', ['nome' => 'lixeira']) <span>Tirar</span></button></td>

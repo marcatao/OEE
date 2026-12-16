@@ -144,6 +144,9 @@
               @if ($u->pode('portaria_notas'))
                 @include('layouts.partials.menu-link', ['rota' => 'portaria.notas', 'rotulo' => 'Notas fiscais', 'icone' => 'caixa', 'ativo' => 'portaria.notas*'])
               @endif
+              @if ($u->pode('portaria_remover'))
+                @include('layouts.partials.menu-link', ['rota' => 'portaria.fornecedores', 'rotulo' => 'Fornecedores das notas', 'icone' => 'maleta', 'ativo' => 'portaria.fornecedores*'])
+              @endif
               @if ($u->pode('portaria_visitas_relatorio'))
                 @include('layouts.partials.menu-link', ['rota' => 'portaria.relatorios.visitas', 'rotulo' => 'Visitas - Relatório', 'icone' => 'relatorio'])
               @endif

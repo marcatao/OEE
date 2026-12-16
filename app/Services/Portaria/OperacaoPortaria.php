@@ -882,7 +882,7 @@ class OperacaoPortaria
             }
             if ($correcao) {
                 $this->evento('portaria_fornecedores', (int) $cadastro->id, 'corrigir_nome', $por,
-                    "CNPJ {$nota['cnpj']}: {$nota['fornecedor']['nome']} → {$nome}");
+                    "CNPJ {$nota['cnpj']}: {$nota['fornecedor']['nome']} → {$nome}".($correcao['motivo'] !== '' ? " (motivo: {$correcao['motivo']})" : ''));
             }
 
             return $cadastro->nome;
@@ -900,9 +900,44 @@ class OperacaoPortaria
         $antes = $cadastro->nome;
         $cadastro->update(['nome' => $correcao['nome'], 'nome_confirmado_em' => $agora, 'nome_confirmado_por_id' => $por->id]);
         $this->evento('portaria_fornecedores', (int) $cadastro->id, $jaConfirmado ? 'recorrigir_nome' : 'corrigir_nome', $por,
-            "CNPJ {$nota['cnpj']}: {$antes} → {$correcao['nome']}".($jaConfirmado ? " (motivo: {$correcao['motivo']})" : ''));
+            "CNPJ {$nota['cnpj']}: {$antes} → {$correcao['nome']}".($correcao['motivo'] !== '' ? " (motivo: {$correcao['motivo']})" : ''));
 
         return $cadastro->nome;
+    }
+
+    /**
+     * Correção do nome do fornecedor pela tela Portaria › Fornecedores (pedido do usuário em 16/12/2026): só quem tem
+     * `portaria_remover` (Administrador de Tecnologia), SEM precisar dar entrada numa nota, sempre com motivo. Vale para
+     * qualquer CNPJ que já tenha notas (cadastrado ou só nas notas antigas); o CNPJ nunca muda; as notas já gravadas
+     * não mudam; a troca fica em `portaria_eventos`. Mesma gravação da entrada (`gravarFornecedor`, cadastro travado).
+     */
+    public function corrigirFornecedor(string $cnpj, mixed $nome, mixed $motivo, Usuario $por): string
+    {
+        if (! $por->pode('portaria_remover')) {
+            throw ValidationException::withMessages(['nome' => 'Só o Administrador de Tecnologia corrige o nome do fornecedor por aqui.']);
+        }
+        $cnpj = preg_replace('/\D/', '', $cnpj);
+        $fornecedor = $this->fornecedorDoCnpj($cnpj);
+        if (! $fornecedor) {
+            throw ValidationException::withMessages(['cnpj' => 'CNPJ sem notas na Portaria: o fornecedor é cadastrado na entrada da primeira nota.']);
+        }
+        $nome = self::nomeFornecedor($nome);
+        $motivo = trim((string) $motivo);
+        $erros = [];
+        if ($nome === '' || mb_strlen($nome) > self::TAMANHO) {
+            $erros['nome'] = 'Informe o nome correto do fornecedor (até '.self::TAMANHO.' caracteres).';
+        } elseif ($nome === $fornecedor['nome']) {
+            $erros['nome'] = 'O nome já é este: nada a corrigir.';
+        }
+        if ($motivo === '' || mb_strlen($motivo) > 150) {
+            $erros['motivo'] = 'Informe o motivo da correção (até 150 caracteres).';
+        }
+        if ($erros) {
+            throw ValidationException::withMessages($erros);
+        }
+
+        return DB::transaction(fn () => $this->gravarFornecedor(['cnpj' => $cnpj, 'fornecedor' => $fornecedor,
+            'correcao' => ['nome' => $nome, 'motivo' => $motivo]], $por));
     }
 
     /** Notas ainda na empresa do motorista (RG), das últimas 24 h: as abertas mais antigas do histórico não travam. */

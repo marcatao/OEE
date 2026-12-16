@@ -95,7 +95,7 @@ return [
         'portaria_frotas_relatorio' => 'Portaria: relatório de frotas',
         'portaria_gestores_relatorio' => 'Portaria: relatório de gestores',
         'portaria_notas_relatorio' => 'Portaria: relatório de notas fiscais',
-        'portaria_remover' => 'Portaria: remover cadastros (desativar/reativar veículo da frota, tirar veículo da lista do gestor, excluir nota fiscal)',
+        'portaria_remover' => 'Portaria: remover cadastros (desativar/reativar veículo da frota, tirar veículo da lista do gestor, excluir nota fiscal) e corrigir o nome do fornecedor das notas',
         // Integra (mural da empresa; tabelas REP001–REP005 da Intranet 4). "integra" vale para todo usuário ativo, mesmo sem
         // perfil ('permissoes_todos_ativos'); quem publica e quem modera vem de grupo ou liberação direta.
         'integra' => 'Integra: ver o mural da empresa, curtir e comentar',
@@ -138,7 +138,7 @@ return [
     // Explicação mostrada embaixo da permissão em Segurança › Grupos (e no cadastro do usuário), para o administrador
     // ver o que ela libera e quem pode tê-la.
     'permissoes_descricoes' => [
-        'portaria_remover' => 'Remoções na Portaria (pedido do usuário em 14/12/2026): SÓ o Administrador de Tecnologia. Os operadores da portaria e os administradores das outras áreas não removem nem desativam nada cadastrado; nada é apagado do banco (desativado, ou STATUS 9 na nota fiscal) e o histórico continua nos relatórios. Marcar num grupo não libera para quem não tem o perfil Administrador de Tecnologia.',
+        'portaria_remover' => 'Remoções na Portaria (pedido do usuário em 14/12/2026): SÓ o Administrador de Tecnologia. Os operadores da portaria e os administradores das outras áreas não removem nem desativam nada cadastrado; nada é apagado do banco (desativado, ou STATUS 9 na nota fiscal) e o histórico continua nos relatórios. Também abre Portaria › Fornecedores das notas (corrigir o nome do fornecedor, com motivo; o CNPJ nunca muda). Marcar num grupo não libera para quem não tem o perfil Administrador de Tecnologia.',
     ],
 
     // Permissões que o "*" dos perfis de administrador de área NÃO cobre: só o Administrador de Tecnologia (que pode

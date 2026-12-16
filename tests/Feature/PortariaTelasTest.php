@@ -562,6 +562,47 @@ class PortariaTelasTest extends TestCase
             ->assertJson(['fornecedor' => 'YANTAI RED', 'fornecedor_confirmado' => true, 'pode_corrigir' => false]);
     }
 
+    public function test_tela_de_fornecedores_so_do_admin_de_ti_corrige_o_nome_com_motivo_sem_dar_entrada(): void
+    {
+        $cnpj = '44106466000141';
+        NotaFiscalPortaria::create(['NR_NF' => 1, 'FORNECEDOR' => 'ONA ELECTROEROSION', 'CNPJ' => '44.106.466/0001-41', 'RG_MOTO' => 'X',
+            'DATA_IN' => now()->subYear(), 'DATA_OUT' => now()->subYear(), 'STATUS' => 1]);
+
+        // O porteiro não abre a tela nem corrige.
+        $this->actingAs($this->porteiro);
+        $this->get(route('portaria.fornecedores'))->assertForbidden();
+        $this->post(route('portaria.fornecedores.corrigir'), ['cnpj' => $cnpj, 'nome' => 'X', 'motivo' => 'Y'])->assertForbidden();
+        $this->get(route('portaria.notas'))->assertDontSee('Fornecedores das notas')->assertDontSee(route('portaria.fornecedores'));
+        // Administrador de Tecnologia com o perfil Portaria: link no menu e botão na tela das notas.
+        $this->actingAs($this->usuario('Admin TI Portaria', ['admin_tecnologia', 'portaria']));
+        $this->get(route('portaria.notas'))->assertOk()->assertSee('Fornecedores das notas')->assertSee(route('portaria.fornecedores'));
+        $this->actingAs($this->porteiro);
+
+        $admin = $this->usuario('Admin TI', ['admin_tecnologia']);
+        $this->actingAs($admin);
+        $this->get(route('portaria.notas.chave', ['chave' => $this->chave($cnpj, 5)]))->assertForbidden(); // sem o perfil Portaria
+        // CNPJ completo que só está nas notas antigas aparece e pode ser corrigido.
+        $this->get(route('portaria.fornecedores', ['busca' => '44.106.466/0001-41']))->assertOk()
+            ->assertSee('Só nas notas antigas')->assertSee('ONA ELECTROEROSION');
+        $this->post(route('portaria.fornecedores.corrigir'), ['cnpj' => $cnpj, 'nome' => 'ONA ELECTROEROSION SA'])->assertSessionHasErrors('motivo');
+        $this->post(route('portaria.fornecedores.corrigir'), ['cnpj' => $cnpj, 'nome' => 'ona electroerosion', 'motivo' => 'x'])->assertSessionHasErrors('nome');
+        $this->post(route('portaria.fornecedores.corrigir'), ['cnpj' => '12345678000195', 'nome' => 'A', 'motivo' => 'x'])->assertSessionHasErrors('cnpj');
+        $this->post(route('portaria.fornecedores.corrigir'), ['cnpj' => $cnpj, 'nome' => 'Ona Electroerosion SA', 'motivo' => 'Razão social da NF-e'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $cadastro = FornecedorPortaria::where('cnpj', $cnpj)->firstOrFail();
+        $this->assertSame('ONA ELECTROEROSION SA', $cadastro->nome);
+        $this->assertTrue($cadastro->confirmado());
+        $this->assertSame('ONA ELECTROEROSION', NotaFiscalPortaria::where('NR_NF', 1)->value('FORNECEDOR'), 'A nota antiga não muda.');
+        // Corrige de novo (já confirmado), sempre com motivo; o histórico aparece na janela.
+        $this->post(route('portaria.fornecedores.corrigir'), ['cnpj' => $cnpj, 'nome' => 'ONA ELECTROEROSION S.A.', 'motivo' => 'Ponto na sigla'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('ONA ELECTROEROSION S.A.', $cadastro->fresh()->nome);
+        $this->get(route('portaria.fornecedores', ['situacao' => 'confirmados']))->assertOk()->assertSee('ONA ELECTROEROSION S.A.')
+            ->assertSee('Histórico de correções (2)')->assertSee('motivo: Ponto na sigla')->assertSee('44.106.466/0001-41');
+        $this->get(route('portaria.fornecedores', ['situacao' => 'pendentes']))->assertOk()->assertSee('Nenhum fornecedor encontrado');
+    }
+
     public function test_duracao_e_data_vazia_da_intranet(): void
     {
         $this->assertTrue(OperacaoPortaria::vazia('1900-01-01 00:00:00'));

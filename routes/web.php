@@ -68,6 +68,7 @@ use App\Http\Controllers\OrdemProducaoController;
 use App\Http\Controllers\PerdaOpController;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\Portaria\FornecedoresController as PortariaFornecedoresController;
 use App\Http\Controllers\Portaria\FrotaController as PortariaFrotaController;
 use App\Http\Controllers\Portaria\GestoresController as PortariaGestoresController;
 use App\Http\Controllers\Portaria\NotasFiscaisController as PortariaNotasController;
@@ -370,6 +371,11 @@ Route::middleware('auth')->group(function () {
         });
         Route::post('notas-fiscais/{nota}/excluir', [PortariaNotasController::class, 'excluir'])->whereNumber('nota')
             ->middleware('permissao:portaria_remover')->name('notas.excluir');
+        // Fornecedores das notas (16/12/2026): o Administrador de Tecnologia corrige o nome sem dar entrada numa nota.
+        Route::middleware('permissao:portaria_remover')->group(function () {
+            Route::get('fornecedores', [PortariaFornecedoresController::class, 'index'])->name('fornecedores');
+            Route::post('fornecedores/corrigir', [PortariaFornecedoresController::class, 'corrigir'])->name('fornecedores.corrigir');
+        });
         Route::get('relatorios/visitas', [PortariaRelatoriosController::class, 'visitas'])->middleware('permissao:portaria_visitas_relatorio')->name('relatorios.visitas');
         Route::get('relatorios/frotas', [PortariaRelatoriosController::class, 'frotas'])->middleware('permissao:portaria_frotas_relatorio')->name('relatorios.frotas');
         Route::get('relatorios/gestores', [PortariaRelatoriosController::class, 'gestores'])->middleware('permissao:portaria_gestores_relatorio')->name('relatorios.gestores');
