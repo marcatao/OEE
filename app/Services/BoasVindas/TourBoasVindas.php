@@ -62,7 +62,7 @@ class TourBoasVindas
 
         if ($u->pode('cardapio')) {
             $passos[] = $this->passo('cardapio', 'Cardápio da semana', [
-                'O cardápio do refeitório fica sempre aqui (e no atalho no topo do Integra).',
+                'O cardápio do refeitório fica no menu Recursos humanos › Cardápio (e no atalho no topo do Integra). Lá também estão os Aniversariantes do mês, a Biblioteca e o GRHNET.',
                 'Escolha também a sua opção de prato para qualquer dia da semana: cada dia fecha às '.CardapioSemanal::LIGHT_ATE.' do próprio dia.',
             ], [$link('cardapio.index'), '.integra-cardapio']);
         }

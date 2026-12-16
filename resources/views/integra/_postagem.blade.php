@@ -20,6 +20,13 @@
   $relativo = $quando && $quando->greaterThan(now()->subDays(7)) ? \App\Support\UnidadePadraoTela::ha($quando)
     : $quando?->copy()->setTimezone(config('oee.fuso_exibicao'))->format('d/m/Y');
   $titulo = $post->portal?->titulo;
+  // Postagem automática dos aniversariantes do dia (16/12/2026): cartão animado com as fotos no lugar da galeria; o
+  // texto (lista de nomes) fica só para a busca e para o leitor de tela.
+  $diaAniversario = app(\App\Services\RecursosHumanos\Aniversariantes::class)->diaDaPostagem((int) $post->ID_POST);
+  if ($diaAniversario) {
+      $imagens = [];
+      $longo = false;
+  }
   $n = fn ($v) => number_format((int) $v, 0, ',', '.');
 @endphp
 <article @class(['integra-post', 'fixada' => $post->fixada()]) data-post-id="{{ $post->ID_POST }}" aria-labelledby="post-{{ $post->ID_POST }}-titulo">
@@ -41,6 +48,10 @@
       @endif
     </div>
   </header>
+
+  @if ($diaAniversario)
+    @include('aniversariantes._postagem-integra', ['dia' => $diaAniversario, 'post' => $post])
+  @endif
 
   @if ($imagens !== [])
     @php($varias = count($imagens) > 1)
@@ -90,7 +101,7 @@
     <h2 id="post-{{ $post->ID_POST }}-titulo" @class(['integra-titulo', 'visualmente-oculto' => ! $titulo])>
       {{ $titulo ?: 'Postagem de '.($post->autor?->nome ?? 'autor não identificado') }}</h2>
     @if ($texto !== '')
-      <div @class(['integra-texto', 'recolhido' => $longo]) id="texto-{{ $post->ID_POST }}{{ $aberta ? '-a' : '' }}" @if ($longo) data-texto-recolhido @endif>
+      <div @class(['integra-texto', 'recolhido' => $longo, 'visualmente-oculto' => $diaAniversario]) id="texto-{{ $post->ID_POST }}{{ $aberta ? '-a' : '' }}" @if ($longo) data-texto-recolhido @endif>
         {!! $texto !!}
       </div>
       @if ($longo)

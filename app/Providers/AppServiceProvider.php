@@ -6,6 +6,7 @@ use App\Services\Assistente\ClienteClaude;
 use App\Services\Assistente\ClienteClaudeAnthropic;
 use App\Services\MetaProducao;
 use App\Services\PrevisaoTerminoOp;
+use App\Services\RecursosHumanos\Aniversariantes;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -26,6 +27,7 @@ class AppServiceProvider extends ServiceProvider
         // Meta de produção (pç/min): guarda a meta de cada OP durante a requisição (Timeline, painéis, app).
         $this->app->scoped(MetaProducao::class);
         $this->app->scoped(PrevisaoTerminoOp::class); // memória da previsão por requisição
+        $this->app->scoped(Aniversariantes::class); // postagens de aniversário lidas uma vez por requisição
     }
 
     public function boot(): void

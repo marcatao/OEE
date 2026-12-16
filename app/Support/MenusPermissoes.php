@@ -11,12 +11,14 @@ final class MenusPermissoes
 {
     /** Menus na ordem do menu lateral. */
     public const MENUS = ['integra' => 'Integra', 'dashboards' => 'Dashboards', 'producao' => 'Produção', 'faturamento' => 'Faturamento',
-        'portaria' => 'Portaria', 'ordens-servico' => 'Ordens de serviço', 'tecnologia' => 'Tecnologia', 'seguranca' => 'Segurança'];
+        'portaria' => 'Portaria', 'ordens-servico' => 'Ordens de serviço', 'tecnologia' => 'Tecnologia', 'seguranca' => 'Segurança',
+        'recursos-humanos' => 'Recursos humanos'];
 
     public static function menuDa(string $chave): string
     {
         return match (true) {
-            str_starts_with($chave, 'integra'), str_starts_with($chave, 'cardapio'), str_starts_with($chave, 'sugestoes'), str_starts_with($chave, 'biblioteca'),
+            str_starts_with($chave, 'cardapio'), str_starts_with($chave, 'biblioteca'), str_starts_with($chave, 'aniversariantes') => 'recursos-humanos',
+            str_starts_with($chave, 'integra'), str_starts_with($chave, 'sugestoes'),
             in_array($chave, ['igualdade_salarial', 'assistente'], true) => 'integra',
             in_array($chave, ['dashboard_maquina', 'timeline', 'producao_hora'], true) => 'dashboards',
             str_starts_with($chave, 'faturamento_') => 'faturamento',

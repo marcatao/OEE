@@ -56,6 +56,14 @@
       @endif
     </div>
     <nav class="integra-atalhos" aria-label="Atalhos">
+      @if ($u->pode('aniversariantes'))
+        @php($anivHoje = app(\App\Services\RecursosHumanos\Aniversariantes::class)->doDia(app(\App\Services\RecursosHumanos\Aniversariantes::class)->agora())->count())
+        <a class="integra-atalho" href="{{ route('aniversariantes.index') }}" title="Aniversariantes do mês, por dia e com o setor">
+          <span class="integra-atalho-icone">@include('layouts.partials.icone', ['nome' => 'bolo'])</span>
+          <span class="integra-atalho-texto"><strong>Aniversariantes</strong>
+            <small>{{ $anivHoje ? ($anivHoje === 1 ? '1 aniversariante hoje 🎉' : $anivHoje.' aniversariantes hoje 🎉') : 'Do mês' }}</small></span>
+        </a>
+      @endif
       @if ($u->pode('cardapio'))
         @php($cardapio = app(\App\Services\Cardapio\CardapioSemanal::class)->atual())
         <a class="integra-atalho integra-cardapio" href="{{ route('cardapio.index') }}"

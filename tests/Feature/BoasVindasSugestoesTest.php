@@ -73,11 +73,11 @@ class BoasVindasSugestoesTest extends TestCase
     {
         Storage::fake('local');
         $ana = $this->usuario('ana'); // sem perfil
-        $this->actingAs($ana)->get('/oee/sugestoes?modulo=cardapio&pagina=/oee/cardapio')->assertOk()
-            ->assertSee('Sugestões e melhorias')->assertSee('value="cardapio" selected', false);
+        $this->actingAs($ana)->get('/oee/sugestoes?modulo=recursos-humanos&pagina=/oee/cardapio')->assertOk()
+            ->assertSee('Sugestões e melhorias')->assertSee('value="recursos-humanos" selected', false);
 
         $this->post('/oee/sugestoes', [
-            'tipo' => 'melhoria', 'modulo' => 'cardapio', 'titulo' => 'Mostrar o cardápio do dia em destaque',
+            'tipo' => 'melhoria', 'modulo' => 'recursos-humanos', 'titulo' => 'Mostrar o cardápio do dia em destaque',
             'descricao' => "Seria ótimo ver só o dia de hoje.\nNo celular fica pequeno.", 'pagina' => 'https://fora.com/oee/x',
             'imagem' => UploadedFile::fake()->image('print.png', 1200, 800),
         ])->assertRedirect()->assertSessionHasNoErrors();

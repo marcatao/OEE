@@ -63,7 +63,10 @@ class SugestoesMelhorias
 
     public function nomeModulo(?string $chave): string
     {
-        return $this->modulos()[(string) $chave] ?? ($chave ?: 'Não informado');
+        // Sugestões antigas com os módulos que viraram Recursos Humanos (16/12/2026).
+        $antigos = ['cardapio' => 'Cardápio', 'biblioteca' => 'Biblioteca'];
+
+        return $this->modulos()[(string) $chave] ?? $antigos[(string) $chave] ?? ($chave ?: 'Não informado');
     }
 
     /** @param  array{tipo: string, modulo?: string|null, titulo: string, descricao: string, pagina?: string|null}  $dados */

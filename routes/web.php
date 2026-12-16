@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\LegendaController;
 use App\Http\Controllers\Admin\MaquinaController;
 use App\Http\Controllers\Admin\SmtpController;
 use App\Http\Controllers\Admin\TeamsController;
+use App\Http\Controllers\AniversariantesController;
 use App\Http\Controllers\Aplicativo\LoginAplicativoController;
 use App\Http\Controllers\ApontamentoEstadoController;
 use App\Http\Controllers\ApontamentoProducaoController;
@@ -172,6 +173,15 @@ Route::middleware('auth')->group(function () {
 
     // Igualdade salarial (14/12/2026; permissão `igualdade_salarial`: todo usuário ATIVO, mesmo sem perfil): o PDF do
     // Relatório de Transparência e Igualdade Salarial do site, aberto dentro do portal.
+    // Recursos humanos › Aniversariantes (16/12/2026): todos veem o mês; a Gestão de RH (conferida no serviço
+    // Aniversariantes, `aniversariantes_gerenciar`) envia a planilha e liga as pessoas aos logins.
+    Route::middleware('permissao:aniversariantes')->prefix('aniversariantes')->name('aniversariantes.')->group(function () {
+        Route::get('/', [AniversariantesController::class, 'index'])->name('index');
+        Route::get('foto/{aniversariante}', [AniversariantesController::class, 'foto'])->name('foto');
+        Route::post('planilha', [AniversariantesController::class, 'importar'])->name('importar');
+        Route::post('vincular', [AniversariantesController::class, 'vincular'])->name('vincular');
+        Route::post('revincular/{lista}', [AniversariantesController::class, 'revincular'])->name('revincular');
+    });
     Route::get('igualdade-salarial', IgualdadeSalarialController::class)->middleware('permissao:igualdade_salarial')->name('igualdade-salarial');
 
     // Biblioteca (14/12/2026; permissão `biblioteca`: todo usuário ATIVO, mesmo sem perfil): acervo com busca, situação

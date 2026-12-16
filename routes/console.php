@@ -25,6 +25,7 @@ use App\Services\MetaProducao;
 use App\Services\PecasProduzidas;
 use App\Services\Protheus\AgendaSincronizacoes;
 use App\Services\Protheus\SincronizadorProtheus;
+use App\Services\RecursosHumanos\Aniversariantes;
 use App\Services\Seguranca\PainelAcessos;
 use App\Services\Site\AvisosSite;
 use App\Services\Site\TrabalheConosco;
@@ -524,3 +525,14 @@ Schedule::command('aplicativo:publicar-repositorio')->everyMinute()->withoutOver
 // Biblioteca: busca na web as capas que faltam, aos poucos (100 por hora; cada livro é tentado uma vez). Os avisos de
 // pedido de livro e de livros atrasados (semanal) saem pelos gatilhos do Teams (GatilhosTeams, `teams:gatilhos`).
 Schedule::command('biblioteca:buscar-capas --limite=100')->hourly()->withoutOverlapping(120)->runInBackground();
+
+// Recursos humanos › Aniversariantes (16/12/2026): a postagem "Feliz aniversário!" do dia no Integra (uma por dia, a
+// partir das 07:00 locais). Roda a cada hora até a noite: se a lista do mês chegar mais tarde, a postagem sai na hora seguinte.
+Artisan::command('aniversariantes:postar', function (Aniversariantes $aniversariantes) {
+    $registro = $aniversariantes->postarDoDia();
+    $this->info($registro ? "Postagem dos aniversariantes de {$registro->dia} publicada no Integra ({$registro->total} pessoa(s))."
+        : 'Nada a publicar agora (sem aniversariante hoje, já publicada ou antes das '.Aniversariantes::POSTAR_A_PARTIR_DE.').');
+
+    return 0;
+})->purpose('Publica no Integra os aniversariantes do dia (uma postagem por dia)');
+Schedule::command('aniversariantes:postar')->hourlyAt(4)->between('07:00', '20:00')->withoutOverlapping(30)->runInBackground();

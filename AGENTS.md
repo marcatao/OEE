@@ -915,6 +915,28 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   devolvido; NR_ATRASO = dias abonados; dois em aberto do mesmo livro = o mais antigo encerrado na saída do mais novo;
   capas `{CD_LIVRO}.jpg|png|gif` de `biblioteca.pasta_capas_origem` (`C:\INTRANET\BIBLIOTECA\Uploads\CAPADELIVRO`) e, se
   marcado, as que faltarem buscadas na web (`biblioteca:buscar-capas` faz o mesmo depois).
+- **Recursos humanos** (pedido do usuário em 16/12/2026): Aniversariantes, Cardápio, Biblioteca e GRHNET agrupados no
+  ÚLTIMO bloco do menu lateral (`data-bloco="recursos-humanos"`, depois da Igualdade salarial; cada item com a MESMA
+  permissão de antes, GRHNET para todos com menu); `ModuloAtual` `recursos-humanos` (rotas `aniversariantes.*`,
+  `cardapio.*`, `biblioteca.*`; sugestões antigas com módulo `cardapio`/`biblioteca` só mostram o nome) e
+  `MenusPermissoes` `recursos-humanos`. **Aniversariantes** (rotas `aniversariantes.*`, `AniversariantesController`,
+  telas `aniversariantes.*`, CSS `.aniv-*` + cores `--aniv-*` iguais nos dois temas, ícone `bolo`; atalho no topo do
+  Integra): permissão `aniversariantes` de TODO usuário ativo; `aniversariantes_gerenciar` EXIGE o perfil `gestao_rh`
+  (conferida no serviço, 403). Regra ÚNICA `App\Services\RecursosHumanos\Aniversariantes` (scoped): a Gestão de RH envia a
+  planilha .xlsx do mês (ZipArchive + XML, sem pacote; TODAS as abas com o cabeçalho DATA + COLABORADOR + SETOR, REG
+  opcional; a mesma pessoa em várias abas = uma, prefere a grafia com acento; mês escrito na planilha diferente do
+  escolhido = recusa): tabelas `rh_aniversariantes_listas` (cada envio = lista nova, a mais recente do mês vale, nada
+  apagado) e `rh_aniversariantes` (dia, nome, setor, registro, `usuario_id`, `vinculo` auto|manual). Vínculo com o login:
+  REG = `usuarios.matricula`, senão o nome (`nomesCombinam`: 1º e último nome iguais, o resto contido, inicial "M." vale;
+  ativos primeiro, setor desempata; só um candidato liga); o RH liga/desliga à mão (vale também na próxima planilha do mês)
+  e "Procurar de novo". Página: capa festiva, "Hoje é aniversário de", dias em cartões com foto (rota
+  `aniversariantes.foto`, a foto do login ligado) ou iniciais e o setor; impressão A4 para o mural (`@page aniv`, sem a
+  gestão). **Postagem do dia no Integra**: `aniversariantes:postar` (agendador, de hora em hora 07:04–20:04 local; a
+  partir de `POSTAR_A_PARTIR_DE` 07:00) publica UMA por dia (`rh_aniversarios_postagens`, dia único) por
+  `publicarAutomatica(..., autorizado: true)`, assunto "Aniversariantes", público Todos, autor = quem enviou a lista (ou
+  outro ativo da Gestão de RH); o `integra._postagem` reconhece a postagem (`diaDaPostagem`) e mostra o cartão animado
+  `aniversariantes._postagem-integra` (confete, balões, bolo, fotos, setor; parado com prefers-reduced-motion) no lugar
+  da galeria (o texto com a lista fica só para a busca/leitor de tela).
 - **Webmaster** (pedido do usuário em 14/12/2026; seção "Webmaster" do menu, um item por PÁGINA do site — começou por
   Contato e Trabalhe conosco; rotas `webmaster.*`, controladores `App\Http\Controllers\Webmaster`, telas
   `resources/views/webmaster`, CSS `.wm-*`): perfil **`webmaster`** (área própria no cadastro do usuário; CHECK refeito)
@@ -1028,8 +1050,16 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `.tv-*` do portal.css, tamanho em `em` pela largura da tela): indicadores (fila, em andamento, abertas hoje × ontem,
   concluídas, tempos médios do mês pela conta do Painel de OS, satisfação do mês), SS pendentes em destaque (alta pulsa,
   "nova" < 15 min, barra de espera × meta de atendimento da área), OS abertas (quem está com o cronômetro aberto
-  primeiro), gráfico de 14 dias e dispositivos IoT com a situação do sinal e as máquinas/canais ligados — TODOS os
-  dispositivos ativos de qualquer unidade (a infraestrutura IoT é da TI). Atualiza só a área de dados a cada 30 s
+  primeiro), MANTENEDORES (16/12/2026; ativos da Tecnologia e "Todas", cada um com o atendimento aberto agora e as OS em
+  aberto atribuídas a ele — principal ou equipe, `mantenedoresAtribuidos` — com o nº da SS; atendendo primeiro, livres no
+  fim), AGENDA do Office 365 dos mantenedores (16/12/2026, `App\Services\Tecnologia\AgendaMantenedores`: Graph
+  `calendarView` de hoje e amanhã com o token do APLICATIVO — permissão de aplicativo `Calendars.Read`, sem ela o painel
+  mostra o aviso —; a mesma reunião, mesmo `iCalUId`, aparece UMA vez com todos os envolvidos; particular = "Compromisso
+  particular" sem assunto/local; cancelado fora; cache de 5 min), gráfico de 14 dias e uma faixa COMPACTA de IoT ("2/2
+  online" + só os com problema; TODOS os dispositivos ativos de qualquer unidade — a infraestrutura IoT é da TI). Grade de
+  4 colunas (`.tv-layout`): indicadores (fila, em andamento, abertas hoje, concluídas; sem tempo médio e satisfação desde
+  16/12/2026) sobre SS e Em andamento; Mantenedores e Agenda do topo ao fim. Música ambiente no topo (`PainelTi::RADIOS`,
+  rádios SomaFM; estação/volume/ligada no `localStorage` da TV; o navegador pode exigir um clique para tocar). Atualiza só a área de dados a cada 30 s
   (`?parcial=1` = `_conteudo`), recarrega a cada 6 h, relógio no navegador, rola sozinha as listas que não cabem.
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no

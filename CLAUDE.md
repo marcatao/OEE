@@ -915,6 +915,28 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   devolvido; NR_ATRASO = dias abonados; dois em aberto do mesmo livro = o mais antigo encerrado na saída do mais novo;
   capas `{CD_LIVRO}.jpg|png|gif` de `biblioteca.pasta_capas_origem` (`C:\INTRANET\BIBLIOTECA\Uploads\CAPADELIVRO`) e, se
   marcado, as que faltarem buscadas na web (`biblioteca:buscar-capas` faz o mesmo depois).
+- **Recursos humanos** (pedido do usuário em 16/12/2026): Aniversariantes, Cardápio, Biblioteca e GRHNET agrupados no
+  ÚLTIMO bloco do menu lateral (`data-bloco="recursos-humanos"`, depois da Igualdade salarial; cada item com a MESMA
+  permissão de antes, GRHNET para todos com menu); `ModuloAtual` `recursos-humanos` (rotas `aniversariantes.*`,
+  `cardapio.*`, `biblioteca.*`; sugestões antigas com módulo `cardapio`/`biblioteca` só mostram o nome) e
+  `MenusPermissoes` `recursos-humanos`. **Aniversariantes** (rotas `aniversariantes.*`, `AniversariantesController`,
+  telas `aniversariantes.*`, CSS `.aniv-*` + cores `--aniv-*` iguais nos dois temas, ícone `bolo`; atalho no topo do
+  Integra): permissão `aniversariantes` de TODO usuário ativo; `aniversariantes_gerenciar` EXIGE o perfil `gestao_rh`
+  (conferida no serviço, 403). Regra ÚNICA `App\Services\RecursosHumanos\Aniversariantes` (scoped): a Gestão de RH envia a
+  planilha .xlsx do mês (ZipArchive + XML, sem pacote; TODAS as abas com o cabeçalho DATA + COLABORADOR + SETOR, REG
+  opcional; a mesma pessoa em várias abas = uma, prefere a grafia com acento; mês escrito na planilha diferente do
+  escolhido = recusa): tabelas `rh_aniversariantes_listas` (cada envio = lista nova, a mais recente do mês vale, nada
+  apagado) e `rh_aniversariantes` (dia, nome, setor, registro, `usuario_id`, `vinculo` auto|manual). Vínculo com o login:
+  REG = `usuarios.matricula`, senão o nome (`nomesCombinam`: 1º e último nome iguais, o resto contido, inicial "M." vale;
+  ativos primeiro, setor desempata; só um candidato liga); o RH liga/desliga à mão (vale também na próxima planilha do mês)
+  e "Procurar de novo". Página: capa festiva, "Hoje é aniversário de", dias em cartões com foto (rota
+  `aniversariantes.foto`, a foto do login ligado) ou iniciais e o setor; impressão A4 para o mural (`@page aniv`, sem a
+  gestão). **Postagem do dia no Integra**: `aniversariantes:postar` (agendador, de hora em hora 07:04–20:04 local; a
+  partir de `POSTAR_A_PARTIR_DE` 07:00) publica UMA por dia (`rh_aniversarios_postagens`, dia único) por
+  `publicarAutomatica(..., autorizado: true)`, assunto "Aniversariantes", público Todos, autor = quem enviou a lista (ou
+  outro ativo da Gestão de RH); o `integra._postagem` reconhece a postagem (`diaDaPostagem`) e mostra o cartão animado
+  `aniversariantes._postagem-integra` (confete, balões, bolo, fotos, setor; parado com prefers-reduced-motion) no lugar
+  da galeria (o texto com a lista fica só para a busca/leitor de tela).
 - **Webmaster** (pedido do usuário em 14/12/2026; seção "Webmaster" do menu, um item por PÁGINA do site — começou por
   Contato e Trabalhe conosco; rotas `webmaster.*`, controladores `App\Http\Controllers\Webmaster`, telas
   `resources/views/webmaster`, CSS `.wm-*`): perfil **`webmaster`** (área própria no cadastro do usuário; CHECK refeito)

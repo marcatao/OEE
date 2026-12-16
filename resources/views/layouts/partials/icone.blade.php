@@ -47,6 +47,7 @@
     'ferramenta' => '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3.5 17.5a2.1 2.1 0 0 0 3 3l5.8-5.8a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
     'solicitacao' => '<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4z"/><path d="M8 8h8M8 12h5"/>',
     'calendario' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h2M12 14h2M16 14h0M8 17.5h2M12 17.5h2"/>',
+    'bolo' => '<path d="M4 21h16M5 21v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7"/><path d="M5 16c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0"/><path d="M8 12V9M12 12V9M16 12V9"/><path d="M8 6.5c0-.8.6-1.5.6-1.5s.6.7.6 1.5M12 6.5c0-.8.6-1.5.6-1.5s.6.7.6 1.5M16 6.5c0-.8.6-1.5.6-1.5s.6.7.6 1.5" transform="translate(-.6 0)"/>',
     'caixa' => '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
     'relatorio' => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     'barras' => '<path d="M3 21h18"/><rect x="4.5" y="12" width="3.5" height="9" rx=".8"/><rect x="10.25" y="7" width="3.5" height="14" rx=".8"/><rect x="16" y="3" width="3.5" height="18" rx=".8"/>',

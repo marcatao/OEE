@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **153** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **156** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1621,6 +1621,38 @@ erDiagram
         datetime atualizado_em
         bigint atualizado_por_id FK
     }
+    rh_aniversariantes {
+        bigint id PK
+        bigint lista_id FK
+        tinyint dia
+        nvarchar(150) nome
+        nvarchar(100) setor
+        nvarchar(30) registro
+        bigint usuario_id FK
+        nvarchar(10) vinculo
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    rh_aniversariantes_listas {
+        bigint id PK
+        smallint ano
+        tinyint mes
+        nvarchar(200) arquivo_nome
+        int total
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    rh_aniversarios_postagens {
+        bigint id PK
+        nvarchar(10) dia UK
+        bigint id_post
+        int total
+        datetime criado_em
+    }
     roteiros_operacao {
         bigint id PK
         nvarchar(8) g2_filial
@@ -2313,6 +2345,8 @@ erDiagram
     usuarios |o--o{ portaria_importacoes : "usuario_id"
     portaria_motoristas ||--o{ portaria_motorista_veiculos : "motorista_id"
     usuarios |o--o{ registros_login : "usuario_id"
+    rh_aniversariantes_listas ||--o{ rh_aniversariantes : "lista_id"
+    usuarios |o--o{ rh_aniversariantes : "usuario_id"
     usuarios |o--o{ sincronizacoes : "usuario_id"
     usuarios |o--o{ site_assuntos_contato : "excluido_por_id"
     site_assuntos_contato |o--o{ site_contatos : "assunto_id"
@@ -2553,6 +2587,9 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`produtos_protheus`](#produtos_protheus) | Protheus | `id` | 13 | 0 |
 | [`registros_login`](#registros_login) | Sistema | `id` | 8 | 1 |
 | [`regras_etapa_pedido`](#regras_etapa_pedido) | Sistema | `id` | 11 | 2 |
+| [`rh_aniversariantes`](#rh_aniversariantes) | Sistema | `id` | 12 | 4 |
+| [`rh_aniversariantes_listas`](#rh_aniversariantes_listas) | Sistema | `id` | 9 | 2 |
+| [`rh_aniversarios_postagens`](#rh_aniversarios_postagens) | Sistema | `id` | 5 | 0 |
 | [`roteiros_operacao`](#roteiros_operacao) | Protheus | `id` | 17 | 0 |
 | [`sessions`](#sessions) | Infra | `id` | 6 | 0 |
 | [`sincronizacoes`](#sincronizacoes) | Sistema | `id` | 16 | 1 |
@@ -5126,6 +5163,59 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 **Índices:** `regras_etapa_pedido_etapa_ativo_index` (etapa, ativo)
+
+### rh_aniversariantes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `lista_id` | `bigint` | não |  | FK → `rh_aniversariantes_listas.id` |
+| `dia` | `tinyint` | não |  |  |
+| `nome` | `nvarchar(150)` | não |  |  |
+| `setor` | `nvarchar(100)` | sim |  |  |
+| `registro` | `nvarchar(30)` | sim |  |  |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `vinculo` | `nvarchar(10)` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `rh_aniversariantes_lista_id_dia_index` (lista_id, dia)
+
+### rh_aniversariantes_listas
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `ano` | `smallint` | não |  |  |
+| `mes` | `tinyint` | não |  |  |
+| `arquivo_nome` | `nvarchar(200)` | sim |  |  |
+| `total` | `int` | não | `'0'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `rh_aniversariantes_listas_ano_mes_index` (ano, mes)
+
+### rh_aniversarios_postagens
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `dia` | `nvarchar(10)` | não |  |  |
+| `id_post` | `bigint` | sim |  |  |
+| `total` | `int` | não | `'0'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+
+**Índices:** `rh_aniversarios_postagens_dia_unique` único (dia) · `rh_aniversarios_postagens_id_post_index` (id_post)
 
 ### roteiros_operacao
 

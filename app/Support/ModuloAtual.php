@@ -11,9 +11,7 @@ final class ModuloAtual
     /** chave do bloco do menu => [nome do módulo, padrões das rotas] */
     public const MODULOS = [
         'integra' => ['Integra', ['integra.*']],
-        'cardapio' => ['Cardápio', ['cardapio.*']],
         'igualdade-salarial' => ['Igualdade Salarial', ['igualdade-salarial']],
-        'biblioteca' => ['Biblioteca', ['biblioteca.*']],
         'sugestoes' => ['Sugestões e melhorias', ['sugestoes.*']],
         'dashboards' => ['Dashboards', ['dashboard.*', 'timeline*', 'producao-hora*']],
         'producao' => ['Produção', ['producao.inicio', 'apontamentos.*', 'apontamentos-producao.*', 'empenhos-op.*', 'falta-produtos.*',
@@ -25,6 +23,8 @@ final class ModuloAtual
         'tecnologia' => ['Tecnologia', ['inventario-ti.*', 'estoque.*', 'painel-ti']],
         'seguranca' => ['Segurança', ['cadastros.*', 'admin.banco*', 'admin.aplicativo*', 'admin.teams*', 'admin.smtp*', 'admin.portaria.*',
             'admin.integra.*', 'admin.biblioteca.*', 'admin.iot.*', 'admin.centros-custo.*']],
+        // Recursos humanos (16/12/2026, pedido do usuário): Aniversariantes, Cardápio, Biblioteca e GRHNET; o ÚLTIMO bloco do menu.
+        'recursos-humanos' => ['Recursos Humanos', ['aniversariantes.*', 'cardapio.*', 'biblioteca.*']],
     ];
 
     /** A página aberta é deste módulo (chave do bloco do menu)? */
