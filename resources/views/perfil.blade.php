@@ -5,7 +5,17 @@
 @section('conteudo')
 <section class="cartao">
   <div class="perfil-cabecalho">
-    @include('partials.avatar', ['usuario' => $u, 'classe' => 'grande'])
+    {{-- Foto de perfil (16/12/2026, pedido do usuário: uma foto só, a do topo, com só o "Escolher foto"). Escolhida a
+         imagem, abre o quadro do recorte para mover, aproximar e girar (public/oee/js/recorte-foto.js); o recorte vai no
+         lugar do arquivo e o formulário do perfil (form="perfil-form") é salvo. A foto vai também para o Microsoft 365
+         (Entra ID), e a trocada lá chega aqui sozinha (usuarios:sincronizar-fotos). --}}
+    <div class="perfil-foto" data-recorte-foto>
+      @include('partials.avatar', ['usuario' => $u, 'classe' => 'grande'])
+      <label class="botao secundario pequeno">
+        @include('layouts.partials.icone', ['nome' => 'camera']) Escolher foto
+        <input type="file" name="foto" form="perfil-form" accept="image/jpeg,image/png,image/webp" class="visualmente-oculto" data-recorte-arquivo aria-label="Escolher foto">
+      </label>
+    </div>
     <div>
       <h1>{{ $u->nome ?? $u->email }}</h1>
       <p class="suave">{{ collect([$u->cargo, $u->setor])->filter()->join(' · ') ?: 'Cargo e setor não informados' }}</p>
@@ -61,10 +71,12 @@
       </button>
     </form>
   </div>
+  <p class="perfil-foto-dica suave"><small>JPG, PNG ou WEBP. Depois de escolher, você ajusta o enquadramento. A foto também é trocada no
+    Microsoft 365 (Teams, Outlook) e, se você trocar lá, ela aparece aqui sozinha em até meia hora.</small></p>
 
   @if ($errors->any())<p class="aviso erro" role="alert" style="margin-top:1rem">{{ $errors->first() }}</p>@endif
 
-  <form method="post" action="{{ route('perfil.update') }}" enctype="multipart/form-data">
+  <form method="post" action="{{ route('perfil.update') }}" enctype="multipart/form-data" id="perfil-form">
     @csrf
     @method('put')
 
@@ -82,30 +94,6 @@
       <label>Celular
         <input name="celular" type="tel" maxlength="40" value="{{ old('celular', $u->celular) }}" placeholder="(11) 99999-9999">
       </label>
-    </div>
-
-    <h2>Foto de perfil</h2>
-    {{-- Recorte da foto (pedido do usuário em 16/12/2026): escolhida a imagem, abre o quadro para mover, aproximar e
-         girar (public/oee/js/recorte-foto.js); o recorte vai no lugar do arquivo e o formulário é salvo. A foto vai
-         também para o Microsoft 365 (Entra ID), e a trocada lá chega aqui sozinha (usuarios:sincronizar-fotos). --}}
-    <div class="foto-campos" data-recorte-foto>
-      <div class="foto-linha">
-        @include('partials.avatar', ['usuario' => $u, 'classe' => 'grande'])
-        <div class="foto-botoes">
-          <label class="botao secundario">
-            @include('layouts.partials.icone', ['nome' => 'camera']) Escolher foto
-            <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" class="visualmente-oculto" data-recorte-arquivo aria-label="Escolher foto">
-          </label>
-          @if ($u->temFoto())
-            <button type="button" class="botao secundario" data-recorte-atual="{{ $u->urlFoto() }}">Ajustar a foto atual</button>
-          @endif
-        </div>
-      </div>
-      <small class="suave">JPG, PNG ou WEBP. Depois de escolher, você ajusta o enquadramento. A foto também é trocada no
-        Microsoft 365 (Teams, Outlook) e, se você trocar lá, ela aparece aqui sozinha em até meia hora.</small>
-      @if ($u->temFoto())
-        <label class="opcao"><input type="checkbox" name="remover_foto" value="1"> <span>Remover a foto atual</span></label>
-      @endif
     </div>
 
     <dialog class="dialogo recorte-dialogo" data-recorte-dialogo aria-labelledby="recorte-titulo">

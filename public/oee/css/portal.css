@@ -402,6 +402,11 @@ a.kpi:hover { border-color:var(--primaria); }
 .perfil-grupo-inativo { opacity:.6; text-decoration:line-through; }
 @media (max-width: 36rem) { .perfil-acessos { grid-template-columns:minmax(0, 1fr); } }
 .foto-campos { display:flex; flex-direction:column; gap:.5rem; }
+/* Meu perfil: a foto do topo com o "Escolher foto" embaixo (16/12/2026: uma foto só na tela). */
+.perfil-cabecalho > .perfil-foto { flex:0 0 auto; display:flex; flex-direction:column; align-items:center; gap:.6rem; }
+.perfil-foto label.botao { cursor:pointer; }
+.perfil-foto label.botao:focus-within { outline:2px solid var(--primaria); outline-offset:2px; }
+.perfil-foto-dica { margin:.75rem 0 0; }
 /* Recorte da foto de perfil (16/12/2026, public/oee/js/recorte-foto.js) */
 .foto-linha { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
 .foto-botoes { display:flex; gap:.5rem; flex-wrap:wrap; }

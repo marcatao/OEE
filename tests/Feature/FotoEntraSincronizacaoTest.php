@@ -118,7 +118,7 @@ class FotoEntraSincronizacaoTest extends TestCase
     public function test_tela_do_perfil_tem_o_quadro_de_recorte(): void
     {
         $this->actingAs($this->usuario('oid-ana'))->get('/oee/perfil')->assertOk()
-            ->assertSee('data-recorte-dialogo', false)->assertSee('recorte-foto.js', false)->assertSee('Ajustar a foto');
+            ->assertSee('data-recorte-dialogo', false)->assertSee('recorte-foto.js', false)->assertSee('Escolher foto');
     }
 
     public function test_comando_agendado(): void
