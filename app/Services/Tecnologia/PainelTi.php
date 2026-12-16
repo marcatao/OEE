@@ -37,7 +37,8 @@ final class PainelTi
      * anúncio e sem locutor da SomaFM (mantida por ouvintes). O navegador da TV toca direto do endereço (o portal não
      * repassa o som). Trocar/acrescentar = editar esta lista (grupo => nome => endereço do stream MP3/AAC em HTTPS;
      * a página é HTTPS, endereço http não toca). 16/12/2026 (pedido do usuário): grupos Natal e Rádios do Brasil
-     * (Alpha FM, Nova Brasil e Antena 1, com locutor e comerciais da própria rádio).
+     * (Alpha FM, Nova Brasil, Antena 1, Jovem Pan, Kiss FM e as principais de São Paulo, com locutor e comerciais da
+     * própria rádio) e Notícias.
      */
     public const RADIOS = [
         'Ambiente' => [
@@ -53,9 +54,21 @@ final class PainelTi
             'Smooth Christmas · Natal pop' => 'https://media-ice.musicradio.com/SmoothXmasMP3',
         ],
         'Rádios do Brasil' => [
-            'Alpha FM 101,7 · São Paulo' => 'https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_ALPHAFM_ADP.aac',
-            'Nova Brasil FM 89,7 · São Paulo' => 'https://playerservices.streamtheworld.com/api/livestream-redirect/NOVABRASIL_SPAAC.aac',
+            'Alpha FM 101,7' => 'https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_ALPHAFM_ADP.aac',
             'Antena 1' => 'https://antenaone.crossradio.com.br/stream/1',
+            'Nova Brasil FM 89,7' => 'https://playerservices.streamtheworld.com/api/livestream-redirect/NOVABRASIL_SPAAC.aac',
+            'Jovem Pan FM 100,9' => 'https://stream.zeno.fm/c45wbq2us3buv',
+            'Kiss FM 92,5' => 'https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_KISSFM_ADP.aac',
+            'Mix FM 106,3' => 'https://playerservices.streamtheworld.com/api/livestream-redirect/MIXFM_SAOPAULOAAC.aac',
+            'Transamérica 100,1' => 'https://playerservices.streamtheworld.com/api/livestream-redirect/RT_SPAAC.aac',
+            '89 FM A Rádio Rock' => 'https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_89FM_ADP.aac',
+            'Band FM 96,1' => 'https://playerservices.streamtheworld.com/api/livestream-redirect/BANDFM_SPAAC.aac',
+            'Nativa FM 95,3' => 'https://playerservices.streamtheworld.com/api/livestream-redirect/NATIVA_SPAAC.aac',
+        ],
+        'Notícias' => [
+            'Jovem Pan News' => 'https://stream.zeno.fm/vlcraijc6yiuv',
+            'CBN 90,5' => 'https://playerservices.streamtheworld.com/api/livestream-redirect/CBN_SPAAC.aac',
+            'BandNews FM 96,9' => 'https://playerservices.streamtheworld.com/api/livestream-redirect/BANDNEWSFM_SPAAC.aac',
         ],
     ];
 

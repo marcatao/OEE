@@ -69,6 +69,7 @@ class PainelTiTest extends TestCase
             ->assertDontSee('Tempo médio (mês)')->assertDontSee('Satisfação (mês)')
             ->assertSee('data-tv-musica', false)->assertSee('https://ice1.somafm.com/groovesalad-128-mp3', false)
             ->assertSee('<optgroup label="Natal">', false)->assertSee('RADIO_ALPHAFM_ADP', false)->assertSee('NOVABRASIL_SPAAC', false)->assertSee('antenaone.crossradio.com.br', false)
+            ->assertSee('Jovem Pan FM 100,9')->assertSee('RADIO_KISSFM_ADP', false)->assertSee('<optgroup label="Notícias">', false)
             ->assertSee('Impressora do RH parada')->assertSee('⚠ Risco', false)
             ->assertDontSee('Vazamento na injetora')
             ->assertSee('Notebook sem rede')->assertSee('Carlos Técnico')
