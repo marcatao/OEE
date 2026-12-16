@@ -107,12 +107,20 @@ class MensageiroTeams
         });
     }
 
-    /** Texto simples → HTML do Teams (escapado; **negrito**; quebras de linha viram <br>). */
+    /**
+     * Texto simples → HTML do Teams (escapado; **negrito**; quebras de linha viram <br>). Links: endereço http(s) solto
+     * vira link com o próprio endereço; `[texto](https://...)` vira link com o texto (16/12/2026: "Ruim · Bom · Ótimo"
+     * da avaliação da OS, sem mostrar o endereço comprido).
+     */
     public static function html(string $texto): string
     {
-        // Escapa tudo e só depois aceita **negrito** e endereços http(s) (viram link clicável); quebras = <br>.
+        // Escapa tudo e só depois aceita **negrito** e os links (numa passada só: o endereço do link com nome não é
+        // transformado de novo); quebras = <br>.
         $html = preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', e(trim($texto)));
-        $html = preg_replace_callback('~https?://[^\s<>"]+~u', function (array $m) {
+        $html = preg_replace_callback('~\[([^\[\]\n]+)\]\((https?://[^\s<>"()]+)\)|https?://[^\s<>"]+~u', function (array $m) {
+            if (($m[1] ?? '') !== '') {
+                return '<a href="'.$m[2].'">'.$m[1].'</a>';
+            }
             $url = rtrim($m[0], '.,;:!?)');            // pontuação no fim da frase não faz parte do endereço
             $resto = substr($m[0], strlen($url));
 
@@ -122,10 +130,10 @@ class MensageiroTeams
         return nl2br((string) $html, false);
     }
 
-    /** O texto sem as marcas de negrito (listas e histórico da tela). */
+    /** O texto sem as marcas de negrito e com só o texto dos links com nome (listas e histórico da tela). */
     public static function semMarcas(string $texto): string
     {
-        return str_replace('**', '', $texto);
+        return str_replace('**', '', (string) preg_replace('~\[([^\[\]\n]+)\]\((https?://[^\s<>"()]+)\)~u', '$1', $texto));
     }
 
     /** @return array{chat_id: ?string, mensagem_id: ?string} */

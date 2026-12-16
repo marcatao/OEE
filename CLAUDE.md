@@ -87,6 +87,18 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Tela dos gatilhos = tabela compacta, um gatilho por linha (Gatilho · Usuários · Grupos do Teams · chave Ligado ·
   "Salvar alterações"), com busca e filtro de situação no navegador; em tela estreita cada linha vira cartão.
   Gatilho novo: entrada no `CATALOGO` (descrição CURTA, cabe na linha) + `detectar…` no `detectar()`.
+  **Gatilhos Teams SS** (pedido do usuário em 16/12/2026; "Opção A", links; bot do Teams = depois, mesmos gatilhos e
+  textos): nome "Gatilho Teams SS – …", `'destino' => 'solicitante'` no `CATALOGO` (`GatilhosTeams::paraSolicitante`:
+  sem escolher usuários/grupos, liga sem destino), regra única `App\Services\Teams\GatilhosChamadosTeams`: lê o
+  `os_historico` (`ACOES`: aprovada; rejeitada/cancelada da SS; aguardar_solicitante; concluir; cancelar) com id >
+  `ultimo_id`, um aviso por linha para o SOLICITANTE do chamado (`teams_gatilho_avisos.usuario_id`); não avisa o que o
+  próprio solicitante fez nem o usuário do IoT; solicitante inativo/que nunca entrou pelo Office 365 = aviso `ignorado`
+  ("Não enviado" com o motivo, sem tentar de novo); lembrete único `DIAS_LEMBRETE` (2) dias depois da ÚLTIMA conclusão
+  da OS ainda `concluida`. Conclusão e lembrete levam "**Como foi o atendimento?** [Ruim](…) · [Bom](…) · [Ótimo](…)"
+  (links com nome do `MensageiroTeams::html`; Bom = `boa`, Ótimo = `excelente`): abrem a tela da OS com
+  `?avaliacao=…&origem=teams#avaliar`, que SÓ marca a nota — grava o botão "Enviar avaliação" (o Safe Links do Defender
+  abre os links sozinho; GET nunca avalia); `FluxoOrdemServico::avaliar(..., 'teams')` = histórico "(pelo Teams)". O
+  sistema de avaliação não mudou (Ruim exige motivo e devolve a OS).
 - Todo cadastro tem **unidade** (`manutencao` | `tecnologia` | `ferramentaria` | `ambos` = "Todas", trait
   `App\Models\Concerns\TemUnidade`): escopo global mostra ao usuário logado só as unidades dele + "ambos" (quem tem
   perfis das três unidades vê tudo; sem usuário logado, sem filtro). No formulário use `@include('partials.campo-unidade')` e

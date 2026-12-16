@@ -365,8 +365,9 @@ final class FluxoOrdemServico
     /**
      * Avaliação do solicitante quando a OS é concluída (vale como a assinatura eletrônica dele):
      * Excelente ou Boa → OS encerrada; Ruim → a OS volta para execução e o motivo é obrigatório. Tudo vai para o histórico.
+     * `$origem` = 'teams' quando veio do link da mensagem do Teams (Gatilhos Teams SS): só acrescenta "pelo Teams".
      */
-    public function avaliar(OrdemServico $os, Usuario $usuario, string $avaliacao, ?string $obs = null): void
+    public function avaliar(OrdemServico $os, Usuario $usuario, string $avaliacao, ?string $obs = null, ?string $origem = null): void
     {
         $this->exigirStatus($os->status, ['concluida'], 'Só dá para avaliar uma OS concluída.');
         if (! isset(OrdemServico::AVALIACOES[$avaliacao])) {
@@ -376,7 +377,7 @@ final class FluxoOrdemServico
         if ($avaliacao === 'ruim' && $obs === null) {
             throw ValidationException::withMessages(['observacao' => 'Na avaliação Ruim, conte o motivo: a OS volta para a manutenção.']);
         }
-        $rotulo = OrdemServico::AVALIACOES[$avaliacao];
+        $rotulo = OrdemServico::AVALIACOES[$avaliacao].($origem === 'teams' ? ' (pelo Teams)' : '');
 
         DB::transaction(function () use ($os, $usuario, $avaliacao, $obs, $rotulo) {
             $dados = ['avaliacao' => $avaliacao, 'aceite_por_id' => $usuario->id, 'aceite_em' => now(), 'aceite_observacao' => $obs];

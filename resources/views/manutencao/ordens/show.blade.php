@@ -46,8 +46,11 @@
 
   {{-- 2. Avaliação pendente: bem visível para o solicitante --}}
   @if ($podeAvaliar)
+    {{-- Link do Teams (16/12/2026): ?avaliacao=…&origem=teams só MARCA a nota; quem grava é o botão (o Safe Links abre o link sozinho). --}}
+    @php($notaPedida = old('avaliacao', in_array(request('avaliacao'), array_keys(\App\Models\Manutencao\OrdemServico::AVALIACOES), true) ? request('avaliacao') : null))
     <form method="post" action="{{ route('os.ordens.avaliar', $os) }}" class="os-avaliar" id="avaliar">
       @csrf
+      @if (old('origem', request('origem')) === 'teams')<input type="hidden" name="origem" value="teams">@endif
       <div class="os-avaliar-titulo">@include('layouts.partials.icone', ['nome' => 'alerta'])
         <div><strong>Serviço concluído: avalie o atendimento</strong>
           <p>A manutenção terminou esta OS{{ $os->concluida_em ? ' em '.\App\Providers\AppServiceProvider::dataHora($os->concluida_em) : '' }}. Confira o resultado e avalie — sua avaliação encerra a OS (vale como sua assinatura). <strong>Ruim</strong> devolve a OS para a manutenção.</p></div>
@@ -55,7 +58,7 @@
       <div class="os-avaliar-linha">
         <div class="os-avaliar-opcoes" role="radiogroup" aria-label="Avaliação">
           @foreach (['excelente' => 'Excelente', 'boa' => 'Boa', 'ruim' => 'Ruim'] as $v => $r)
-            <label class="os-nota avaliacao-{{ $v }}"><input type="radio" name="avaliacao" value="{{ $v }}" required @checked(old('avaliacao') === $v)><span>{{ $r }}</span></label>
+            <label class="os-nota avaliacao-{{ $v }}"><input type="radio" name="avaliacao" value="{{ $v }}" required @checked($notaPedida === $v)><span>{{ $r }}</span></label>
           @endforeach
         </div>
         <label class="os-avaliar-obs"><span>Comentário <small class="suave" id="avaliar-dica">(opcional)</small></span>
@@ -66,14 +69,19 @@
     <script>
       (function () {
         var obs = document.getElementById('avaliar-obs'), dica = document.getElementById('avaliar-dica');
+        function ajustar(r) {
+          var ruim = r.value === 'ruim' && r.checked;
+          obs.required = ruim;
+          dica.textContent = ruim ? '(obrigatório: o que ficou ruim? A OS volta para a manutenção)' : '(opcional)';
+          obs.placeholder = ruim ? 'Explique o motivo' : 'Algo a dizer sobre o serviço?';
+        }
         document.querySelectorAll('#avaliar input[name=avaliacao]').forEach(function (r) {
-          r.addEventListener('change', function () {
-            var ruim = r.value === 'ruim' && r.checked;
-            obs.required = ruim;
-            dica.textContent = ruim ? '(obrigatório: o que ficou ruim? A OS volta para a manutenção)' : '(opcional)';
-            obs.placeholder = ruim ? 'Explique o motivo' : 'Algo a dizer sobre o serviço?';
-          });
+          r.addEventListener('change', function () { ajustar(r); });
+          if (r.checked) { ajustar(r); }
         });
+        // Veio do link do Teams com Ruim: o cursor já vai para o motivo.
+        var marcada = document.querySelector('#avaliar input[name=avaliacao]:checked');
+        if (marcada && marcada.value === 'ruim' && location.hash === '#avaliar') { obs.focus(); }
       })();
     </script>
   @elseif ($os->status === 'concluida')

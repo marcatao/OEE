@@ -131,7 +131,8 @@
         $usuariosMarcados = $g->destinos->where('tipo', 'usuario')->pluck('usuario_id')->map(fn ($id) => (int) $id)->all();
         $gruposMarcados = $g->destinos->where('tipo', 'grupo')->pluck('grupo_nome', 'grupo_ref')->all();
         $gruposLista = collect($gruposTeams)->pluck('nome', 'valor')->all() + $gruposMarcados;
-        $textoBusca = mb_strtolower($info['nome'].' '.$info['descricao'].' '.$g->destinos->map(fn ($d) => $d->nome())->implode(' '));
+        $doSolicitante = \App\Services\Teams\GatilhosTeams::paraSolicitante($g->chave);
+        $textoBusca = mb_strtolower($info['nome'].' '.$info['descricao'].' '.($doSolicitante ? 'solicitante ' : '').$g->destinos->map(fn ($d) => $d->nome())->implode(' '));
       @endphp
       <form method="post" action="{{ route('admin.teams.gatilhos.salvar', $g) }}" class="teams-gt-linha" role="row" id="gatilho-{{ $g->id }}"
             data-teams-gt data-busca-texto="{{ $textoBusca }}" data-ativo="{{ $g->ativo ? 1 : 0 }}">
@@ -143,6 +144,13 @@
             <small class="suave">Ligado em @dataHora($g->ativado_em)@if ($g->verificado_em) · verificado @dataHora($g->verificado_em)@endif</small>
           @endif
         </div>
+        @if ($doSolicitante)
+        {{-- Gatilhos Teams SS (16/12/2026): quem recebe é o solicitante de cada chamado. --}}
+        <div role="cell" data-rotulo="Quem recebe" class="teams-gt-solicitante">
+          <span class="etiqueta">Solicitante do chamado</span>
+          <small class="suave">Cada aviso vai para quem pediu o serviço (se já entrou pelo Office 365). O que ele mesmo fez não é avisado.</small>
+        </div>
+        @else
         <div role="cell" data-rotulo="Usuários">
           @include('partials.escolha-multipla', [
             'nome' => 'usuarios[]', 'titulo' => '', 'vazio' => 'Nenhum usuário',
@@ -161,6 +169,7 @@
           ])
           @foreach ($gruposLista as $ref => $nome)<input type="hidden" name="grupos_nomes[{{ $ref }}]" value="{{ $nome }}">@endforeach
         </div>
+        @endif
         <div role="cell" data-rotulo="Ligado">
           <input type="hidden" name="ativo" value="0">
           <label class="teams-chave" title="Ligar ou desligar este gatilho">
@@ -184,11 +193,12 @@
         @foreach ($ultimosAvisos as $a)
           <tr>
             <td style="white-space:nowrap">@dataHora($a->criado_em)</td>
-            <td><small>{{ $catalogo[$gatilhos->firstWhere('id', $a->gatilho_id)?->chave]['nome'] ?? '—' }}</small></td>
+            <td><small>{{ $catalogo[$gatilhos->firstWhere('id', $a->gatilho_id)?->chave]['nome'] ?? '—' }}</small>@if ($a->usuario)<br><small class="suave">para {{ $a->usuario->nome }}</small>@endif</td>
             <td class="quebra"><small class="teams-texto">{!! \App\Services\Teams\MensageiroTeams::html($a->texto) !!}</small></td>
             <td>
               @if ($a->situacao === 'enviado')<span class="etiqueta situacao-online">Enviado</span>
               @elseif ($a->situacao === 'pendente')<span class="etiqueta situacao-inativo">Na fila</span>
+              @elseif ($a->situacao === 'ignorado')<span class="etiqueta situacao-inativo">Não enviado</span><br><small class="suave">{{ $a->erro }}</small>
               @else<span class="etiqueta teams-erro">Erro</span><br><small class="erro">{{ $a->erro }}</small>
                 @if ($a->tentativas >= \App\Services\Teams\GatilhosTeams::TENTATIVAS)<br><small class="suave">desistiu após {{ $a->tentativas }} tentativas</small>@endif
               @endif

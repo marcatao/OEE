@@ -332,9 +332,10 @@ class OrdemServicoController extends Controller
         abort_unless($os->status !== 'concluida' || AcessoOs::podeAvaliar($u, $os), 403,
             $os->automatica && SsAutomatica::solicitanteEhIot($os->solicitante_id)
                 ? 'OS aberta pelo IoT: quem avalia é o administrador da unidade.' : 'Só quem solicitou o serviço pode avaliar a OS.');
-        $dados = $request->validate(['avaliacao' => ['required', Rule::in(array_keys(OrdemServico::AVALIACOES))], 'observacao' => ['nullable', 'string', 'max:500']],
+        $dados = $request->validate(['avaliacao' => ['required', Rule::in(array_keys(OrdemServico::AVALIACOES))], 'observacao' => ['nullable', 'string', 'max:500'],
+            'origem' => ['nullable', Rule::in(['teams'])]],
             ['avaliacao.required' => 'Escolha Excelente, Boa ou Ruim.']);
-        $this->fluxo->avaliar($os, $u, $dados['avaliacao'], $dados['observacao'] ?? null);
+        $this->fluxo->avaliar($os, $u, $dados['avaliacao'], $dados['observacao'] ?? null, $dados['origem'] ?? null);
 
         return redirect()->route('os.ordens.show', $os)->with('ok', $dados['avaliacao'] === 'ruim'
             ? 'Avaliação registrada: a OS voltou para a manutenção com o seu motivo.'

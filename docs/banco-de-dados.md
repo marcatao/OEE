@@ -2055,6 +2055,7 @@ erDiagram
         nvarchar(1000) erro
         datetime criado_em
         datetime enviado_em
+        bigint usuario_id FK
     }
     teams_gatilho_destinos {
         bigint id PK
@@ -2510,6 +2511,7 @@ erDiagram
     usuarios |o--o{ sugestoes : "respondido_por_id"
     usuarios |o--o{ teams_conta : "conectado_por_id"
     teams_gatilhos ||--o{ teams_gatilho_avisos : "gatilho_id"
+    usuarios |o--o{ teams_gatilho_avisos : "usuario_id"
     teams_gatilhos ||--o{ teams_gatilho_destinos : "gatilho_id"
     usuarios |o--o{ teams_gatilho_destinos : "usuario_id"
     usuarios |o--o{ teams_mensagens : "usuario_id"
@@ -2749,7 +2751,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`ss_anexos`](#ss_anexos) | Sistema | `id` | 8 | 2 |
 | [`sugestoes`](#sugestoes) | Sistema | `id` | 18 | 4 |
 | [`teams_conta`](#teams_conta) | Sistema | `id` | 14 | 1 |
-| [`teams_gatilho_avisos`](#teams_gatilho_avisos) | Sistema | `id` | 11 | 1 |
+| [`teams_gatilho_avisos`](#teams_gatilho_avisos) | Sistema | `id` | 12 | 2 |
 | [`teams_gatilho_destinos`](#teams_gatilho_destinos) | Sistema | `id` | 7 | 2 |
 | [`teams_gatilhos`](#teams_gatilhos) | Sistema | `id` | 9 | 1 |
 | [`teams_mensagens`](#teams_mensagens) | Sistema | `id` | 14 | 3 |
@@ -5950,6 +5952,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `erro` | `nvarchar(1000)` | sim |  |  |
 | `criado_em` | `datetime` | sim |  |  |
 | `enviado_em` | `datetime` | sim |  |  |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 **Índices:** `teams_gatilho_avisos_gatilho_id_chave_unique` único (gatilho_id, chave) · `teams_gatilho_avisos_situacao_index` (situacao)
 

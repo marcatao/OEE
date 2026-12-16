@@ -42,7 +42,7 @@ class TeamsController extends Controller
             // Grupos do Teams para os destinos dos gatilhos (lista da conta remetente; guardada 10 min). Sem conta ou
             // com erro, a tela mostra só os grupos já escolhidos.
             'gruposTeams' => $this->conta->conectada() ? rescue(fn () => $this->mensageiro->gruposDoTeams(), [], false) : [],
-            'ultimosAvisos' => AvisoGatilhoTeams::whereIn('gatilho_id', $gatilhos->pluck('id'))->orderByDesc('id')->limit(10)->get(),
+            'ultimosAvisos' => AvisoGatilhoTeams::with('usuario:id,nome')->whereIn('gatilho_id', $gatilhos->pluck('id'))->orderByDesc('id')->limit(10)->get(),
         ]);
     }
 
@@ -134,7 +134,7 @@ class TeamsController extends Controller
         foreach ((array) ($dados['grupos'] ?? []) as $ref) {
             $grupos[$ref] = $nomes[$ref] ?? 'Grupo do Teams';
         }
-        if ($request->boolean('ativo') && empty($dados['usuarios']) && ! $grupos) {
+        if ($request->boolean('ativo') && empty($dados['usuarios']) && ! $grupos && ! GatilhosTeams::paraSolicitante($gatilho->chave)) {
             return back()->with('erro', 'Escolha pelo menos um usuário ou grupo do Teams para ligar o gatilho.');
         }
         $this->gatilhos->salvar($gatilho, $request->boolean('ativo'), (array) ($dados['usuarios'] ?? []), $grupos, $request->user());

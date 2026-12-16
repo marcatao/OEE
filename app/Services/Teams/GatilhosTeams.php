@@ -49,14 +49,51 @@ class GatilhosTeams
             'nome' => 'Falta de produto atendida',
             'descricao' => 'Falta de produtos (ZB5): avisa quando a falta é atendida total ou parcialmente.',
         ],
+        // Gatilhos Teams SS (16/12/2026): destino = o SOLICITANTE de cada chamado (GatilhosChamadosTeams).
+        'ss_aprovada' => [
+            'nome' => 'Gatilho Teams SS – SS aprovada (virou OS)',
+            'descricao' => 'Avisa o solicitante que a SS foi aprovada, com a OS, a área e os mantenedores.',
+            'destino' => 'solicitante',
+        ],
+        'ss_recusada' => [
+            'nome' => 'Gatilho Teams SS – SS rejeitada ou cancelada',
+            'descricao' => 'Avisa o solicitante que a SS foi rejeitada ou cancelada, com o motivo.',
+            'destino' => 'solicitante',
+        ],
+        'ss_aguardando_solicitante' => [
+            'nome' => 'Gatilho Teams SS – aguardando o solicitante',
+            'descricao' => 'Avisa o solicitante que a manutenção espera o retorno dele na conversa da OS.',
+            'destino' => 'solicitante',
+        ],
+        'ss_os_concluida' => [
+            'nome' => 'Gatilho Teams SS – OS concluída (pedir avaliação)',
+            'descricao' => 'Avisa o solicitante da conclusão, com os links Ruim · Bom · Ótimo para avaliar.',
+            'destino' => 'solicitante',
+        ],
+        'ss_os_cancelada' => [
+            'nome' => 'Gatilho Teams SS – OS cancelada',
+            'descricao' => 'Avisa o solicitante que a OS foi cancelada, com o motivo.',
+            'destino' => 'solicitante',
+        ],
+        'ss_lembrete_avaliacao' => [
+            'nome' => 'Gatilho Teams SS – lembrete de avaliação',
+            'descricao' => 'Um lembrete, 2 dias depois da conclusão, se a OS ainda não foi avaliada.',
+            'destino' => 'solicitante',
+        ],
     ];
+
+    /** O destino do gatilho é o solicitante de cada chamado (sem escolher usuários nem grupos na tela)? */
+    public static function paraSolicitante(string $chave): bool
+    {
+        return (self::CATALOGO[$chave]['destino'] ?? null) === 'solicitante';
+    }
 
     public const TENTATIVAS = 3;
 
     /** Janela máxima para olhar mudanças (dias), mesmo com o gatilho ligado há mais tempo. */
     public const DIAS_JANELA = 7;
 
-    public function __construct(private readonly MensageiroTeams $mensageiro) {}
+    public function __construct(private readonly MensageiroTeams $mensageiro, private readonly GatilhosChamadosTeams $chamados) {}
 
     /** Os gatilhos do catálogo (cria a linha de cada um na 1ª vez, desligado), com os destinos. @return Collection<int, GatilhoTeams> */
     public function todos(): Collection
@@ -88,6 +125,9 @@ class GatilhosTeams
             $g->save();
 
             $g->destinos()->delete();
+            if (self::paraSolicitante($g->chave)) {
+                return; // destino = o solicitante de cada chamado
+            }
             $validos = MensageiroTeams::usuariosDestino()->pluck('id')->map(fn ($id) => (int) $id)->all();
             foreach (array_unique(array_map('intval', $usuarios)) as $id) {
                 if (in_array($id, $validos, true)) {
@@ -115,7 +155,7 @@ class GatilhosTeams
             $total['detectados'] += $this->detectar($g);
             $g->forceFill(['verificado_em' => now()])->save();
         }
-        $pendentes = AvisoGatilhoTeams::with('gatilho.destinos.usuario')->whereIn('situacao', ['pendente', 'erro'])
+        $pendentes = AvisoGatilhoTeams::with(['gatilho.destinos.usuario', 'usuario'])->whereIn('situacao', ['pendente', 'erro'])
             ->where('tentativas', '<', self::TENTATIVAS)->orderBy('id')->limit(100)->get();
         foreach ($pendentes as $aviso) {
             if (! $aviso->gatilho?->ativo) {
@@ -135,7 +175,7 @@ class GatilhosTeams
             'falta_produto_atendida' => $this->detectarFaltaAtendida($g),
             'biblioteca_pedido' => $this->detectarPedidoLivro($g),
             'biblioteca_atrasos_semanal' => $this->detectarAtrasosSemanal($g),
-            default => 0,
+            default => GatilhosChamadosTeams::ehDoSolicitante($g->chave) ? $this->chamados->detectar($g, $this) : 0,
         };
     }
 
@@ -206,6 +246,10 @@ class GatilhosTeams
     /** Até onde o gatilho já viu (ao ligar): o maior id da tabela que ele olha. */
     private function ultimoIdAtual(string $chave): int
     {
+        if (GatilhosChamadosTeams::ehDoSolicitante($chave)) {
+            return GatilhosChamadosTeams::ultimoIdAtual();
+        }
+
         return (int) (match ($chave) {
             'biblioteca_pedido' => Reserva::max('id'),
             'biblioteca_atrasos_semanal' => 0,
@@ -299,7 +343,7 @@ class GatilhosTeams
     }
 
     /** @param  list<string>  $linhas */
-    private function mensagem(string $titulo, array $linhas, ?string $link = null): string
+    public static function mensagem(string $titulo, array $linhas, ?string $link = null): string
     {
         return '**'.$titulo.'**'."\n\n".implode("\n", $linhas)
             .($link ? "\n\n".'**Mais informações:** '.$link : '');
@@ -322,6 +366,9 @@ class GatilhosTeams
     public function enviar(AvisoGatilhoTeams $aviso): bool
     {
         $g = $aviso->gatilho;
+        if ($aviso->usuario_id !== null) {
+            return $this->enviarAoUsuario($aviso);
+        }
         $ja = array_map('intval', (array) ($aviso->enviados ?? []));
         $erros = [];
         foreach ($g->destinos as $d) {
@@ -354,14 +401,38 @@ class GatilhosTeams
         return ! $erros && ! $semDestino;
     }
 
-    private function criarAviso(GatilhoTeams $g, string $chave, int $registroId, string $texto): int
+    /** Aviso com destino próprio (o solicitante do chamado): uma pessoa só, sem a lista do gatilho. */
+    private function enviarAoUsuario(AvisoGatilhoTeams $aviso): bool
+    {
+        try {
+            $msg = $aviso->usuario ? $this->mensageiro->paraUsuario($aviso->usuario, $aviso->texto, null, (int) $aviso->gatilho_id) : null;
+            $erro = $msg ? ($msg->status === 'enviada' ? null : (string) $msg->erro) : 'Destinatário não encontrado.';
+        } catch (Throwable $e) {
+            $erro = $e->getMessage();
+        }
+        $aviso->fill([
+            'tentativas' => $aviso->tentativas + 1,
+            'situacao' => $erro ? 'erro' : 'enviado',
+            'erro' => $erro ? Str::limit($erro, 990) : null,
+            'enviado_em' => $erro ? $aviso->enviado_em : now(),
+        ])->save();
+
+        return $erro === null;
+    }
+
+    /**
+     * Cria o aviso (chave única por gatilho). `$usuarioId` = destino próprio (o solicitante); `$ignorado` = motivo para
+     * não enviar (fica na lista da tela como "Não enviado", sem tentar de novo).
+     */
+    public function criarAviso(GatilhoTeams $g, string $chave, int $registroId, string $texto, ?int $usuarioId = null, ?string $ignorado = null): int
     {
         if (AvisoGatilhoTeams::where('gatilho_id', $g->id)->where('chave', $chave)->exists()) {
             return 0;
         }
         try {
             AvisoGatilhoTeams::create(['gatilho_id' => $g->id, 'chave' => $chave, 'registro_id' => $registroId,
-                'texto' => $texto, 'situacao' => 'pendente', 'tentativas' => 0]);
+                'texto' => $texto, 'situacao' => $ignorado ? 'ignorado' : 'pendente', 'tentativas' => 0,
+                'usuario_id' => $usuarioId, 'erro' => $ignorado]);
         } catch (QueryException) {
             return 0; // outro processo criou o mesmo aviso ao mesmo tempo (chave única)
         }
