@@ -10,7 +10,6 @@ use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Maquina;
 use App\Models\Usuario;
 use App\Services\Manutencao\HorasManutencao;
-use App\Services\Manutencao\PainelManutencao;
 use App\Support\AcessoOs;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -22,8 +21,8 @@ use Illuminate\Support\Collection;
  * OS em andamento, os mantenedores com os chamados de cada um (16/12/2026), indicadores do dia e do mês e o resumo dos
  * dispositivos IoT (compacto: "2/2 online" e só os que estão com problema).
  *
- * SS e OS: só as da Tecnologia que o usuário vê (AcessoOs::filtrar). Tempos de atendimento e de reparo pela MESMA conta
- * do Painel de OS (PainelManutencao::linhasDeTempo). Dispositivos IoT: TODOS os ativos, de qualquer unidade — a
+ * SS e OS: só as da Tecnologia que o usuário vê (AcessoOs::filtrar); tempo médio e satisfação do mês saíram da TV em
+ * 16/12/2026 (pedido do usuário: espaço para os mantenedores). Música ambiente: RADIOS (player no topo). Dispositivos IoT: TODOS os ativos, de qualquer unidade — a
  * infraestrutura IoT é da TI (cadastro só na Segurança) e o painel só mostra dados técnicos (nome, IP, sinal, máquina).
  */
 final class PainelTi
@@ -32,6 +31,18 @@ final class PainelTi
 
     /** SS aberta há menos que isto aparece como "nova" (brilha na TV). */
     public const MINUTOS_NOVA = 15;
+
+    /**
+     * Música ambiente da TV (pedido do usuário em 16/12/2026: "música soft relaxing rolando"): rádios online sem
+     * anúncio e sem locutor da SomaFM (mantida por ouvintes). O navegador da TV toca direto do endereço (o portal não
+     * repassa o som). Trocar/acrescentar = editar esta lista (nome => endereço do stream MP3 em HTTPS).
+     */
+    public const RADIOS = [
+        'Groove Salad · chill eletrônico' => 'https://ice1.somafm.com/groovesalad-128-mp3',
+        'Fluid · lo-fi instrumental' => 'https://ice1.somafm.com/fluid-128-mp3',
+        'Drone Zone · ambiente' => 'https://ice1.somafm.com/dronezone-128-mp3',
+        'Lush · vocal suave' => 'https://ice1.somafm.com/lush-128-mp3',
+    ];
 
     /** Dias do gráfico "abertas × concluídas". */
     public const DIAS_GRAFICO = 14;
@@ -84,13 +95,6 @@ final class PainelTi
         $abertasOntem = $ss()->where('criado_em', '>=', $hoje->subDay()->utc())->where('criado_em', '<', $hoje->utc())->count();
         $concluidasHoje = $os()->whereIn('status', ['concluida', 'encerrada'])->where('concluida_em', '>=', $hoje->utc())->count();
         $concluidasMes = $os()->whereIn('status', ['concluida', 'encerrada'])->where('concluida_em', '>=', $inicioMes->utc())->count();
-        [$linhas] = app(PainelManutencao::class)->linhasDeTempo($os()->whereIn('status', ['concluida', 'encerrada'])
-            ->where('concluida_em', '>=', $inicioMes->utc()));
-        $tempos = PainelManutencao::indicadores($linhas);
-        $avaliadas = $os()->where('status', 'encerrada')->whereNotNull('avaliacao')->where('aceite_em', '>=', $inicioMes->utc())->pluck('avaliacao');
-        $satisfacao = $avaliadas->isNotEmpty()
-            ? (int) round(100 * $avaliadas->filter(fn ($a) => in_array($a, ['excelente', 'boa'], true))->count() / $avaliadas->count())
-            : null;
 
         return [
             'agora' => $agora,
@@ -108,12 +112,6 @@ final class PainelTi
                 'abertas_ontem' => $abertasOntem,
                 'concluidas_hoje' => $concluidasHoje,
                 'concluidas_mes' => $concluidasMes,
-                'atendimento_min' => $tempos['atendimento'],
-                'reparo_min' => $tempos['reparo'],
-                'meta_atendimento_min' => $tempos['meta_atendimento'],
-                'dentro_atendimento' => $tempos['com_meta_atendimento'] ? (int) round(100 * $tempos['dentro_atendimento'] / $tempos['com_meta_atendimento']) : null,
-                'satisfacao' => $satisfacao,
-                'avaliacoes' => $avaliadas->count(),
             ],
             'mantenedores' => $this->mantenedores($andamento, $agoraAtendendo),
             'grafico' => $this->grafico($ss(), $os(), $hoje),

@@ -2509,11 +2509,29 @@ body.tv-sem-cursor, body.tv-sem-cursor * { cursor:none !important; }
 .tv-relogio strong { display:block; font-size:3.3em; font-weight:750; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
 .tv-relogio span { color:var(--tv-suave); font-size:1em; }
 .tv-acoes { display:flex; flex-direction:column; gap:.4em; }
+/* Música ambiente (16/12/2026): botão com ondinhas que mexem enquanto toca, estação e volume. */
+.tv-musica { display:grid; grid-template-columns:auto 1fr; gap:.35em .5em; align-items:center; font-size:.85em; }
+.tv-musica .tv-musica-botao { display:inline-flex; align-items:center; justify-content:center; gap:.5em; grid-row:1 / 3; align-self:stretch; min-width:9.5em; padding:.45em .9em; font-size:1.15em; font-weight:650; }
+.tv-musica-tocando .tv-musica-botao { color:var(--tv-verde); border-color:var(--tv-verde); }
+.tv-musica-aguardando .tv-musica-botao { color:var(--tv-ambar); border-color:var(--tv-ambar); animation:tv-brilho 1.6s ease-in-out infinite; }
+.tv-musica-ondas { display:inline-flex; align-items:flex-end; gap:.12em; height:1em; }
+.tv-musica-ondas i { width:.2em; height:35%; background:currentColor; border-radius:.1em; }
+.tv-musica-tocando .tv-musica-ondas i { animation:tv-ondas 1s ease-in-out infinite; }
+.tv-musica-tocando .tv-musica-ondas i:nth-child(2) { animation-delay:.2s; } .tv-musica-tocando .tv-musica-ondas i:nth-child(3) { animation-delay:.4s; }
+.tv-musica-estacao { background:var(--tv-cartao); color:var(--tv-texto); border:1px solid var(--tv-borda); border-radius:.4em; font:inherit; padding:.15em .3em; width:15.5em; }
+.tv-musica-volume { accent-color:var(--tv-verde); width:15.5em; }
+@keyframes tv-ondas { 0%, 100% { height:30%; } 50% { height:100%; } }
 .tv-botao { background:transparent; color:var(--tv-suave); border:1px solid var(--tv-borda); border-radius:.5em; padding:.3em .8em; font:inherit; font-size:.8em; text-decoration:none; text-align:center; cursor:pointer; }
 .tv-botao:hover, .tv-botao:focus-visible { color:var(--tv-texto); border-color:var(--tv-suave); }
 body.tv-ti main.tv-conteudo { flex:1; min-height:0; display:flex; flex-direction:column; gap:1.1em; padding:0; margin:0; }
 
-.tv-kpis { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:1em; flex-shrink:0; }
+.tv-kpis { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:1em; flex-shrink:0; }
+/* Grade do painel (16/12/2026): indicadores sobre as duas primeiras colunas; Mantenedores ocupa a direita do topo ao fim. */
+.tv-layout { flex:1; min-height:0; display:grid; grid-template-columns:1.08fr 1fr 1.08fr; grid-template-rows:auto minmax(0, 1fr); gap:1.1em; }
+.tv-layout > .tv-kpis { grid-column:1 / 3; grid-row:1; }
+.tv-layout > .tv-painel-ss { grid-column:1; grid-row:2; }
+.tv-layout > .tv-painel-os { grid-column:2; grid-row:2; }
+.tv-layout > .tv-direita { grid-column:3; grid-row:1 / 3; }
 .tv-kpi { position:relative; overflow:hidden; background:linear-gradient(160deg, var(--tv-cartao-2), var(--tv-cartao)); border:1px solid var(--tv-borda); border-radius:1em; padding:.9em 1.1em 1em; display:flex; flex-direction:column; gap:.15em; --tv-cor:var(--tv-verde); }
 .tv-kpi::before { content:""; position:absolute; inset:0 auto 0 0; width:.32em; background:var(--tv-cor); }
 .tv-kpi-verde { --tv-cor:var(--tv-verde); } .tv-kpi-azul { --tv-cor:var(--tv-azul); } .tv-kpi-ambar { --tv-cor:var(--tv-ambar); }
@@ -2660,6 +2678,8 @@ body.tv-ti .tv-avatar-mini { width:1.8em; height:1.8em; font-size:.7em; }
   .tv-topo { flex-wrap:wrap; }
   .tv-kpis { grid-template-columns:repeat(2, minmax(0, 1fr)); }
   .tv-colunas { grid-template-columns:1fr; }
+  .tv-layout { grid-template-columns:1fr; grid-template-rows:none; }
+  .tv-layout > * { grid-column:auto !important; grid-row:auto !important; }
   .tv-lista { max-height:70vh; }
 }
 

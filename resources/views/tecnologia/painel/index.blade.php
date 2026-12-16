@@ -26,6 +26,17 @@
       <strong data-tv-hora>{{ $agora->format('H:i') }}</strong>
       <span data-tv-data>{{ ucfirst($agora->locale('pt_BR')->translatedFormat('l, d \d\e F')) }}</span>
     </div>
+    {{-- Música ambiente (rádios em App\Services\Tecnologia\PainelTi::RADIOS). A escolha fica guardada na TV. --}}
+    <div class="tv-musica" data-tv-musica>
+      <button type="button" class="tv-botao tv-musica-botao" data-tv-musica-tocar aria-pressed="false" title="Ligar ou desligar a música">
+        <span class="tv-musica-ondas" aria-hidden="true"><i></i><i></i><i></i></span><span data-tv-musica-rotulo>Música</span>
+      </button>
+      <select class="tv-musica-estacao" data-tv-musica-estacao aria-label="Estação de música">
+        @foreach (\App\Services\Tecnologia\PainelTi::RADIOS as $nome => $url)<option value="{{ $url }}">{{ $nome }}</option>@endforeach
+      </select>
+      <input type="range" class="tv-musica-volume" data-tv-musica-volume min="0" max="100" value="35" aria-label="Volume da música">
+      <audio data-tv-musica-audio preload="none"></audio>
+    </div>
     <div class="tv-acoes">
       <button type="button" class="tv-botao" data-tv-tela-cheia title="Tela cheia (F11)">⛶ Tela cheia</button>
       <a class="tv-botao" href="{{ route('inicio') }}">Voltar ao portal</a>
@@ -112,6 +123,57 @@
     botao.addEventListener('click', function () {
       if (document.fullscreenElement) { document.exitFullscreen(); } else if (document.documentElement.requestFullscreen) { document.documentElement.requestFullscreen(); }
     });
+
+    // Música ambiente: liga/desliga, estação e volume guardados na TV; ligada, tenta tocar sozinha ao abrir (o navegador
+    // pode exigir um clique: aí o primeiro clique ou tecla em qualquer lugar começa a tocar). Stream caiu = volta em 10 s.
+    var musica = document.querySelector('[data-tv-musica]');
+    var audio = musica.querySelector('[data-tv-musica-audio]');
+    var botaoMusica = musica.querySelector('[data-tv-musica-tocar]');
+    var rotuloMusica = musica.querySelector('[data-tv-musica-rotulo]');
+    var estacao = musica.querySelector('[data-tv-musica-estacao]');
+    var volume = musica.querySelector('[data-tv-musica-volume]');
+    var pref = {};
+    try { pref = JSON.parse(localStorage.getItem('oee-tv-musica') || '{}') || {}; } catch (e) {}
+    function guardar() { try { localStorage.setItem('oee-tv-musica', JSON.stringify(pref)); } catch (e) {} }
+    if (pref.estacao && Array.prototype.some.call(estacao.options, function (o) { return o.value === pref.estacao; })) { estacao.value = pref.estacao; }
+    if (typeof pref.volume === 'number') { volume.value = pref.volume; }
+    audio.volume = volume.value / 100;
+    var religar;
+    function mostrar(estado) {
+      musica.classList.toggle('tv-musica-tocando', estado === 'tocando');
+      musica.classList.toggle('tv-musica-aguardando', estado === 'clique');
+      botaoMusica.setAttribute('aria-pressed', String(estado === 'tocando'));
+      rotuloMusica.textContent = estado === 'tocando' ? 'Tocando' : (estado === 'clique' ? 'Clique para tocar' : (estado === 'carregando' ? 'Conectando…' : 'Música'));
+    }
+    function tocar() {
+      clearTimeout(religar);
+      audio.src = estacao.value; // stream ao vivo: recarregar volta para o "agora"
+      mostrar('carregando');
+      var p = audio.play();
+      if (p && p.catch) {
+        p.then(function () { mostrar('tocando'); }).catch(function (e) {
+          if (e && e.name === 'NotAllowedError') {
+            mostrar('clique');
+            var primeiro = function () { document.removeEventListener('click', primeiro, true); document.removeEventListener('keydown', primeiro, true); if (pref.ligada) { tocar(); } };
+            document.addEventListener('click', primeiro, true);
+            document.addEventListener('keydown', primeiro, true);
+          }
+        });
+      }
+    }
+    function parar() { clearTimeout(religar); audio.pause(); audio.removeAttribute('src'); audio.load(); mostrar('parado'); }
+    botaoMusica.addEventListener('click', function (e) {
+      e.stopPropagation();
+      pref.ligada = !(pref.ligada && !audio.paused);
+      guardar();
+      if (pref.ligada) { tocar(); } else { parar(); }
+    });
+    estacao.addEventListener('change', function () { pref.estacao = estacao.value; guardar(); if (pref.ligada) { tocar(); } });
+    volume.addEventListener('input', function () { audio.volume = volume.value / 100; pref.volume = Number(volume.value); guardar(); });
+    audio.addEventListener('playing', function () { mostrar('tocando'); });
+    audio.addEventListener('error', function () { if (pref.ligada) { mostrar('carregando'); religar = setTimeout(tocar, 10000); } });
+    audio.addEventListener('ended', function () { if (pref.ligada) { religar = setTimeout(tocar, 3000); } });
+    if (pref.ligada) { tocar(); }
 
     // Esconde o cursor parado.
     var cursor;

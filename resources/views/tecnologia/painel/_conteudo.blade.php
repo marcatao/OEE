@@ -8,7 +8,8 @@
   $totalIot = $iot['lista']->count();
 @endphp
 
-{{-- ===== Indicadores ===== --}}
+<div class="tv-layout">
+{{-- ===== Indicadores (sobre as duas primeiras colunas) ===== --}}
 <section class="tv-kpis" aria-label="Indicadores">
   <div class="tv-kpi {{ $kpis['fila'] ? ($kpis['fila_alta'] ? 'tv-kpi-vermelho' : 'tv-kpi-ambar') : 'tv-kpi-verde' }}">
     <span class="tv-kpi-rotulo">SS aguardando</span>
@@ -39,29 +40,8 @@
     <strong class="tv-kpi-valor">{{ $kpis['concluidas_hoje'] }}</strong>
     <span class="tv-kpi-sub">{{ $kpis['concluidas_mes'] }} no mês</span>
   </div>
-  <div class="tv-kpi tv-kpi-azul">
-    <span class="tv-kpi-rotulo">Tempo médio (mês)</span>
-    <strong class="tv-kpi-valor tv-kpi-valor-texto">{{ PainelTi::tempo($kpis['atendimento_min']) }}</strong>
-    <span class="tv-kpi-sub">
-      para atender · {{ PainelTi::tempo($kpis['reparo_min']) }} para resolver
-      @if ($kpis['dentro_atendimento'] !== null)<br>{{ $kpis['dentro_atendimento'] }}% dentro da meta @endif
-    </span>
-  </div>
-  <div class="tv-kpi tv-kpi-anel">
-    @php $sat = $kpis['satisfacao']; $nivelSat = $sat === null ? 'neutro' : ($sat >= 80 ? 'verde' : ($sat >= 60 ? 'ambar' : 'vermelho')); @endphp
-    <svg class="tv-anel tv-anel-{{ $nivelSat }}" viewBox="0 0 42 42" aria-hidden="true">
-      <circle class="tv-anel-trilha" cx="21" cy="21" r="16" pathLength="100"></circle>
-      <circle class="tv-anel-valor" cx="21" cy="21" r="16" pathLength="100" stroke-dasharray="{{ $sat ?? 0 }} 100"></circle>
-    </svg>
-    <div>
-      <span class="tv-kpi-rotulo">Satisfação (mês)</span>
-      <strong class="tv-kpi-valor">{{ $sat === null ? '—' : $sat.'%' }}</strong>
-      <span class="tv-kpi-sub">{{ $kpis['avaliacoes'] ? 'boa ou excelente em '.$kpis['avaliacoes'].' '.($kpis['avaliacoes'] === 1 ? 'avaliação' : 'avaliações') : 'Sem avaliações no mês' }}</span>
-    </div>
-  </div>
 </section>
 
-<div class="tv-colunas">
   {{-- ===== SS abertas (em destaque) ===== --}}
   <section class="tv-painel tv-painel-ss" aria-labelledby="tv-titulo-ss">
     <header class="tv-painel-topo">
@@ -110,7 +90,7 @@
   </section>
 
   {{-- ===== OS em andamento ===== --}}
-  <section class="tv-painel" aria-labelledby="tv-titulo-os">
+  <section class="tv-painel tv-painel-os" aria-labelledby="tv-titulo-os">
     <header class="tv-painel-topo">
       <h2 id="tv-titulo-os"><span class="tv-marcador tv-marcador-azul" aria-hidden="true"></span>Em andamento</h2>
       <span class="tv-contagem">{{ $andamento->count() }}</span>
