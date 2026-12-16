@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Grupo;
 use App\Models\Portaria\EmpresaVisitante;
+use App\Models\Portaria\FornecedorPortaria;
 use App\Models\Portaria\Motorista;
 use App\Models\Portaria\MovimentoGestor;
 use App\Models\Portaria\NotaFiscalPortaria;
@@ -491,6 +492,74 @@ class PortariaTelasTest extends TestCase
         $this->assertSame([(int) $nota->ID], DB::table('portaria_notas_em_maos')->pluck('nota_id')->map(fn ($id) => (int) $id)->all());
         $this->assertSame(1, Visita::where('STATUS', 0)->count()); // também entrou em Visitas
         $this->get(route('portaria.notas'))->assertSee('NF EM MÃOS');
+    }
+
+    public function test_nome_do_fornecedor_corrigido_uma_vez_e_depois_so_pelo_admin_de_ti_com_motivo(): void
+    {
+        $cnpj = '44106466000141';
+        NotaFiscalPortaria::create(['NR_NF' => 1, 'FORNECEDOR' => 'ONA ELECTROEROSION', 'CNPJ' => $cnpj, 'RG_MOTO' => 'X',
+            'DATA_IN' => now()->subYear(), 'DATA_OUT' => now()->subYear(), 'STATUS' => 1]);
+        $motoristas = [];
+        $this->actingAs($this->porteiro);
+        foreach (['11.111.111-1', '22.222.222-2', '33.333.333-3', '44.444.444-4'] as $k => $rg) {
+            $this->post(route('portaria.notas.motoristas'), ['rg' => $rg, 'nome' => "Motorista {$k}", 'sem_veiculo' => 1])->assertRedirect();
+            $motoristas[] = (int) Motorista::orderByDesc('id')->value('id');
+        }
+        $entrada = fn (int $m, array $notas) => $this->post(route('portaria.notas.entrada'),
+            ['motorista_id' => $motoristas[$m], 'responsavel_id' => $this->funcionario->id, 'em_maos' => 1, 'notas' => $notas]);
+
+        // Nome vindo das notas antigas: ainda pode ser corrigido.
+        $this->getJson(route('portaria.notas.chave', ['chave' => $this->chave($cnpj, 10)]))
+            ->assertJson(['fornecedor' => 'ONA ELECTROEROSION', 'fornecedor_confirmado' => false, 'pode_corrigir' => true]);
+        $this->get(route('portaria.notas', ['motorista' => $motoristas[0]]))->assertOk()->assertSee('data-botao-corrigir', false);
+
+        // Duas notas do mesmo CNPJ corrigidas com nomes diferentes: recusado.
+        $entrada(0, [
+            ['chave' => $this->chave($cnpj, 10), 'fornecedor' => 'ONA SA', 'corrigir_nome' => 1],
+            ['chave' => $this->chave($cnpj, 11), 'fornecedor' => 'ONA LTDA', 'corrigir_nome' => 1],
+        ])->assertSessionHasErrors('notas.1.fornecedor');
+
+        // A correção (uma vez) vale para as notas novas do CNPJ; a nota antiga não muda; a troca fica registrada.
+        $entrada(0, [
+            ['chave' => $this->chave($cnpj, 10), 'fornecedor' => 'Ona  Electroerosion sa', 'corrigir_nome' => 1],
+            ['chave' => $this->chave($cnpj, 11), 'fornecedor' => 'qualquer'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(['ONA ELECTROEROSION SA', 'ONA ELECTROEROSION SA'],
+            NotaFiscalPortaria::whereIn('NR_NF', [10, 11])->orderBy('NR_NF')->pluck('FORNECEDOR')->all());
+        $this->assertSame('ONA ELECTROEROSION', NotaFiscalPortaria::where('NR_NF', 1)->value('FORNECEDOR'));
+        $cadastro = FornecedorPortaria::where('cnpj', $cnpj)->firstOrFail();
+        $this->assertTrue($cadastro->confirmado());
+        $this->assertSame((int) $this->porteiro->id, (int) $cadastro->nome_confirmado_por_id);
+        $this->assertSame(1, DB::table('portaria_eventos')->where('tabela', 'portaria_fornecedores')->where('acao', 'corrigir_nome')
+            ->where('detalhe', "CNPJ {$cnpj}: ONA ELECTROEROSION → ONA ELECTROEROSION SA")->count());
+
+        // Confirmado: o porteiro não corrige mais (a tela não oferece e o servidor recusa).
+        $this->getJson(route('portaria.notas.chave', ['chave' => $this->chave($cnpj, 20)]))
+            ->assertJson(['fornecedor' => 'ONA ELECTROEROSION SA', 'fornecedor_confirmado' => true, 'pode_corrigir' => false]);
+        $entrada(1, [['chave' => $this->chave($cnpj, 20), 'fornecedor' => 'OUTRO NOME', 'corrigir_nome' => 1]])
+            ->assertSessionHasErrors('notas.0.fornecedor');
+        $this->assertSame(0, NotaFiscalPortaria::where('NR_NF', 20)->count());
+        // Sem pedir correção, o nome digitado não vale: entra o confirmado.
+        $entrada(1, [['chave' => $this->chave($cnpj, 20), 'fornecedor' => 'OUTRO NOME']])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('ONA ELECTROEROSION SA', NotaFiscalPortaria::where('NR_NF', 20)->value('FORNECEDOR'));
+
+        // Administrador de Tecnologia corrige de novo, só com motivo.
+        $this->actingAs($this->usuario('Admin TI', ['admin_tecnologia', 'portaria']));
+        $this->getJson(route('portaria.notas.chave', ['chave' => $this->chave($cnpj, 30)]))->assertJson(['fornecedor_confirmado' => true, 'pode_corrigir' => true]);
+        $entrada(2, [['chave' => $this->chave($cnpj, 30), 'fornecedor' => 'ONA ELECTROEROSION S.A.', 'corrigir_nome' => 1]])
+            ->assertSessionHasErrors('notas.0.motivo_correcao');
+        $entrada(2, [['chave' => $this->chave($cnpj, 30), 'fornecedor' => 'ONA ELECTROEROSION S.A.', 'corrigir_nome' => 1, 'motivo_correcao' => 'Razão social da NF']])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('ONA ELECTROEROSION S.A.', $cadastro->fresh()->nome);
+        $this->assertSame($cnpj, $cadastro->fresh()->cnpj);
+        $this->assertSame('ONA ELECTROEROSION SA', NotaFiscalPortaria::where('NR_NF', 20)->value('FORNECEDOR'), 'Notas já gravadas não mudam.');
+        $this->assertTrue(DB::table('portaria_eventos')->where('acao', 'recorrigir_nome')->where('detalhe', 'like', '%motivo: Razão social da NF%')->exists());
+
+        // Fornecedor novo digitado pelo porteiro já nasce confirmado.
+        $this->actingAs($this->porteiro);
+        $entrada(3, [['chave' => $this->chave('12345678000195', 40), 'fornecedor' => 'Yantai Red']])->assertRedirect()->assertSessionHasNoErrors();
+        $this->getJson(route('portaria.notas.chave', ['chave' => $this->chave('12345678000195', 41)]))
+            ->assertJson(['fornecedor' => 'YANTAI RED', 'fornecedor_confirmado' => true, 'pode_corrigir' => false]);
     }
 
     public function test_duracao_e_data_vazia_da_intranet(): void

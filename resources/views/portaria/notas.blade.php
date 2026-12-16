@@ -109,6 +109,12 @@
           <td><input data-cnpj readonly tabindex="-1" aria-label="CNPJ do fornecedor (da chave)" size="16" placeholder="da chave"></td>
           <td><input name="notas[{{ $i }}][fornecedor]" value="{{ $n['fornecedor'] ?? '' }}" data-fornecedor readonly tabindex="-1" maxlength="50"
               data-rotulo="Fornecedor" aria-label="Fornecedor" placeholder="da chave">
+            {{-- Correção do nome (16/12/2026): uma vez só; depois de confirmado, só o Administrador de Tecnologia, com motivo.
+                 O CNPJ nunca se corrige (vem da chave). --}}
+            <input type="hidden" name="notas[{{ $i }}][corrigir_nome]" value="{{ ! empty($n['corrigir_nome']) ? 1 : 0 }}" data-corrigir-nome>
+            <button class="botao secundario pequeno portaria-corrigir-nome" type="button" data-botao-corrigir hidden>Corrigir nome</button>
+            <input name="notas[{{ $i }}][motivo_correcao]" value="{{ $n['motivo_correcao'] ?? '' }}" maxlength="150" data-motivo-correcao hidden disabled
+              data-rotulo="Motivo da correção" aria-label="Motivo da nova correção do nome" placeholder="Motivo da nova correção">
             <small class="aviso-chave" data-aviso-fornecedor></small></td>
           <td class="portaria-nota-tirar"><button class="portaria-tirar-nota" type="button" data-remover-linha title="Tirar esta nota" aria-label="Tirar esta nota">@include('layouts.partials.icone', ['nome' => 'lixeira']) <span>Tirar</span></button></td>
         </tr>
@@ -178,13 +184,41 @@
   }
   function aviso(el, texto, tipo) { el.textContent = texto || ''; el.className = 'aviso-chave' + (tipo ? ' ' + tipo : ''); }
   // Fornecedor: travado (vem do cadastro pelo CNPJ) ou liberado e obrigatório (CNPJ novo = cadastro do nome).
-  function fornecedor(linha, nome, novo) {
+  // info (cadastrado): pode_corrigir e fornecedor_confirmado da leitura da chave.
+  function fornecedor(linha, nome, novo, info) {
     var campo = linha.querySelector('[data-fornecedor]'), av = linha.querySelector('[data-aviso-fornecedor]');
     campo.readOnly = !novo; campo.required = !!novo; campo.tabIndex = novo ? 0 : -1;
     campo.placeholder = novo ? 'Nome do fornecedor novo' : 'da chave';
     if (!novo) campo.value = nome || '';
-    aviso(av, novo ? 'Fornecedor não cadastrado: informe o nome para cadastrar.' : '', novo ? 'erro' : '');
+    campo.dataset.original = novo ? '' : (nome || '');
+    campo.dataset.confirmado = info && info.fornecedor_confirmado ? '1' : '';
+    modoCorrecao(linha, false);
+    linha.querySelector('[data-botao-corrigir]').hidden = !(info && info.pode_corrigir && nome);
+    if (novo) aviso(av, 'Fornecedor não cadastrado: informe o nome para cadastrar.', 'erro');
+    else if (nome && info && info.fornecedor_confirmado && !info.pode_corrigir) aviso(av, 'Nome confirmado (não se altera mais).');
+    else aviso(av, '');
   }
+  // Correção do nome do fornecedor: uma vez só (depois de confirmado, só o Administrador de Tecnologia, com motivo).
+  function modoCorrecao(linha, ligar) {
+    var campo = linha.querySelector('[data-fornecedor]'), av = linha.querySelector('[data-aviso-fornecedor]');
+    var botao = linha.querySelector('[data-botao-corrigir]'), motivo = linha.querySelector('[data-motivo-correcao]');
+    var confirmado = campo.dataset.confirmado === '1';
+    linha.querySelector('[data-corrigir-nome]').value = ligar ? '1' : '0';
+    botao.textContent = ligar ? 'Cancelar correção' : 'Corrigir nome';
+    motivo.hidden = motivo.disabled = !(ligar && confirmado);
+    motivo.required = ligar && confirmado;
+    if (!ligar) { motivo.value = ''; if (campo.dataset.original) { campo.value = campo.dataset.original; campo.readOnly = true; campo.required = false; campo.tabIndex = -1; } return; }
+    campo.readOnly = false; campo.required = true; campo.tabIndex = 0;
+    aviso(av, confirmado ? 'O nome já estava confirmado: informe o motivo da nova correção.'
+      : 'Atenção: o nome só pode ser corrigido UMA vez (o CNPJ não muda). Confira antes de registrar.', 'erro');
+    campo.focus(); campo.select();
+  }
+  corpo.addEventListener('click', function (e) {
+    var botao = e.target.closest('[data-botao-corrigir]');
+    if (!botao) return;
+    var linha = botao.closest('[data-linha]');
+    modoCorrecao(linha, linha.querySelector('[data-corrigir-nome]').value !== '1');
+  });
   function limpar(linha) {
     linha.querySelector('[data-numero]').value = '';
     linha.querySelector('[data-cnpj]').value = '';
@@ -194,6 +228,8 @@
     var linha = campo.closest('[data-linha]'), av = linha.querySelector('[data-aviso-chave]');
     var c = campo.value.replace(/\D/g, '');
     var digitado = linha.querySelector('[data-fornecedor]').value;
+    var corrigia = linha.querySelector('[data-corrigir-nome]').value === '1';
+    var motivoDigitado = linha.querySelector('[data-motivo-correcao]').value;
     campo.setCustomValidity('');
     if (campo.dataset.lida === c && c.length === 44) return;
     campo.dataset.lida = '';
@@ -214,7 +250,15 @@
       if (!d.valida || d.registrada) { aviso(av, d.erro, 'erro'); campo.setCustomValidity(d.erro); return; }
       linha.querySelector('[data-numero]').value = d.numero;
       linha.querySelector('[data-cnpj]').value = d.cnpj;
-      if (d.fornecedor) { fornecedor(linha, d.fornecedor, false); } else {
+      if (d.fornecedor) {
+        fornecedor(linha, d.fornecedor, false, d);
+        // Voltou com erro do servidor no meio de uma correção: mantém o nome e o motivo digitados.
+        if (corrigia && d.pode_corrigir && digitado) {
+          modoCorrecao(linha, true);
+          linha.querySelector('[data-fornecedor]').value = digitado;
+          linha.querySelector('[data-motivo-correcao]').value = motivoDigitado;
+        }
+      } else {
         fornecedor(linha, '', true);
         var nome = linha.querySelector('[data-fornecedor]');
         nome.value = digitado; nome.focus();

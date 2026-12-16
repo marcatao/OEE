@@ -15,6 +15,7 @@ use App\Models\Portaria\Visitante;
 use App\Models\Usuario;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -646,9 +647,10 @@ class OperacaoPortaria
 
     /**
      * Fornecedor do CNPJ (só dígitos): o do cadastro da Portaria ou, se ainda não está lá, o nome mais recente das
-     * notas antigas com esse CNPJ. Null = fornecedor novo (a entrada exige o cadastro do nome).
+     * notas antigas com esse CNPJ. Null = fornecedor novo (a entrada exige o cadastro do nome). `confirmado` = o nome
+     * já foi corrigido (ou digitado pelo porteiro no cadastro) e não se corrige mais na entrada (16/12/2026).
      *
-     * @return array{nome: string, cadastrado: bool}|null
+     * @return array{nome: string, cadastrado: bool, confirmado: bool}|null
      */
     public function fornecedorDoCnpj(string $cnpj): ?array
     {
@@ -656,22 +658,42 @@ class OperacaoPortaria
         if (strlen($cnpj) !== 14) {
             return null;
         }
-        if ($nome = FornecedorPortaria::where('cnpj', $cnpj)->value('nome')) {
-            return ['nome' => $nome, 'cadastrado' => true];
+        if ($cadastro = FornecedorPortaria::where('cnpj', $cnpj)->first()) {
+            return ['nome' => $cadastro->nome, 'cadastrado' => true, 'confirmado' => $cadastro->confirmado()];
         }
         $formatado = substr($cnpj, 0, 2).'.'.substr($cnpj, 2, 3).'.'.substr($cnpj, 5, 3).'/'.substr($cnpj, 8, 4).'-'.substr($cnpj, 12, 2);
         $nome = NotaFiscalPortaria::query()->whereIn('CNPJ', [$cnpj, $formatado])->whereNotNull('FORNECEDOR')->where('FORNECEDOR', '<>', '')
             ->orderByDesc('ID')->value('FORNECEDOR');
         $nome = $nome !== null ? mb_strtoupper(trim($nome)) : '';
 
-        return $nome !== '' ? ['nome' => mb_substr($nome, 0, self::TAMANHO), 'cadastrado' => false] : null;
+        return $nome !== '' ? ['nome' => mb_substr($nome, 0, self::TAMANHO), 'cadastrado' => false, 'confirmado' => false] : null;
+    }
+
+    /**
+     * Quem pode corrigir o nome do fornecedor na entrada (pedido do usuário em 16/12/2026): nome ainda não confirmado =
+     * quem registra a nota (uma vez só); já confirmado = só quem tem `portaria_remover` (Administrador de Tecnologia),
+     * com motivo. O CNPJ nunca se corrige: vem da chave.
+     */
+    public static function podeCorrigirFornecedor(?array $fornecedor, ?Usuario $usuario): bool
+    {
+        if (! $fornecedor) {
+            return false;
+        }
+
+        return ! $fornecedor['confirmado'] || ($usuario?->pode('portaria_remover') ?? false);
+    }
+
+    /** Nome do fornecedor como é gravado: maiúsculas, espaços simples. */
+    public static function nomeFornecedor(mixed $nome): string
+    {
+        return mb_strtoupper(preg_replace('/\s+/', ' ', trim((string) $nome)));
     }
 
     /**
      * Leitura da chave da NF-e na tela (antes de gravar): número e CNPJ tirados da chave, nome do fornecedor (ou null =
      * cadastrar) e se a nota já foi registrada.
      */
-    public function consultarChave(string $chave): array
+    public function consultarChave(string $chave, ?Usuario $usuario = null): array
     {
         $chave = preg_replace('/\D/', '', $chave);
         if (! self::chaveValida($chave)) {
@@ -680,8 +702,12 @@ class OperacaoPortaria
         $dados = self::dadosDaChave($chave);
         $registrada = NotaFiscalPortaria::where('CHAVE_NFE', $chave)->where('STATUS', '<>', 9)->exists();
 
+        $fornecedor = $this->fornecedorDoCnpj($dados['cnpj']);
+
         return ['valida' => true, 'numero' => $dados['numero'], 'cnpj' => $dados['cnpj'],
-            'fornecedor' => $this->fornecedorDoCnpj($dados['cnpj'])['nome'] ?? null,
+            'fornecedor' => $fornecedor['nome'] ?? null,
+            'fornecedor_confirmado' => (bool) ($fornecedor['confirmado'] ?? false),
+            'pode_corrigir' => self::podeCorrigirFornecedor($fornecedor, $usuario),
             'registrada' => $registrada, 'erro' => $registrada ? 'Esta nota já foi registrada.' : null];
     }
 
@@ -715,7 +741,7 @@ class OperacaoPortaria
         foreach (array_values($dados['notas'] ?? []) as $i => $n) {
             // Chave: só números (os espaços do DANFE saem ao gravar); letra ou outro sinal = recusa, nunca "linha vazia".
             $chave = preg_replace('/\s+/', '', (string) ($n['chave'] ?? ''));
-            $nomeInformado = mb_strtoupper(preg_replace('/\s+/', ' ', trim((string) ($n['fornecedor'] ?? ''))));
+            $nomeInformado = self::nomeFornecedor($n['fornecedor'] ?? '');
             if ($chave === '' && $nomeInformado === '') {
                 continue; // linha vazia
             }
@@ -737,15 +763,45 @@ class OperacaoPortaria
             $chaves[$chave] = true;
             $daChave = self::dadosDaChave($chave);
             $fornecedor = $this->fornecedorDoCnpj($daChave['cnpj']);
+            $correcao = null;
             if (! $fornecedor) {
                 if ($nomeInformado === '' || mb_strlen($nomeInformado) > self::TAMANHO) {
                     $erros["notas.{$i}.fornecedor"] = 'Fornecedor não cadastrado: informe o nome (até '.self::TAMANHO.' caracteres).';
 
                     continue;
                 }
-                $fornecedor = ['nome' => $nomeInformado, 'cadastrado' => false, 'novo' => true];
+                $fornecedor = ['nome' => $nomeInformado, 'cadastrado' => false, 'confirmado' => false, 'novo' => true];
+            } elseif (filter_var($n['corrigir_nome'] ?? false, FILTER_VALIDATE_BOOLEAN) && $nomeInformado !== $fornecedor['nome']) {
+                // Correção do nome (16/12/2026): uma vez só; depois, só o Administrador de Tecnologia, com motivo.
+                $motivo = trim((string) ($n['motivo_correcao'] ?? ''));
+                if ($nomeInformado === '' || mb_strlen($nomeInformado) > self::TAMANHO) {
+                    $erros["notas.{$i}.fornecedor"] = 'Informe o nome correto do fornecedor (até '.self::TAMANHO.' caracteres).';
+
+                    continue;
+                }
+                if (! self::podeCorrigirFornecedor($fornecedor, $por)) {
+                    $erros["notas.{$i}.fornecedor"] = 'O nome deste fornecedor já foi confirmado e não pode mais ser alterado. Fale com o Administrador de Tecnologia.';
+
+                    continue;
+                }
+                if ($fornecedor['confirmado'] && ($motivo === '' || mb_strlen($motivo) > 150)) {
+                    $erros["notas.{$i}.motivo_correcao"] = 'O nome já estava confirmado: informe o motivo da nova correção (até 150 caracteres).';
+
+                    continue;
+                }
+                $correcao = ['nome' => $nomeInformado, 'motivo' => $motivo];
             }
-            $notas[] = ['chave' => $chave, 'numero' => $daChave['numero'], 'cnpj' => $daChave['cnpj'], 'fornecedor' => $fornecedor];
+            // Mesmo CNPJ em duas notas da entrada, as duas com correção: o nome tem de ser um só (a correção de uma vale
+            // para todas as notas do CNPJ).
+            foreach ($notas as $outra) {
+                if ($outra['cnpj'] === $daChave['cnpj'] && $correcao && $outra['correcao']
+                    && $correcao['nome'] !== $outra['correcao']['nome']) {
+                    $erros["notas.{$i}.fornecedor"] = 'Outra nota desta entrada é do mesmo CNPJ com outro nome: deixe o nome igual nas duas.';
+
+                    continue 2;
+                }
+            }
+            $notas[] = ['chave' => $chave, 'numero' => $daChave['numero'], 'cnpj' => $daChave['cnpj'], 'fornecedor' => $fornecedor, 'correcao' => $correcao];
         }
         if ($notas === [] && ! $erros) {
             $erros['notas'] = 'Leia a chave de pelo menos uma nota fiscal.';
@@ -763,6 +819,17 @@ class OperacaoPortaria
             if ($repetida = NotaFiscalPortaria::whereIn('CHAVE_NFE', array_column($notas, 'chave'))->where('STATUS', '<>', 9)->value('NR_NF')) {
                 throw ValidationException::withMessages(['notas' => "A nota {$repetida} acabou de ser registrada por outra tela: confira o Fluxo do dia."]);
             }
+            // Nome final de cada CNPJ, gravado com o cadastro TRAVADO (a correção é conferida de novo aqui: duas telas
+            // ao mesmo tempo não corrigem duas vezes).
+            $nomes = [];
+            foreach ($notas as $n) {
+                if (! isset($nomes[$n['cnpj']]) || $n['correcao']) {
+                    $nomes[$n['cnpj']] = $this->gravarFornecedor($n, $por);
+                }
+            }
+            foreach ($notas as $k => $n) {
+                $notas[$k]['fornecedor']['nome'] = $nomes[$n['cnpj']];
+            }
             $visitante = $this->visitanteDoMotorista($motorista, $notas[0]['fornecedor']['nome'], $por);
             if ($aberta = $this->visitaAberta((int) $visitante->ID)) {
                 throw ValidationException::withMessages(['motorista_id' => "{$motorista->nome} já está na empresa como visita desde ".$this->hora($aberta->DT_IN).': registre a saída em Visitas antes.']);
@@ -775,10 +842,6 @@ class OperacaoPortaria
 
             $gravadas = [];
             foreach ($notas as $n) {
-                if (! $n['fornecedor']['cadastrado']) {
-                    FornecedorPortaria::firstOrCreate(['cnpj' => $n['cnpj']],
-                        ['nome' => $n['fornecedor']['nome'], 'origem' => empty($n['fornecedor']['novo']) ? 'historico' : 'portal']);
-                }
                 $nota = NotaFiscalPortaria::create(['DATA_IN' => $agora, 'USER_IN' => $por->id, 'DATA_OUT' => null, 'USER_ALT' => null,
                     'RG_MOTO' => $motorista->rg, 'NOME_MOTORISTA' => $motorista->nome, 'VEICULO' => $emMaos ? self::NF_EM_MAOS : $veiculo->veiculo, 'PLACA_VEICULO' => $emMaos ? '' : $veiculo->placa,
                     'FORNECEDOR' => $n['fornecedor']['nome'], 'RESPONSAVEL' => mb_substr((string) $responsavel->nome, 0, self::TAMANHO),
@@ -794,6 +857,52 @@ class OperacaoPortaria
 
             return $gravadas;
         });
+    }
+
+    /**
+     * Cadastro do fornecedor da nota dentro da transação da entrada, com a linha travada; devolve o nome que vai para a
+     * nota. CNPJ novo = cadastro com o nome digitado (já confirmado); nome das notas antigas = cadastro sem confirmar;
+     * correção = troca o nome UMA vez e confirma (já confirmado: só quem pode, com motivo). As notas antigas
+     * (PORT007.FORNECEDOR) nunca mudam; a troca fica em `portaria_eventos`.
+     */
+    private function gravarFornecedor(array $nota, Usuario $por): string
+    {
+        $cadastro = FornecedorPortaria::where('cnpj', $nota['cnpj'])->lockForUpdate()->first();
+        $correcao = $nota['correcao'];
+        $agora = now();
+        if (! $cadastro) {
+            $nome = $correcao['nome'] ?? $nota['fornecedor']['nome'];
+            $confirmado = ! empty($nota['fornecedor']['novo']) || $correcao;
+            try {
+                $cadastro = FornecedorPortaria::create(['cnpj' => $nota['cnpj'], 'nome' => $nome,
+                    'origem' => empty($nota['fornecedor']['novo']) ? 'historico' : 'portal',
+                    'nome_confirmado_em' => $confirmado ? $agora : null, 'nome_confirmado_por_id' => $confirmado ? $por->id : null]);
+            } catch (UniqueConstraintViolationException) {
+                throw ValidationException::withMessages(['notas' => "O fornecedor do CNPJ {$nota['cnpj']} acabou de ser cadastrado por outra tela: registre de novo."]);
+            }
+            if ($correcao) {
+                $this->evento('portaria_fornecedores', (int) $cadastro->id, 'corrigir_nome', $por,
+                    "CNPJ {$nota['cnpj']}: {$nota['fornecedor']['nome']} → {$nome}");
+            }
+
+            return $cadastro->nome;
+        }
+        if (! $correcao || $correcao['nome'] === $cadastro->nome) {
+            return $cadastro->nome;
+        }
+        $jaConfirmado = $cadastro->confirmado();
+        if ($jaConfirmado && ! $por->pode('portaria_remover')) {
+            throw ValidationException::withMessages(['notas' => "O nome do fornecedor do CNPJ {$nota['cnpj']} acabou de ser confirmado ({$cadastro->nome}): leia a chave de novo."]);
+        }
+        if ($jaConfirmado && $correcao['motivo'] === '') {
+            throw ValidationException::withMessages(['notas' => 'O nome já estava confirmado: informe o motivo da nova correção.']);
+        }
+        $antes = $cadastro->nome;
+        $cadastro->update(['nome' => $correcao['nome'], 'nome_confirmado_em' => $agora, 'nome_confirmado_por_id' => $por->id]);
+        $this->evento('portaria_fornecedores', (int) $cadastro->id, $jaConfirmado ? 'recorrigir_nome' : 'corrigir_nome', $por,
+            "CNPJ {$nota['cnpj']}: {$antes} → {$correcao['nome']}".($jaConfirmado ? " (motivo: {$correcao['motivo']})" : ''));
+
+        return $cadastro->nome;
     }
 
     /** Notas ainda na empresa do motorista (RG), das últimas 24 h: as abertas mais antigas do histórico não travam. */

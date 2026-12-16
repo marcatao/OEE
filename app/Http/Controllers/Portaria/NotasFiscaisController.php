@@ -60,7 +60,7 @@ class NotasFiscaisController extends Controller
     /** Leitura da chave na tela (JSON): número, CNPJ, fornecedor (null = cadastrar) e se a nota já foi registrada. */
     public function chave(Request $request, OperacaoPortaria $operacao): JsonResponse
     {
-        return response()->json($operacao->consultarChave((string) $request->query('chave', '')));
+        return response()->json($operacao->consultarChave((string) $request->query('chave', ''), $request->user()));
     }
 
     private function fluxoDeHoje(Request $request): array

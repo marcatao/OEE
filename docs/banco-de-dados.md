@@ -1507,6 +1507,8 @@ erDiagram
         bigint criado_por_id FK
         datetime atualizado_em
         bigint atualizado_por_id FK
+        datetime nome_confirmado_em
+        bigint nome_confirmado_por_id FK
     }
     portaria_frota_desativados {
         int veiculo_id PK
@@ -2348,6 +2350,7 @@ erDiagram
     usuarios |o--o{ perdas_op : "excluido_por_id"
     usuarios ||--o{ portaria_de_para_usuarios : "usuario_id"
     usuarios |o--o{ portaria_eventos : "usuario_id"
+    usuarios |o--o{ portaria_fornecedores : "nome_confirmado_por_id"
     usuarios |o--o{ portaria_frota_desativados : "desativado_por_id"
     usuarios ||--o{ portaria_gestor_veiculos : "usuario_id"
     usuarios |o--o{ portaria_importacoes : "usuario_id"
@@ -2584,7 +2587,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`plantas`](#plantas) | Sistema | `id` | 9 | 2 |
 | [`portaria_de_para_usuarios`](#portaria_de_para_usuarios) | Sistema | `id` | 8 | 3 |
 | [`portaria_eventos`](#portaria_eventos) | Sistema | `id` | 8 | 1 |
-| [`portaria_fornecedores`](#portaria_fornecedores) | Sistema | `id` | 8 | 2 |
+| [`portaria_fornecedores`](#portaria_fornecedores) | Sistema | `id` | 10 | 3 |
 | [`portaria_frota_desativados`](#portaria_frota_desativados) | Sistema | `veiculo_id` | 3 | 1 |
 | [`portaria_gestor_veiculos`](#portaria_gestor_veiculos) | Sistema | `id` | 11 | 3 |
 | [`portaria_importacoes`](#portaria_importacoes) | Sistema | `id` | 9 | 1 |
@@ -4983,6 +4986,8 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 | `atualizado_em` | `datetime` | sim |  |  |
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `nome_confirmado_em` | `datetime` | sim |  |  |
+| `nome_confirmado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 **Índices:** `portaria_fornecedores_cnpj_unique` único (cnpj)
 
