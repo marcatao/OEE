@@ -24,7 +24,7 @@ class IgualdadeSalarialTest extends TestCase
     {
         foreach ([[], ['operador']] as $perfis) {
             $this->actingAs($this->usuario($perfis))->get('/oee/igualdade-salarial')->assertOk()
-                ->assertSee('Módulo Igualdade Salarial')
+                ->assertSee('Módulo Recursos Humanos')
                 ->assertSee('<iframe src="'.IgualdadeSalarialController::PDF.'#view=FitH"', false)
                 ->assertSee('Abrir em tela cheia')->assertSee('Baixar PDF');
         }

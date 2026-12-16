@@ -64,7 +64,7 @@ class SugestoesMelhorias
     public function nomeModulo(?string $chave): string
     {
         // Sugestões antigas com os módulos que viraram Recursos Humanos (16/12/2026).
-        $antigos = ['cardapio' => 'Cardápio', 'biblioteca' => 'Biblioteca'];
+        $antigos = ['cardapio' => 'Cardápio', 'biblioteca' => 'Biblioteca', 'igualdade-salarial' => 'Igualdade Salarial'];
 
         return $this->modulos()[(string) $chave] ?? $antigos[(string) $chave] ?? ($chave ?: 'Não informado');
     }

@@ -871,7 +871,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   virtual do IIS) + "Abrir em tela cheia" e "Baixar PDF"; relatório novo = trocar o arquivo no site.
 - **GRHNET** (pedido do usuário em 15/12/2026): link EXTERNO no menu lateral logo abaixo da Biblioteca, para todos com menu,
   em nova aba (`config('oee.grhnet_url')`, env `GRHNET_URL`, padrão https://alumbra.dtm.com.br/grhnet/; ícone `relogio`) —
-  portal de ponto e salário do colaborador. Igualdade salarial fica no FIM do menu (continua para todos).
+  portal de ponto e salário do colaborador. Igualdade salarial fica no bloco Recursos humanos (continua para todos).
 - **Biblioteca** (pedido do usuário em 14/12/2026; menu logo abaixo da Igualdade salarial + atalho no Integra; ícone
   `livro`; rotas `biblioteca.*`, `BibliotecaController` (acervo, ficha, capa, reservas) e `BibliotecaGestaoController`
   (`biblioteca.gestao.*`: Balcão, Empréstimos, Novo livro, Cadastros), telas `biblioteca.*`, JS `public/oee/js/biblioteca.js`,
@@ -915,10 +915,10 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   devolvido; NR_ATRASO = dias abonados; dois em aberto do mesmo livro = o mais antigo encerrado na saída do mais novo;
   capas `{CD_LIVRO}.jpg|png|gif` de `biblioteca.pasta_capas_origem` (`C:\INTRANET\BIBLIOTECA\Uploads\CAPADELIVRO`) e, se
   marcado, as que faltarem buscadas na web (`biblioteca:buscar-capas` faz o mesmo depois).
-- **Recursos humanos** (pedido do usuário em 16/12/2026): Aniversariantes, Cardápio, Biblioteca e GRHNET agrupados no
-  ÚLTIMO bloco do menu lateral (`data-bloco="recursos-humanos"`, depois da Igualdade salarial; cada item com a MESMA
+- **Recursos humanos** (pedido do usuário em 16/12/2026): Aniversariantes, Cardápio, Biblioteca, GRHNET e (mesmo dia) a Igualdade salarial agrupados no
+  ÚLTIMO bloco do menu lateral (`data-bloco="recursos-humanos"`, Igualdade salarial por último; cada item com a MESMA
   permissão de antes, GRHNET para todos com menu); `ModuloAtual` `recursos-humanos` (rotas `aniversariantes.*`,
-  `cardapio.*`, `biblioteca.*`; sugestões antigas com módulo `cardapio`/`biblioteca` só mostram o nome) e
+  `cardapio.*`, `biblioteca.*`, `igualdade-salarial`; sugestões antigas com módulo `cardapio`/`biblioteca`/`igualdade-salarial` só mostram o nome) e
   `MenusPermissoes` `recursos-humanos`. **Aniversariantes** (rotas `aniversariantes.*`, `AniversariantesController`,
   telas `aniversariantes.*`, CSS `.aniv-*` + cores `--aniv-*` iguais nos dois temas, ícone `bolo`; atalho no topo do
   Integra): permissão `aniversariantes` de TODO usuário ativo; `aniversariantes_gerenciar` EXIGE o perfil `gestao_rh`
