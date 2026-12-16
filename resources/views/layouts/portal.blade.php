@@ -33,17 +33,14 @@
              com o ícone da casa. O antigo Início virou o 1º item de Produção. --}}
         @include('layouts.partials.menu-link', ['rota' => 'integra.index', 'rotulo' => 'Integra', 'icone' => 'inicio', 'ativo' => 'integra.*', 'favoritavel' => false])
 
-        {{-- Meus favoritos (pedido do usuário em 16/12/2026): as telas marcadas com a estrela, logo abaixo do Integra,
-             abre e fecha pela seta. Os links são COPIADOS dos que o menu desenhou para a pessoa (script abaixo do menu), então
-             só aparece o que ela pode abrir. Sem favorito = o grupo fica escondido. --}}
-        {{-- 16/12/2026: o título abre e fecha o grupo como as outras seções (seta), mas é independente do acordeão e a
-             escolha fica guardada por pessoa (usuarios.menu_favoritos_recolhido, rota favoritos.recolher). --}}
-        @php($favoritosRecolhido = app(\App\Services\Menu\FavoritosMenu::class)->recolhido($u))
-        <div @class(['menu-favoritos', 'fechado' => $favoritosRecolhido]) data-menu-favoritos data-url="{{ route('favoritos.alternar') }}"
-             data-url-recolher="{{ route('favoritos.recolher') }}" data-csrf="{{ csrf_token() }}"
+        {{-- Meus favoritos (pedido do usuário em 16/12/2026): as telas marcadas com a estrela, logo abaixo do Integra.
+             Segue a regra das outras seções: começa FECHADO (só o título), abre pela seta e entra no acordeão; nada é
+             lembrado. Os links são COPIADOS dos que o menu desenhou para a pessoa (script abaixo do menu), então só
+             aparece o que ela pode abrir. Sem favorito = o grupo fica escondido. --}}
+        <div class="menu-favoritos fechado" data-menu-favoritos data-url="{{ route('favoritos.alternar') }}" data-csrf="{{ csrf_token() }}"
              data-rotas='@json(app(\App\Services\Menu\FavoritosMenu::class)->rotas($u))' hidden>
-          <button type="button" class="menu-secao menu-favoritos-titulo" data-menu-favoritos-secao aria-expanded="{{ $favoritosRecolhido ? 'false' : 'true' }}" title="Mostrar ou esconder Meus favoritos">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span class="menu-secao-texto">Meus favoritos</span>@include('layouts.partials.icone', ['nome' => 'seta', 'classe' => 'menu-secao-seta'])
+          <button type="button" class="menu-secao menu-favoritos-titulo" data-menu-favoritos-secao aria-expanded="false" title="Mostrar ou esconder Meus favoritos">
+            <svg class="menu-favoritos-estrela" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span class="menu-secao-texto">Meus favoritos</span>@include('layouts.partials.icone', ['nome' => 'seta', 'classe' => 'menu-secao-seta'])
           </button>
           <div class="menu-itens" data-menu-favoritos-itens></div>
         </div>
@@ -358,19 +355,6 @@
             rotas.forEach(function (rota) { marcar(rota, true); });
           };
           desenhar();
-          // Seta do grupo: abre/recolhe na hora e guarda a escolha da pessoa (não mexe nas outras seções).
-          var secaoFav = grupo.querySelector('[data-menu-favoritos-secao]');
-          secaoFav.addEventListener('click', function () {
-            var recolher = !grupo.classList.contains('fechado');
-            grupo.classList.toggle('fechado', recolher);
-            secaoFav.setAttribute('aria-expanded', String(!recolher));
-            fetch(grupo.getAttribute('data-url-recolher'), {
-              method: 'POST', credentials: 'same-origin',
-              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': grupo.getAttribute('data-csrf') || '' },
-              body: JSON.stringify({ recolhido: recolher })
-            }).catch(function () {});
-          });
           document.querySelector('.menu-lateral nav').addEventListener('click', function (ev) {
             var botao = ev.target.closest('[data-favoritar]');
             if (!botao) return;
@@ -393,12 +377,14 @@
             }).catch(function (e) { alert(e.message); }).finally(function () { botao.disabled = false; });
           });
 
-          blocos.forEach(function (bloco) {
+          // "Meus favoritos" entra no acordeão, mas começa sempre fechado (a tela atual já abre a seção de origem dela).
+          var secoes = blocos.concat([grupo]);
+          secoes.forEach(function (bloco) {
             // Seção do módulo atual: tem o link da tela ou as rotas do módulo (data-modulo-atual, telas internas sem link).
-            aplicar(bloco, bloco.querySelector('a.ativo') !== null || bloco.hasAttribute('data-modulo-atual'));
+            aplicar(bloco, bloco !== grupo && (bloco.querySelector('a.ativo') !== null || bloco.hasAttribute('data-modulo-atual')));
             bloco.querySelector('.menu-secao').addEventListener('click', function () {
               var abrir = bloco.classList.contains('fechado');
-              blocos.forEach(function (b) { aplicar(b, b === bloco && abrir); });
+              secoes.forEach(function (b) { aplicar(b, b === bloco && abrir); });
             });
           });
         })();

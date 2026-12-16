@@ -174,7 +174,7 @@ code { font-family:Consolas, "Cascadia Mono", monospace; font-size:.9em; }
 .menu-favoritos { margin:.35rem 0 .2rem; padding:.15rem 0 .35rem; border-bottom:1px solid var(--menu-borda); }
 /* Título = seção do menu (.menu-secao: mesma letra, seta e hover), com a estrela antes do nome (16/12/2026). */
 .menu-favoritos-titulo { margin:.3rem 0 .15rem; }
-.menu-favoritos-titulo svg { width:.85rem; height:.85rem; fill:var(--menu-estrela); flex-shrink:0; }
+.menu-favoritos-titulo .menu-favoritos-estrela { width:.85rem; height:.85rem; fill:var(--menu-estrela); flex-shrink:0; }
 .menu-favoritos.fechado .menu-secao-seta { transform:none; }
 .menu-favoritos.fechado .menu-itens { display:none; }
 .menu-favoritos.fechado .menu-secao { color:var(--menu-texto); }

@@ -61,20 +61,6 @@ class FavoritosMenu
         return true;
     }
 
-    /** O grupo "Meus favoritos" está recolhido para a pessoa? (seta da seção, guardada por usuário) */
-    public function recolhido(Usuario $u): bool
-    {
-        return (bool) $u->menu_favoritos_recolhido;
-    }
-
-    /** Abre ou recolhe o grupo "Meus favoritos" (direto na tabela: não é alteração de cadastro). */
-    public function recolher(Usuario $u, bool $recolhido): void
-    {
-        DB::table('usuarios')->where('id', $u->id)->update(['menu_favoritos_recolhido' => $recolhido]);
-        $u->menu_favoritos_recolhido = $recolhido;
-        $u->syncOriginalAttribute('menu_favoritos_recolhido');
-    }
-
     /** Só tela do portal: rota com nome, aberta por GET e sem parâmetro obrigatório (como os links do menu). */
     private function exigirRotaDoMenu(string $rota): void
     {

@@ -16,13 +16,4 @@ class FavoritoController extends Controller
 
         return response()->json(['favorito' => $favorito, 'rotas' => $favoritos->rotas($request->user())]);
     }
-
-    /** Seta do grupo "Meus favoritos": abre ou recolhe, guardado por usuário. */
-    public function recolher(Request $request, FavoritosMenu $favoritos): JsonResponse
-    {
-        $dados = $request->validate(['recolhido' => ['required', 'boolean']]);
-        $favoritos->recolher($request->user(), (bool) $dados['recolhido']);
-
-        return response()->json(['recolhido' => $favoritos->recolhido($request->user())]);
-    }
 }

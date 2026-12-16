@@ -30,7 +30,6 @@ class AcessoDiretoRotasTest extends TestCase
         'boas-vindas.concluir',
         // Estrela do menu lateral: cada um marca as próprias telas favoritas (o grupo só mostra o que o menu já mostra).
         'favoritos.alternar',
-        'favoritos.recolher', // abre/recolhe o grupo "Meus favoritos" do próprio menu
         // App 0.27.0+: o início (cada painel confere a permissão dele), o próprio perfil e a foto (mesma regra do portal).
         'api.app.inicio', 'api.app.usuarios.foto', 'api.app.perfil', 'api.app.perfil.foto'];
 
