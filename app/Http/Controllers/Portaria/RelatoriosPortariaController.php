@@ -8,6 +8,7 @@ use App\Models\Portaria\NotaFiscalPortaria;
 use App\Models\Portaria\SaidaFrota;
 use App\Models\Portaria\Visita;
 use App\Providers\AppServiceProvider;
+use App\Services\Portaria\NomesFornecedores;
 use App\Services\Portaria\OperacaoPortaria;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -77,16 +78,21 @@ class RelatoriosPortariaController extends Controller
     public function notas(Request $request)
     {
         [$de, $ate, $inicio, $fim, $busca] = $this->filtros($request);
+        // Fornecedor: o nome ATUAL do cadastro pelo CNPJ (pedido do usuário em 16/12/2026); o gravado na nota não muda e
+        // vai na coluna "Fornecedor gravado na nota" quando é diferente. A busca acha pelos dois.
+        $nomes = app(NomesFornecedores::class);
+        $cnpjsDoNome = $busca !== '' ? $nomes->cnpjsDoNome($busca) : [];
         $q = NotaFiscalPortaria::with(['porteiroEntrada:id,nome', 'porteiroSaida:id,nome'])
             ->whereBetween('DATA_IN', [$inicio, $fim])
             ->when($busca !== '', fn (Builder $q) => $q->where(fn ($w) => $w->where('FORNECEDOR', 'like', "%{$busca}%")->orWhere('NOME_MOTORISTA', 'like', "%{$busca}%")
                 ->orWhere('RG_MOTO', 'like', "%{$busca}%")->orWhere('PLACA_VEICULO', 'like', "%{$busca}%")->orWhere('CHAVE_NFE', 'like', "%{$busca}%")
-                ->orWhere('CNPJ', 'like', "%{$busca}%")->when(ctype_digit($busca), fn ($n) => $n->orWhere('NR_NF', (int) $busca))))
+                ->orWhere('CNPJ', 'like', "%{$busca}%")->when($cnpjsDoNome !== [], fn ($n) => $n->orWhereIn('CNPJ', $cnpjsDoNome))
+                ->when(ctype_digit($busca), fn ($n) => $n->orWhere('NR_NF', (int) $busca))))
             ->orderByDesc('DATA_IN')->orderBy('ID');
-        $colunas = ['Entrada', 'Saída do motorista', 'Tempo na empresa', 'NF', 'Chave NF-e', 'Fornecedor', 'CNPJ', 'Motorista', 'RG', 'Veículo', 'Placa', 'Responsável', 'Devolução', 'Porteiro (entrada)', 'Situação'];
+        $colunas = ['Entrada', 'Saída do motorista', 'Tempo na empresa', 'NF', 'Chave NF-e', 'Fornecedor', 'Fornecedor gravado na nota', 'CNPJ', 'Motorista', 'RG', 'Veículo', 'Placa', 'Responsável', 'Devolução', 'Porteiro (entrada)', 'Situação'];
         $linha = fn (NotaFiscalPortaria $n) => [$this->dt($n->DATA_IN), $this->dt($n->DATA_OUT),
             (int) $n->STATUS === 0 ? 'na empresa há '.OperacaoPortaria::duracao($n->DATA_IN) : OperacaoPortaria::duracao($n->DATA_IN, $n->DATA_OUT),
-            $n->NR_NF !== null ? (string) (int) $n->NR_NF : '', $n->CHAVE_NFE, $n->FORNECEDOR, $n->CNPJ, $n->NOME_MOTORISTA, $n->RG_MOTO, $n->VEICULO, $n->PLACA_VEICULO,
+            $n->NR_NF !== null ? (string) (int) $n->NR_NF : '', $n->CHAVE_NFE, ...array_values($nomes->daNota($n->CNPJ, $n->FORNECEDOR)), $n->CNPJ, $n->NOME_MOTORISTA, $n->RG_MOTO, $n->VEICULO, $n->PLACA_VEICULO,
             $n->RESPONSAVEL, trim((string) $n->MATERIAL_DEVOLVIDO) === 'S' ? 'Sim' : 'Não', $n->porteiroEntrada?->nome,
             (int) $n->STATUS === 9 ? 'Excluída' : $this->situacao($n->STATUS, ['Motorista na empresa', 'Motorista saiu'])];
 

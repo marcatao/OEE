@@ -7,6 +7,7 @@ use App\Services\Assistente\ClienteClaudeAnthropic;
 use App\Services\Biblioteca\PostagensLivro;
 use App\Services\Menu\FavoritosMenu;
 use App\Services\MetaProducao;
+use App\Services\Portaria\NomesFornecedores;
 use App\Services\PrevisaoTerminoOp;
 use App\Services\RecursosHumanos\Aniversariantes;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -30,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(MetaProducao::class);
         $this->app->scoped(PrevisaoTerminoOp::class); // memória da previsão por requisição
         $this->app->scoped(FavoritosMenu::class); // favoritos do menu lidos uma vez por requisição
+        $this->app->scoped(NomesFornecedores::class); // nome atual do fornecedor das notas, lido uma vez por requisição
         $this->app->scoped(PostagensLivro::class); // postagens "Livro novo" lidas uma vez por requisição
         $this->app->scoped(Aniversariantes::class); // postagens de aniversário lidas uma vez por requisição
     }

@@ -24,7 +24,10 @@
             <summary>{{ $grupo->count() }} {{ $grupo->count() === 1 ? 'nota' : 'notas' }}</summary>
             <ul>
             @foreach ($grupo as $nota)
-              <li>NF {{ $nota->NR_NF !== null ? (int) $nota->NR_NF : '—' }}@if (trim((string) $nota->FORNECEDOR) !== '') — {{ $nota->FORNECEDOR }}@endif
+              {{-- Nome ATUAL do fornecedor (cadastro, pelo CNPJ); o gravado na nota não muda e aparece quando é diferente. --}}
+              @php($forn = app(\App\Services\Portaria\NomesFornecedores::class)->daNota($nota->CNPJ, $nota->FORNECEDOR))
+              <li>NF {{ $nota->NR_NF !== null ? (int) $nota->NR_NF : '—' }}@if ($forn['nome'] !== '') — {{ $forn['nome'] }}@endif
+                @if ($forn['na_nota']) <small class="suave" title="Nome gravado quando a nota entrou (o histórico não muda)">(na nota: {{ $forn['na_nota'] }})</small>@endif
                 @if (trim((string) $nota->MATERIAL_DEVOLVIDO) === 'S') <small class="suave">(devolução)</small>@endif</li>
             @endforeach
             </ul>

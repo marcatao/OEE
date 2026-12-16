@@ -613,6 +613,20 @@ class PortariaTelasTest extends TestCase
         $this->get(route('portaria.fornecedores'))->assertOk()->assertSee('44.106.466/0001-41');
         $this->assertNotEmpty($tipos);
         $this->assertSame(['string'], array_values(array_unique($tipos)));
+
+        // As telas exibem o nome ATUAL (pelo CNPJ) e mostram o gravado na nota; a nota no banco não muda.
+        $hoje = NotaFiscalPortaria::create(['NR_NF' => 19987, 'FORNECEDOR' => 'ONA ELECTROEROSION', 'CNPJ' => $cnpj, 'RG_MOTO' => '4056792',
+            'NOME_MOTORISTA' => 'EDNILTON', 'DATA_IN' => now(), 'DATA_OUT' => now(), 'STATUS' => 1]);
+        $leitor = $this->usuario('Leitor Portaria', ['portaria']);
+        $leitor->definirPermissoesDiretas(['portaria_notas_relatorio']);
+        $this->actingAs($leitor->fresh());
+        $this->get(route('portaria.notas', ['parcial' => 1]))->assertOk()
+            ->assertSee('NF 19987 — ONA ELECTROEROSION S.A.')->assertSee('(na nota: ONA ELECTROEROSION)');
+        $this->get(route('portaria.relatorios.notas', ['busca' => 'S.A.']))->assertOk()
+            ->assertSee('Fornecedor gravado na nota')->assertSee('ONA ELECTROEROSION S.A.')->assertSee('19987');
+        $csv = $this->get(route('portaria.relatorios.notas', ['csv' => 1]))->assertOk()->streamedContent();
+        $this->assertStringContainsString('"ONA ELECTROEROSION S.A.";"ONA ELECTROEROSION";', $csv);
+        $this->assertSame('ONA ELECTROEROSION', $hoje->fresh()->FORNECEDOR);
     }
 
     public function test_duracao_e_data_vazia_da_intranet(): void
