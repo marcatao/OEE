@@ -2708,7 +2708,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`pedidos_venda_etapas_vistas`](#pedidos_venda_etapas_vistas) | Sistema | `id` | 7 | 0 |
 | [`pedidos_venda_liberacoes`](#pedidos_venda_liberacoes) | Protheus | `id` | 20 | 0 |
 | [`pedidos_venda_movimento_dia`](#pedidos_venda_movimento_dia) | Sistema | `id` | 7 | 0 |
-| [`pedidos_venda_notas`](#pedidos_venda_notas) | Protheus | `id` | 14 | 0 |
+| [`pedidos_venda_notas`](#pedidos_venda_notas) | Sistema | `id` | 14 | 0 |
 | [`pedidos_venda_partes`](#pedidos_venda_partes) | Sistema | `id` | 9 | 0 |
 | [`pedidos_venda_produtividade`](#pedidos_venda_produtividade) | Sistema | `id` | 11 | 0 |
 | [`pedidos_venda_tempos`](#pedidos_venda_tempos) | Sistema | `id` | 9 | 0 |
@@ -4927,7 +4927,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 ### pedidos_venda
 
-**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC5010] + [SC6010] + [SC9010] + [D12010] + [DCU010] + [SD2010]` (procedure `dbo.sp_sincronizar_pedidos_venda`) · **Chave primária:** `id`
+**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC5010] + [SC6010] + [SC9010] + [D12010] + [DCU010]` (procedure `dbo.sp_sincronizar_pedidos_venda`) · **Chave primária:** `id`
 
 | Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
 |---|---|---|---|---|
@@ -5060,7 +5060,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 ### pedidos_venda_notas
 
-**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SD2010]` (procedure `dbo.sp_sincronizar_pedidos_venda`) · **Chave primária:** `id`
+**Origem:** Sistema OEE · **Chave primária:** `id`
 
 | Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
 |---|---|---|---|---|

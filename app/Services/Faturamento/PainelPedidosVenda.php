@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Faturamento › Pedidos de venda: lê SÓ as tabelas compiladas pela procedure dbo.sp_calcular_etapas_pedidos_venda
  * (pedidos_venda_partes, pedidos_venda_etapas, pedidos_venda_movimento_dia, pedidos_venda_produtividade,
- * pedidos_venda_tempos) e as cópias do Protheus (pedidos_venda, liberações, WMS, volumes, notas) para o detalhe.
+ * pedidos_venda_tempos) e as cópias do Protheus (pedidos_venda, liberações, WMS, volumes) para o detalhe.
  * Etapas por PARTE DE ITEM: os cartões somam as partes em cada etapa (em aberto = agora; faturados = dia da nota no mês).
  * Os pedidos de venda não têm unidade: quem tem a permissão vê todos.
  */
@@ -124,7 +124,7 @@ class PainelPedidosVenda
         })->sortByDesc(fn ($f) => $f->separado_valor + $f->embalado_valor)->values();
     }
 
-    /** Tudo de um pedido: cabeçalho, itens com partes, SC9, serviços do WMS, notas, volumes e tempos. */
+    /** Tudo de um pedido: cabeçalho, itens com partes, SC9 (com a nota, C9_NFISCAL), serviços do WMS, volumes e tempos. */
     public function pedido(string $filial, string $numero): ?array
     {
         $itens = PedidoVenda::where('c5_num', $numero)->when($filial !== '', fn ($q) => $q->where('c5_filial', $filial))
@@ -145,8 +145,6 @@ class PainelPedidosVenda
             'liberacoes' => $porItem($liberacoes, 'c9_item'),
             'wms' => $porItem(DB::table('pedidos_venda_wms')->where('d12_doc', $numero)->where('d12_filial', $filial)
                 ->orderBy('d12_dtgera')->orderBy('d12_hrgera')->orderBy('d12_ordati')->get(), 'd12_serie'),
-            'notas' => $porItem(DB::table('pedidos_venda_notas')->where('d2_pedido', $numero)->where('d2_filial', $filial)
-                ->orderBy('d2_emissao')->get(), 'd2_itempv'),
             'volumes' => DB::table('pedidos_venda_volumes')->where('dcu_filial', $filial)
                 ->where(fn ($q) => $q->where('dcu_pedido', $numero)->when($cargas, fn ($w) => $w->orWhereIn('dcu_carga', $cargas)))
                 ->orderBy('dcu_datini')->orderBy('dcu_horini')->get(),

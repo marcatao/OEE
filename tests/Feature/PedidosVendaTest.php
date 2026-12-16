@@ -67,9 +67,10 @@ class PedidosVendaTest extends TestCase
         DB::table('pedidos_venda_volumes')->insert(['dcu_filial' => '010101', 'dcu_pedido' => '094734', 'dcu_codmnt' => '000010', 'dcu_codvol' => 'VOL0001',
             'dcu_datini' => '20261216', 'dcu_horini' => '08:00:00', 'dcu_datfim' => '', 'dcu_horfim' => '', 'dcu_operad' => '000090',
             'dcu_nomope' => 'MARIA EMBALADORA', 'dcu_stconf' => '1', 'dcu_origem' => '1', 'c5_emissao' => '20261214', 'r_e_c_n_o_' => 5001]);
-        DB::table('pedidos_venda_notas')->insert(['d2_filial' => '010101', 'd2_pedido' => '094800', 'd2_itempv' => '01', 'd2_doc' => '000123456',
-            'd2_serie' => '1', 'd2_cod' => '85400', 'd2_emissao' => '20261215', 'd2_quant' => 10, 'd2_prcven' => 6.8, 'd2_total' => 68,
-            'c5_emissao' => '20261214', 'r_e_c_n_o_' => 7001]);
+        // Faturado: a nota vem da própria liberação (C9_NFISCAL); a SD2 não é lida.
+        DB::table('pedidos_venda_liberacoes')->insert(['c9_filial' => '010101', 'c9_pedido' => '094800', 'c9_item' => '01', 'c9_sequen' => '01',
+            'c9_produto' => '85400', 'c9_qtdlib' => 10, 'c9_prcven' => 6.8, 'c9_datalib' => '20261214', 'c9_blwms' => '05', 'c9_iddcf' => '9DRZZ1',
+            'c9_carga' => '', 'c9_nfiscal' => '000123456', 'c9_serienf' => '1', 'c5_emissao' => '20261214', 'r_e_c_n_o_' => 698999]);
 
         // O que a procedure de etapas gravaria.
         foreach ([
@@ -173,7 +174,7 @@ class PedidosVendaTest extends TestCase
             ->assertSee('MARIA EMBALADORA')->assertSee('Não conferido')  // volume da DCU
             ->assertSee('Aguardando faltas')->assertSee('Em separação')->assertSee('Em conferência')
             ->assertSee('Tempo em cada etapa')->assertSee('em andamento');
-        $this->get('/oee/faturamento/pedidos-de-venda/pedido/094800')->assertOk()->assertSee('000123456'); // nota (SD2)
+        $this->get('/oee/faturamento/pedidos-de-venda/pedido/094800')->assertOk()->assertSee('000123456'); // nota (C9_NFISCAL)
         $this->get('/oee/faturamento/pedidos-de-venda/pedido/999999')->assertNotFound();
     }
 
@@ -217,9 +218,13 @@ class PedidosVendaTest extends TestCase
             $this->assertStringContainsString($trecho, $calc);
         }
         $sync = file_get_contents(database_path('procedures/sp_sincronizar_pedidos_venda.sql'));
-        foreach (['D12010', 'DCU010', 'SD2010', 'DCD010', 'C9.C9_BLWMS', 'C9.C9_IDDCF', 'EXEC dbo.sp_calcular_etapas_pedidos_venda @devolver = 0'] as $trecho) {
+        foreach (['D12010', 'DCU010', 'DCD010', 'C9.C9_BLWMS', 'C9.C9_IDDCF', 'C9.C9_NFISCAL', 'DATEADD(MONTH, -3',
+            'EXEC dbo.sp_calcular_etapas_pedidos_venda @devolver = 0'] as $trecho) {
             $this->assertStringContainsString($trecho, $sync);
         }
+        // A SD2 não é lida (a nota é o C9_NFISCAL) e o DCU_NOMOPE (virtual) não é pedido ao Protheus.
+        $this->assertStringNotContainsString('SD2010', $sync);
+        $this->assertStringNotContainsString('DCU.DCU_NOMOPE', $sync);
         // A sincronização pelo portal só chama a procedure: fora do SQL Server não lê nada (nem tenta o Protheus).
         $s = app(SincronizadorProtheus::class)->sincronizar('pedidos_venda', 'comando');
         $this->assertSame('sucesso', $s->situacao);

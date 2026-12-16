@@ -2,7 +2,7 @@
  * Etapas, indicadores e tempos dos pedidos de venda (Faturamento › Pedidos de venda), em SQL, só com tabelas do portal
  * (gravadas por dbo.sp_sincronizar_pedidos_venda, que chama esta no fim; a tela só lê o resultado).
  * Regras do usuário (16/12/2026), POR PARTE DE ITEM (um item pode estar parte em cada etapa):
- * - Liberação (SC9) com nota (C9_NFISCAL) = FATURADO (dia da nota pela SD2; sem SD2, C6_DATFAT);
+ * - Liberação (SC9) com nota (C9_NFISCAL) = FATURADO (dia = C6_DATFAT do item; a SD2 não é lida);
  * - C9_BLWMS = '05' e C5_TRANSP preenchido = AGUARDANDO FATURAMENTO;
  * - com serviço do WMS (D12 pelo C9_IDDCF, não estornado) e conferência em andamento no pedido (DCU com DCU_DATINI
  *   preenchido e ainda não concluída: algum volume sem DCU_STCONF = '2' e sem DCU_DATFIM) = EM CONFERÊNCIA;
@@ -15,7 +15,7 @@
  * do pedido: etapa do item mais atrasado), pedidos_venda_etapas_vistas (primeira/última vez visto em cada etapa),
  * pedidos_venda_tempos (início/fim de cada etapa por item e pedido), pedidos_venda_movimento_dia (liberado = C9_DATALIB;
  * separado = movimento da D12 concluído, status 1 em todas as atividades, pelo D12_DATFIM; conferido = início da
- * conferência do pedido, DCU_DATINI; faturado = SD2 pelo D2_EMISSAO) e pedidos_venda_produtividade (separação: operador
+ * conferência do pedido, DCU_DATINI; faturado = partes faturadas pelo C6_DATFAT) e pedidos_venda_produtividade (separação: operador
  * da última atividade do movimento, D12_RECHUM / DCD; embalagem: DCU_OPERAD, volumes, R$ do pedido rateado pelos volumes).
  * Datas do Protheus no horário de Brasília → UTC. As tabelas compiladas são refeitas a cada execução (as vistas e o
  * "desde" do pedido são preservados).
@@ -107,12 +107,11 @@ BEGIN
                 WHEN l.wms_ok = 1 THEN 'logistica'
                 WHEN l.sep_inicio IS NOT NULL THEN 'separacao'
                 ELSE 'expedicao' END AS etapa,
-           n.dia_nota, n.nota_ts
+           CASE WHEN l.faturada = 1 AND it.datfat LIKE '[12][0-9][0-9][0-9][01][0-9][0-3][0-9]' THEN it.datfat END AS dia_nota,
+           CASE WHEN l.faturada = 1 THEN CAST(TRY_CONVERT(datetime2(0), CASE WHEN it.datfat LIKE '[12][0-9][0-9][0-9][01][0-9][0-3][0-9]' THEN it.datfat END) AT TIME ZONE @fuso AT TIME ZONE 'UTC' AS datetime2(0)) END AS nota_ts
     INTO #libe
     FROM #lib l
-    OUTER APPLY (SELECT MIN(x.d2_emissao) AS dia_nota, MIN(CAST(TRY_CONVERT(datetime2(0), CASE WHEN x.d2_emissao LIKE '[12][0-9][0-9][0-9][01][0-9][0-3][0-9]' THEN x.d2_emissao END) AT TIME ZONE @fuso AT TIME ZONE 'UTC' AS datetime2(0))) AS nota_ts FROM dbo.pedidos_venda_notas x
-                 WHERE l.faturada = 1 AND RTRIM(x.d2_filial) = l.filial AND RTRIM(x.d2_doc) = l.nota AND RTRIM(x.d2_serie) = l.serie
-                   AND RTRIM(x.d2_pedido) = l.pedido AND LTRIM(RTRIM(x.d2_itempv)) = l.item) n;
+    LEFT JOIN #itens it ON it.filial = l.filial AND it.pedido = l.pedido AND it.item = l.item;
     CREATE CLUSTERED INDEX ix_libe ON #libe (filial, pedido, item);
 
     -- 5) Partes de cada item: as liberações + o saldo sem liberação (carteira / aguardando faltas) + faturado sem SC9.
@@ -197,9 +196,9 @@ BEGIN
     FROM #confped c GROUP BY c.dia_inicio;
 
     INSERT INTO #mov
-    SELECT n.d2_emissao, 'faturado', SUM(n.d2_quant), ROUND(SUM(n.d2_total), 2), COUNT(DISTINCT RTRIM(n.d2_filial) + '|' + RTRIM(n.d2_pedido)),
-           COUNT(DISTINCT RTRIM(n.d2_filial) + '|' + RTRIM(n.d2_pedido) + '|' + LTRIM(RTRIM(n.d2_itempv)))
-    FROM dbo.pedidos_venda_notas n WHERE n.d2_emissao LIKE '[12][0-9][0-9][0-9][01][0-9][0-3][0-9]' GROUP BY n.d2_emissao;
+    SELECT p.dia_referencia, 'faturado', SUM(p.quantidade), ROUND(SUM(p.valor), 2), COUNT(DISTINCT p.filial + '|' + p.pedido),
+           COUNT(DISTINCT p.filial + '|' + p.pedido + '|' + p.item)
+    FROM #partes p WHERE p.etapa = 'faturado' AND p.dia_referencia LIKE '[12][0-9][0-9][0-9][01][0-9][0-3][0-9]' GROUP BY p.dia_referencia;
 
     -- 7) Produtividade: separação (crédito do movimento ao operador da última atividade; minutos de cada atividade).
     CREATE TABLE #prod (dia char(8), atividade varchar(20), funcionario nvarchar(6) COLLATE DATABASE_DEFAULT,

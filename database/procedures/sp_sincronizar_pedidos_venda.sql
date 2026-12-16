@@ -11,7 +11,7 @@
  *   itens de outros tipos não vêm e saem do portal (os da janela); as liberações (SC9) só dos itens que vieram.
  * - Itens antigos ainda sem C6_OPER no portal: a execução seguinte relê TUDO uma vez (carga completa com o filtro de
  *   tipos), e o histórico fica só com os tipos aceitos.
- * - Janela de 6 meses: só os pedidos com C5_EMISSAO nos últimos 6 meses são lidos, incluídos, alterados e apagados;
+ * - Janela de 3 meses (pedido do usuário em 16/12/2026: era 6, ficou lento): só os pedidos com C5_EMISSAO nos últimos 3 meses são lidos, incluídos, alterados e apagados;
  *   os mais antigos ficam no portal como histórico, sem mexer. Com a tabela do portal VAZIA, faz a carga geral (tudo).
  * - A junção (item × cabeçalho × cliente) roda no servidor do Protheus (OPENQUERY): só vêm pela rede os itens não
  *   excluídos de pedidos não excluídos da janela, já com o cabeçalho;
@@ -27,14 +27,17 @@
  * - "extras" (JSON, FOR JSON: SQL Server 2016+): campos do WMS (C9_ORDSEP, C9_CARGA, C9_SEQCAR, C9_SERVIC, C9_STSERV,
  *   C9_ENDPAD = EtapasPedidoVenda::CAMPOS_WMS) e os das regras ativas de dbo.regras_etapa_pedido, só os que EXISTEM na
  *   SC9010 (nome validado: letras, números e _). As etapas são calculadas depois pelo PHP, só com as tabelas do portal.
+ * Filtros de data em cada tabela (C9_DATALIB, D12_DTGERA, DCU_DATINI >= início da janela; nada disso é
+ * anterior à emissão do pedido) para o Protheus usar os índices de data em vez de varrer as tabelas inteiras.
  * WMS E NOTAS (16/12/2026), no MESMO sincronismo e na mesma janela, só dos itens que vieram:
  * - D12010 → dbo.pedidos_venda_wms: serviços do WMS (D12_ORIGEM = 'SC9'; D12_DOC = pedido, D12_SERIE = item; liga à
  *   liberação pelo D12_IDDCF = C9_IDDCF), com o nome do operador (DCD010.DCD_NOMFUN pelo D12_RECHUM);
  * - DCU010 → dbo.pedidos_venda_volumes: montagem de volumes / conferência (pelo DCU_PEDIDO, ou pela DCU_CARGA quando a
  *   montagem é por carga), com o embalador (DCU_OPERAD; nome da DCD010 — DCU_NOMOPE é virtual). Campos da DCU que
  *   não existem como coluna (virtuais) vêm vazios: a leitura confere o INFORMATION_SCHEMA antes;
- * - SD2010 → dbo.pedidos_venda_notas: itens faturados (D2_PEDIDO + D2_ITEMPV), para o faturado do dia.
  *   Cada uma: MERGE pelo R_E_C_N_O_; apaga as da janela que não vieram, só se a leitura trouxe alguma linha.
+ * - A SD2 NÃO é lida (pedido do usuário em 16/12/2026): a nota é o C9_NFISCAL da liberação e o dia do faturamento, o
+ *   C6_DATFAT do item.
  * ETAPAS: no fim, chama dbo.sp_calcular_etapas_pedidos_venda (etapa de cada pedido em dbo.pedidos_venda_etapas, só com
  * as tabelas do portal). O portal NUNCA lê o Protheus direto e só faz EXEC desta procedure: tudo acontece aqui.
  * Devolve uma linha: lidos, novos, atualizados, excluidos, ignorados, ultimo_recno, corte (AAAAMMDD; 00000000 = tudo),
@@ -48,15 +51,15 @@ BEGIN
 
     DECLARE @agora datetime = GETUTCDATE();
     DECLARE @sql nvarchar(max), @remota nvarchar(max);
-    -- Janela: pedidos emitidos a partir de hoje − 6 meses (AAAAMMDD, como o C5_EMISSAO). Portal vazio = carga geral.
-    DECLARE @corte varchar(8) = CONVERT(varchar(8), DATEADD(MONTH, -6, CAST(GETDATE() AS date)), 112);
+    -- Janela: pedidos emitidos a partir de hoje − 3 meses (AAAAMMDD, como o C5_EMISSAO). Portal vazio = carga geral.
+    DECLARE @corte varchar(8) = CONVERT(varchar(8), DATEADD(MONTH, -3, CAST(GETDATE() AS date)), 112);
     IF NOT EXISTS (SELECT 1 FROM dbo.pedidos_venda) SET @corte = '00000000';
     -- Itens do portal ainda sem tipo de operação (gravados antes do filtro de C6_OPER): relê TUDO uma vez, para o
-    -- histórico ficar só com os tipos aceitos (os de outros tipos saem do portal). Depois volta à janela de 6 meses.
+    -- histórico ficar só com os tipos aceitos (os de outros tipos saem do portal). Depois volta à janela de 3 meses.
     IF EXISTS (SELECT 1 FROM dbo.pedidos_venda WHERE c6_oper = '' AND c5_emissao >= '00000000') SET @corte = '00000000';
     DECLARE @lidos int, @ultimo int, @excluidos int = 0, @lidos9 int = 0;
     DECLARE @extras9 nvarchar(max), @rem9 nvarchar(max), @etapas int = 0;
-    DECLARE @lidosD12 int = 0, @lidosDcu int = 0, @lidosD2 int = 0;
+    DECLARE @lidosD12 int = 0, @lidosDcu int = 0;
     DECLARE @acoes TABLE (acao nvarchar(10));
 
     IF NOT EXISTS (SELECT 1 FROM sys.servers WHERE name = N'ALUMBRAPRD')
@@ -155,7 +158,7 @@ BEGIN
     -- Leitura vazia com pedidos da janela no portal: algo errado no servidor vinculado; não apaga nada.
     IF @lidos = 0 AND EXISTS (SELECT 1 FROM dbo.pedidos_venda WHERE c5_emissao >= @corte)
     BEGIN
-        RAISERROR(N'A leitura da SC5010/SC6010 no ALUMBRAPRD não trouxe nenhum item dos últimos 6 meses, mas o portal tem: nada foi apagado. Confira o acesso ao servidor vinculado.', 16, 1);
+        RAISERROR(N'A leitura da SC5010/SC6010 no ALUMBRAPRD não trouxe nenhum item dos últimos 3 meses, mas o portal tem: nada foi apagado. Confira o acesso ao servidor vinculado.', 16, 1);
         RETURN;
     END;
 
@@ -204,7 +207,7 @@ BEGIN
         + N'C9.C9_CARGA AS CARGA9, C5.C5_EMISSAO, C9.R_E_C_N_O_ AS C9_RECNO' + @rem9 + N' '
         + N'FROM CMT8F4_145045_PR_PD.dbo.SC9010 C9 '
         + N'JOIN CMT8F4_145045_PR_PD.dbo.SC5010 C5 ON C5.C5_FILIAL = C9.C9_FILIAL AND C5.C5_NUM = C9.C9_PEDIDO AND C5.D_E_L_E_T_ = '' '' '
-        + N'WHERE C9.D_E_L_E_T_ = '' '' AND C5.C5_EMISSAO >= ''' + @corte + N'''';
+        + N'WHERE C9.D_E_L_E_T_ = '' '' AND C9.C9_DATALIB >= ''' + @corte + N''' AND C5.C5_EMISSAO >= ''' + @corte + N'''';
     SET @sql = N'INSERT INTO #sc9 (c9_filial, c9_pedido, c9_item, c9_sequen, c9_produto, c9_qtdlib, c9_prcven, c9_datalib, '
         + N'c9_blest, c9_blcred, c9_nfiscal, c9_serienf, c9_blwms, c9_iddcf, c9_carga, extras, c5_emissao, r_e_c_n_o_) '
         + N'SELECT LEFT(RTRIM(q.C9_FILIAL), 8), LEFT(RTRIM(q.C9_PEDIDO), 10), LEFT(RTRIM(q.C9_ITEM), 4), LEFT(RTRIM(q.C9_SEQUEN), 3), '
@@ -245,7 +248,8 @@ BEGIN
         + N'OUTER APPLY (SELECT TOP 1 DCD_NOMFUN FROM CMT8F4_145045_PR_PD.dbo.DCD010 DCD WHERE DCD.DCD_CODFUN = D12.D12_RECHUM '
         + N'AND D12.D12_RECHUM <> '' '' AND DCD.D_E_L_E_T_ = '' '' AND (DCD.DCD_FILIAL = D12.D12_FILIAL OR DCD.DCD_FILIAL = '' '') '
         + N'ORDER BY DCD.DCD_FILIAL DESC) F '
-        + N'WHERE D12.D_E_L_E_T_ = '' '' AND D12.D12_ORIGEM = ''SC9'' AND C5.C5_EMISSAO >= ''' + @corte + N'''';
+        + N'WHERE D12.D_E_L_E_T_ = '' '' AND D12.D12_ORIGEM = ''SC9'' AND D12.D12_DTGERA >= ''' + @corte + N''' '
+        + N'AND C5.C5_EMISSAO >= ''' + @corte + N'''';
     SET @sql = N'INSERT INTO #d12 SELECT LEFT(RTRIM(D12_FILIAL), 8), LEFT(RTRIM(D12_DOC), 10), LEFT(RTRIM(D12_SERIE), 4), '
         + N'LEFT(RTRIM(D12_PRODUT), 30), LEFT(RTRIM(D12_IDDCF), 6), LEFT(RTRIM(D12_IDMOV), 10), LEFT(RTRIM(D12_STATUS), 1), '
         + N'LEFT(RTRIM(D12_SERVIC), 3), LEFT(RTRIM(D12_TAREFA), 3), LEFT(RTRIM(D12_ATIVID), 3), LEFT(RTRIM(D12_ORDATI), 2), '
@@ -293,7 +297,8 @@ BEGIN
         + N'OUTER APPLY (SELECT MAX(C5.C5_EMISSAO) AS C5_EMISSAO FROM CMT8F4_145045_PR_PD.dbo.SC9010 C9 '
         + N'JOIN CMT8F4_145045_PR_PD.dbo.SC5010 C5 ON C5.C5_FILIAL = C9.C9_FILIAL AND C5.C5_NUM = C9.C9_PEDIDO AND C5.D_E_L_E_T_ = '' '' '
         + N'WHERE DCU.DCU_CARGA <> '' '' AND C9.C9_FILIAL = DCU.DCU_FILIAL AND C9.C9_CARGA = DCU.DCU_CARGA AND C9.D_E_L_E_T_ = '' '') K '
-        + N'WHERE DCU.D_E_L_E_T_ = '' '' AND ISNULL(P.C5_EMISSAO, K.C5_EMISSAO) >= ''' + @corte + N'''';
+        + N'WHERE DCU.D_E_L_E_T_ = '' '' AND (DCU.DCU_DATINI >= ''' + @corte + N''' OR DCU.DCU_DATINI = '' '') '
+        + N'AND ISNULL(P.C5_EMISSAO, K.C5_EMISSAO) >= ''' + @corte + N'''';
     SET @sql = N'INSERT INTO #dcu SELECT LEFT(RTRIM(DCU_FILIAL), 8), LEFT(RTRIM(DCU_PEDIDO), 10), LEFT(RTRIM(DCU_CARGA), 6), '
         + N'LEFT(RTRIM(DCU_CODMNT), 6), LEFT(RTRIM(DCU_CODVOL), 10), LEFT(RTRIM(DCU_DATINI), 8), LEFT(RTRIM(DCU_HORINI), 8), '
         + N'LEFT(RTRIM(DCU_DATFIM), 8), LEFT(RTRIM(DCU_HORFIM), 8), LEFT(RTRIM(DCU_OPERAD), 6), LEFT(RTRIM(NOMOPE), 30), '
@@ -302,27 +307,6 @@ BEGIN
     EXEC sp_executesql @sql;
     SELECT @lidosDcu = COUNT(*) FROM #dcu;
 
-    -- 1e) Itens faturados (SD2010) dos pedidos da janela.
-    CREATE TABLE #sd2 (
-        d2_filial nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL, d2_pedido nvarchar(10) COLLATE DATABASE_DEFAULT NOT NULL,
-        d2_itempv nvarchar(4) COLLATE DATABASE_DEFAULT NOT NULL, d2_doc nvarchar(9) COLLATE DATABASE_DEFAULT NOT NULL,
-        d2_serie nvarchar(3) COLLATE DATABASE_DEFAULT NOT NULL, d2_cod nvarchar(30) COLLATE DATABASE_DEFAULT NOT NULL,
-        d2_emissao nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL, d2_quant float NOT NULL, d2_prcven float NOT NULL,
-        d2_total float NOT NULL, c5_emissao nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL, r_e_c_n_o_ int NOT NULL PRIMARY KEY
-    );
-    SET @remota = N'SELECT D2.D2_FILIAL, D2.D2_PEDIDO, D2.D2_ITEMPV, D2.D2_DOC, D2.D2_SERIE, D2.D2_COD, D2.D2_EMISSAO, D2.D2_QUANT, '
-        + N'D2.D2_PRCVEN, D2.D2_TOTAL, C5.C5_EMISSAO, D2.R_E_C_N_O_ AS D2_RECNO '
-        + N'FROM CMT8F4_145045_PR_PD.dbo.SD2010 D2 '
-        + N'JOIN CMT8F4_145045_PR_PD.dbo.SC5010 C5 ON C5.C5_FILIAL = D2.D2_FILIAL AND C5.C5_NUM = D2.D2_PEDIDO AND C5.D_E_L_E_T_ = '' '' '
-        + N'WHERE D2.D_E_L_E_T_ = '' '' AND D2.D2_PEDIDO <> '' '' AND C5.C5_EMISSAO >= ''' + @corte + N'''';
-    SET @sql = N'INSERT INTO #sd2 SELECT LEFT(RTRIM(D2_FILIAL), 8), LEFT(RTRIM(D2_PEDIDO), 10), LEFT(RTRIM(D2_ITEMPV), 4), '
-        + N'LEFT(RTRIM(D2_DOC), 9), LEFT(RTRIM(D2_SERIE), 3), LEFT(RTRIM(D2_COD), 30), LEFT(RTRIM(D2_EMISSAO), 8), '
-        + N'ISNULL(D2_QUANT, 0), ISNULL(D2_PRCVEN, 0), ISNULL(D2_TOTAL, 0), LEFT(RTRIM(C5_EMISSAO), 8), D2_RECNO '
-        + N'FROM OPENQUERY(ALUMBRAPRD, ''' + REPLACE(@remota, N'''', N'''''') + N''')';
-    EXEC sp_executesql @sql;
-    DELETE s FROM #sd2 s
-    WHERE NOT EXISTS (SELECT 1 FROM #pv p WHERE p.c5_filial = s.d2_filial AND p.c5_num = s.d2_pedido AND p.c6_item = s.d2_itempv);
-    SELECT @lidosD2 = COUNT(*) FROM #sd2;
 
     BEGIN TRANSACTION;
 
@@ -462,33 +446,6 @@ BEGIN
     )
     OUTPUT $action INTO @acoes (acao);
 
-    -- 5d) Itens faturados (SD2).
-    IF @lidosD2 > 0
-    BEGIN
-        DELETE t FROM dbo.pedidos_venda_notas t
-        WHERE t.c5_emissao >= @corte AND NOT EXISTS (SELECT 1 FROM #sd2 s WHERE s.r_e_c_n_o_ = t.r_e_c_n_o_);
-        SET @excluidos += @@ROWCOUNT;
-    END;
-    MERGE dbo.pedidos_venda_notas WITH (HOLDLOCK) AS t
-    USING #sd2 AS s ON t.r_e_c_n_o_ = s.r_e_c_n_o_
-    WHEN MATCHED AND EXISTS (
-        SELECT s.d2_filial, s.d2_pedido, s.d2_itempv, s.d2_doc, s.d2_serie, s.d2_cod, s.d2_emissao, s.d2_quant, s.d2_prcven,
-               s.d2_total, s.c5_emissao
-        EXCEPT
-        SELECT t.d2_filial, t.d2_pedido, t.d2_itempv, t.d2_doc, t.d2_serie, t.d2_cod, t.d2_emissao, t.d2_quant, t.d2_prcven,
-               t.d2_total, t.c5_emissao
-    ) THEN UPDATE SET
-        d2_filial = s.d2_filial, d2_pedido = s.d2_pedido, d2_itempv = s.d2_itempv, d2_doc = s.d2_doc, d2_serie = s.d2_serie,
-        d2_cod = s.d2_cod, d2_emissao = s.d2_emissao, d2_quant = s.d2_quant, d2_prcven = s.d2_prcven, d2_total = s.d2_total,
-        c5_emissao = s.c5_emissao, sincronizado_em = @agora
-    WHEN NOT MATCHED BY TARGET THEN INSERT (
-        d2_filial, d2_pedido, d2_itempv, d2_doc, d2_serie, d2_cod, d2_emissao, d2_quant, d2_prcven, d2_total, c5_emissao,
-        r_e_c_n_o_, sincronizado_em
-    ) VALUES (
-        s.d2_filial, s.d2_pedido, s.d2_itempv, s.d2_doc, s.d2_serie, s.d2_cod, s.d2_emissao, s.d2_quant, s.d2_prcven, s.d2_total,
-        s.c5_emissao, s.r_e_c_n_o_, @agora
-    )
-    OUTPUT $action INTO @acoes (acao);
 
     -- Liga os itens da janela ao cliente (dbo.clientes, de dbo.sp_sincronizar_clientes), filial do pedido ou
     -- compartilhada; só os que mudaram. O pedido novo já nasce ligado; o histórico é ligado pela procedure dos clientes.
@@ -510,7 +467,7 @@ BEGIN
     -- 6) Etapas dos pedidos (Faturamento), em SQL, sem devolver linha (o resumo abaixo é a única linha da procedure).
     EXEC dbo.sp_calcular_etapas_pedidos_venda @devolver = 0, @alterados = @etapas OUTPUT;
 
-    SELECT ISNULL(@lidos, 0) + @lidos9 + @lidosD12 + @lidosDcu + @lidosD2 AS lidos,
+    SELECT ISNULL(@lidos, 0) + @lidos9 + @lidosD12 + @lidosDcu AS lidos,
            (SELECT COUNT(*) FROM @acoes WHERE acao = 'INSERT') AS novos,
            (SELECT COUNT(*) FROM @acoes WHERE acao = 'UPDATE') AS atualizados,
            @excluidos AS excluidos,

@@ -176,15 +176,16 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
 - **Faturamento › Pedidos de venda** (pedidos do usuário em 26/11 e 16/12/2026; permissões `faturamento_pedidos` e
   `faturamento_etapas`, só com o PERFIL Faturamento; seção "Faturamento" no menu): o portal **NUNCA acessa o Protheus
   direto** — tudo vem da MESMA procedure `dbo.sp_sincronizar_pedidos_venda` (item `pedidos_venda`, sem importador PHP),
-  janela de 6 meses pelo C5_EMISSAO, MERGE pelo R_E_C_N_O_, só dos itens dos tipos de operação aceitos: `pedidos_venda`
+  janela de 3 meses pelo C5_EMISSAO (era 6; reduzida em 16/12/2026 por lentidão), MERGE pelo R_E_C_N_O_, só dos itens dos tipos de operação aceitos: `pedidos_venda`
   (SC5 + SC6, ver abaixo), `pedidos_venda_liberacoes` (SC9 + C9_BLWMS, C9_IDDCF, C9_CARGA), `pedidos_venda_wms` (D12010,
   D12_ORIGEM = SC9; D12_DOC = pedido, D12_SERIE = item, liga à SC9 por D12_IDDCF = C9_IDDCF; nome do operador da DCD010
   pelo D12_RECHUM), `pedidos_venda_volumes` (DCU010 pelo DCU_PEDIDO, ou DCU_CARGA na montagem por carga; embalador =
-  DCU_OPERAD/DCU_NOMOPE) e `pedidos_venda_notas` (SD2010 por D2_PEDIDO + D2_ITEMPV); D12/DCU/SD2 só apagam os da janela
-  que não vieram se a leitura trouxe linhas. No fim chama `dbo.sp_calcular_etapas_pedidos_venda` (SQL, só tabelas do
+  DCU_OPERAD; nome da DCD010 — DCU_NOMOPE é virtual; campos da DCU lidos só se existirem como coluna); a SD2 NÃO é lida
+  (pedido do usuário: a nota é o C9_NFISCAL; `pedidos_venda_notas` ficou vazia); D12/DCU só apagam os da janela que não
+  vieram se a leitura trouxe linhas; cada tabela também filtrada pela própria data (C9_DATALIB, D12_DTGERA, DCU_DATINI). No fim chama `dbo.sp_calcular_etapas_pedidos_venda` (SQL, só tabelas do
   portal; o PHP NÃO calcula — `EtapasPedidoVenda` só tem nomes/ordem das etapas e o `EXEC`; testes gravam as tabelas
   compiladas direto). **Etapas POR PARTE DE ITEM** (regras do usuário; a primeira que vale, nesta ordem): SC9 com
-  C9_NFISCAL = faturado (dia pela SD2; sem SD2, C6_DATFAT); C9_BLWMS = 05 e C5_TRANSP preenchido = aguardando
+  C9_NFISCAL = faturado (dia = C6_DATFAT do item); C9_BLWMS = 05 e C5_TRANSP preenchido = aguardando
   faturamento; com D12 (não estornada) e conferência em andamento no pedido (DCU com DCU_DATINI e algum volume sem
   DCU_STCONF = 2 e sem DCU_DATFIM) = em conferência; C9_BLWMS = 05 sem transportadora = na logística; com D12 = em
   separação; SC9 sem D12 = em expedição; saldo sem SC9 (C6_QTDVEN − liberado − faturado sem SC9; resíduo R encerra) =
@@ -194,14 +195,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   visto: tempo de logística/aguardando faturamento/faltas, que não têm data no Protheus), `pedidos_venda_tempos` (início
   /fim de cada etapa por item e pelo pedido, datas reais: emissão, C9_DATALIB, D12_DTGERA/HRGERA, D12_DATFIM, DCU),
   `pedidos_venda_movimento_dia` (liberado = C9_DATALIB; separado = movimento D12 (IDDCF + IDMOV) com TODAS as
-  atividades status 1, pelo D12_DATFIM; conferido = valor separado do pedido no dia do DCU_DATINI; faturado = SD2 pelo
-  D2_EMISSAO, D2_TOTAL) e `pedidos_venda_produtividade` (separação: movimento creditado ao operador da ÚLTIMA atividade,
+  atividades status 1, pelo D12_DATFIM; conferido = valor separado do pedido no dia do DCU_DATINI; faturado = partes
+  faturadas pelo C6_DATFAT) e `pedidos_venda_produtividade` (separação: movimento creditado ao operador da ÚLTIMA atividade,
   minutos de cada atividade; embalagem: volumes por DCU_OPERAD no dia do início, R$ do pedido rateado pelos volumes).
   Telas (`PainelPedidosVenda`, `FiltroPedidosVenda`; mês sempre abre no atual e não vai no filtro salvo): abas Etapas
   (8 cartões: pedidos, itens, peças e R$ por etapa — em aberto = agora, faturados = nota no mês — clicáveis; lista com
   cliente e as partes do pedido), Movimento do dia e Funcionários (mês e dia a dia); página do pedido
-  (`faturamento.pedidos.show`, `pedido/{numero}?filial=`): tempo em cada etapa, itens com SC9 → D12 (status, operador,
-  datas) → notas, volumes da DCU. Faturamento › Etapas dos pedidos: regras fixas explicadas, "Recalcular agora" (EXEC) e
+  (`faturamento.pedidos.show`, `pedido/{numero}?filial=`): tempo em cada etapa, itens com SC9 (nota = C9_NFISCAL) → D12 (status,
+  operador, datas), volumes da DCU. Faturamento › Etapas dos pedidos: regras fixas explicadas, "Recalcular agora" (EXEC) e
   tipos de operação. Cores `--pv-*` (claro, escuro e `data-tema`). Assistente: consulta `pedidos_venda`. Sem unidade.
 - `estruturas_produto` (SG1) e `roteiros_operacao` (SG2) são cópias (só consulta). `ferramentas` (SH4) é **mista**:
   campos `h4_*` vêm do Protheus a cada sincronização; `h4_qtdcavativas` (nasce = `h4_qtdcav`, nunca maior, editável
@@ -419,7 +420,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   se a leitura vier vazia e o portal tiver empenhos).
   `pedidos_venda` = SC5010 (cabeçalho) + SC6010 (itens) + nome do cliente (SA1010) numa tabela só, UMA linha por item
   (chave = R_E_C_N_O_ da SC6; `c5_recno` = do cabeçalho; `situacao` aberto | parcial | faturado | eliminado), SÓ pela
-  procedure `dbo.sp_sincronizar_pedidos_venda` (junção no Protheus por OPENQUERY, MERGE, apaga os que não vieram; só os pedidos com C5_EMISSAO nos últimos 6 MESES, o resto fica como histórico; portal vazio = carga geral; sem
+  procedure `dbo.sp_sincronizar_pedidos_venda` (junção no Protheus por OPENQUERY, MERGE, apaga os que não vieram; só os pedidos com C5_EMISSAO nos últimos 3 MESES (era 6), o resto fica como histórico; portal vazio = carga geral; sem
   importador em PHP: fora do SQL Server a sincronização é pulada com aviso). Só os itens com `C6_OPER` (tipo de operação,
   DJ da SX5) num tipo ATIVO de `tipos_operacao_pedido` (`App\Models\Faturamento\TipoOperacaoPedido`, código sem zeros à
   esquerda: "1" = "01"; tela Faturamento › Etapas dos pedidos, incluir/excluir = desativar; sem tipo ativo a procedure

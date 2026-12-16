@@ -46,6 +46,6 @@ class TipoOperacaoPedidoController extends Controller
         $tipo->update(['ativo' => false]);
 
         return redirect()->to(route('faturamento.etapas.index').'#tipos-operacao')
-            ->with('ok', "Tipo de operação {$tipo->codigoProtheus()} excluído. Na próxima sincronização, os pedidos desse tipo dos últimos 6 meses saem do portal.");
+            ->with('ok', "Tipo de operação {$tipo->codigoProtheus()} excluído. Na próxima sincronização, os pedidos desse tipo dos últimos 3 meses saem do portal.");
     }
 }

@@ -28,7 +28,7 @@
     <li><span class="pv-etapa pv-logistica">{{ $etapas['logistica']['rotulo'] }}</span> <code>C9_BLWMS = 05</code> e <code>C5_TRANSP</code> vazio.</li>
     <li><span class="pv-etapa pv-aguardando_faturamento">{{ $etapas['aguardando_faturamento']['rotulo'] }}</span> <code>C9_BLWMS = 05</code> e
       <code>C5_TRANSP</code> preenchido, ainda sem nota.</li>
-    <li><span class="pv-etapa pv-faturado">{{ $etapas['faturado']['rotulo'] }}</span> liberação com nota (<code>C9_NFISCAL</code>). Dia da nota pela SD2.</li>
+    <li><span class="pv-etapa pv-faturado">{{ $etapas['faturado']['rotulo'] }}</span> liberação com nota (<code>C9_NFISCAL</code>). Dia = <code>C6_DATFAT</code> do item.</li>
   </ol>
   <h2>Indicadores</h2>
   <ul class="pv-regra-fixa">
@@ -37,9 +37,9 @@
       Crédito ao operador da última atividade (<code>D12_RECHUM</code>, nome da DCD).</li>
     <li><strong>Conferido</strong> do dia: valor separado do pedido no dia em que a conferência começa (<code>DCU_DATINI</code>). Embalador =
       <code>DCU_OPERAD</code>; o R$ do pedido é rateado pelos volumes de cada embalador.</li>
-    <li><strong>Faturado</strong> do dia: itens da nota (SD2) pelo <code>D2_EMISSAO</code>, valor <code>D2_TOTAL</code>.</li>
+    <li><strong>Faturado</strong> do dia: liberações com nota (<code>C9_NFISCAL</code>) pelo <code>C6_DATFAT</code> do item (quantidade × preço). A SD2 não é lida.</li>
   </ul>
-  <p class="suave"><small>Tempo em cada etapa: pelas datas do Protheus (emissão, liberação, D12, DCU, nota). Na logística e aguardando faturamento,
+  <p class="suave"><small>Tempo em cada etapa: pelas datas do Protheus (emissão, liberação, D12, DCU, faturamento do item). Na logística e aguardando faturamento,
     que não têm data no Protheus, conta a partir da sincronização em que o portal viu a mudança.</small></p>
 </section>
 
@@ -61,7 +61,7 @@
         <td>{{ $t->descricao ?: '-' }}</td>
         <td>@dataHora($t->atualizado_em ?? $t->criado_em)<br><small class="suave">{{ ($t->atualizadoPor ?? $t->criadoPor)?->nome ?? 'carga inicial' }}</small></td>
         <td>
-          <form method="post" action="{{ route('faturamento.etapas.tipos.destroy', $t) }}" data-pergunta="Excluir o tipo de operação {{ $t->codigoProtheus() }}? Os pedidos desse tipo dos últimos 6 meses saem do portal na próxima sincronização."
+          <form method="post" action="{{ route('faturamento.etapas.tipos.destroy', $t) }}" data-pergunta="Excluir o tipo de operação {{ $t->codigoProtheus() }}? Os pedidos desse tipo dos últimos 3 meses saem do portal na próxima sincronização."
                 onsubmit="return confirm(this.dataset.pergunta)">
             @csrf @method('delete')
             <button class="botao secundario pequeno" type="submit">Excluir</button>

@@ -27,7 +27,7 @@ class EtapasPedidoVenda
         'conferencia' => ['rotulo' => 'Em conferência', 'descricao' => 'conferência / embalagem iniciada (DCU)'],
         'logistica' => ['rotulo' => 'Na logística', 'descricao' => 'liberado pelo WMS (05), sem transportadora'],
         'aguardando_faturamento' => ['rotulo' => 'Aguardando faturamento', 'descricao' => 'liberado pelo WMS e com transportadora'],
-        'faturado' => ['rotulo' => 'Faturados', 'descricao' => 'nota emitida (no mês)'],
+        'faturado' => ['rotulo' => 'Faturados', 'descricao' => 'nota na liberação (C9_NFISCAL), no mês'],
     ];
 
     /** Status da D12 (D12_STATUS). */

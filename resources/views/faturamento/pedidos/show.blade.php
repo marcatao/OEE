@@ -50,7 +50,7 @@
 </section>
 
 <section class="cartao">
-  <h2 style="margin-top:0">Itens <small class="suave">clique no item para ver as liberações (SC9), os serviços do WMS (D12) e as notas</small></h2>
+  <h2 style="margin-top:0">Itens <small class="suave">clique no item para ver as liberações (SC9, com a nota) e os serviços do WMS (D12)</small></h2>
   @foreach ($itens as $it)
     @php($item = trim($it->c6_item))
     @php($partesItem = ($partes[$item] ?? collect())->sortBy(fn ($p) => \App\Services\Faturamento\EtapasPedidoVenda::ordem($p->etapa)))
@@ -73,7 +73,7 @@
         @php($libs = $liberacoes[$item] ?? collect())
         @if ($libs->isNotEmpty())
           <div class="rolagem"><table class="tabela compacta">
-            <thead><tr><th>Seq.</th><th class="num">Qtd. liberada</th><th>Liberação</th><th>WMS</th><th>Id DCF</th><th>Carga</th><th>Nota</th></tr></thead>
+            <thead><tr><th>Seq.</th><th class="num">Qtd. liberada</th><th>Liberação</th><th>WMS</th><th>Id DCF</th><th>Carga</th><th>Nota (C9_NFISCAL)</th></tr></thead>
             <tbody>
             @foreach ($libs as $l)
               <tr><td>{{ $l->c9_sequen }}</td><td class="num">{{ $qtd($l->c9_qtdlib) }}</td><td>{{ $data($l->c9_datalib) }}</td>
@@ -108,19 +108,6 @@
           </table></div>
         @else
           <p class="suave">Nenhum serviço do WMS para este item.</p>
-        @endif
-
-        @php($nfs = $notas[$item] ?? collect())
-        @if ($nfs->isNotEmpty())
-          <h3>Notas (SD2)</h3>
-          <div class="rolagem"><table class="tabela compacta">
-            <thead><tr><th>Nota</th><th>Emissão</th><th class="num">Qtd.</th><th class="num">Valor</th></tr></thead>
-            <tbody>
-            @foreach ($nfs as $n)
-              <tr><td>{{ trim($n->d2_doc) }}/{{ trim($n->d2_serie) }}</td><td>{{ $data($n->d2_emissao) }}</td><td class="num">{{ $qtd($n->d2_quant) }}</td><td class="num">{{ $moeda($n->d2_total) }}</td></tr>
-            @endforeach
-            </tbody>
-          </table></div>
         @endif
 
         @php($temposItem = ($tempos[$item] ?? collect())->sortBy(fn ($t) => \App\Services\Faturamento\EtapasPedidoVenda::ordem($t->etapa)))

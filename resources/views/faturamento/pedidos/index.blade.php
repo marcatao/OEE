@@ -126,7 +126,7 @@
       </table>
       </div>
       <p class="suave"><small>Liberado = <code>C9_DATALIB</code>; separado = movimento da D12 concluído (<code>D12_DATFIM</code>); conferido = valor separado do
-        pedido no dia em que a conferência começa (<code>DCU_DATINI</code>); faturado = SD2 (<code>D2_EMISSAO</code>, <code>D2_TOTAL</code>).</small></p>
+        pedido no dia em que a conferência começa (<code>DCU_DATINI</code>); faturado = liberações com nota (<code>C9_NFISCAL</code>) pelo dia do faturamento do item (<code>C6_DATFAT</code>).</small></p>
     </section>
   </div>
 
