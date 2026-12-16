@@ -160,8 +160,8 @@ fim', MensageiroTeams::html("**Atenção**: <script>\nfim"));
         for ($i = 1; $i <= 35; $i++) {
             MensagemTeams::create(['destino_tipo' => 'usuario', 'destino_nome' => "Pessoa {$i}", 'texto' => "Mensagem {$i}", 'status' => 'enviada']);
         }
-        $this->actingAs($this->admin)->get(route('admin.teams', ['page' => 1]))->assertOk()
+        $this->actingAs($this->admin)->get(route('admin.teams', ['mensagens' => 1]))->assertOk()
             ->assertSee('class="paginacao"', false)->assertDontSee('relative inline-flex', false);
-        $this->get(route('admin.teams', ['page' => 2]))->assertOk()->assertSee('Mensagem 1');
+        $this->get(route('admin.teams', ['mensagens' => 4]))->assertOk()->assertSee('Mensagem 1')->assertDontSee('Mensagem 35');
     }
 }

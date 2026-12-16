@@ -9,6 +9,7 @@ use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Teams\AvisoGatilhoTeams;
 use App\Models\Teams\ContaTeams;
 use App\Models\Teams\GatilhoTeams;
+use App\Models\Teams\MensagemTeams;
 use App\Models\Usuario;
 use App\Services\Manutencao\FluxoOrdemServico;
 use App\Services\Teams\GatilhosTeams;
@@ -166,6 +167,29 @@ class GatilhosTeamsSsTest extends TestCase
         $aviso = AvisoGatilhoTeams::where('gatilho_id', $g->id)->sole();
         $this->assertSame((int) $pendente->id, (int) $aviso->registro_id);
         $this->assertStringStartsWith('**Lembrete: avalie o atendimento da ordem de serviço**', $aviso->texto);
+    }
+
+    public function test_tela_lista_avisos_e_mensagens_em_uma_linha_10_por_pagina_e_em_grupos_que_se_escondem(): void
+    {
+        $g = $this->ligar('ss_os_concluida');
+        foreach (range(1, 12) as $i) {
+            AvisoGatilhoTeams::create(['gatilho_id' => $g->id, 'chave' => 'teste-'.$i, 'registro_id' => $i, 'situacao' => 'enviado',
+                'tentativas' => 1, 'texto' => "**Aviso número {$i}**\n\n**Chamado:** OS {$i}"]);
+            MensagemTeams::create(['destino_tipo' => 'usuario', 'usuario_id' => $this->solicitante->id,
+                'destino_nome' => 'Sara Solicitante', 'texto' => "Mensagem número {$i}", 'status' => 'enviada']);
+        }
+
+        $pagina1 = $this->get(route('admin.teams'))->assertOk()
+            ->assertSee('id="ultimos-avisos" data-teams-lembrar="avisos" open', false)
+            ->assertSee('id="mensagens-enviadas" data-teams-lembrar="mensagens" open', false)
+            ->assertSee('12 avisos')->assertSee('12 mensagens')
+            ->assertSee('Aviso número 12 · Chamado: OS 12')                 // uma linha, sem as marcas
+            ->assertDontSee('Aviso número 2 · Chamado')->assertDontSee('Mensagem número 2<', false);
+        $this->assertSame(20, substr_count($pagina1->getContent(), 'class="teams-msg"'));   // 10 avisos + 10 mensagens
+
+        $this->get(route('admin.teams', ['avisos' => 2]))->assertOk()
+            ->assertSee('Aviso número 2 · Chamado: OS 2')->assertDontSee('Aviso número 12 · Chamado')
+            ->assertSee('Mensagem número 12');                             // a outra lista continua na página 1
     }
 
     public function test_link_do_teams_so_marca_a_nota_e_a_avaliacao_registra_pelo_teams(): void

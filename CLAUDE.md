@@ -84,6 +84,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `route('falta-produtos.index')`, absoluto pelo APP_URL) (`GatilhosTeams::mensagem`); `MensageiroTeams::html` escapa
   TUDO e só depois converte `**…**` em `<strong>` e endereços http(s) em link clicável (pontuação final fora; vale também
   para a mensagem digitada na tela); `semMarcas` para listas.
+  Listas "Últimos avisos dos gatilhos" e "Mensagens enviadas" (16/12/2026): grupos `<details>` que se escondem
+  (lembrado no `localStorage`), uma linha por registro (`MensageiroTeams::resumo`; clique abre a mensagem inteira) e
+  `TeamsController::POR_PAGINA` (10) por página, cada uma com o seu parâmetro (`?avisos=`, `?mensagens=`).
   Tela dos gatilhos = tabela compacta, um gatilho por linha (Gatilho · Usuários · Grupos do Teams · chave Ligado ·
   "Salvar alterações"), com busca e filtro de situação no navegador; em tela estreita cada linha vira cartão.
   Gatilho novo: entrada no `CATALOGO` (descrição CURTA, cabe na linha) + `detectar…` no `detectar()`.

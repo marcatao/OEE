@@ -136,6 +136,14 @@ class MensageiroTeams
         return str_replace('**', '', (string) preg_replace('~\[([^\[\]\n]+)\]\((https?://[^\s<>"()]+)\)~u', '$1', $texto));
     }
 
+    /** A mensagem numa linha só (listas da tela): sem marcas, as linhas não vazias separadas por " · ". */
+    public static function resumo(string $texto): string
+    {
+        $linhas = array_filter(array_map('trim', preg_split('/\R/u', self::semMarcas($texto)) ?: []), fn ($l) => $l !== '');
+
+        return implode(' · ', $linhas);
+    }
+
     /** @return array{chat_id: ?string, mensagem_id: ?string} */
     private function postar(string $caminho, ?string $chatId): array
     {

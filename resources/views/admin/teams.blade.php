@@ -184,52 +184,87 @@
     <p class="suave teams-gt-vazio" data-teams-gt-vazio hidden>Nenhum gatilho com esse filtro.</p>
   </div>
 
-  @if ($ultimosAvisos->isNotEmpty())
-    <h3 style="margin-top:1.5rem">Últimos avisos dos gatilhos</h3>
+</section>
+
+{{-- 16/12/2026 (pedido do usuário): avisos e mensagens em grupos que se escondem (lembrado no navegador), uma linha por
+     registro (clique abre a mensagem inteira) e 10 por página. --}}
+<details class="cartao teams-grupo" id="ultimos-avisos" data-teams-lembrar="avisos" open>
+  <summary class="teams-grupo-titulo">
+    <h2>Últimos avisos dos gatilhos</h2>
+    <span class="suave">{{ $ultimosAvisos->total() }} {{ $ultimosAvisos->total() === 1 ? 'aviso' : 'avisos' }}</span>
+  </summary>
+  @if ($ultimosAvisos->isEmpty())
+    <p class="suave">Nenhum aviso dos gatilhos ainda.</p>
+  @else
     <div class="rolagem" tabindex="0" role="region" aria-label="Últimos avisos dos gatilhos">
-      <table class="tabela">
+      <table class="tabela teams-lista">
+        <colgroup><col class="teams-col-quando"><col class="teams-col-quem"><col><col class="teams-col-situacao"></colgroup>
         <thead><tr><th>Quando</th><th>Gatilho</th><th>Mensagem</th><th>Situação</th></tr></thead>
         <tbody>
         @foreach ($ultimosAvisos as $a)
+          @php($nomeGatilho = $catalogo[$gatilhos->firstWhere('id', $a->gatilho_id)?->chave]['nome'] ?? '—')
           <tr>
-            <td style="white-space:nowrap">@dataHora($a->criado_em)</td>
-            <td><small>{{ $catalogo[$gatilhos->firstWhere('id', $a->gatilho_id)?->chave]['nome'] ?? '—' }}</small>@if ($a->usuario)<br><small class="suave">para {{ $a->usuario->nome }}</small>@endif</td>
-            <td class="quebra"><small class="teams-texto">{!! \App\Services\Teams\MensageiroTeams::html($a->texto) !!}</small></td>
+            <td class="teams-uma-linha">@dataHora($a->criado_em)</td>
+            <td class="teams-uma-linha" title="{{ $nomeGatilho }}{{ $a->usuario ? ' — para '.$a->usuario->nome : '' }}">{{ $nomeGatilho }}@if ($a->usuario) <span class="suave">· {{ $a->usuario->nome }}</span>@endif</td>
             <td>
+              <details class="teams-msg">
+                <summary class="teams-uma-linha">{{ \App\Services\Teams\MensageiroTeams::resumo($a->texto) }}</summary>
+                <div class="teams-msg-corpo">
+                  <div class="teams-texto">{!! \App\Services\Teams\MensageiroTeams::html($a->texto) !!}</div>
+                  @if ($a->usuario)<p class="suave">Para {{ $a->usuario->nome }}.</p>@endif
+                  @if ($a->erro)<p class="{{ $a->situacao === 'ignorado' ? 'suave' : 'erro' }}">{{ $a->erro }}</p>@endif
+                  @if ($a->situacao === 'erro' && $a->tentativas >= \App\Services\Teams\GatilhosTeams::TENTATIVAS)<p class="suave">Desistiu após {{ $a->tentativas }} tentativas.</p>@endif
+                </div>
+              </details>
+            </td>
+            <td class="teams-uma-linha" title="{{ $a->erro }}">
               @if ($a->situacao === 'enviado')<span class="etiqueta situacao-online">Enviado</span>
               @elseif ($a->situacao === 'pendente')<span class="etiqueta situacao-inativo">Na fila</span>
-              @elseif ($a->situacao === 'ignorado')<span class="etiqueta situacao-inativo">Não enviado</span><br><small class="suave">{{ $a->erro }}</small>
-              @else<span class="etiqueta teams-erro">Erro</span><br><small class="erro">{{ $a->erro }}</small>
-                @if ($a->tentativas >= \App\Services\Teams\GatilhosTeams::TENTATIVAS)<br><small class="suave">desistiu após {{ $a->tentativas }} tentativas</small>@endif
-              @endif
+              @elseif ($a->situacao === 'ignorado')<span class="etiqueta situacao-inativo">Não enviado</span>
+              @else<span class="etiqueta teams-erro">Erro</span>@endif
             </td>
           </tr>
         @endforeach
         </tbody>
       </table>
     </div>
+    {{ $ultimosAvisos->links('partials.paginacao') }}
   @endif
-</section>
+</details>
 
-<section class="cartao" style="margin-top:1.25rem">
-  <h2 style="margin-top:0">Mensagens enviadas</h2>
+<details class="cartao teams-grupo" id="mensagens-enviadas" data-teams-lembrar="mensagens" open>
+  <summary class="teams-grupo-titulo">
+    <h2>Mensagens enviadas</h2>
+    <span class="suave">{{ $historico->total() }} {{ $historico->total() === 1 ? 'mensagem' : 'mensagens' }}</span>
+  </summary>
   @if ($historico->isEmpty())
     <p class="suave">Nenhuma mensagem enviada ainda.</p>
   @else
-    <div class="rolagem">
-      <table class="tabela">
+    <div class="rolagem" tabindex="0" role="region" aria-label="Mensagens enviadas">
+      <table class="tabela teams-lista">
+        <colgroup><col class="teams-col-quando"><col class="teams-col-quem"><col><col class="teams-col-situacao"><col class="teams-col-por"></colgroup>
         <thead><tr><th>Quando</th><th>Para</th><th>Mensagem</th><th>Situação</th><th>Enviada por</th></tr></thead>
         <tbody>
         @foreach ($historico as $m)
+          @php($tipo = \App\Models\Teams\MensagemTeams::TIPOS[$m->destino_tipo] ?? $m->destino_tipo)
+          @php($nomeGatilho = $m->gatilho ? ($catalogo[$m->gatilho->chave]['nome'] ?? '') : '')
           <tr>
-            <td style="white-space:nowrap">@dataHora($m->criado_em)</td>
-            <td><strong>{{ $m->destino_nome }}</strong><br><small class="suave">{{ \App\Models\Teams\MensagemTeams::TIPOS[$m->destino_tipo] ?? $m->destino_tipo }}@if ($m->gatilho) · gatilho {{ $catalogo[$m->gatilho->chave]['nome'] ?? '' }}@endif</small></td>
-            <td class="quebra"><small>{{ \Illuminate\Support\Str::limit(\App\Services\Teams\MensageiroTeams::semMarcas($m->texto), 160) }}</small></td>
+            <td class="teams-uma-linha">@dataHora($m->criado_em)</td>
+            <td class="teams-uma-linha" title="{{ $m->destino_nome }} ({{ $tipo }}){{ $nomeGatilho ? ' — gatilho '.$nomeGatilho : '' }}"><strong>{{ $m->destino_nome }}</strong> <span class="suave">· {{ $tipo }}</span></td>
             <td>
-              @if ($m->status === 'enviada')<span class="etiqueta situacao-online">Enviada</span>
-              @else<span class="etiqueta teams-erro">Erro</span><br><small class="erro">{{ $m->erro }}</small>@endif
+              <details class="teams-msg">
+                <summary class="teams-uma-linha">{{ \App\Services\Teams\MensageiroTeams::resumo($m->texto) }}</summary>
+                <div class="teams-msg-corpo">
+                  <div class="teams-texto">{!! \App\Services\Teams\MensageiroTeams::html($m->texto) !!}</div>
+                  <p class="suave">{{ $tipo }}@if ($nomeGatilho) · gatilho {{ $nomeGatilho }}@endif @if ($m->remetente_email) · enviada como {{ $m->remetente_email }}@endif</p>
+                  @if ($m->erro)<p class="erro">{{ $m->erro }}</p>@endif
+                </div>
+              </details>
             </td>
-            <td><small>{{ $m->enviadoPor?->nome ?? '—' }}</small>@if ($m->remetente_email)<br><small class="suave">como {{ $m->remetente_email }}</small>@endif</td>
+            <td class="teams-uma-linha" title="{{ $m->erro }}">
+              @if ($m->status === 'enviada')<span class="etiqueta situacao-online">Enviada</span>@else<span class="etiqueta teams-erro">Erro</span>@endif
+            </td>
+            <td class="teams-uma-linha" title="{{ $m->enviadoPor?->nome ?? 'Automático (gatilho)' }}">{{ $m->enviadoPor?->nome ?? '—' }}</td>
           </tr>
         @endforeach
         </tbody>
@@ -237,7 +272,18 @@
     </div>
     {{ $historico->links('partials.paginacao') }}
   @endif
-</section>
+</details>
+
+<script>
+  // Grupos "Últimos avisos" e "Mensagens enviadas": aberto/fechado lembrado neste navegador.
+  (function () {
+    document.querySelectorAll('[data-teams-lembrar]').forEach(function (d) {
+      var chave = 'oee-teams-grupo-' + d.dataset.teamsLembrar;
+      try { if (localStorage.getItem(chave) === 'fechado' && location.hash !== '#' + d.id) d.open = false; } catch (e) {}
+      d.addEventListener('toggle', function () { try { localStorage.setItem(chave, d.open ? 'aberto' : 'fechado'); } catch (e) {} });
+    });
+  })();
+</script>
 
 <script>
   (function () {

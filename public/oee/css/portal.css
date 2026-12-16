@@ -2536,6 +2536,24 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .teams-chave input:checked + .teams-chave-trilho::after { transform:translateX(1.05rem); }
 .teams-chave input:focus-visible + .teams-chave-trilho { outline:2px solid var(--primaria); outline-offset:2px; }
 .teams-texto strong { color:var(--texto); }
+/* Últimos avisos e Mensagens enviadas (16/12/2026): grupo que se esconde, uma linha por registro, clique abre a mensagem. */
+.teams-grupo { margin-top:1.25rem; }
+.teams-grupo-titulo { display:flex; align-items:center; gap:.75rem; cursor:pointer; list-style:none; }
+.teams-grupo-titulo::-webkit-details-marker { display:none; }
+.teams-grupo-titulo::before { content:""; width:.55rem; height:.55rem; border-right:2px solid var(--suave); border-bottom:2px solid var(--suave); transform:rotate(-45deg); transition:transform .15s; flex:none; }
+.teams-grupo[open] > .teams-grupo-titulo::before { transform:rotate(45deg); }
+.teams-grupo-titulo h2 { margin:0; }
+.teams-grupo[open] > .teams-grupo-titulo { margin-bottom:.75rem; }
+.teams-lista { table-layout:fixed; width:100%; min-width:52rem; }
+.teams-lista td { vertical-align:top; }
+.teams-col-quando { width:9.5rem; } .teams-col-quem { width:17rem; } .teams-col-situacao { width:7.5rem; } .teams-col-por { width:10rem; }
+.teams-uma-linha { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.teams-msg > summary { cursor:pointer; display:block; }
+.teams-msg > summary::-webkit-details-marker { display:none; }
+.teams-msg > summary:hover, .teams-msg > summary:focus-visible { color:var(--primaria); }
+.teams-msg[open] > summary { font-weight:600; }
+.teams-msg-corpo { margin-top:.5rem; padding:.6rem .75rem; border:1px solid var(--borda); border-radius:8px; font-size:.88rem; }
+.teams-msg-corpo p { margin:.4rem 0 0; }
 @media (max-width: 62rem) {
   .teams-gt-cabecalho { display:none; }
   .teams-gt-linha { grid-template-columns:1fr; gap:.5rem; }

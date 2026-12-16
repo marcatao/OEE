@@ -28,6 +28,9 @@ class TeamsController extends Controller
     public function __construct(private readonly ContaRemetenteTeams $conta, private readonly MensageiroTeams $mensageiro,
         private readonly GatilhosTeams $gatilhos) {}
 
+    /** Linhas por página nas listas "Últimos avisos dos gatilhos" e "Mensagens enviadas" (pedido do usuário em 16/12/2026). */
+    public const POR_PAGINA = 10;
+
     public function index(): View
     {
         return view('admin.teams', [
@@ -36,13 +39,15 @@ class TeamsController extends Controller
             'retorno' => $this->conta->retorno(),
             'escopos' => ContaRemetenteTeams::ESCOPOS,
             'usuarios' => MensageiroTeams::usuariosDestino(),
-            'historico' => MensagemTeams::with(['usuario:id,nome', 'enviadoPor:id,nome', 'gatilho:id,chave'])->orderByDesc('id')->paginate(30),
+            'historico' => MensagemTeams::with(['usuario:id,nome', 'enviadoPor:id,nome', 'gatilho:id,chave'])->orderByDesc('id')
+                ->paginate(self::POR_PAGINA, ['*'], 'mensagens')->withQueryString()->fragment('mensagens-enviadas'),
             'gatilhos' => $gatilhos = $this->gatilhos->todos(),
             'catalogo' => GatilhosTeams::CATALOGO,
             // Grupos do Teams para os destinos dos gatilhos (lista da conta remetente; guardada 10 min). Sem conta ou
             // com erro, a tela mostra só os grupos já escolhidos.
             'gruposTeams' => $this->conta->conectada() ? rescue(fn () => $this->mensageiro->gruposDoTeams(), [], false) : [],
-            'ultimosAvisos' => AvisoGatilhoTeams::with('usuario:id,nome')->whereIn('gatilho_id', $gatilhos->pluck('id'))->orderByDesc('id')->limit(10)->get(),
+            'ultimosAvisos' => AvisoGatilhoTeams::with('usuario:id,nome')->whereIn('gatilho_id', $gatilhos->pluck('id'))->orderByDesc('id')
+                ->paginate(self::POR_PAGINA, ['*'], 'avisos')->withQueryString()->fragment('ultimos-avisos'),
         ]);
     }
 
