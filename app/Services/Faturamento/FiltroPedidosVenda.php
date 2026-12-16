@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 /**
  * Filtro da tela Faturamento › Pedidos de venda.
  * - Mês (AAAA-MM): SEMPRE abre no mês atual, escolhido mês a mês; não vai nos filtros salvos. Vale para os faturados
- *   (dia da nota), o movimento do dia e a produtividade. As partes em aberto são sempre a situação de agora.
+ *   e cancelados (data do status) e o movimento do dia. Os pedidos em aberto são sempre a situação de agora.
  * - Etapas: vazio = todas (o cartão clicado escolhe uma).
  * - Busca: número do pedido, cliente (código ou nome), produto (código ou descrição) ou pedido do cliente.
  * Pode vir da URL, de um filtro salvo pelo usuário (FiltroUsuario, tela "faturamento_pedidos") ou do padrão.

@@ -5,12 +5,11 @@ namespace App\Services\Faturamento;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Etapas dos pedidos de venda (Faturamento › Pedidos de venda). Quem calcula é SÓ o banco: a procedure
- * dbo.sp_calcular_etapas_pedidos_venda (chamada no fim de dbo.sp_sincronizar_pedidos_venda), POR PARTE DE ITEM, com as
- * regras do usuário (16/12/2026): SC9 com nota = faturado; C9_BLWMS 05 + C5_TRANSP preenchido = aguardando faturamento;
- * D12 + conferência (DCU) em andamento = em conferência; C9_BLWMS 05 sem transportadora = na logística; D12 = em
- * separação; SC9 sem D12 = em expedição; saldo sem SC9 = em carteira, ou aguardando faltas com falta aberta na ZB5.
- * Esta classe guarda os nomes e a ordem das etapas (telas e assistente) e pede o recálculo à procedure.
+ * Etapas dos pedidos de venda (Faturamento › Pedidos de venda). O status vem do PRÓPRIO Protheus (pedido do usuário em
+ * 16/12/2026): campo C5_XSTEX do SC5, com a data de cada status (C5_XDTAX … C5_XDT996). Quem grava é SÓ o banco: a
+ * procedure dbo.sp_calcular_etapas_pedidos_venda (chamada no fim de dbo.sp_sincronizar_pedidos_venda) resume um pedido
+ * por linha em pedidos_venda_etapas, com o status e as datas (colunas dt_ax … dt_996).
+ * Esta classe guarda os nomes, os códigos e a ordem das etapas (telas e assistente) e pede o recálculo à procedure.
  */
 class EtapasPedidoVenda
 {
@@ -18,20 +17,22 @@ class EtapasPedidoVenda
 
     public const FATURADO = 'faturado';
 
-    /** Etapas na ordem do processo (a ordem decide a "mais atrasada" do pedido). */
-    public const ETAPAS = [
-        'carteira' => ['rotulo' => 'Em carteira', 'descricao' => 'saldo do item ainda sem liberação (SC9)'],
-        'aguardando_faltas' => ['rotulo' => 'Aguardando faltas', 'descricao' => 'sem liberação e com falta aberta (ZB5)'],
-        'expedicao' => ['rotulo' => 'Em expedição', 'descricao' => 'liberado (SC9), sem serviço do WMS'],
-        'separacao' => ['rotulo' => 'Em separação', 'descricao' => 'com serviço do WMS (D12)'],
-        'conferencia' => ['rotulo' => 'Em conferência', 'descricao' => 'conferência / embalagem iniciada (DCU)'],
-        'logistica' => ['rotulo' => 'Na logística', 'descricao' => 'liberado pelo WMS (05), sem transportadora'],
-        'aguardando_faturamento' => ['rotulo' => 'Aguardando faturamento', 'descricao' => 'liberado pelo WMS e com transportadora'],
-        'faturado' => ['rotulo' => 'Faturados', 'descricao' => 'nota na liberação (C9_NFISCAL), no mês'],
-    ];
+    public const CANCELADO = 'cancelado';
 
-    /** Status da D12 (D12_STATUS). */
-    public const STATUS_D12 = ['0' => 'Estornada', '1' => 'Executada', '2' => 'Interrompida', '3' => 'Em execução', '4' => 'A executar'];
+    /** Etapas encerradas: contam pelo dia do status no mês; as outras são a situação de agora. */
+    public const ENCERRADAS = [self::FATURADO, self::CANCELADO];
+
+    /** Etapas na ordem do processo: código do C5_XSTEX, campo da data no Protheus e coluna da data no portal. */
+    public const ETAPAS = [
+        'carteira' => ['rotulo' => 'Em carteira', 'codigo' => 'AX', 'campo' => 'C5_XDTAX', 'coluna' => 'dt_ax'],
+        'expedicao' => ['rotulo' => 'Em expedição', 'codigo' => 'AL', 'campo' => 'C5_XDTAL', 'coluna' => 'dt_al'],
+        'separacao' => ['rotulo' => 'Em separação', 'codigo' => 'EX', 'campo' => 'C5_XDTEX', 'coluna' => 'dt_ex'],
+        'conferencia' => ['rotulo' => 'Em conferência', 'codigo' => 'EC', 'campo' => 'C5_XDTEC', 'coluna' => 'dt_ec'],
+        'logistica' => ['rotulo' => 'Na logística', 'codigo' => 'AT', 'campo' => 'C5_XDTAT', 'coluna' => 'dt_at'],
+        'aguardando_faturamento' => ['rotulo' => 'Aguardando faturamento', 'codigo' => 'AF', 'campo' => 'C5_XDTAF', 'coluna' => 'dt_af'],
+        'faturado' => ['rotulo' => 'Faturados', 'codigo' => 'FT', 'campo' => 'C5_XDTFT', 'coluna' => 'dt_ft'],
+        'cancelado' => ['rotulo' => 'Cancelados', 'codigo' => '996', 'campo' => 'C5_XDT996', 'coluna' => 'dt_996'],
+    ];
 
     public static function ordem(?string $etapa): int
     {
@@ -51,9 +52,22 @@ class EtapasPedidoVenda
         return self::ETAPAS[$etapa]['rotulo'] ?? 'Encerrado';
     }
 
+    /** Etapa de um código do C5_XSTEX (vazio ou desconhecido = null). */
+    public static function doCodigo(?string $codigo): ?string
+    {
+        $codigo = strtoupper(trim((string) $codigo));
+        foreach (self::ETAPAS as $chave => $e) {
+            if ($e['codigo'] === $codigo) {
+                return $chave;
+            }
+        }
+
+        return null;
+    }
+
     /**
-     * Recalcula etapas, indicadores e tempos. O portal SÓ chama a procedure (no SQL Server); em outro banco (testes em
-     * SQLite) não há o que rodar. Devolve quantos pedidos mudaram no resumo.
+     * Recalcula o resumo dos pedidos com o que já está no portal. O portal SÓ chama a procedure (no SQL Server); em outro
+     * banco (testes em SQLite) não há o que rodar. Devolve quantos pedidos mudaram.
      */
     public function recalcular(): int
     {

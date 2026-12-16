@@ -7,9 +7,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Pedido de venda (filial + número) com a etapa, desde quando, valores e datas, calculados pelo portal
- * (App\Services\Faturamento\EtapasPedidoVenda) a partir de pedidos_venda (SC5 + SC6, um item por linha) e
- * pedidos_venda_liberacoes (SC9). Só o recálculo das etapas grava aqui.
+ * Pedido de venda (filial + número): status do Protheus (C5_XSTEX → etapa), datas de cada status (dt_ax … dt_996),
+ * valores e desde quando, resumidos pela procedure dbo.sp_calcular_etapas_pedidos_venda a partir de pedidos_venda
+ * (SC5 + SC6, um item por linha). Só a procedure grava aqui.
  */
 class PedidoVendaEtapa extends Model
 {
@@ -37,13 +37,17 @@ class PedidoVendaEtapa extends Model
 
     public function emAberto(): bool
     {
-        return $this->etapa !== null && $this->etapa !== EtapasPedidoVenda::FATURADO;
+        return $this->etapa !== null && ! in_array($this->etapa, EtapasPedidoVenda::ENCERRADAS, true);
     }
 
-    /** Valor mostrado na tela: o saldo a faturar (em aberto) ou o faturado. */
+    /** Valor mostrado na tela: o saldo a faturar (em aberto), o faturado ou o total (cancelado). */
     public function valor(): float
     {
-        return $this->emAberto() ? (float) $this->valor_saldo : (float) $this->valor_faturado;
+        return match (true) {
+            $this->emAberto() => (float) $this->valor_saldo,
+            $this->etapa === EtapasPedidoVenda::FATURADO => (float) $this->valor_faturado,
+            default => (float) $this->valor_total,
+        };
     }
 
     /** Dias inteiros desde que o pedido entrou na etapa atual. */

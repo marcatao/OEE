@@ -4,8 +4,7 @@
 
 @section('conteudo')
 @php($moeda = fn ($v) => \App\Support\Formato::moeda((float) $v))
-@php($qtd = fn ($v) => \App\Support\Formato::quantidade((float) $v))
-@php($duracao = fn ($m) => \App\Services\Faturamento\PainelPedidosVenda::duracao((int) $m))
+@php($etapasInfo = \App\Services\Faturamento\EtapasPedidoVenda::ETAPAS)
 <section class="cartao">
   <p class="trilha">Faturamento</p>
   <div class="tl-topo">
@@ -16,7 +15,7 @@
       </button>
     </div>
   </div>
-  <p class="suave">Pedidos do Protheus por etapa, <strong>item a item</strong>: um item pode estar parte em cada etapa (SC6 → SC9 → WMS D12 → conferência DCU → nota).
+  <p class="suave">Pedidos do Protheus pelo <strong>status do pedido</strong> (<code>C5_XSTEX</code>), com a data de cada status.
     <small>@if ($ultimaSincronizacao)Sincronizado com o Protheus em @dataHora($ultimaSincronizacao). @endif @include('partials.proxima-sincronizacao', ['chave' => 'pedidos_venda'])</small></p>
 
   <form id="pv-filtros" class="tl-filtros" method="get" action="{{ route('faturamento.pedidos.index') }}">
@@ -48,7 +47,7 @@
           </select>
         </label>
       </div>
-      <p class="suave"><small>Em aberto = situação de agora; faturados = nota no mês. Nenhuma etapa marcada = todas. O mês não vai no filtro salvo.</small></p>
+      <p class="suave"><small>Em aberto = situação de agora; faturados e cancelados = no mês. Nenhuma etapa marcada = todas. O mês não vai no filtro salvo.</small></p>
       <noscript><button class="botao" type="submit">Aplicar filtros</button></noscript>
       <div class="tl-acoes-filtro">
         <details class="tl-salvar">
@@ -79,7 +78,6 @@
   <div class="abas-lista" role="tablist" aria-label="Pedidos de venda">
     <button type="button" role="tab" data-aba="etapas">Etapas</button>
     <button type="button" role="tab" data-aba="movimento">Movimento do dia</button>
-    <button type="button" role="tab" data-aba="funcionarios">Funcionários <span class="abas-contador">{{ $produtividade->count() }}</span></button>
   </div>
 
   <div class="abas-painel" role="tabpanel" data-painel="etapas">
@@ -88,35 +86,35 @@
     </div>
   </div>
 
-  {{-- Movimento do dia: liberado, separado, conferido e faturado (R$ e quantidade), dia a dia do mês. --}}
+  {{-- Movimento do dia: pedidos e R$ que entraram em cada status, dia a dia do mês (datas C5_XDT.. do Protheus). --}}
   <div class="abas-painel" role="tabpanel" data-painel="movimento" hidden>
     <section class="cartao">
       <h2 style="margin-top:0">Movimento do dia <small class="suave">{{ $filtro->rotuloMes() }}</small></h2>
       <div class="pv-cartoes">
-        @foreach (['liberado' => 'Liberado (SC9)', 'separado' => 'Separado (WMS)', 'conferido' => 'Conferido (DCU)', 'faturado' => 'Faturado (NF)'] as $ind => $rotulo)
-          <div class="tempo-cartao pv-mov-{{ $ind }}"><span class="tempo-titulo">{{ $rotulo }}</span><strong>{{ $moeda($movimento['totais'][$ind]['valor']) }}</strong>
-            <small>{{ $qtd($movimento['totais'][$ind]['quantidade']) }} peças no mês</small></div>
+        @foreach ($etapasInfo as $chave => $e)
+          <div class="tempo-cartao pv-{{ $chave }}"><span class="pv-etapa pv-{{ $chave }}">{{ $e['rotulo'] }}</span><strong>{{ $moeda($movimento['totais'][$chave]['valor']) }}</strong>
+            <small>{{ $movimento['totais'][$chave]['pedidos'] }} {{ $movimento['totais'][$chave]['pedidos'] === 1 ? 'pedido entrou' : 'pedidos entraram' }} no mês</small></div>
         @endforeach
       </div>
-      @php($maiorDia = max(1, collect($movimento['dias'])->flatMap(fn ($d) => $d['indicadores']->pluck('valor'))->max() ?? 1))
+      @php($maiorDia = max(1, collect($movimento['dias'])->flatMap(fn ($d) => collect($d['etapas'])->pluck('valor'))->max() ?? 1))
       <div class="rolagem" tabindex="0" role="region" aria-label="Movimento de cada dia">
       <table class="tabela pv-mov">
         <thead><tr><th>Dia</th>
-          @foreach (['liberado' => 'Liberado', 'separado' => 'Separado', 'conferido' => 'Conferido', 'faturado' => 'Faturado'] as $ind => $rotulo)
-            <th class="num">{{ $rotulo }}</th>
+          @foreach ($etapasInfo as $chave => $e)
+            <th class="num">{{ $e['rotulo'] }}</th>
           @endforeach
         </tr></thead>
         <tbody>
         @foreach ($movimento['dias'] as $dia)
-          @continue($dia['indicadores']->isEmpty() && $dia['data']->isFuture())
+          @continue(empty($dia['etapas']) && $dia['data']->isFuture())
           <tr @if ($dia['data']->isWeekend()) class="suave" @endif>
             <td>{{ $dia['data']->format('d/m') }} <small class="suave">{{ ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][$dia['data']->dayOfWeek] }}</small></td>
-            @foreach (['liberado', 'separado', 'conferido', 'faturado'] as $ind)
-              @php($l = $dia['indicadores'][$ind] ?? null)
+            @foreach ($etapasInfo as $chave => $e)
+              @php($l = $dia['etapas'][$chave] ?? null)
               <td class="num">
-                @if ($l && $l->valor > 0)
-                  <span class="pv-barra pv-mov-{{ $ind }}" style="--largura: {{ round($l->valor / $maiorDia * 100) }}%"></span>
-                  {{ $moeda($l->valor) }}<br><small class="suave">{{ $qtd($l->quantidade) }} pç · {{ $l->pedidos }} ped.</small>
+                @if ($l)
+                  <span class="pv-barra pv-fundo-{{ $chave }}" style="--largura: {{ round($l->valor / $maiorDia * 100) }}%"></span>
+                  {{ $moeda($l->valor) }}<br><small class="suave">{{ $l->pedidos }} ped.</small>
                 @else <span class="suave">-</span> @endif
               </td>
             @endforeach
@@ -125,56 +123,8 @@
         </tbody>
       </table>
       </div>
-      <p class="suave"><small>Liberado = <code>C9_DATALIB</code>; separado = movimento da D12 concluído (<code>D12_DATFIM</code>); conferido = valor separado do
-        pedido no dia em que a conferência começa (<code>DCU_DATINI</code>); faturado = liberações com nota (<code>C9_NFISCAL</code>) pelo dia do faturamento do item (<code>C6_DATFAT</code>).</small></p>
-    </section>
-  </div>
-
-  {{-- Funcionários: separado (D12) e embalado (DCU) por pessoa, no mês e dia a dia. --}}
-  <div class="abas-painel" role="tabpanel" data-painel="funcionarios" hidden>
-    <section class="cartao">
-      <h2 style="margin-top:0">Produtividade por funcionário <small class="suave">{{ $filtro->rotuloMes() }}</small></h2>
-      <div class="rolagem" tabindex="0" role="region" aria-label="Produtividade por funcionário">
-      <table class="tabela">
-        <thead>
-          <tr><th rowspan="2">Funcionário</th><th colspan="4" class="pv-grupo">Separação (WMS)</th><th colspan="4" class="pv-grupo">Embalagem / conferência (DCU)</th></tr>
-          <tr><th class="num">Peças</th><th class="num">R$</th><th class="num">Movimentos</th><th class="num">Tempo</th>
-            <th class="num">Volumes</th><th class="num">Pedidos</th><th class="num">R$ (rateado)</th><th class="num">Tempo</th></tr>
-        </thead>
-        <tbody>
-        @forelse ($produtividade as $f)
-          <tr>
-            <td class="quebra"><strong>{{ $f->nome ?: 'Operador '.$f->codigo }}</strong> <small class="suave">{{ $f->codigo }}</small>
-            </td>
-            <td class="num">{{ $qtd($f->separado_quantidade) }}</td><td class="num">{{ $moeda($f->separado_valor) }}</td>
-            <td class="num">{{ $f->separado_movimentos }}</td><td class="num">{{ $duracao($f->separado_minutos) }}</td>
-            <td class="num">{{ $f->embalado_volumes }}</td><td class="num">{{ $f->embalado_pedidos }}</td>
-            <td class="num">{{ $moeda($f->embalado_valor) }}</td><td class="num">{{ $duracao($f->embalado_minutos) }}</td>
-          </tr>
-          <tr class="pv-dias-linha"><td colspan="9">
-              <details class="pv-dias"><summary>Dia a dia</summary>
-                <table class="tabela compacta">
-                  <thead><tr><th>Dia</th><th>Atividade</th><th class="num">Peças</th><th class="num">R$</th><th class="num">Mov./vol.</th><th class="num">Tempo</th></tr></thead>
-                  <tbody>
-                  @foreach ($f->dias as $dia => $linhas)
-                    @foreach ($linhas as $l)
-                      <tr><td>{{ \App\Services\Faturamento\PainelPedidosVenda::data($dia) }}</td><td>{{ $l->atividade === 'separacao' ? 'Separação' : 'Embalagem' }}</td>
-                        <td class="num">{{ $l->atividade === 'separacao' ? $qtd($l->quantidade) : '-' }}</td><td class="num">{{ $moeda($l->valor) }}</td>
-                        <td class="num">{{ $l->movimentos }}</td><td class="num">{{ $duracao($l->minutos) }}</td></tr>
-                    @endforeach
-                  @endforeach
-                  </tbody>
-                </table>
-              </details>
-          </td></tr>
-        @empty
-          <tr><td colspan="9" class="suave">Nenhum serviço do WMS ou volume no mês.</td></tr>
-        @endforelse
-        </tbody>
-      </table>
-      </div>
-      <p class="suave"><small>Separação: movimento da D12 concluído, creditado ao operador da última atividade (<code>D12_RECHUM</code>, nome da DCD); tempo =
-        início → fim de cada atividade. Embalagem: volumes da DCU pelo embalador (<code>DCU_OPERAD</code>) no dia em que começou; o R$ do pedido é rateado pelos volumes.</small></p>
+      <p class="suave"><small>Cada pedido conta no dia da data do status no Protheus (<code>C5_XDTAX</code>, <code>C5_XDTAL</code>, <code>C5_XDTEX</code>,
+        <code>C5_XDTEC</code>, <code>C5_XDTAT</code>, <code>C5_XDTAF</code>, <code>C5_XDTFT</code>, <code>C5_XDT996</code>), com o valor total do pedido.</small></p>
     </section>
   </div>
 </div>
@@ -213,7 +163,7 @@
   }
   function agendar() { clearTimeout(espera); espera = setTimeout(function () { atualizar(); }, 350); }
   function mudou(e) {
-    // O mês muda também o movimento e os funcionários: recarrega a página.
+    // O mês muda também o movimento do dia: recarrega a página.
     if (e && e.target && e.target.name === 'mes') { window.location = form.action + '?' + parametros().toString() + window.location.hash; return; }
     resumirMultis(); if (salvos) salvos.value = ''; textoResumo(); agendar();
   }

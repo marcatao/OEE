@@ -140,11 +140,11 @@ return [
             'procedure' => 'dbo.sp_sincronizar_clientes',
             'origem_procedure' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SA1010]',
         ],
-        // Pedidos de venda: SC5 (cabeçalho) + SC6 (itens) + nome do cliente (SA1) numa tabela só, uma linha por item,
-        // e as liberações (SC9) em pedidos_venda_liberacoes, no MESMO sincronismo (Faturamento, 26/11/2026).
+        // Pedidos de venda: SC5 (cabeçalho, com o status C5_XSTEX e as datas de cada status) + SC6 (itens) + nome do
+        // cliente (SA1) numa tabela só, uma linha por item (Faturamento; status do SC5 desde 16/12/2026).
         // SÓ pela procedure (MERGE pelo R_E_C_N_O_, lendo o servidor vinculado ALUMBRAPRD): o portal NUNCA acessa o
         // Protheus direto; não há importador em PHP; fora do SQL Server (testes) a sincronização é pulada. No fim, a
-        // própria procedure chama dbo.sp_calcular_etapas_pedidos_venda (etapas em pedidos_venda_etapas): o portal só faz EXEC.
+        // própria procedure chama dbo.sp_calcular_etapas_pedidos_venda (resumo em pedidos_venda_etapas): o portal só faz EXEC.
         'pedidos_venda' => [
             'descricao' => 'Pedidos de venda',
             'tabela_origem' => 'SC6', // a procedure lê SC6010 + SC5010 + SA1010 do ALUMBRAPRD
@@ -153,13 +153,7 @@ return [
             'modo' => 'espelho',
             'via' => 'procedure',
             'procedure' => 'dbo.sp_sincronizar_pedidos_venda',
-            'origem_procedure' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC5010] + [SC6010] + [SC9010] + [D12010] + [DCU010]',
-            // Outras tabelas gravadas pela mesma procedure (documentação do banco).
-            'outras_tabelas' => [
-                'pedidos_venda_liberacoes' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC9010]',
-                'pedidos_venda_wms' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[D12010] (+ DCD010)',
-                'pedidos_venda_volumes' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[DCU010]',
-            ],
+            'origem_procedure' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC5010] + [SC6010]',
         ],
         // Itens de nota fiscal de saída (SD2) que citam uma OP.
         'notas_fiscais_op' => [

@@ -14,10 +14,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
- * Faturamento › Pedidos de venda: abas Etapas (cartões por etapa, clicáveis, e a lista dos pedidos com o cliente),
- * Movimento do dia (liberado, separado, conferido, faturado em R$) e Funcionários (separado e embalado por pessoa e dia),
- * e a página do pedido (itens com as partes em cada etapa, SC9, serviços do WMS, volumes, notas e tempos de cada etapa).
- * Lê só as tabelas compiladas pela procedure dbo.sp_calcular_etapas_pedidos_venda. Filtros como nos outros relatórios
+ * Faturamento › Pedidos de venda: abas Etapas (cartões por status do Protheus — C5_XSTEX —, clicáveis, e a lista dos
+ * pedidos com o cliente) e Movimento do dia (pedidos e R$ que entraram em cada status, dia a dia), e a página do pedido
+ * (itens e a linha do tempo dos status com os dias em cada um).
+ * Lê só o resumo gravado pela procedure dbo.sp_calcular_etapas_pedidos_venda. Filtros como nos outros relatórios
  * (?parcial=1 troca só a lista; filtros salvos em filtros_usuarios). O mês sempre abre no atual.
  */
 class PedidoVendaController extends Controller
@@ -51,7 +51,6 @@ class PedidoVendaController extends Controller
             'escolhido' => $escolhido,
             'etapas' => EtapasPedidoVenda::rotulos(),
             'movimento' => $painel->movimento($filtro),
-            'produtividade' => $painel->produtividade($filtro),
         ]);
     }
 

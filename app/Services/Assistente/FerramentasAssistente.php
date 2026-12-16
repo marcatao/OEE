@@ -230,12 +230,12 @@ class FerramentasAssistente
             'pedidos_venda' => [
                 'metodo' => 'pedidosVenda', 'rotulo' => 'Consultando os pedidos de venda',
                 'permissoes' => ['faturamento_pedidos'],
-                'descricao' => 'Pedidos de venda do Protheus (Faturamento › Pedidos de venda) por etapa, POR PARTE DE ITEM (um item '
-                    .'pode estar parte em cada etapa): '
-                    .implode(', ', array_map(fn ($k, $e) => "{$k} ({$e['rotulo']})", array_keys(EtapasPedidoVenda::ETAPAS), EtapasPedidoVenda::ETAPAS))
-                    .'. Devolve, por etapa, pedidos, itens, peças e valor (em aberto = agora; faturados = nota no mês), a lista dos '
-                    .'pedidos (cliente, emissão, entrega, valor nas etapas pedidas, partes em cada etapa, dias), o movimento do '
-                    .'mês (liberado, separado, conferido e faturado em R$) e a produtividade por funcionário (separado e embalado).',
+                'descricao' => 'Pedidos de venda do Protheus (Faturamento › Pedidos de venda) pelo status do pedido no Protheus '
+                    .'(C5_XSTEX): '
+                    .implode(', ', array_map(fn ($k, $e) => "{$k} ({$e['codigo']} = {$e['rotulo']})", array_keys(EtapasPedidoVenda::ETAPAS), EtapasPedidoVenda::ETAPAS))
+                    .'. Devolve, por etapa, pedidos e valor (em aberto = agora, valor a faturar; faturados e cancelados = no mês), '
+                    .'a lista dos pedidos (cliente, emissão, entrega, valor, etapa, dias na etapa) e o movimento do mês (pedidos e '
+                    .'R$ que entraram em cada status, pela data do status).',
                 'esquema' => $objeto([
                     'mes' => ['type' => 'string', 'description' => 'Mês (AAAA-MM). Padrão: o mês atual.'],
                     'etapas' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => array_keys(EtapasPedidoVenda::ETAPAS)],
@@ -489,26 +489,21 @@ class FerramentasAssistente
         return [
             'mes' => $filtro->rotuloMes(),
             'etapas' => collect($painel->cartoes($filtro))->map(fn ($c, $etapa) => ['etapa' => EtapasPedidoVenda::rotulo($etapa)]
-                + ['pedidos' => $c['pedidos'], 'itens' => $c['itens'], 'pecas' => round($c['quantidade'], 2), 'valor' => round($c['valor'], 2)])->values()->all(),
+                + ['pedidos' => $c['pedidos'], 'valor' => round($c['valor'], 2)])->values()->all(),
             'pedidos_na_lista' => $pedidos->total(),
             'pedidos' => collect($pedidos->items())->take($limite)->map(fn ($p) => [
-                'pedido' => rtrim($p->c5_num),
+                'pedido' => $p->numero(),
                 'filial' => rtrim($p->c5_filial),
-                'cliente' => trim((string) $p->cabecalho?->cliente_nome) ?: trim((string) $p->cabecalho?->c5_cliente),
-                'emissao' => PainelPedidosVenda::data($p->cabecalho?->c5_emissao),
-                'entrega_prevista' => PainelPedidosVenda::data($p->cabecalho?->entrega_prevista),
-                'valor' => round((float) $p->valor, 2),
-                'itens' => (int) $p->itens,
-                'partes' => $p->partes->map(fn ($x) => ['etapa' => EtapasPedidoVenda::rotulo($x->etapa), 'pecas' => round((float) $x->quantidade, 2),
-                    'valor' => round((float) $x->valor, 2)])->all(),
-                'dias' => $p->desde ? (int) floor($p->desde->diffInMinutes(CarbonImmutable::now(), true) / 1440) : null,
+                'cliente' => trim((string) $p->cliente_nome) ?: trim((string) $p->c5_cliente),
+                'emissao' => PainelPedidosVenda::data($p->c5_emissao),
+                'entrega_prevista' => PainelPedidosVenda::data($p->entrega_prevista),
+                'etapa' => $p->rotuloEtapa(),
+                'status_protheus' => trim((string) $p->status_protheus),
+                'valor' => round($p->valor(), 2),
+                'dias_na_etapa' => $p->emAberto() ? $p->diasNaEtapa() : null,
             ])->all(),
-            'movimento_do_mes' => collect($movimento['totais'])->map(fn ($t) => ['pecas' => round($t['quantidade'], 2), 'valor' => round($t['valor'], 2)])->all(),
-            'funcionarios' => $painel->produtividade($filtro)->take($limite)->map(fn ($f) => [
-                'funcionario' => $f->nome ?: $f->codigo, 'separado_pecas' => round($f->separado_quantidade, 2),
-                'separado_valor' => round($f->separado_valor, 2), 'embalado_volumes' => $f->embalado_volumes,
-                'embalado_valor_rateado' => round($f->embalado_valor, 2),
-            ])->all(),
+            'movimento_do_mes' => collect($movimento['totais'])->map(fn ($t, $etapa) => ['etapa' => EtapasPedidoVenda::rotulo($etapa),
+                'pedidos' => $t['pedidos'], 'valor' => round($t['valor'], 2)])->values()->all(),
         ];
     }
 

@@ -38,6 +38,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 Artisan::command('banco:testar', function (InfoBanco $banco) {
@@ -355,6 +356,37 @@ Artisan::command('estrutura:limpar {--confirmar : Apaga de verdade}', function (
     $this->info("Pronto: {$r['plantas']} planta(s), {$r['edificacoes']} edificação(ões) e {$r['linhas']} linha(s) apagadas; "
         ."{$r['maquinas_sem_linha']} máquina(s) sem linha e {$r['locais_sem_edificacao']} local(is) sem edificação.");
 })->purpose('Apaga todas as plantas, edificações e linhas (dados de teste); sem --confirmar só lista');
+
+// Apaga as tabelas antigas dos pedidos de venda (SC9, WMS D12, volumes DCU, partes, tempos, movimento, produtividade e
+// regras) que ficaram SEM USO quando o status passou a vir do C5_XSTEX do SC5 (pedido do usuário em 16/12/2026: "remova as
+// tabelas SC9 D12 e as demais"). Migração nunca apaga dados: por isso fica aqui, à mão. Sem --confirmar só LISTA.
+Artisan::command('faturamento:remover-tabelas-wms {--confirmar : Apaga de verdade}', function () {
+    $tabelas = ['pedidos_venda_partes', 'pedidos_venda_etapas_vistas', 'pedidos_venda_tempos', 'pedidos_venda_movimento_dia',
+        'pedidos_venda_produtividade', 'pedidos_venda_notas', 'pedidos_venda_volumes', 'pedidos_venda_wms',
+        'pedidos_venda_liberacoes', 'regras_etapa_pedido'];
+    $existentes = array_values(array_filter($tabelas, fn ($t) => Schema::hasTable($t)));
+    $this->table(['Tabela', 'Linhas'], array_map(fn ($t) => [$t, DB::table($t)->count()], $existentes));
+    if (! $existentes) {
+        $this->info('Nenhuma tabela antiga no banco. Nada a fazer.');
+
+        return 0;
+    }
+    if (! $this->option('confirmar')) {
+        $this->warn('Nada foi apagado. Para apagar: php artisan faturamento:remover-tabelas-wms --confirmar (faça backup do banco antes).');
+
+        return 0;
+    }
+    if (! $this->confirm('Apagar DEFINITIVAMENTE as tabelas listadas? Não dá para desfazer.', false)) {
+        $this->line('Cancelado. Nada foi apagado.');
+
+        return 1;
+    }
+    foreach ($existentes as $t) {
+        Schema::dropIfExists($t);
+        $this->line("Apagada: {$t}");
+    }
+    $this->info('Pronto. Rode "php artisan banco:documentar" se quiser a documentação sem elas.');
+})->purpose('Apaga as tabelas antigas do WMS dos pedidos de venda (sem uso desde o status pelo C5_XSTEX); sem --confirmar só lista');
 
 // Limpa TODOS os chamados (SS e OS, com interações, avaliações, horas, anexos...) de UMA unidade — só a Tecnologia.
 // Pedido do usuário em 11/12/2026 (começar a Tecnologia em produção com o ambiente limpo; Manutenção e Ferramentaria

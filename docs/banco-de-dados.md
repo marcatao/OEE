@@ -1410,6 +1410,15 @@ erDiagram
         datetime sincronizado_em
         bigint cliente_id
         nvarchar(2) c6_oper
+        nvarchar(3) c5_xstex
+        nchar(8) c5_xdtax
+        nchar(8) c5_xdtal
+        nchar(8) c5_xdtex
+        nchar(8) c5_xdtec
+        nchar(8) c5_xdtat
+        nchar(8) c5_xdtaf
+        nchar(8) c5_xdtft
+        nchar(8) c5_xdt996
     }
     pedidos_venda_etapas {
         bigint id PK
@@ -1428,6 +1437,15 @@ erDiagram
         nchar(8) entrega_prevista
         nchar(8) faturado_em
         datetime calculado_em
+        nvarchar(3) status_protheus
+        nchar(8) dt_ax
+        nchar(8) dt_al
+        nchar(8) dt_ex
+        nchar(8) dt_ec
+        nchar(8) dt_at
+        nchar(8) dt_af
+        nchar(8) dt_ft
+        nchar(8) dt_996
     }
     pedidos_venda_etapas_vistas {
         bigint id PK
@@ -2705,17 +2723,17 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`paradas`](#paradas) | Sistema | `id` | 10 | 4 |
 | [`pedidos_compra`](#pedidos_compra) | Sistema | `id` | 22 | 4 |
 | [`pedidos_compra_itens`](#pedidos_compra_itens) | Sistema | `id` | 17 | 4 |
-| [`pedidos_venda`](#pedidos_venda) | Protheus | `id` | 38 | 0 |
-| [`pedidos_venda_etapas`](#pedidos_venda_etapas) | Sistema | `id` | 16 | 0 |
+| [`pedidos_venda`](#pedidos_venda) | Protheus | `id` | 47 | 0 |
+| [`pedidos_venda_etapas`](#pedidos_venda_etapas) | Sistema | `id` | 25 | 0 |
 | [`pedidos_venda_etapas_vistas`](#pedidos_venda_etapas_vistas) | Sistema | `id` | 7 | 0 |
-| [`pedidos_venda_liberacoes`](#pedidos_venda_liberacoes) | Protheus | `id` | 20 | 0 |
+| [`pedidos_venda_liberacoes`](#pedidos_venda_liberacoes) | Sistema | `id` | 20 | 0 |
 | [`pedidos_venda_movimento_dia`](#pedidos_venda_movimento_dia) | Sistema | `id` | 7 | 0 |
 | [`pedidos_venda_notas`](#pedidos_venda_notas) | Sistema | `id` | 14 | 0 |
 | [`pedidos_venda_partes`](#pedidos_venda_partes) | Sistema | `id` | 9 | 0 |
 | [`pedidos_venda_produtividade`](#pedidos_venda_produtividade) | Sistema | `id` | 11 | 0 |
 | [`pedidos_venda_tempos`](#pedidos_venda_tempos) | Sistema | `id` | 9 | 0 |
-| [`pedidos_venda_volumes`](#pedidos_venda_volumes) | Protheus | `id` | 18 | 0 |
-| [`pedidos_venda_wms`](#pedidos_venda_wms) | Protheus | `id` | 28 | 0 |
+| [`pedidos_venda_volumes`](#pedidos_venda_volumes) | Sistema | `id` | 18 | 0 |
+| [`pedidos_venda_wms`](#pedidos_venda_wms) | Sistema | `id` | 28 | 0 |
 | [`perdas_op`](#perdas_op) | Sistema | `id` | 17 | 5 |
 | [`plantas`](#plantas) | Sistema | `id` | 9 | 2 |
 | [`portaria_de_para_usuarios`](#portaria_de_para_usuarios) | Sistema | `id` | 8 | 3 |
@@ -4929,7 +4947,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 ### pedidos_venda
 
-**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC5010] + [SC6010] + [SC9010] + [D12010] + [DCU010]` (procedure `dbo.sp_sincronizar_pedidos_venda`) · **Chave primária:** `id`
+**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC5010] + [SC6010]` (procedure `dbo.sp_sincronizar_pedidos_venda`) · **Chave primária:** `id`
 
 | Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
 |---|---|---|---|---|
@@ -4971,6 +4989,15 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `sincronizado_em` | `datetime` | sim |  |  |
 | `cliente_id` | `bigint` | sim |  |  |
 | `c6_oper` | `nvarchar(2)` | não | `''` |  |
+| `c5_xstex` | `nvarchar(3)` | não | `''` |  |
+| `c5_xdtax` | `nchar(8)` | não | `''` |  |
+| `c5_xdtal` | `nchar(8)` | não | `''` |  |
+| `c5_xdtex` | `nchar(8)` | não | `''` |  |
+| `c5_xdtec` | `nchar(8)` | não | `''` |  |
+| `c5_xdtat` | `nchar(8)` | não | `''` |  |
+| `c5_xdtaf` | `nchar(8)` | não | `''` |  |
+| `c5_xdtft` | `nchar(8)` | não | `''` |  |
+| `c5_xdt996` | `nchar(8)` | não | `''` |  |
 
 **Índices:** `pedidos_venda_r_e_c_n_o__unique` único (r_e_c_n_o_) · `pedidos_venda_c5_num_c5_filial_index` (c5_num, c5_filial) · `pedidos_venda_c6_produto_index` (c6_produto) · `pedidos_venda_situacao_c6_entreg_index` (situacao, c6_entreg) · `pedidos_venda_c5_cliente_index` (c5_cliente) · `pedidos_venda_cliente_id_index` (cliente_id)
 
@@ -4996,6 +5023,15 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `entrega_prevista` | `nchar(8)` | não | `''` |  |
 | `faturado_em` | `nchar(8)` | não | `''` |  |
 | `calculado_em` | `datetime` | sim |  |  |
+| `status_protheus` | `nvarchar(3)` | não | `''` |  |
+| `dt_ax` | `nchar(8)` | não | `''` |  |
+| `dt_al` | `nchar(8)` | não | `''` |  |
+| `dt_ex` | `nchar(8)` | não | `''` |  |
+| `dt_ec` | `nchar(8)` | não | `''` |  |
+| `dt_at` | `nchar(8)` | não | `''` |  |
+| `dt_af` | `nchar(8)` | não | `''` |  |
+| `dt_ft` | `nchar(8)` | não | `''` |  |
+| `dt_996` | `nchar(8)` | não | `''` |  |
 
 **Índices:** `pedidos_venda_etapas_c5_filial_c5_num_unique` único (c5_filial, c5_num) · `pedidos_venda_etapas_c5_num_index` (c5_num) · `pedidos_venda_etapas_etapa_entrega_prevista_index` (etapa, entrega_prevista) · `pedidos_venda_etapas_faturado_em_index` (faturado_em)
 
@@ -5017,7 +5053,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 ### pedidos_venda_liberacoes
 
-**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC9010]` (procedure `dbo.sp_sincronizar_pedidos_venda`) · **Chave primária:** `id`
+**Origem:** Sistema OEE · **Chave primária:** `id`
 
 | Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
 |---|---|---|---|---|
@@ -5141,7 +5177,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 ### pedidos_venda_volumes
 
-**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[DCU010]` (procedure `dbo.sp_sincronizar_pedidos_venda`) · **Chave primária:** `id`
+**Origem:** Sistema OEE · **Chave primária:** `id`
 
 | Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
 |---|---|---|---|---|
@@ -5168,7 +5204,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 ### pedidos_venda_wms
 
-**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[D12010] (+ DCD010)` (procedure `dbo.sp_sincronizar_pedidos_venda`) · **Chave primária:** `id`
+**Origem:** Sistema OEE · **Chave primária:** `id`
 
 | Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
 |---|---|---|---|---|
