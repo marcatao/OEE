@@ -44,6 +44,24 @@ class FavoritosMenuTest extends TestCase
         $this->assertSame(1, DB::table('usuario_favoritos')->where('usuario_id', $u->id)->count());
     }
 
+    public function test_seta_recolhe_o_grupo_e_a_escolha_fica_por_pessoa(): void
+    {
+        $ana = $this->usuario('ana', ['gestao_rh']);
+        $beto = $this->usuario('beto', ['gestao_rh']);
+
+        $this->actingAs($ana)->get('/oee/integra')->assertOk()
+            ->assertSee('data-menu-favoritos-secao aria-expanded="true"', false)->assertDontSee('menu-favoritos fechado', false);
+
+        $this->actingAs($ana)->postJson('/oee/favoritos/recolher', ['recolhido' => true])->assertOk()->assertJson(['recolhido' => true]);
+        $this->actingAs($ana->fresh())->get('/oee/integra')->assertOk()
+            ->assertSee('menu-favoritos fechado', false)->assertSee('data-menu-favoritos-secao aria-expanded="false"', false);
+        $this->actingAs($beto)->get('/oee/integra')->assertOk()->assertDontSee('menu-favoritos fechado', false);
+
+        $this->actingAs($ana)->postJson('/oee/favoritos/recolher', ['recolhido' => false])->assertOk()->assertJson(['recolhido' => false]);
+        $this->assertFalse((bool) DB::table('usuarios')->where('id', $ana->id)->value('menu_favoritos_recolhido'));
+        $this->actingAs($ana)->postJson('/oee/favoritos/recolher', [])->assertStatus(422);
+    }
+
     public function test_recusa_rota_que_nao_e_tela_e_cada_um_ve_so_os_seus(): void
     {
         $ana = $this->usuario('ana', ['gestao_rh']);

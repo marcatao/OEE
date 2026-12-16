@@ -927,7 +927,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   marcado, as que faltarem buscadas na web (`biblioteca:buscar-capas` faz o mesmo depois).
 - **Meus favoritos no menu** (pedido do usuário em 16/12/2026): estrela ao lado de cada tela do menu lateral (aparece
   ao passar o mouse; acesa = favorita; `layouts.partials.menu-link`, `favoritavel` false só no Integra) → grupo "Meus
-  favoritos" logo abaixo do Integra, sempre aberto, na ordem em que foram marcadas. Regra ÚNICA
+  favoritos" logo abaixo do Integra, na ordem em que foram marcadas; o título abre e fecha com a seta como as outras seções, fora do acordeão, e a escolha fica por pessoa (`usuarios.menu_favoritos_recolhido`, rota `favoritos.recolher`, SO_LOGIN; 16/12/2026). Regra ÚNICA
   `App\Services\Menu\FavoritosMenu` (scoped; tabela `usuario_favoritos` = usuário + NOME DA ROTA; tirar a estrela apaga a
   linha; até `MAXIMO` 20; só rota GET sem parâmetro obrigatório), rota `favoritos.alternar` (POST JSON, SO_LOGIN). NUNCA `insertOrIgnore` (o SQL Server não tem; erro de 16/12/2026): `insert` + `UniqueConstraintViolationException`, conferido por teste em todo o `app/`. O grupo
   é COPIADO no navegador dos links que o menu já desenhou (script do `layouts.portal`), então só mostra o que a pessoa

@@ -172,9 +172,13 @@ code { font-family:Consolas, "Cascadia Mono", monospace; font-size:.9em; }
 .menu-favoritar:disabled { cursor:wait; }
 @media (hover: none) { .menu-favoritar { opacity:.55; } }
 .menu-favoritos { margin:.35rem 0 .2rem; padding:.15rem 0 .35rem; border-bottom:1px solid var(--menu-borda); }
-.menu-favoritos-titulo { display:flex; align-items:center; gap:.4rem; margin:.45rem 0 .15rem; padding:0 .65rem; font-size:.68rem; font-weight:600;
-  text-transform:uppercase; letter-spacing:.09em; color:var(--menu-secao); white-space:nowrap; }
+/* Título = seção do menu (.menu-secao: mesma letra, seta e hover), com a estrela antes do nome (16/12/2026). */
+.menu-favoritos-titulo { margin:.3rem 0 .15rem; }
 .menu-favoritos-titulo svg { width:.85rem; height:.85rem; fill:var(--menu-estrela); flex-shrink:0; }
+.menu-favoritos.fechado .menu-secao-seta { transform:none; }
+.menu-favoritos.fechado .menu-itens { display:none; }
+.menu-favoritos.fechado .menu-secao { color:var(--menu-texto); }
+.menu-favoritos.fechado { padding-bottom:.15rem; }
 .menu-grupo summary { cursor:pointer; list-style:none; }
 .menu-grupo summary::-webkit-details-marker { display:none; }
 .menu-grupo summary .seta { margin-left:auto; width:1rem; height:1rem; transition:transform .15s; }
@@ -202,7 +206,7 @@ code { font-family:Consolas, "Cascadia Mono", monospace; font-size:.9em; }
   .menu-recolhido .menu-recolher .icone { transform:rotate(180deg); }
   .menu-recolhido .menu-favoritar { display:none; }
   .menu-recolhido .menu-link > a { padding-right:0; }
-  .menu-recolhido .menu-favoritos-titulo { justify-content:center; padding:0; }
+  .menu-recolhido .menu-favoritos.fechado .menu-itens { display:block; }
 }
 
 /* Área de trabalho em largura total (telas largas aproveitam o espaço); textos longos mantêm uma largura confortável. */

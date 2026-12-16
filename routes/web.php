@@ -117,6 +117,7 @@ Route::middleware('auth')->group(function () {
 
     // Estrela do menu lateral: liga/desliga a tela em "Meus favoritos" (16/12/2026; regra em FavoritosMenu).
     Route::post('favoritos', [FavoritoController::class, 'alternar'])->middleware('throttle:60,1')->name('favoritos.alternar');
+    Route::post('favoritos/recolher', [FavoritoController::class, 'recolher'])->middleware('throttle:60,1')->name('favoritos.recolher');
 
     // Produção › Início (o antigo painel da página inicial; a página inicial do portal é o Integra desde 10/12/2026).
     Route::get('producao/inicio', [PortalController::class, 'producao'])

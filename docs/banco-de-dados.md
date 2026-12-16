@@ -2308,6 +2308,7 @@ erDiagram
         datetime boas_vindas_em
         bit permite_app
         nvarchar(200) foto_entra_etag
+        bit menu_favoritos_recolhido
     }
     versoes_aplicativo {
         bigint id PK
@@ -2767,7 +2768,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`usuario_favoritos`](#usuario_favoritos) | Sistema | `id` | 5 | 1 |
 | [`usuario_perfis`](#usuario_perfis) | Sistema | `id` | 5 | 2 |
 | [`usuario_permissoes`](#usuario_permissoes) | Sistema | `usuario_id, permissao` | 4 | 2 |
-| [`usuarios`](#usuarios) | Sistema | `id` | 28 | 0 |
+| [`usuarios`](#usuarios) | Sistema | `id` | 29 | 0 |
 | [`versoes_aplicativo`](#versoes_aplicativo) | Sistema | `id` | 16 | 3 |
 
 ### PORT001
@@ -6333,6 +6334,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `boas_vindas_em` | `datetime` | sim |  |  |
 | `permite_app` | `bit` | não | `'0'` |  |
 | `foto_entra_etag` | `nvarchar(200)` | sim |  |  |
+| `menu_favoritos_recolhido` | `bit` | não | `'0'` |  |
 
 **Índices:** `usuarios_entra_oid_unique` único (entra_oid) · `usuarios_email_index` (email) · `usuarios_usuario_protheus_index` (usuario_protheus) · `usuarios_id_protheus_index` (id_protheus)
 
