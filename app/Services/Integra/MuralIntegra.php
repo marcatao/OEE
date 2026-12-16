@@ -11,6 +11,7 @@ use App\Models\Integra\PostagemPortal;
 use App\Models\Integra\Tag;
 use App\Models\Integra\Visualizacao;
 use App\Models\Usuario;
+use App\Services\RecursosHumanos\Aniversariantes;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -204,7 +205,8 @@ class MuralIntegra
         $curtidas = Curtida::query()
             ->where('DT_CURTIU', '>=', now()->subDays(self::DIAS_AVISO))
             ->where(fn (Builder $w) => $w->whereNull('ID_FUNC')->orWhere('ID_FUNC', '<>', $u->id))
-            ->whereIn('ID_POST', Postagem::query()->select('ID_POST')->where('AUTOR', $u->id)->where('STATUS', Postagem::PUBLICADA))
+            ->whereIn('ID_POST', Postagem::query()->select('ID_POST')->where('STATUS', Postagem::PUBLICADA)
+                ->where(fn (Builder $w) => $w->where('AUTOR', $u->id)->orWhereIn('ID_POST', $this->homenageadoEm($u))))
             ->with('usuario')->orderBy('DT_CURTIU')->limit(500)->get();
         if ($curtidas->isEmpty()) {
             return [];
@@ -238,6 +240,23 @@ class MuralIntegra
         return array_slice($lista, 0, $limite);
     }
 
+    /**
+     * Postagens dos aniversariantes do dia em que o usuário é homenageado (ligado ao login): ele acompanha curtidas e
+     * comentários delas como se fosse o autor (pedido do usuário em 16/12/2026).
+     *
+     * @return list<int>
+     */
+    public function homenageadoEm(Usuario $u): array
+    {
+        return app(Aniversariantes::class)->postagensDe($u);
+    }
+
+    /** O usuário recebe no sino as curtidas desta postagem (autor ou aniversariante dela)? */
+    public function acompanhaCurtidas(Usuario $u, Postagem $p): bool
+    {
+        return (int) $p->AUTOR === (int) $u->id || in_array((int) $p->ID_POST, $this->homenageadoEm($u), true);
+    }
+
     /** Postagens novas (últimos dias) que o usuário ainda não viu: aviso do sino. */
     public function postagensNovas(Usuario $u, int $limite = 10): Collection
     {
@@ -257,7 +276,9 @@ class MuralIntegra
      */
     public function comentariosNovos(Usuario $u, int $limite = 10): array
     {
+        $homenagens = $this->homenageadoEm($u);
         $seguidas = Postagem::query()->select('ID_POST')->where(fn (Builder $w) => $w->where('AUTOR', $u->id)
+            ->orWhereIn('ID_POST', $homenagens)
             ->orWhereIn('ID_POST', Comentario::query()->select('ID_POST')->where('ID_FUNC', $u->id)));
         $comentarios = Comentario::query()->visiveis()
             ->where('DT_COMENTARIO', '>=', now()->subDays(self::DIAS_AVISO))
@@ -274,7 +295,7 @@ class MuralIntegra
         // Postagens de outros autores: só contam os comentários depois do primeiro comentário do usuário nelas.
         $idsPosts = $comentarios->pluck('ID_POST')->unique()->map(fn ($i) => (int) $i)->all();
         $minhas = Postagem::query()->whereIntegerInRaw('ID_POST', $idsPosts)->where('AUTOR', $u->id)->pluck('ID_POST')
-            ->map(fn ($i) => (int) $i)->flip();
+            ->map(fn ($i) => (int) $i)->merge($homenagens)->unique()->flip();
         $entrei = Comentario::query()->where('ID_FUNC', $u->id)->whereIntegerInRaw('ID_POST', $idsPosts)
             ->selectRaw('ID_POST, min(DT_COMENTARIO) as primeiro')->groupBy('ID_POST')->pluck('primeiro', 'ID_POST')
             ->mapWithKeys(fn ($d, $p) => [(int) $p => Carbon::parse($d, 'UTC')]);

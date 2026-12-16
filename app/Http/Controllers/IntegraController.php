@@ -49,7 +49,7 @@ class IntegraController extends Controller
         }
 
         $comentarios = $this->mural->comentarios($request->user(), $post);
-        if ((int) $post->AUTOR === (int) $request->user()->id) {
+        if ($this->mural->acompanhaCurtidas($request->user(), $post)) {
             $this->mural->marcarCurtidasLidas($request->user(), (int) $post->ID_POST); // o aviso das curtidas some
         }
 

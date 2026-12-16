@@ -86,6 +86,12 @@
             <button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'bolo']) Publicar agora</button>
           </form>
         @endif
+        @if (! empty($situacaoHoje['trocar_autor']))
+          <form method="post" action="{{ route('aniversariantes.assinar-conta') }}">
+            @csrf
+            <button class="botao secundario" type="submit">Assinar com {{ $situacaoHoje['conta'] }}</button>
+          </form>
+        @endif
       </div>
       <form method="post" action="{{ route('aniversariantes.importar') }}" enctype="multipart/form-data" class="aniv-form"
             @if ($lista) data-confirmar-envio="Trocar a lista de {{ $titulo }}? A planilha nova passa a valer (a anterior fica no histórico)." @endif>

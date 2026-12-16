@@ -6,6 +6,7 @@ use App\Models\Integra\Postagem;
 use App\Models\RecursosHumanos\Aniversariante;
 use App\Models\RecursosHumanos\ListaAniversariantes;
 use App\Models\RecursosHumanos\PostagemAniversario;
+use App\Models\Teams\ContaTeams;
 use App\Models\Usuario;
 use App\Services\Integra\PublicacaoIntegra;
 use App\Services\RecursosHumanos\Aniversariantes;
@@ -236,6 +237,48 @@ class AniversariantesTest extends TestCase
         $this->assertSame(1, PostagemAniversario::count());
         $this->actingAs($this->rh)->get('/oee/aniversariantes')->assertSee('A postagem de hoje já saiu no Integra');
         $this->actingAs($this->ana)->post('/oee/aniversariantes/publicar-hoje')->assertForbidden();
+    }
+
+    public function test_postagem_assinada_pela_conta_do_teams_e_aniversariante_recebe_curtidas_e_comentarios(): void
+    {
+        $jessica = $this->usuario('Jessica Aparecida Moreira de Brito'); // aniversariante do dia 7, ligada ao login
+        $this->enviar();
+        Auth()->logout();
+        // Postagem que já saiu pelo login da Rita: o RH troca para a conta da intranet pelo botão.
+        Artisan::call('aniversariantes:postar');
+        $post = Postagem::findOrFail(PostagemAniversario::firstOrFail()->id_post);
+        $this->assertSame((int) $this->rh->id, (int) $post->AUTOR);
+
+        ContaTeams::create(['conta_oid' => 'oid-intranet', 'conta_email' => 'Intranet@alumbra.com.br', 'conta_nome' => 'Intranet Alumbra',
+            'refresh_token' => 'rt', 'access_token' => 'at', 'token_expira_em' => now()->addDays(30), 'conectado_em' => now()]);
+        $this->actingAs($this->rh)->get('/oee/aniversariantes')->assertSee('assinada por Rita Recursos')->assertSee('Assinar com Intranet Alumbra');
+        $this->actingAs($this->ana)->post('/oee/aniversariantes/assinar-conta-intranet')->assertForbidden();
+        $this->actingAs($this->rh)->post('/oee/aniversariantes/assinar-conta-intranet')->assertRedirect()->assertSessionHas('ok');
+        $conta = Usuario::where('entra_oid', 'oid-intranet')->firstOrFail();
+        $this->assertFalse((bool) $conta->ativo); // criada bloqueada e sem perfil: só assina
+        $this->assertSame((int) $conta->id, (int) $post->fresh()->AUTOR);
+
+        // Dia seguinte com aniversariante (planilha nova não precisa): a postagem nova já sai pela conta.
+        PostagemAniversario::query()->delete();
+        $this->app->forgetScopedInstances();
+        Artisan::call('aniversariantes:postar');
+        $nova = Postagem::findOrFail(PostagemAniversario::firstOrFail()->id_post);
+        $this->assertSame((int) $conta->id, (int) $nova->AUTOR);
+
+        // A aniversariante recebe no sino as curtidas e os comentários de outras pessoas.
+        $this->actingAs($this->ana)->postJson('/oee/integra/postagens/'.$nova->ID_POST.'/curtir')->assertOk();
+        $this->actingAs($this->ana)->postJson('/oee/integra/postagens/'.$nova->ID_POST.'/comentarios', ['texto' => 'Parabéns!'])->assertOk();
+        $this->app->forgetScopedInstances();
+        $ids = collect($this->actingAs($jessica)->getJson('/oee/notificacoes')->assertOk()->json('itens'))->pluck('id')->implode(' ');
+        $this->assertStringContainsString('integra-curt-'.$nova->ID_POST.'-', $ids);
+        $this->assertStringContainsString('integra-com-'.$nova->ID_POST.'-', $ids);
+
+        // Abrir a postagem apaga o aviso das curtidas.
+        $this->app->forgetScopedInstances();
+        $this->actingAs($jessica)->get('/oee/integra/postagens/'.$nova->ID_POST)->assertOk();
+        $this->app->forgetScopedInstances();
+        $ids = collect($this->actingAs($jessica)->getJson('/oee/notificacoes')->json('itens'))->pluck('id')->implode(' ');
+        $this->assertStringNotContainsString('integra-curt-'.$nova->ID_POST.'-', $ids);
     }
 
     public function test_situacao_sem_aniversariante_hoje(): void

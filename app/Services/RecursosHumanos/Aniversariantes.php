@@ -2,9 +2,12 @@
 
 namespace App\Services\RecursosHumanos;
 
+use App\Models\Integra\EventoIntegra;
+use App\Models\Integra\Postagem;
 use App\Models\RecursosHumanos\Aniversariante;
 use App\Models\RecursosHumanos\ListaAniversariantes;
 use App\Models\RecursosHumanos\PostagemAniversario;
+use App\Models\Teams\ContaTeams;
 use App\Models\Usuario;
 use App\Services\Integra\PublicacaoIntegra;
 use Illuminate\Http\UploadedFile;
@@ -54,6 +57,9 @@ class Aniversariantes
 
     /** @var array<int, string>|null id_post => dia (postagens de aniversário; carregado uma vez por requisição) */
     private ?array $postagens = null;
+
+    /** @var array<int, list<int>> postagens em que cada usuário é aniversariante (memória da requisição) */
+    private array $homenageado = [];
 
     public function __construct(private readonly PublicacaoIntegra $publicacao) {}
 
@@ -648,7 +654,7 @@ class Aniversariantes
      * Situação da postagem de hoje, para a Gestão de RH: publicada | antes | sem_lista | sem_aniversariante |
      * sem_autor | erro | pendente, com o texto explicando.
      *
-     * @return array{situacao: string, texto: string, id_post?: int}
+     * @return array{situacao: string, texto: string, id_post?: int, registro_id?: int, trocar_autor?: bool, conta?: ?string}
      */
     public function situacaoDeHoje(): array
     {
@@ -656,8 +662,15 @@ class Aniversariantes
         $dia = $agora->toDateString();
         $registro = PostagemAniversario::query()->where('dia', $dia)->first();
         if ($registro) {
-            return ['situacao' => 'publicada', 'id_post' => (int) $registro->id_post,
-                'texto' => 'A postagem de hoje já saiu no Integra ('.$registro->total.' aniversariante(s)).'];
+            $autor = Postagem::query()->with('autor')->find((int) $registro->id_post)?->autor;
+            $conta = $this->contaIntranet();
+            $outro = $conta && $autor && (int) $autor->id !== (int) $conta->id;
+
+            return ['situacao' => 'publicada', 'id_post' => (int) $registro->id_post, 'registro_id' => (int) $registro->id,
+                'trocar_autor' => $outro, 'conta' => $conta?->nome,
+                'texto' => 'A postagem de hoje já saiu no Integra ('.$registro->total.' aniversariante(s))'
+                    .($autor ? ', assinada por '.$autor->nome : '').'.'
+                    .($outro ? ' Ela deveria sair pela conta da intranet ('.$conta->nome.').' : '')];
         }
         $lista = $this->listaDoMes((int) $agora->year, (int) $agora->month);
         if (! $lista) {
@@ -671,7 +684,7 @@ class Aniversariantes
             return ['situacao' => 'antes', 'texto' => 'A postagem de hoje sai a partir das '.self::POSTAR_A_PARTIR_DE.'.'];
         }
         if (! $this->autorDaPostagem($lista)) {
-            return ['situacao' => 'sem_autor', 'texto' => 'Não há usuário ativo da Gestão de RH para assinar a postagem.'];
+            return ['situacao' => 'sem_autor', 'texto' => 'Não há quem assine a postagem: conecte a conta remetente em Segurança › Parâmetros do Teams.'];
         }
         $erro = Cache::get(self::CHAVE_ERRO);
         if (is_array($erro) && ($erro['dia'] ?? '') === $dia) {
@@ -693,9 +706,91 @@ class Aniversariantes
         return $html.'</ul><p>Muita saúde, alegria e conquistas! 🎂🎈 Deixe aqui o seu recado de parabéns.</p>';
     }
 
-    /** Quem assina: quem enviou a lista (se ainda é da Gestão de RH e ativo) ou outro usuário ativo da Gestão de RH. */
+    /**
+     * Quem assina a postagem (pedido do usuário em 16/12/2026: "não pode estar vinculado ao meu login"): a conta
+     * institucional da intranet, a MESMA conta remetente do Teams (Segurança › Parâmetros do Teams). O usuário do portal
+     * dela é achado pelo Entra ID (entra_oid, depois o e-mail) e, se ainda não existe, é cadastrado como as contas
+     * importadas do Entra ID (bloqueado e sem perfil: só assina). Sem conta do Teams conectada: a Gestão de RH, como antes.
+     */
+    public function contaIntranet(): ?Usuario
+    {
+        $conta = ContaTeams::query()->orderBy('id')->first();
+        $oid = trim((string) ($conta->conta_oid ?? ''));
+        $email = mb_strtolower(trim((string) ($conta->conta_email ?? '')));
+        if ($oid === '' && $email === '') {
+            return null;
+        }
+        $u = ($oid !== '' ? Usuario::query()->where('entra_oid', $oid)->first() : null)
+            ?? ($email !== '' ? Usuario::query()->whereRaw('lower(email) = ?', [$email])->first() : null);
+        if ($u || $oid === '' || $email === '') {
+            return $u;
+        }
+
+        return Usuario::query()->create([
+            'entra_oid' => $oid, 'entra_tenant_id' => config('services.azure.tenant'),
+            'nome' => mb_substr(trim((string) $conta->conta_nome) ?: $email, 0, 255), 'email' => mb_substr($email, 0, 255),
+            'perfil' => 'sem_acesso', 'ativo' => false,
+        ]);
+    }
+
+    /**
+     * Troca quem assina uma postagem de aniversário já publicada para a conta da intranet (botão da Gestão de RH).
+     * Só a coluna AUTOR da postagem muda; fica o evento no Integra com quem era antes.
+     */
+    public function assinarComContaIntranet(Usuario $quem, ?PostagemAniversario $registro = null): Usuario
+    {
+        $this->exigir($this->podeGerenciar($quem));
+        $registro ??= PostagemAniversario::query()->where('dia', $this->agora()->toDateString())->whereNotNull('id_post')->first();
+        if (! $registro) {
+            throw new HttpException(404, 'Não há postagem dos aniversariantes hoje.');
+        }
+        $conta = $this->contaIntranet();
+        if (! $conta) {
+            throw ValidationException::withMessages(['conta' => 'Conecte a conta remetente em Segurança › Parâmetros do Teams: é ela que assina os aniversariantes.']);
+        }
+        $post = Postagem::query()->findOrFail((int) $registro->id_post);
+        $antes = (int) $post->AUTOR;
+        if ($antes !== (int) $conta->id) {
+            DB::transaction(function () use ($post, $antes, $conta, $quem) {
+                $post->forceFill(['AUTOR' => $conta->id])->save();
+                EventoIntegra::create(['id_post' => $post->ID_POST, 'acao' => 'trocar_autor', 'detalhes' => ['de' => $antes, 'para' => (int) $conta->id,
+                    'motivo' => 'Aniversariantes assinados pela conta da intranet'], 'usuario_id' => $quem->id, 'em' => now()]);
+            });
+        }
+
+        return $conta;
+    }
+
+    /**
+     * Postagens de aniversário em que o usuário é um dos aniversariantes (ligado ao login, na lista que vale do mês):
+     * ele recebe no sino as curtidas e os comentários delas, como o autor.
+     *
+     * @return list<int>
+     */
+    public function postagensDe(Usuario $u): array
+    {
+        if (isset($this->homenageado[(int) $u->id])) {
+            return $this->homenageado[(int) $u->id];
+        }
+        $dias = [];
+        foreach (Aniversariante::query()->where('usuario_id', $u->id)->with('lista')->get() as $a) {
+            $lista = $a->lista;
+            $vale = $lista ? $this->listaDoMes((int) $lista->ano, (int) $lista->mes) : null;
+            if ($vale && (int) $vale->id === (int) $lista->id) {
+                $dias[] = sprintf('%04d-%02d-%02d', $lista->ano, $lista->mes, $a->dia);
+            }
+        }
+
+        return $this->homenageado[(int) $u->id] = $dias === [] ? [] : PostagemAniversario::query()->whereIn('dia', $dias)
+            ->whereNotNull('id_post')->pluck('id_post')->map(fn ($i) => (int) $i)->values()->all();
+    }
+
+    /** Quem assina: a conta da intranet (Teams); sem ela, quem enviou a lista (da Gestão de RH e ativo) ou outro ativo da Gestão de RH. */
     private function autorDaPostagem(?ListaAniversariantes $lista): ?Usuario
     {
+        if ($conta = $this->contaIntranet()) {
+            return $conta;
+        }
         $enviou = $lista?->criado_por_id ? Usuario::query()->find($lista->criado_por_id) : null;
         if ($enviou && $enviou->ativo && $this->podeGerenciar($enviou)) {
             return $enviou;

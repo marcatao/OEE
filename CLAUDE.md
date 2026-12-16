@@ -949,8 +949,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `garantirPostagemDeHoje`: falha não quebra quem chama, vai para o log + cache e só tenta de novo sozinho após
   `ESPERA_APOS_ERRO_MIN`; a Gestão de RH vê `situacaoDeHoje` na página e tem "Publicar agora", rota
   `aniversariantes.publicar-hoje`, que mostra o erro; 16/12/2026: no 1º dia a postagem não saiu sozinha) publica UMA por dia (`rh_aniversarios_postagens`, dia único) por
-  `publicarAutomatica(..., autorizado: true)`, assunto "Aniversariantes", público Todos, autor = quem enviou a lista (ou
-  outro ativo da Gestão de RH); o `integra._postagem` reconhece a postagem (`diaDaPostagem`) e mostra o cartão animado
+  `publicarAutomatica(..., autorizado: true)`, assunto "Aniversariantes", público Todos, autor = a CONTA DA INTRANET (pedido
+  do usuário em 16/12/2026: nunca o login de uma pessoa) = o usuário do portal da conta remetente do Teams
+  (`Aniversariantes::contaIntranet`: `teams_conta.conta_oid` → `entra_oid`, depois o e-mail; sem cadastro = criado
+  bloqueado e sem perfil); sem conta do Teams conectada, quem enviou a lista ou outro ativo da Gestão de RH; postagem que
+  saiu com outro autor: botão "Assinar com …" (rota `aniversariantes.assinar-conta`, só muda o AUTOR, evento
+  `trocar_autor`). Os ANIVERSARIANTES ligados ao login (`postagensDe`, lista que vale do mês) recebem no sino as
+  curtidas e TODOS os comentários da postagem do dia deles, como o autor (`MuralIntegra::homenageadoEm`/
+  `acompanhaCurtidas`); o `integra._postagem` reconhece a postagem (`diaDaPostagem`) e mostra o cartão animado
   `aniversariantes._postagem-integra` (confete, balões, bolo, fotos, setor; parado com prefers-reduced-motion) no lugar
   da galeria (o texto com a lista fica só para a busca/leitor de tela).
 - **Webmaster** (pedido do usuário em 14/12/2026; seção "Webmaster" do menu, um item por PÁGINA do site — começou por

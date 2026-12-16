@@ -184,6 +184,7 @@ Route::middleware('auth')->group(function () {
         Route::get('foto/{aniversariante}', [AniversariantesController::class, 'foto'])->name('foto');
         Route::post('planilha', [AniversariantesController::class, 'importar'])->name('importar');
         Route::post('publicar-hoje', [AniversariantesController::class, 'publicarHoje'])->name('publicar-hoje');
+        Route::post('assinar-conta-intranet', [AniversariantesController::class, 'assinarComContaIntranet'])->name('assinar-conta');
         Route::post('vincular', [AniversariantesController::class, 'vincular'])->name('vincular');
         Route::post('revincular/{lista}', [AniversariantesController::class, 'revincular'])->name('revincular');
     });

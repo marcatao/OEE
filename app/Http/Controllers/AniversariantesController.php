@@ -89,6 +89,14 @@ class AniversariantesController extends Controller
             $registro ? 'Postagem dos aniversariantes de hoje publicada no Integra.' : $situacao['texto']);
     }
 
+    /** Passa a postagem de hoje para a conta da intranet (a mesma do Teams), quando saiu com outro autor. */
+    public function assinarComContaIntranet(Request $request): RedirectResponse
+    {
+        $conta = $this->aniversariantes->assinarComContaIntranet($request->user());
+
+        return redirect()->route('aniversariantes.index')->with('ok', 'A postagem de hoje passou a ser assinada por '.$conta->nome.'.');
+    }
+
     public function vincular(Request $request): RedirectResponse
     {
         $dados = $request->validate(['aniversariante_id' => ['required', 'integer'], 'usuario_id' => ['nullable', 'integer']],
