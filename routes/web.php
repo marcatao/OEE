@@ -37,6 +37,7 @@ use App\Http\Controllers\FaltaProdutoController;
 use App\Http\Controllers\Faturamento\EtapaPedidoController;
 use App\Http\Controllers\Faturamento\PedidoVendaController;
 use App\Http\Controllers\Faturamento\TipoOperacaoPedidoController;
+use App\Http\Controllers\FavoritoController;
 use App\Http\Controllers\FerramentaController;
 use App\Http\Controllers\IgualdadeSalarialController;
 use App\Http\Controllers\IntegraController;
@@ -112,6 +113,9 @@ Route::middleware('auth')->group(function () {
     Route::get('notificacoes', [NotificacaoController::class, 'index'])->middleware('throttle:30,1')->name('notificacoes');
     // "X" do item ou abrir o lugar dele: tira a notificação do sino só deste usuário (15/12/2026).
     Route::post('notificacoes/dispensar', [NotificacaoController::class, 'dispensar'])->middleware('throttle:60,1')->name('notificacoes.dispensar');
+
+    // Estrela do menu lateral: liga/desliga a tela em "Meus favoritos" (16/12/2026; regra em FavoritosMenu).
+    Route::post('favoritos', [FavoritoController::class, 'alternar'])->middleware('throttle:60,1')->name('favoritos.alternar');
 
     // Produção › Início (o antigo painel da página inicial; a página inicial do portal é o Integra desde 10/12/2026).
     Route::get('producao/inicio', [PortalController::class, 'producao'])

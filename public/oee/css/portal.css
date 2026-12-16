@@ -5,7 +5,7 @@
   --erro:#b42318; --erro-suave:#fdecea; --ok:#067647; --ok-suave:#e3f6ec; --alerta:#b54708; --alerta-suave:#fef3e2;
   --prev-aberto:#1d5fa8; --prev-aberto-suave:#e6eef8; /* preventivas em aberto (azul = informação) */
   --protheus:#1d5fa8; --protheus-suave:#e6eef8; /* dados que vêm do Protheus */ --ferramentaria:#0f766e; --ferramentaria-suave:#dcf3ef; /* área Ferramentaria */
-  --menu:#0c2419; --menu-borda:#173a29; --menu-texto:#bfd4c7; --menu-secao:#7f9c8c; --menu-ativo:#13472f; --menu-hover:#123323;
+  --menu:#0c2419; --menu-borda:#173a29; --menu-texto:#bfd4c7; --menu-secao:#7f9c8c; --menu-ativo:#13472f; --menu-hover:#123323; --menu-estrela:#f5c451;
   --branco:#ffffff; --sombra:0 1px 2px rgba(16,40,28,.06), 0 4px 16px rgba(16,40,28,.06);
   --sombra-forte:0 10px 30px rgba(16,40,28,.12);
   --heroi-inicio:#00663d; --heroi-fim:#087f4e; --heroi-texto:#ffffff; --heroi-suave:rgba(255,255,255,.8);
@@ -17,6 +17,10 @@
   --aniv-capa-1:#00603a; --aniv-capa-2:#0b7a52; --aniv-capa-3:#14532d; --aniv-texto:#ffffff; --aniv-ouro:#fcd34d; --aniv-suave:rgba(255,255,255,.86);
   --aniv-confete-1:#fcd34d; --aniv-confete-2:#f472b6; --aniv-confete-3:#60a5fa; --aniv-confete-4:#a7f3d0; --aniv-confete-5:#fb923c;
   --aniv-cor-1:#0b5d3b; --aniv-cor-2:#1d4f8a; --aniv-cor-3:#7a2a6e; --aniv-cor-4:#8a3b12; --aniv-cor-5:#0f5e59; --aniv-cor-6:#5b3fa0;
+  /* Postagem "Livro novo na biblioteca" no Integra (16/12/2026): estante à noite com a luz da luminária — igual nos dois temas (creme sobre verde-escuro ≥ 4,5:1) */
+  --bibp-fundo-1:#0b3a26; --bibp-fundo-2:#062619; --bibp-fundo-3:#03140d; --bibp-luz:rgba(255,206,128,.34); --bibp-luz-forte:rgba(255,222,160,.75);
+  --bibp-ouro:#f2cf86; --bibp-creme:#fdf6e3; --bibp-suave:rgba(253,246,227,.82); --bibp-borda:rgba(242,207,134,.35);
+  --bibp-lombada-1:#174d35; --bibp-lombada-2:#2b4a3c; --bibp-lombada-3:#5a4526; --bibp-lombada-4:#1f3e4d; --bibp-lombada-5:#41322a; --bibp-prateleira:#6b4f2a;
   --tour-fundo:rgba(4,12,8,.62); --tour-anel:#3fb37a; /* tour de boas-vindas: fundo escurecido e anel do destaque (igual nos dois temas) */
   --tl-texto-claro:#ffffff; --tl-texto-escuro:#1b2a21; --tl-vazio:#eef2ef; --tl-separador:rgba(255,255,255,.55); --tl-agora:#c62828;
   --grafico-1:#008650; --grafico-2:#1d5fa8; --grafico-3:#d97706; --grafico-4:#7c3aed; --grafico-5:#0f766e; --grafico-6:#be123c; /* séries dos gráficos do assistente */
@@ -44,7 +48,7 @@
     --erro:#f97066; --erro-suave:#3a1714; --ok:#47cd89; --ok-suave:#12301f; --alerta:#fdb022; --alerta-suave:#33240b;
     --prev-aberto:#7cb2ee; --prev-aberto-suave:#14263a;
     --protheus:#7cb2ee; --protheus-suave:#14263a; --ferramentaria:#5fd4c4; --ferramentaria-suave:#10302c;
-    --menu:#08110c; --menu-borda:#16251c; --menu-texto:#b2c7ba; --menu-secao:#6f8a7b; --menu-ativo:#17402c; --menu-hover:#10231a;
+    --menu:#08110c; --menu-borda:#16251c; --menu-texto:#b2c7ba; --menu-secao:#6f8a7b; --menu-ativo:#17402c; --menu-hover:#10231a; --menu-estrela:#f5c451;
     --sombra:0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25); --sombra-forte:0 10px 30px rgba(0,0,0,.45);
     --heroi-inicio:#0b3d27; --heroi-fim:#106b43;
     --logo-filtro:brightness(0) invert(1); --trilha-medidor:#22302a;
@@ -66,7 +70,7 @@
   --erro:#f97066; --erro-suave:#3a1714; --ok:#47cd89; --ok-suave:#12301f; --alerta:#fdb022; --alerta-suave:#33240b;
   --prev-aberto:#7cb2ee; --prev-aberto-suave:#14263a;
   --protheus:#7cb2ee; --protheus-suave:#14263a; --ferramentaria:#5fd4c4; --ferramentaria-suave:#10302c;
-  --menu:#08110c; --menu-borda:#16251c; --menu-texto:#b2c7ba; --menu-secao:#6f8a7b; --menu-ativo:#17402c; --menu-hover:#10231a;
+  --menu:#08110c; --menu-borda:#16251c; --menu-texto:#b2c7ba; --menu-secao:#6f8a7b; --menu-ativo:#17402c; --menu-hover:#10231a; --menu-estrela:#f5c451;
   --sombra:0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25); --sombra-forte:0 10px 30px rgba(0,0,0,.45);
   --heroi-inicio:#0b3d27; --heroi-fim:#106b43;
   --logo-filtro:brightness(0) invert(1); --trilha-medidor:#22302a;
@@ -150,6 +154,26 @@ code { font-family:Consolas, "Cascadia Mono", monospace; font-size:.9em; }
 .menu-bloco.fechado .menu-secao-seta { transform:none; }
 .menu-bloco.fechado .menu-itens { display:none; }
 .menu-bloco.fechado .menu-secao { color:var(--menu-texto); }
+/* Favoritos do menu (16/12/2026): estrela ao lado de cada tela (aparece ao passar o mouse; acesa = favorita) e o grupo
+   "Meus favoritos" logo abaixo do Integra, sempre aberto. */
+.menu-link { position:relative; }
+.menu-link > a { padding-right:2.1rem; }
+.menu-favoritar { position:absolute; right:.25rem; top:50%; transform:translateY(-50%); width:1.75rem; height:1.75rem; display:grid;
+  place-items:center; padding:0; border:0; border-radius:6px; background:transparent; color:var(--menu-secao); cursor:pointer; opacity:0;
+  transition:opacity .15s, color .15s, transform .15s; }
+.menu-favoritar svg { width:1rem; height:1rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
+.menu-link:hover .menu-favoritar, .menu-favoritar:focus-visible, .menu-favoritar[aria-pressed="true"] { opacity:1; }
+.menu-favoritar:hover { color:var(--branco); background:var(--menu-hover); }
+.menu-favoritar:active { transform:translateY(-50%) scale(.85); }
+.menu-favoritar:focus-visible { outline:2px solid var(--branco); outline-offset:0; }
+.menu-favoritar[aria-pressed="true"] { color:var(--menu-estrela); }
+.menu-favoritar[aria-pressed="true"] svg { fill:currentColor; }
+.menu-favoritar:disabled { cursor:wait; }
+@media (hover: none) { .menu-favoritar { opacity:.55; } }
+.menu-favoritos { margin:.35rem 0 .2rem; padding:.15rem 0 .35rem; border-bottom:1px solid var(--menu-borda); }
+.menu-favoritos-titulo { display:flex; align-items:center; gap:.4rem; margin:.45rem 0 .15rem; padding:0 .65rem; font-size:.68rem; font-weight:600;
+  text-transform:uppercase; letter-spacing:.09em; color:var(--menu-secao); white-space:nowrap; }
+.menu-favoritos-titulo svg { width:.85rem; height:.85rem; fill:var(--menu-estrela); flex-shrink:0; }
 .menu-grupo summary { cursor:pointer; list-style:none; }
 .menu-grupo summary::-webkit-details-marker { display:none; }
 .menu-grupo summary .seta { margin-left:auto; width:1rem; height:1rem; transition:transform .15s; }
@@ -175,6 +199,9 @@ code { font-family:Consolas, "Cascadia Mono", monospace; font-size:.9em; }
   .menu-recolhido .menu-marca { justify-content:center; padding:0; }
   .menu-recolhido .menu-grupo .submenu { margin-left:0; padding-left:0; border-left:0; }
   .menu-recolhido .menu-recolher .icone { transform:rotate(180deg); }
+  .menu-recolhido .menu-favoritar { display:none; }
+  .menu-recolhido .menu-link > a { padding-right:0; }
+  .menu-recolhido .menu-favoritos-titulo { justify-content:center; padding:0; }
 }
 
 /* Área de trabalho em largura total (telas largas aproveitam o espaço); textos longos mantêm uma largura confortável. */
@@ -3420,4 +3447,77 @@ img.bib-capa.grande { cursor:zoom-in; }
   .aniv-setor { color:#333; }
   .aniv-avatar { box-shadow:0 0 0 1.5px #fff, 0 0 0 3px var(--aniv-ouro); }
   .aniv-rodape { color:#333; }
+}
+
+/* ---------- Postagem "Livro novo na biblioteca" no Integra (16/12/2026) ----------
+   Estante à noite e a luz de uma luminária sobre a capa (a Alumbra é luz e energia: referência sutil), assinatura com o
+   símbolo da Alumbra. Animações paradas com prefers-reduced-motion. */
+.bib-post { position:relative; overflow:hidden; isolation:isolate; padding:3.4rem 1.6rem 1rem; color:var(--bibp-creme);
+  background:radial-gradient(90% 120% at 18% 0%, var(--bibp-fundo-1) 0%, var(--bibp-fundo-2) 55%, var(--bibp-fundo-3) 100%); }
+.bib-post-estante { position:absolute; left:0; right:0; bottom:0; width:100%; height:42%; opacity:.38; z-index:-1; }
+.bib-post-estante .t1 { fill:var(--bibp-lombada-1); } .bib-post-estante .t2 { fill:var(--bibp-lombada-2); }
+.bib-post-estante .t3 { fill:var(--bibp-lombada-3); } .bib-post-estante .t4 { fill:var(--bibp-lombada-4); }
+.bib-post-estante .t5 { fill:var(--bibp-lombada-5); } .bib-post-estante .prateleira { fill:var(--bibp-prateleira); }
+.bib-post::after { content:""; position:absolute; inset:auto 0 0 0; height:45%; z-index:-1; pointer-events:none;
+  background:linear-gradient(to top, var(--bibp-fundo-3) 8%, transparent); }
+.bib-post-luz { position:absolute; z-index:-1; left:-4rem; top:-6rem; width:26rem; height:26rem; border-radius:50%; pointer-events:none;
+  background:radial-gradient(circle, var(--bibp-luz) 0%, transparent 65%); animation:bibp-respirar 6s ease-in-out infinite; }
+.bib-post-poeira { position:absolute; inset:0; z-index:-1; pointer-events:none; }
+.bib-post-poeira i { position:absolute; bottom:15%; left:12%; width:3px; height:3px; border-radius:50%; background:var(--bibp-luz-forte);
+  opacity:0; animation:bibp-poeira 7s linear infinite; }
+.bib-post-poeira i:nth-child(2n) { left:18%; animation-delay:-1.2s; animation-duration:8s; }
+.bib-post-poeira i:nth-child(3n) { left:9%; animation-delay:-2.6s; width:2px; height:2px; }
+.bib-post-poeira i:nth-child(4n) { left:22%; animation-delay:-3.9s; animation-duration:9s; }
+.bib-post-poeira i:nth-child(5n) { left:15%; animation-delay:-5.1s; }
+.bib-post-poeira i:nth-child(6n) { left:25%; animation-delay:-6.3s; width:2px; height:2px; }
+.bib-post-poeira i:nth-child(7n) { left:6%; animation-delay:-4.4s; animation-duration:10s; }
+.bib-post-conteudo { display:grid; grid-template-columns:minmax(7.5rem, 10rem) 1fr; gap:1.6rem; align-items:center; }
+.bib-post-capa { position:relative; display:block; text-decoration:none; justify-self:center; width:100%; }
+.bib-post-capa .bib-capa { display:flex; width:100%; aspect-ratio:2 / 3; object-fit:cover; border-radius:3px 6px 6px 3px;
+  box-shadow:inset 4px 0 0 rgba(0,0,0,.25), 0 18px 28px -10px rgba(0,0,0,.75), 0 0 0 1px var(--bibp-borda), 0 0 40px -6px var(--bibp-luz);
+  transform:perspective(700px) rotateY(-9deg); transform-origin:left center; transition:transform .35s ease; animation:bibp-flutuar 6s ease-in-out infinite; }
+.bib-post-capa:hover .bib-capa, .bib-post-capa:focus-visible .bib-capa { transform:perspective(700px) rotateY(0deg) translateY(-4px); }
+.bib-post-capa:focus-visible { outline:2px solid var(--bibp-ouro); outline-offset:6px; border-radius:6px; }
+/* Luminária pendente sobre a capa: fio, cúpula e o cone de luz */
+.bib-post-luminaria { position:absolute; left:50%; top:-3.4rem; width:2.6rem; transform:translateX(-50%); z-index:1; pointer-events:none; }
+.bib-post-luminaria::before { content:""; position:absolute; left:50%; bottom:100%; width:1px; height:3rem; background:var(--bibp-borda); }
+.bib-post-luminaria i { display:block; height:1rem; border-radius:50% 50% 4px 4px / 100% 100% 4px 4px;
+  background:linear-gradient(180deg, var(--bibp-ouro), var(--bibp-prateleira)); box-shadow:0 4px 10px -2px var(--bibp-luz-forte); }
+.bib-post-luminaria::after { content:""; position:absolute; left:50%; top:.9rem; width:12rem; height:15rem; transform:translateX(-50%);
+  background:linear-gradient(180deg, var(--bibp-luz) 0%, transparent 85%); clip-path:polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  mix-blend-mode:screen; animation:bibp-respirar 6s ease-in-out infinite; }
+.bib-post-texto { min-width:0; }
+.bib-post-chamada { margin:0 0 .35rem; color:var(--bibp-ouro); font-size:.74rem; font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
+.bib-post-titulo { margin:0; font-family:Georgia, "Times New Roman", serif; font-size:clamp(1.35rem, 3.4vw, 1.85rem); line-height:1.15;
+  color:var(--bibp-creme); text-wrap:balance; }
+.bib-post-subtitulo { margin:.3rem 0 0; color:var(--bibp-suave); font-family:Georgia, "Times New Roman", serif; font-style:italic; font-size:.95rem; line-height:1.35; }
+.bib-post-autor { margin:.6rem 0 0; color:var(--bibp-suave); font-size:.95rem; }
+.bib-post-autor strong { color:var(--bibp-creme); font-weight:600; }
+.bib-post-detalhes { display:flex; flex-wrap:wrap; gap:.35rem; margin:.8rem 0 0; padding:0; list-style:none; }
+.bib-post-detalhes li { padding:.15rem .6rem; border:1px solid var(--bibp-borda); border-radius:999px; color:var(--bibp-suave); font-size:.78rem; }
+.bib-post-acoes { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1rem; margin-top:1.1rem; }
+.bib-post-botao { display:inline-flex; align-items:center; padding:.5rem 1.15rem; border-radius:999px; background:var(--bibp-ouro); color:var(--bibp-fundo-3);
+  font-weight:700; font-size:.9rem; text-decoration:none; box-shadow:0 6px 18px -6px var(--bibp-luz-forte); transition:transform .15s, box-shadow .15s; }
+.bib-post-botao:hover { transform:translateY(-1px); box-shadow:0 8px 22px -6px var(--bibp-luz-forte); color:var(--bibp-fundo-3); }
+.bib-post-botao:focus-visible { outline:2px solid var(--bibp-creme); outline-offset:3px; }
+.bib-post-situacao { color:var(--bibp-suave); font-size:.82rem; }
+.bib-post-situacao.livre::before { content:""; display:inline-block; width:.5rem; height:.5rem; margin-right:.4rem; border-radius:50%;
+  background:var(--bibp-ouro); box-shadow:0 0 8px var(--bibp-luz-forte); vertical-align:middle; }
+.bib-post-assinatura { display:flex; align-items:center; justify-content:flex-end; gap:.45rem; margin:1.4rem 0 0; color:var(--bibp-suave);
+  font-size:.72rem; letter-spacing:.06em; }
+.bib-post-assinatura img { width:1.1rem; height:1.1rem; border-radius:4px; opacity:.85; }
+@keyframes bibp-respirar { 0%, 100% { opacity:.85; } 50% { opacity:1; } }
+@keyframes bibp-flutuar { 0%, 100% { translate:0 0; } 50% { translate:0 -3px; } }
+@keyframes bibp-poeira { 0% { opacity:0; transform:translate(0, 0); } 15% { opacity:.9; } 85% { opacity:.6; } 100% { opacity:0; transform:translate(2.5rem, -11rem); } }
+@media (max-width: 34em) {
+  .bib-post { padding:3.2rem 1.1rem .9rem; }
+  .bib-post-conteudo { grid-template-columns:1fr; gap:1.1rem; text-align:center; }
+  .bib-post-capa { width:8.5rem; }
+  .bib-post-detalhes, .bib-post-acoes, .bib-post-assinatura { justify-content:center; }
+  .bib-post-luz { left:50%; transform:translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bib-post-luz, .bib-post-luminaria::after, .bib-post-capa .bib-capa, .bib-post-poeira i { animation:none; }
+  .bib-post-poeira { display:none; }
+  .bib-post-capa .bib-capa, .bib-post-botao { transition:none; }
 }

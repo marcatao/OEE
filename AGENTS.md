@@ -915,6 +915,19 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   devolvido; NR_ATRASO = dias abonados; dois em aberto do mesmo livro = o mais antigo encerrado na saída do mais novo;
   capas `{CD_LIVRO}.jpg|png|gif` de `biblioteca.pasta_capas_origem` (`C:\INTRANET\BIBLIOTECA\Uploads\CAPADELIVRO`) e, se
   marcado, as que faltarem buscadas na web (`biblioteca:buscar-capas` faz o mesmo depois).
+- **Meus favoritos no menu** (pedido do usuário em 16/12/2026): estrela ao lado de cada tela do menu lateral (aparece
+  ao passar o mouse; acesa = favorita; `layouts.partials.menu-link`, `favoritavel` false só no Integra) → grupo "Meus
+  favoritos" logo abaixo do Integra, sempre aberto, na ordem em que foram marcadas. Regra ÚNICA
+  `App\Services\Menu\FavoritosMenu` (scoped; tabela `usuario_favoritos` = usuário + NOME DA ROTA; tirar a estrela apaga a
+  linha; até `MAXIMO` 20; só rota GET sem parâmetro obrigatório), rota `favoritos.alternar` (POST JSON, SO_LOGIN). O grupo
+  é COPIADO no navegador dos links que o menu já desenhou (script do `layouts.portal`), então só mostra o que a pessoa
+  pode abrir. Link novo no menu = use o `menu-link` e ele já ganha a estrela.
+- **Postagem "Livro novo na biblioteca"** (16/12/2026, no molde da dos aniversariantes): o `integra._postagem` reconhece
+  a postagem pelo `biblioteca_livros.id_post` (`App\Services\Biblioteca\PostagensLivro::livroDaPostagem`, scoped) e
+  mostra `biblioteca._postagem-integra` no lugar da galeria (texto só para busca/leitor de tela): estante à noite, a luz
+  de uma luminária sobre a capa (referência sutil à Alumbra = luz/energia), título em serifa (`bonito()`: texto TODO em
+  maiúsculas vira "Título Bonito"), autor, categoria/editora/ano, "Quero ler" e assinatura com o símbolo da Alumbra;
+  CSS `.bib-post-*` + variáveis `--bibp-*` (iguais nos dois temas), animações paradas com prefers-reduced-motion.
 - **Recursos humanos** (pedido do usuário em 16/12/2026): Aniversariantes, Cardápio, Biblioteca, GRHNET e (mesmo dia) a Igualdade salarial agrupados no
   ÚLTIMO bloco do menu lateral (`data-bloco="recursos-humanos"`, Igualdade salarial por último; cada item com a MESMA
   permissão de antes, GRHNET para todos com menu); `ModuloAtual` `recursos-humanos` (rotas `aniversariantes.*`,

@@ -31,7 +31,16 @@
       <nav>
         {{-- Integra é a página inicial do portal (pedido do usuário em 10/12/2026): fica no lugar do antigo "Início",
              com o ícone da casa. O antigo Início virou o 1º item de Produção. --}}
-        @include('layouts.partials.menu-link', ['rota' => 'integra.index', 'rotulo' => 'Integra', 'icone' => 'inicio', 'ativo' => 'integra.*'])
+        @include('layouts.partials.menu-link', ['rota' => 'integra.index', 'rotulo' => 'Integra', 'icone' => 'inicio', 'ativo' => 'integra.*', 'favoritavel' => false])
+
+        {{-- Meus favoritos (pedido do usuário em 16/12/2026): as telas marcadas com a estrela, logo abaixo do Integra,
+             sempre abertas. Os links são COPIADOS dos que o menu desenhou para a pessoa (script abaixo do menu), então
+             só aparece o que ela pode abrir. Sem favorito = o grupo fica escondido. --}}
+        <div class="menu-favoritos" data-menu-favoritos data-url="{{ route('favoritos.alternar') }}" data-csrf="{{ csrf_token() }}"
+             data-rotas='@json(app(\App\Services\Menu\FavoritosMenu::class)->rotas($u))' hidden>
+          <p class="menu-favoritos-titulo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span class="menu-rotulo">Meus favoritos</span></p>
+          <div class="menu-itens" data-menu-favoritos-itens></div>
+        </div>
 
         {{-- Seções recolhíveis: o título abre e fecha a lista (o navegador lembra). A seção da página atual fica aberta. --}}
         @if ($u->pode('dashboard_maquina') || $u->pode('timeline') || $u->pode('producao_hora'))
@@ -310,6 +319,58 @@
             bloco.classList.toggle('fechado', !aberto);
             bloco.querySelector('.menu-secao').setAttribute('aria-expanded', String(aberto));
           };
+          // Meus favoritos (16/12/2026): copia para o grupo os links das telas favoritas, na ordem escolhida, e a
+          // estrela liga/desliga sem recarregar a página (POST favoritos.alternar).
+          var grupo = document.querySelector('[data-menu-favoritos]');
+          var itens = grupo.querySelector('[data-menu-favoritos-itens]');
+          var rotas = JSON.parse(grupo.getAttribute('data-rotas') || '[]');
+          var original = function (rota) {
+            return Array.prototype.find.call(document.querySelectorAll('.menu-bloco .menu-link'), function (l) { return l.getAttribute('data-rota') === rota; });
+          };
+          var marcar = function (rota, ligado) {
+            document.querySelectorAll('.menu-favoritar').forEach(function (b) {
+              if (b.getAttribute('data-favoritar') !== rota) return;
+              var rotulo = b.parentNode.querySelector('.menu-rotulo').textContent;
+              b.setAttribute('aria-pressed', String(ligado));
+              b.setAttribute('aria-label', (ligado ? 'Tirar ' : 'Colocar ') + rotulo + (ligado ? ' dos favoritos' : ' nos favoritos'));
+              b.title = ligado ? 'Tirar dos favoritos' : 'Colocar nos favoritos';
+            });
+          };
+          var desenhar = function () {
+            itens.innerHTML = '';
+            rotas.forEach(function (rota) {
+              var l = original(rota);
+              if (!l) return; // tela que a pessoa não vê mais: não aparece
+              var copia = l.cloneNode(true);
+              copia.classList.add('favorita');
+              itens.appendChild(copia);
+            });
+            grupo.hidden = itens.children.length === 0;
+            rotas.forEach(function (rota) { marcar(rota, true); });
+          };
+          desenhar();
+          document.querySelector('.menu-lateral nav').addEventListener('click', function (ev) {
+            var botao = ev.target.closest('[data-favoritar]');
+            if (!botao) return;
+            ev.preventDefault();
+            var rota = botao.getAttribute('data-favoritar');
+            botao.disabled = true;
+            fetch(grupo.getAttribute('data-url'), {
+              method: 'POST', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': grupo.getAttribute('data-csrf') || '' },
+              body: JSON.stringify({ rota: rota })
+            }).then(function (r) {
+              return r.json().then(function (d) { if (!r.ok) throw new Error((d.errors && d.errors.rota && d.errors.rota[0]) || d.message || 'Não foi possível salvar o favorito.'); return d; });
+            }).then(function (d) {
+              marcar(rota, d.favorito);
+              rotas = d.rotas;
+              desenhar();
+              var foco = document.querySelector('.menu-bloco [data-favoritar="' + rota + '"]');
+              if (foco && botao.closest('[data-menu-favoritos]')) foco.focus(); // a cópia sumiu: o foco vai para o original
+            }).catch(function (e) { alert(e.message); }).finally(function () { botao.disabled = false; });
+          });
+
           blocos.forEach(function (bloco) {
             // Seção do módulo atual: tem o link da tela ou as rotas do módulo (data-modulo-atual, telas internas sem link).
             aplicar(bloco, bloco.querySelector('a.ativo') !== null || bloco.hasAttribute('data-modulo-atual'));

@@ -18,6 +18,7 @@ use App\Services\Biblioteca\BuscaAcervo;
 use App\Services\Biblioteca\CapaLivroWeb;
 use App\Services\Biblioteca\GestaoBiblioteca;
 use App\Services\Biblioteca\ImportadorBiblioteca;
+use App\Services\Biblioteca\PostagensLivro;
 use App\Services\Biblioteca\RegrasBiblioteca;
 use App\Services\Notificacoes\NotificacoesUsuario;
 use App\Services\Teams\GatilhosTeams;
@@ -149,6 +150,28 @@ class BibliotecaTest extends TestCase
         // Quem não é da gestão não cadastra.
         $this->actingAs($this->beto)->post('/oee/biblioteca/gestao/livros', ['titulo' => 'X'])->assertForbidden();
         $this->assertSame(2, Livro::count());
+    }
+
+    public function test_postagem_do_livro_novo_aparece_no_integra_com_o_cartao_da_estante(): void
+    {
+        $this->actingAs($this->rh)->post('/oee/biblioteca/gestao/livros', [
+            'titulo' => 'A GLOBALIZAÇÃO DO CAPITAL', 'autor' => 'BARRY EICHENGREEN', 'categoria' => 'ECONOMIA', 'editora' => 'EDITORA 34',
+            'publicar_integra' => '1', 'capa' => UploadedFile::fake()->image('capa.jpg', 400, 600),
+        ])->assertSessionHasNoErrors();
+        $livro = Livro::firstOrFail();
+        $this->assertNotNull($livro->id_post);
+
+        $this->actingAs($this->beto)->get('/oee/integra')->assertOk()
+            ->assertSee('bib-post', false)->assertSee('Novidade na biblioteca')->assertSee('A Globalização do Capital')
+            ->assertSee('Barry Eichengreen')->assertSee('Quero ler')->assertSee(route('biblioteca.capa', $livro), false);
+    }
+
+    public function test_titulo_em_maiusculas_vira_titulo_bonito(): void
+    {
+        $s = app(PostagensLivro::class);
+        $this->assertSame('A Globalização do Capital: Uma História do Sistema', $s->bonito('A GLOBALIZAÇÃO DO CAPITAL: UMA HISTÓRIA DO SISTEMA'));
+        $this->assertSame('Já Tem minúsculas', $s->bonito('Já Tem minúsculas'));
+        $this->assertNull($s->bonito('  '));
     }
 
     public function test_prazo_de_15_dias_em_dia_util_como_na_intranet(): void

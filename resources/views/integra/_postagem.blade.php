@@ -23,7 +23,9 @@
   // Postagem automática dos aniversariantes do dia (16/12/2026): cartão animado com as fotos no lugar da galeria; o
   // texto (lista de nomes) fica só para a busca e para o leitor de tela.
   $diaAniversario = app(\App\Services\RecursosHumanos\Aniversariantes::class)->diaDaPostagem((int) $post->ID_POST);
-  if ($diaAniversario) {
+  // Postagem automática "Livro novo na biblioteca" (16/12/2026): cartão com a capa na estante no lugar da galeria.
+  $livroNovo = $diaAniversario ? null : app(\App\Services\Biblioteca\PostagensLivro::class)->livroDaPostagem((int) $post->ID_POST);
+  if ($diaAniversario || $livroNovo) {
       $imagens = [];
       $longo = false;
   }
@@ -51,6 +53,8 @@
 
   @if ($diaAniversario)
     @include('aniversariantes._postagem-integra', ['dia' => $diaAniversario, 'post' => $post])
+  @elseif ($livroNovo)
+    @include('biblioteca._postagem-integra', ['livro' => $livroNovo, 'post' => $post])
   @endif
 
   @if ($imagens !== [])
@@ -101,7 +105,7 @@
     <h2 id="post-{{ $post->ID_POST }}-titulo" @class(['integra-titulo', 'visualmente-oculto' => ! $titulo])>
       {{ $titulo ?: 'Postagem de '.($post->autor?->nome ?? 'autor não identificado') }}</h2>
     @if ($texto !== '')
-      <div @class(['integra-texto', 'recolhido' => $longo, 'visualmente-oculto' => $diaAniversario]) id="texto-{{ $post->ID_POST }}{{ $aberta ? '-a' : '' }}" @if ($longo) data-texto-recolhido @endif>
+      <div @class(['integra-texto', 'recolhido' => $longo, 'visualmente-oculto' => $diaAniversario || $livroNovo]) id="texto-{{ $post->ID_POST }}{{ $aberta ? '-a' : '' }}" @if ($longo) data-texto-recolhido @endif>
         {!! $texto !!}
       </div>
       @if ($longo)

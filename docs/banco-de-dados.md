@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **156** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **157** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -2135,6 +2135,13 @@ erDiagram
         datetime atualizado_em
         bigint atualizado_por_id FK
     }
+    usuario_favoritos {
+        bigint id PK
+        bigint usuario_id FK
+        nvarchar(150) rota
+        int ordem
+        datetime criado_em
+    }
     usuario_perfis {
         bigint id PK
         bigint usuario_id FK
@@ -2404,6 +2411,7 @@ erDiagram
     usuarios |o--o{ ti_termos : "registrado_por_id"
     usuarios ||--o{ tokens_aplicativo : "usuario_id"
     usuarios ||--o{ usuario_documentos : "usuario_id"
+    usuarios ||--o{ usuario_favoritos : "usuario_id"
     usuarios ||--o{ usuario_perfis : "usuario_id"
     usuarios ||--o{ usuario_permissoes : "usuario_id"
     usuarios |o--o{ versoes_aplicativo : "excluido_por_id"
@@ -2622,6 +2630,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`tokens_aplicativo`](#tokens_aplicativo) | Sistema | `id` | 8 | 1 |
 | [`turnos`](#turnos) | Sistema | `id` | 9 | 2 |
 | [`usuario_documentos`](#usuario_documentos) | Sistema | `id` | 10 | 3 |
+| [`usuario_favoritos`](#usuario_favoritos) | Sistema | `id` | 5 | 1 |
 | [`usuario_perfis`](#usuario_perfis) | Sistema | `id` | 5 | 2 |
 | [`usuario_permissoes`](#usuario_permissoes) | Sistema | `usuario_id, permissao` | 4 | 2 |
 | [`usuarios`](#usuarios) | Sistema | `id` | 27 | 0 |
@@ -5934,6 +5943,20 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 **Índices:** `usuario_documentos_usuario_id_unique` único (usuario_id)
+
+### usuario_favoritos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `usuario_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `rota` | `nvarchar(150)` | não |  |  |
+| `ordem` | `int` | não | `'0'` |  |
+| `criado_em` | `datetime` | não |  |  |
+
+**Índices:** `uq_usuario_favoritos` único (usuario_id, rota)
 
 ### usuario_perfis
 
