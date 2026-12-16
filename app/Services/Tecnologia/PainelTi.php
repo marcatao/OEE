@@ -35,13 +35,28 @@ final class PainelTi
     /**
      * Música ambiente da TV (pedido do usuário em 16/12/2026: "música soft relaxing rolando"): rádios online sem
      * anúncio e sem locutor da SomaFM (mantida por ouvintes). O navegador da TV toca direto do endereço (o portal não
-     * repassa o som). Trocar/acrescentar = editar esta lista (nome => endereço do stream MP3 em HTTPS).
+     * repassa o som). Trocar/acrescentar = editar esta lista (grupo => nome => endereço do stream MP3/AAC em HTTPS;
+     * a página é HTTPS, endereço http não toca). 16/12/2026 (pedido do usuário): grupos Natal e Rádios do Brasil
+     * (Alpha FM, Nova Brasil e Antena 1, com locutor e comerciais da própria rádio).
      */
     public const RADIOS = [
-        'Groove Salad · chill eletrônico' => 'https://ice1.somafm.com/groovesalad-128-mp3',
-        'Fluid · lo-fi instrumental' => 'https://ice1.somafm.com/fluid-128-mp3',
-        'Drone Zone · ambiente' => 'https://ice1.somafm.com/dronezone-128-mp3',
-        'Lush · vocal suave' => 'https://ice1.somafm.com/lush-128-mp3',
+        'Ambiente' => [
+            'Groove Salad · chill eletrônico' => 'https://ice1.somafm.com/groovesalad-128-mp3',
+            'Fluid · lo-fi instrumental' => 'https://ice1.somafm.com/fluid-128-mp3',
+            'Drone Zone · ambiente' => 'https://ice1.somafm.com/dronezone-128-mp3',
+            'Lush · vocal suave' => 'https://ice1.somafm.com/lush-128-mp3',
+        ],
+        'Natal' => [
+            'Christmas Lounge · Natal suave' => 'https://ice1.somafm.com/christmas-128-mp3',
+            'Christmas Classics · clássicos de Natal' => 'https://listen.181fm.com/181-xtraditional_128k.mp3',
+            'Christmas Vinyl · Natal em vinil' => 'https://icecast.walmradio.com:8443/christmas',
+            'Smooth Christmas · Natal pop' => 'https://media-ice.musicradio.com/SmoothXmasMP3',
+        ],
+        'Rádios do Brasil' => [
+            'Alpha FM 101,7 · São Paulo' => 'https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_ALPHAFM_ADP.aac',
+            'Nova Brasil FM 89,7 · São Paulo' => 'https://playerservices.streamtheworld.com/api/livestream-redirect/NOVABRASIL_SPAAC.aac',
+            'Antena 1' => 'https://antenaone.crossradio.com.br/stream/1',
+        ],
     ];
 
     /** Dias do gráfico "abertas × concluídas". */

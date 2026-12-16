@@ -32,7 +32,11 @@
         <span class="tv-musica-ondas" aria-hidden="true"><i></i><i></i><i></i></span><span data-tv-musica-rotulo>Música</span>
       </button>
       <select class="tv-musica-estacao" data-tv-musica-estacao aria-label="Estação de música">
-        @foreach (\App\Services\Tecnologia\PainelTi::RADIOS as $nome => $url)<option value="{{ $url }}">{{ $nome }}</option>@endforeach
+        @foreach (\App\Services\Tecnologia\PainelTi::RADIOS as $grupo => $radios)
+          <optgroup label="{{ $grupo }}">
+            @foreach ($radios as $nome => $url)<option value="{{ $url }}">{{ $nome }}</option>@endforeach
+          </optgroup>
+        @endforeach
       </select>
       <input type="range" class="tv-musica-volume" data-tv-musica-volume min="0" max="100" value="35" aria-label="Volume da música">
       <audio data-tv-musica-audio preload="none"></audio>
