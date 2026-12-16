@@ -31,6 +31,9 @@ class OperacaoPortaria
 {
     public const TAMANHO = 50;
 
+    /** Código do fornecedor das notas em `portaria_eventos.tabela` (coluna de 10 caracteres, feita para PORT001…PORT007). */
+    public const EVENTO_FORNECEDOR = 'FORNEC_NF';
+
     public const MOTIVOS = ['Coleta de mercadoria', 'Prestação de serviço', 'Reunião', 'Devolução', 'Entrega', 'Outros'];
 
     // ---------------------------------------------------------------- pessoas (usuários do portal)
@@ -881,7 +884,7 @@ class OperacaoPortaria
                 throw ValidationException::withMessages(['notas' => "O fornecedor do CNPJ {$nota['cnpj']} acabou de ser cadastrado por outra tela: registre de novo."]);
             }
             if ($correcao) {
-                $this->evento('portaria_fornecedores', (int) $cadastro->id, 'corrigir_nome', $por,
+                $this->evento(self::EVENTO_FORNECEDOR, (int) $cadastro->id, 'corrigir_nome', $por,
                     "CNPJ {$nota['cnpj']}: {$nota['fornecedor']['nome']} → {$nome}".($correcao['motivo'] !== '' ? " (motivo: {$correcao['motivo']})" : ''));
             }
 
@@ -899,7 +902,7 @@ class OperacaoPortaria
         }
         $antes = $cadastro->nome;
         $cadastro->update(['nome' => $correcao['nome'], 'nome_confirmado_em' => $agora, 'nome_confirmado_por_id' => $por->id]);
-        $this->evento('portaria_fornecedores', (int) $cadastro->id, $jaConfirmado ? 'recorrigir_nome' : 'corrigir_nome', $por,
+        $this->evento(self::EVENTO_FORNECEDOR, (int) $cadastro->id, $jaConfirmado ? 'recorrigir_nome' : 'corrigir_nome', $por,
             "CNPJ {$nota['cnpj']}: {$antes} → {$correcao['nome']}".($correcao['motivo'] !== '' ? " (motivo: {$correcao['motivo']})" : ''));
 
         return $cadastro->nome;
@@ -1036,6 +1039,11 @@ class OperacaoPortaria
 
     public function evento(string $tabela, int $registroId, string $acao, ?Usuario $por, ?string $detalhe = null): void
     {
+        // Tamanho das colunas (tabela 10, acao 30): o SQLite dos testes não confere e o SQL Server recusa (erro 500 de
+        // 16/12/2026). Conferido aqui para o teste falhar antes do servidor.
+        if (strlen($tabela) > 10 || strlen($acao) > 30) {
+            throw new \LogicException("portaria_eventos: tabela '{$tabela}' (máx. 10) ou ação '{$acao}' (máx. 30) grande demais.");
+        }
         DB::table('portaria_eventos')->insert(['tabela' => $tabela, 'registro_id' => $registroId, 'acao' => $acao,
             'detalhe' => $detalhe !== null ? mb_substr($detalhe, 0, 255) : null, 'usuario_id' => $por?->id,
             'ip' => request()?->ip(), 'em' => now()]);

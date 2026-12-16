@@ -530,7 +530,7 @@ class PortariaTelasTest extends TestCase
         $cadastro = FornecedorPortaria::where('cnpj', $cnpj)->firstOrFail();
         $this->assertTrue($cadastro->confirmado());
         $this->assertSame((int) $this->porteiro->id, (int) $cadastro->nome_confirmado_por_id);
-        $this->assertSame(1, DB::table('portaria_eventos')->where('tabela', 'portaria_fornecedores')->where('acao', 'corrigir_nome')
+        $this->assertSame(1, DB::table('portaria_eventos')->where('tabela', OperacaoPortaria::EVENTO_FORNECEDOR)->where('acao', 'corrigir_nome')
             ->where('detalhe', "CNPJ {$cnpj}: ONA ELECTROEROSION → ONA ELECTROEROSION SA")->count());
 
         // Confirmado: o porteiro não corrige mais (a tela não oferece e o servidor recusa).

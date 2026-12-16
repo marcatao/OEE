@@ -113,7 +113,7 @@ class FornecedoresController extends Controller
         }
 
         return DB::table('portaria_eventos as e')->leftJoin('usuarios as u', 'u.id', '=', 'e.usuario_id')
-            ->where('e.tabela', 'portaria_fornecedores')->whereIntegerInRaw('e.registro_id', $ids)
+            ->where('e.tabela', OperacaoPortaria::EVENTO_FORNECEDOR)->whereIntegerInRaw('e.registro_id', $ids)
             ->orderByDesc('e.em')->get(['e.registro_id', 'e.acao', 'e.detalhe', 'e.em', 'u.nome'])
             ->groupBy(fn ($e) => (int) $e->registro_id)->all();
     }
