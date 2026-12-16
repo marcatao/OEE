@@ -66,8 +66,9 @@ class PainelTiTest extends TestCase
             ->assertSee('Impressora do RH parada')->assertSee('⚠ Risco', false)
             ->assertDontSee('Vazamento na injetora')
             ->assertSee('Notebook sem rede')->assertSee('Carlos Técnico')
-            ->assertSee('Gateway Injetoras')->assertSee('192.168.100.50')->assertSee('Injetora 01')->assertSee('Canal 2')
-            ->assertSee('Gateway Prensa')->assertSee('Sem sinal');
+            // IoT compacto: "1/2 online" e só o que está com problema (sem a lista de IP/máquinas).
+            ->assertSee('Dispositivos IoT')->assertSee('1/2 <small>online</small>', false)->assertSee('Gateway Prensa · Sem sinal')
+            ->assertDontSee('Gateway Injetoras')->assertDontSee('192.168.100.50');
 
         // A atualização da TV traz só a área de dados.
         $this->get('/oee/tecnologia/painel?parcial=1')->assertOk()
@@ -81,6 +82,41 @@ class PainelTiTest extends TestCase
         $this->assertSame(1, $dados['iot']['online']);
         $this->assertSame(1, $dados['iot']['sem_sinal']);
         $this->assertSame('sem_sinal', $dados['iot']['lista']->first()['situacao']);
+    }
+
+    public function test_mantenedores_com_os_chamados_de_cada_um(): void
+    {
+        $admin = $this->usuario(['admin_tecnologia'], 'Bia');
+        $ana = $this->usuario(['solicitante_tecnologia'], 'Ana');
+        $joao = Mantenedor::withoutGlobalScopes()->create(['nome' => 'João Suporte', 'unidade' => 'tecnologia', 'ativo' => true]);
+        $lia = Mantenedor::withoutGlobalScopes()->create(['nome' => 'Lia Redes', 'unidade' => 'tecnologia', 'ativo' => true]);
+        Mantenedor::withoutGlobalScopes()->create(['nome' => 'Mecânico da Produção', 'unidade' => 'manutencao', 'ativo' => true]);
+        Mantenedor::withoutGlobalScopes()->create(['nome' => 'Técnico Desligado', 'unidade' => 'tecnologia', 'ativo' => false]);
+
+        $os = [];
+        foreach (['Trocar teclado', 'Configurar VPN', 'Câmera da portaria'] as $i => $titulo) {
+            $ss = $this->ss('tecnologia', $titulo, $ana, ['status' => 'aprovada']);
+            $os[$i] = OrdemServico::create(['tipo' => 'corretiva', 'prioridade' => $i === 1 ? 'alta' : 'baixa', 'status' => $i === 2 ? 'aguardando_material' : 'aberta',
+                'solicitante_id' => $ana->id, 'descricao' => 'x', 'unidade' => 'tecnologia', 'area_executante_id' => $ss->area_executante_id,
+                'titulo' => $titulo, 'solicitacao_id' => $ss->id, 'responsavel_id' => $joao->id]);
+        }
+        $os[1]->mantenedores()->attach($lia->id); // VPN: João (principal) e Lia na equipe
+        OrdemServico::create(['tipo' => 'corretiva', 'prioridade' => 'baixa', 'status' => 'concluida', 'solicitante_id' => $ana->id,
+            'descricao' => 'x', 'unidade' => 'tecnologia', 'area_executante_id' => $os[0]->area_executante_id, 'titulo' => 'Já resolvida',
+            'responsavel_id' => $lia->id]);
+        ApontamentoHoras::create(['ordem_servico_id' => $os[1]->id, 'mantenedor_id' => $lia->id, 'inicio' => now()->subMinutes(10)]);
+
+        $dados = app(PainelTi::class)->dados($admin);
+        $porNome = $dados['mantenedores']->keyBy(fn ($l) => $l['mantenedor']->nome);
+        $this->assertSame(['Lia Redes', 'João Suporte'], $dados['mantenedores']->map(fn ($l) => $l['mantenedor']->nome)->all()); // atendendo primeiro
+        $this->assertSame(3, $porNome['João Suporte']['chamados']->count());
+        $this->assertSame(['Configurar VPN'], $porNome['Lia Redes']['chamados']->pluck('titulo')->all());
+        $this->assertSame((int) $os[1]->id, (int) $porNome['Lia Redes']['atendendo']->ordem_servico_id);
+
+        $this->actingAs($admin)->get('/oee/tecnologia/painel')->assertOk()
+            ->assertSee('Mantenedores')->assertSee('João Suporte')->assertSee('Lia Redes')
+            ->assertSee('Atendendo '.$os[1]->numeroFormatado())->assertSee($os[2]->numeroFormatado())->assertSee($os[0]->solicitacao->numeroFormatado())
+            ->assertSee('Câmera da portaria')->assertDontSee('Mecânico da Produção')->assertDontSee('Técnico Desligado')->assertDontSee('Já resolvida');
     }
 
     public function test_quem_ve_o_painel(): void

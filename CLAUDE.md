@@ -1028,8 +1028,10 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `.tv-*` do portal.css, tamanho em `em` pela largura da tela): indicadores (fila, em andamento, abertas hoje × ontem,
   concluídas, tempos médios do mês pela conta do Painel de OS, satisfação do mês), SS pendentes em destaque (alta pulsa,
   "nova" < 15 min, barra de espera × meta de atendimento da área), OS abertas (quem está com o cronômetro aberto
-  primeiro), gráfico de 14 dias e dispositivos IoT com a situação do sinal e as máquinas/canais ligados — TODOS os
-  dispositivos ativos de qualquer unidade (a infraestrutura IoT é da TI). Atualiza só a área de dados a cada 30 s
+  primeiro), MANTENEDORES (16/12/2026; ativos da Tecnologia e "Todas", cada um com o atendimento aberto agora e as OS em
+  aberto atribuídas a ele — principal ou equipe, `mantenedoresAtribuidos` — com o nº da SS; atendendo primeiro, livres no
+  fim), gráfico de 14 dias e uma faixa COMPACTA de IoT ("2/2 online" + só os com problema; TODOS os dispositivos ativos
+  de qualquer unidade — a infraestrutura IoT é da TI). Atualiza só a área de dados a cada 30 s
   (`?parcial=1` = `_conteudo`), recarrega a cada 6 h, relógio no navegador, rola sozinha as listas que não cabem.
 - **Pergunte para Alumbra** (box da página inicial, `partials.assistente` + `public/js/assistente.js`, permissão
   `assistente`): IA com a Claude (SDK `anthropic-ai/sdk`, `config/assistente.php`, chave `ANTHROPIC_API_KEY` só no

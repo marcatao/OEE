@@ -168,83 +168,113 @@
     </div>
   </section>
 
-  {{-- ===== Gráfico + IoT ===== --}}
+  {{-- ===== Mantenedores + gráfico + IoT (compacto) ===== --}}
   <div class="tv-direita">
+    <section class="tv-painel tv-painel-mant" aria-labelledby="tv-titulo-mant">
+      <header class="tv-painel-topo">
+        <h2 id="tv-titulo-mant"><span class="tv-marcador tv-marcador-roxo" aria-hidden="true"></span>Mantenedores</h2>
+        <span class="tv-mant-resumo">
+          <span class="tv-iot-n tv-iot-online">{{ $mantenedores->filter(fn ($l) => $l['atendendo'])->count() }} atendendo</span>
+          <span class="tv-iot-n tv-mant-livres">{{ $mantenedores->filter(fn ($l) => $l['chamados']->isEmpty())->count() }} livres</span>
+        </span>
+      </header>
+      <div class="tv-lista" data-tv-rolar tabindex="0" role="region" aria-label="Mantenedores e os chamados de cada um">
+        @forelse ($mantenedores as $l)
+          @php
+            $m = $l['mantenedor'];
+            $at = $l['atendendo'];
+            $estado = $at ? 'atendendo' : ($l['chamados']->isNotEmpty() ? 'ocupado' : 'livre');
+          @endphp
+          <article class="tv-mant tv-mant-{{ $estado }}">
+            <div class="tv-mant-cabeca">
+              @if ($m->usuario)
+                @include('partials.avatar', ['usuario' => $m->usuario, 'classe' => 'tv-avatar'])
+              @else
+                <span class="avatar tv-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($m->nomeExibicao(), 0, 2)) }}</span>
+              @endif
+              <div class="tv-mant-nome">
+                <strong>{{ $m->nomeExibicao() }}</strong>
+                <span>
+                  @if ($at)
+                    <span class="tv-ponto" aria-hidden="true"></span> Atendendo {{ $at->ordemServico?->numeroFormatado() }} há {{ PainelTi::tempo($minDesde($at->inicio)) }}
+                  @elseif ($l['chamados']->isNotEmpty())
+                    Com chamados, sem apontamento agora
+                  @else
+                    Sem chamados
+                  @endif
+                </span>
+              </div>
+              <span class="tv-mant-qtd" title="Chamados em aberto com {{ $m->nomeExibicao() }}">{{ $l['chamados']->count() }}</span>
+            </div>
+            @if ($l['chamados']->isNotEmpty())
+              <ul class="tv-mant-chamados">
+                @foreach ($l['chamados'] as $o)
+                  @php
+                    $statusCor = match ($o->status) { 'em_execucao' => 'azul', 'aguardando_material' => 'ambar', 'aguard_solicitante' => 'roxo', default => 'neutro' };
+                    $agoraNesta = $at && (int) $at->ordem_servico_id === (int) $o->id;
+                  @endphp
+                  <li @class(['tv-mant-agora' => $agoraNesta])>
+                    <span class="tv-numero">{{ $o->numeroFormatado() }}</span>
+                    @if ($o->solicitacao)<em>{{ $o->solicitacao->numeroFormatado() }}</em>@endif
+                    <span class="tv-mant-titulo">{{ $o->titulo }}</span>
+                    @if (in_array($o->prioridade, $altas, true))<span class="tv-chip tv-chip-vermelho">Alta</span>@endif
+                    <span class="tv-chip tv-chip-{{ $statusCor }}">{{ $o->rotuloStatusCurto() }}</span>
+                  </li>
+                @endforeach
+              </ul>
+            @endif
+          </article>
+        @empty
+          <div class="tv-vazio"><strong>Nenhum mantenedor de TI cadastrado</strong></div>
+        @endforelse
+      </div>
+    </section>
+
     <section class="tv-painel tv-painel-grafico" aria-labelledby="tv-titulo-grafico">
       <header class="tv-painel-topo">
         <h2 id="tv-titulo-grafico"><span class="tv-marcador tv-marcador-verde" aria-hidden="true"></span>Últimos {{ PainelTi::DIAS_GRAFICO }} dias</h2>
         <span class="tv-legenda"><i class="tv-leg-abertas"></i>SS abertas <i class="tv-leg-concluidas"></i>OS concluídas</span>
       </header>
-      @php $n = count($grafico); $larg = 100 / max(1, $n); @endphp
-      <svg class="tv-grafico" viewBox="0 0 700 190" preserveAspectRatio="none" role="img"
+      @php $n = count($grafico); @endphp
+      <svg class="tv-grafico" viewBox="0 0 700 120" preserveAspectRatio="none" role="img"
         aria-label="SS abertas e OS concluídas por dia nos últimos {{ PainelTi::DIAS_GRAFICO }} dias">
         @foreach ([0.25, 0.5, 0.75, 1] as $g)
-          <line class="tv-grade" x1="0" x2="700" y1="{{ 160 - 150 * $g }}" y2="{{ 160 - 150 * $g }}"></line>
+          <line class="tv-grade" x1="0" x2="700" y1="{{ 98 - 86 * $g }}" y2="{{ 98 - 86 * $g }}"></line>
         @endforeach
         @foreach ($grafico as $i => $d)
           @php
             $x = $i * 700 / $n;
             $w = 700 / $n;
-            $ha = 150 * $d['abertas'] / $maxGrafico;
-            $hc = 150 * $d['concluidas'] / $maxGrafico;
+            $ha = 86 * $d['abertas'] / $maxGrafico;
+            $hc = 86 * $d['concluidas'] / $maxGrafico;
           @endphp
-          <rect class="tv-barra-abertas" x="{{ $x + $w * .14 }}" y="{{ 160 - $ha }}" width="{{ $w * .34 }}" height="{{ $ha }}" rx="3"><title>{{ $d['dia']->format('d/m') }}: {{ $d['abertas'] }} SS abertas</title></rect>
-          <rect class="tv-barra-concluidas" x="{{ $x + $w * .52 }}" y="{{ 160 - $hc }}" width="{{ $w * .34 }}" height="{{ $hc }}" rx="3"><title>{{ $d['dia']->format('d/m') }}: {{ $d['concluidas'] }} OS concluídas</title></rect>
-          @if ($d['abertas'])<text class="tv-grafico-num" x="{{ $x + $w * .31 }}" y="{{ 155 - $ha }}">{{ $d['abertas'] }}</text>@endif
-          @if ($d['concluidas'])<text class="tv-grafico-num" x="{{ $x + $w * .69 }}" y="{{ 155 - $hc }}">{{ $d['concluidas'] }}</text>@endif
-          <text class="tv-grafico-dia {{ $loop->last ? 'tv-grafico-hoje' : '' }}" x="{{ $x + $w / 2 }}" y="182">{{ $loop->last ? 'hoje' : $d['dia']->format('d') }}</text>
+          <rect class="tv-barra-abertas" x="{{ $x + $w * .14 }}" y="{{ 98 - $ha }}" width="{{ $w * .34 }}" height="{{ $ha }}" rx="3"><title>{{ $d['dia']->format('d/m') }}: {{ $d['abertas'] }} SS abertas</title></rect>
+          <rect class="tv-barra-concluidas" x="{{ $x + $w * .52 }}" y="{{ 98 - $hc }}" width="{{ $w * .34 }}" height="{{ $hc }}" rx="3"><title>{{ $d['dia']->format('d/m') }}: {{ $d['concluidas'] }} OS concluídas</title></rect>
+          @if ($d['abertas'])<text class="tv-grafico-num" x="{{ $x + $w * .31 }}" y="{{ 94 - $ha }}">{{ $d['abertas'] }}</text>@endif
+          @if ($d['concluidas'])<text class="tv-grafico-num" x="{{ $x + $w * .69 }}" y="{{ 94 - $hc }}">{{ $d['concluidas'] }}</text>@endif
+          <text class="tv-grafico-dia {{ $loop->last ? 'tv-grafico-hoje' : '' }}" x="{{ $x + $w / 2 }}" y="116">{{ $loop->last ? 'hoje' : $d['dia']->format('d') }}</text>
         @endforeach
       </svg>
     </section>
 
-    <section class="tv-painel tv-painel-iot" aria-labelledby="tv-titulo-iot">
-      <header class="tv-painel-topo">
-        <h2 id="tv-titulo-iot"><span class="tv-marcador tv-marcador-verde" aria-hidden="true"></span>Dispositivos IoT</h2>
-        <span class="tv-iot-resumo">
-          <span class="tv-iot-n tv-iot-online">{{ $iot['online'] }} online</span>
-          @if ($iot['sem_sinal'])<span class="tv-iot-n tv-iot-sem_sinal">{{ $iot['sem_sinal'] }} sem sinal</span>@endif
-          @if ($iot['nunca'])<span class="tv-iot-n tv-iot-nunca">{{ $iot['nunca'] }} nunca</span>@endif
-        </span>
-      </header>
+    {{-- IoT compacto: só "2/2 online" e, se houver, os que estão com problema. --}}
+    @php
+      $problemas = $iot['lista']->filter(fn ($i) => $i['situacao'] !== 'online')->values();
+      $nivelIot = ! $totalIot ? 'nunca' : ($iot['online'] === $totalIot ? 'online' : ($iot['sem_sinal'] ? 'sem_sinal' : 'nunca'));
+    @endphp
+    <section class="tv-iot-mini tv-iot-{{ $nivelIot }}" aria-label="Dispositivos IoT: {{ $iot['online'] }} de {{ $totalIot }} online">
+      <span class="tv-iot-luz" aria-hidden="true"></span>
+      <span class="tv-iot-mini-rotulo">Dispositivos IoT</span>
+      <strong class="tv-iot-mini-valor">{{ $iot['online'] }}/{{ $totalIot }} <small>online</small></strong>
       @if ($totalIot)
-        <div class="tv-iot-barra" role="img" aria-label="{{ $iot['online'] }} de {{ $totalIot }} dispositivos online">
-          <span class="tv-iot-online" style="width: {{ 100 * $iot['online'] / $totalIot }}%"></span>
-          <span class="tv-iot-sem_sinal" style="width: {{ 100 * $iot['sem_sinal'] / $totalIot }}%"></span>
-          <span class="tv-iot-nunca" style="width: {{ 100 * $iot['nunca'] / $totalIot }}%"></span>
-        </div>
+        <span class="tv-iot-mini-barra" aria-hidden="true"><span style="width: {{ 100 * $iot['online'] / $totalIot }}%"></span></span>
       @endif
-      <div class="tv-lista tv-iot-lista" data-tv-rolar tabindex="0" role="region" aria-label="Dispositivos IoT e máquinas ligadas">
-        @forelse ($iot['lista'] as $item)
-          @php $d = $item['dispositivo']; @endphp
-          <article class="tv-iot tv-iot-{{ $item['situacao'] }}">
-            <div class="tv-iot-cabeca">
-              <span class="tv-iot-luz" aria-hidden="true"></span>
-              <strong>{{ $d->nome ?: $d->codigo }}</strong>
-            </div>
-            <div class="tv-iot-dados">
-              <span class="tv-iot-situacao">{{ $d->rotuloSituacao() }}</span>
-              @if ($d->endereco)<span>{{ $d->endereco }}{{ $d->porta ? ':'.$d->porta : '' }}</span>@endif
-              @if ($d->protocolo)<span>{{ strtoupper($d->protocolo) }}</span>@endif
-              <span>{{ $d->ultimo_sinal_em ? 'sinal há '.PainelTi::tempo($minDesde($d->ultimo_sinal_em)) : 'sem sinal registrado' }}</span>
-            </div>
-            @if ($item['ligacoes']->isNotEmpty())
-              <ul class="tv-iot-ligacoes">
-                @foreach ($item['ligacoes'] as $l)
-                  <li class="{{ $l['maquina']->ativo ? '' : 'tv-inativa' }}">
-                    <span class="tv-ligacao-seta" aria-hidden="true">↳</span>
-                    {{ $l['maquina']->nome }} <em>{{ $l['canal'] }}</em>
-                    @if (! $l['maquina']->ativo)<em>(inativa)</em>@endif
-                  </li>
-                @endforeach
-              </ul>
-            @else
-              <p class="tv-iot-sem-ligacao">Sem máquina ligada</p>
-            @endif
-          </article>
-        @empty
-          <div class="tv-vazio"><strong>Nenhum dispositivo IoT ativo</strong></div>
-        @endforelse
-      </div>
+      @if ($problemas->isNotEmpty())
+        <span class="tv-iot-mini-problemas">
+          @foreach ($problemas->take(3) as $p)<span>{{ $p['dispositivo']->nome ?: $p['dispositivo']->codigo }} · {{ $p['dispositivo']->rotuloSituacao() }}</span>@endforeach
+          @if ($problemas->count() > 3)<span>+{{ $problemas->count() - 3 }}</span>@endif
+        </span>
+      @endif
     </section>
   </div>
 </div>

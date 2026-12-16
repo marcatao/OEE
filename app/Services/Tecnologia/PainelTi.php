@@ -4,6 +4,7 @@ namespace App\Services\Tecnologia;
 
 use App\Models\DispositivoIot;
 use App\Models\Manutencao\ApontamentoHoras;
+use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Maquina;
@@ -18,7 +19,8 @@ use Illuminate\Support\Collection;
 
 /**
  * Painel de TI para a TV (pedido do usuário em 11/12/2026: "overview da TI" numa TV de 55"): SS abertas em destaque,
- * OS em andamento, indicadores do dia e do mês e os dispositivos IoT com as ligações (máquina e canal).
+ * OS em andamento, os mantenedores com os chamados de cada um (16/12/2026), indicadores do dia e do mês e o resumo dos
+ * dispositivos IoT (compacto: "2/2 online" e só os que estão com problema).
  *
  * SS e OS: só as da Tecnologia que o usuário vê (AcessoOs::filtrar). Tempos de atendimento e de reparo pela MESMA conta
  * do Painel de OS (PainelManutencao::linhasDeTempo). Dispositivos IoT: TODOS os ativos, de qualquer unidade — a
@@ -67,7 +69,7 @@ final class PainelTi
             ->get();
         $agoraAtendendo = ApontamentoHoras::whereNull('fim')
             ->whereIn('ordem_servico_id', $os()->whereIn('status', OrdemServico::STATUS_ABERTOS)->select('ordens_servico.id'))
-            ->with('mantenedor.usuario')->orderBy('inicio')->get()
+            ->with(['mantenedor.usuario', 'ordemServico:id'])->orderBy('inicio')->get()
             ->groupBy(fn ($a) => (int) $a->ordem_servico_id);
         $ordemStatus = array_flip(['em_execucao', 'aberta', 'aguardando_material', 'aguard_solicitante']);
         $andamento = $andamento->sortBy(fn ($o) => [
@@ -113,9 +115,32 @@ final class PainelTi
                 'satisfacao' => $satisfacao,
                 'avaliacoes' => $avaliadas->count(),
             ],
+            'mantenedores' => $this->mantenedores($andamento, $agoraAtendendo),
             'grafico' => $this->grafico($ss(), $os(), $hoje),
             'iot' => $this->dispositivos(),
         ];
+    }
+
+    /**
+     * Mantenedores ativos da Tecnologia (e os de "Todas") com os chamados em aberto que estão com cada um (OS atribuída
+     * a ele, como principal ou na equipe) e o atendimento em andamento agora. Quem está atendendo vem primeiro, depois
+     * quem tem mais chamados; quem está livre aparece no fim ("Sem chamados").
+     *
+     * @return Collection<int, array{mantenedor: Mantenedor, chamados: Collection, atendendo: ?ApontamentoHoras}>
+     */
+    private function mantenedores(Collection $andamento, Collection $agoraAtendendo): Collection
+    {
+        $atendendoPorMantenedor = $agoraAtendendo->flatten(1)->keyBy(fn ($a) => (int) $a->mantenedor_id);
+
+        return Mantenedor::withoutGlobalScopes()->with('usuario')->where('ativo', true)
+            ->whereIn('unidade', [self::UNIDADE, 'ambos'])->get()
+            ->map(fn (Mantenedor $m) => [
+                'mantenedor' => $m,
+                'chamados' => $andamento->filter(fn ($o) => $o->mantenedoresAtribuidos()->contains(fn ($x) => (int) $x->id === (int) $m->id))->values(),
+                'atendendo' => $atendendoPorMantenedor[(int) $m->id] ?? null,
+            ])
+            ->sortBy(fn ($l) => [$l['atendendo'] ? 0 : 1, -$l['chamados']->count(), mb_strtolower($l['mantenedor']->nomeExibicao())])
+            ->values();
     }
 
     /** SS abertas × OS concluídas por dia (local), nos últimos DIAS_GRAFICO dias. @return list<array<string, mixed>> */
