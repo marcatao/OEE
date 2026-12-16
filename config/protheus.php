@@ -153,9 +153,14 @@ return [
             'modo' => 'espelho',
             'via' => 'procedure',
             'procedure' => 'dbo.sp_sincronizar_pedidos_venda',
-            'origem_procedure' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC5010] + [SC6010] + [SC9010]',
+            'origem_procedure' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC5010] + [SC6010] + [SC9010] + [D12010] + [DCU010] + [SD2010]',
             // Outras tabelas gravadas pela mesma procedure (documentação do banco).
-            'outras_tabelas' => ['pedidos_venda_liberacoes' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC9010]'],
+            'outras_tabelas' => [
+                'pedidos_venda_liberacoes' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC9010]',
+                'pedidos_venda_wms' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[D12010] (+ DCD010)',
+                'pedidos_venda_volumes' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[DCU010]',
+                'pedidos_venda_notas' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SD2010]',
+            ],
         ],
         // Itens de nota fiscal de saída (SD2) que citam uma OP.
         'notas_fiscais_op' => [

@@ -7,10 +7,9 @@ use Illuminate\Http\Request;
 
 /**
  * Filtro da tela Faturamento › Pedidos de venda.
- * - Mês (AAAA-MM): SEMPRE abre no mês atual (pedido do usuário em 26/11/2026), escolhido mês a mês; não vai nos
- *   filtros salvos. Faturados = faturamento (C6_DATFAT) no mês; em aberto = conforme "abertos".
- * - Abertos: mes_atrasados (padrão: entrega prevista no mês ou antes, e sem data) | mes (entrega no mês) | todos.
- * - Etapas: vazio = todas.
+ * - Mês (AAAA-MM): SEMPRE abre no mês atual, escolhido mês a mês; não vai nos filtros salvos. Vale para os faturados
+ *   (dia da nota), o movimento do dia e a produtividade. As partes em aberto são sempre a situação de agora.
+ * - Etapas: vazio = todas (o cartão clicado escolhe uma).
  * - Busca: número do pedido, cliente (código ou nome), produto (código ou descrição) ou pedido do cliente.
  * Pode vir da URL, de um filtro salvo pelo usuário (FiltroUsuario, tela "faturamento_pedidos") ou do padrão.
  */
@@ -18,19 +17,12 @@ final class FiltroPedidosVenda
 {
     public const TELA = 'faturamento_pedidos';
 
-    public const PARAMETROS = ['f', 'etapas', 'abertos', 'busca'];
-
-    public const ABERTOS = [
-        'mes_atrasados' => 'Entrega no mês e atrasados',
-        'mes' => 'Só com entrega no mês',
-        'todos' => 'Todos os em aberto',
-    ];
+    public const PARAMETROS = ['f', 'etapas', 'busca'];
 
     /** @param  list<string>  $etapas */
     public function __construct(
         public CarbonImmutable $mes,
         public array $etapas = [],
-        public string $abertos = 'mes_atrasados',
         public string $busca = '',
     ) {}
 
@@ -62,8 +54,6 @@ final class FiltroPedidosVenda
             $filtro->mes = CarbonImmutable::create((int) $m[1], (int) $m[2], 1, 0, 0, 0, self::fuso());
         }
         $filtro->etapas = array_values(array_intersect(array_keys(EtapasPedidoVenda::ETAPAS), (array) ($dados['etapas'] ?? [])));
-        $abertos = (string) ($dados['abertos'] ?? '');
-        $filtro->abertos = isset(self::ABERTOS[$abertos]) ? $abertos : 'mes_atrasados';
         $filtro->busca = mb_substr(trim((string) ($dados['busca'] ?? '')), 0, 60);
 
         return $filtro;
@@ -91,7 +81,7 @@ final class FiltroPedidosVenda
     /** O que gravar num filtro salvo (sem o mês). */
     public function paraSalvar(): array
     {
-        return ['etapas' => $this->etapas, 'abertos' => $this->abertos, 'busca' => $this->busca];
+        return ['etapas' => $this->etapas, 'busca' => $this->busca];
     }
 
     /** Parâmetros de URL deste filtro (ex.: cartão que filtra a etapa, mês anterior). */

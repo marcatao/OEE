@@ -7,20 +7,22 @@ use App\Models\FiltroUsuario;
 use App\Models\Sincronizacao;
 use App\Services\Faturamento\EtapasPedidoVenda;
 use App\Services\Faturamento\FiltroPedidosVenda;
-use App\Services\Faturamento\PedidosVendaDashboard;
+use App\Services\Faturamento\PainelPedidosVenda;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
- * Faturamento › Pedidos de venda: cartões por etapa (clicáveis, filtram a lista) e lista dos pedidos do Protheus
- * (cópia da SC5/SC6/SC9). Filtros como nos outros relatórios: ao mudar, a tela busca só o resultado (?parcial=1); o
- * usuário salva filtros com nome (filtros_usuarios) e marca um como padrão. O mês sempre abre no atual.
+ * Faturamento › Pedidos de venda: abas Etapas (cartões por etapa, clicáveis, e a lista dos pedidos com o cliente),
+ * Movimento do dia (liberado, separado, conferido, faturado em R$) e Funcionários (separado e embalado por pessoa e dia),
+ * e a página do pedido (itens com as partes em cada etapa, SC9, serviços do WMS, volumes, notas e tempos de cada etapa).
+ * Lê só as tabelas compiladas pela procedure dbo.sp_calcular_etapas_pedidos_venda. Filtros como nos outros relatórios
+ * (?parcial=1 troca só a lista; filtros salvos em filtros_usuarios). O mês sempre abre no atual.
  */
 class PedidoVendaController extends Controller
 {
-    public function index(Request $request, PedidosVendaDashboard $dashboard): View
+    public function index(Request $request, PainelPedidosVenda $painel): View
     {
         $usuario = $request->user();
         $salvos = FiltroUsuario::daTela($usuario, FiltroPedidosVenda::TELA)->orderBy('nome')->get();
@@ -33,8 +35,10 @@ class PedidoVendaController extends Controller
         $filtro = $escolhido ? FiltroPedidosVenda::doSalvo($escolhido->filtros, $request->query('mes'))
             : FiltroPedidosVenda::daRequisicao($request);
 
-        $dados = $dashboard->montar($filtro, max(1, (int) $request->query('page', 1)), route('faturamento.pedidos.index')) + [
+        $dados = [
             'filtro' => $filtro,
+            'cartoes' => $painel->cartoes($filtro),
+            'pedidos' => $painel->pedidos($filtro, (int) $request->query('page', 1), route('faturamento.pedidos.index')),
             'ultimaSincronizacao' => Sincronizacao::where('chave', 'pedidos_venda')->where('situacao', 'sucesso')
                 ->latest('iniciado_em')->value('iniciado_em'),
         ];
@@ -46,7 +50,18 @@ class PedidoVendaController extends Controller
             'salvos' => $salvos,
             'escolhido' => $escolhido,
             'etapas' => EtapasPedidoVenda::rotulos(),
+            'movimento' => $painel->movimento($filtro),
+            'produtividade' => $painel->produtividade($filtro),
         ]);
+    }
+
+    /** Página do pedido (filial opcional na URL; sem ela, o pedido com esse número). */
+    public function show(Request $request, PainelPedidosVenda $painel, string $numero): View
+    {
+        $dados = $painel->pedido(trim((string) $request->query('filial', '')), trim($numero));
+        abort_if($dados === null, 404);
+
+        return view('faturamento.pedidos.show', $dados + ['numero' => trim($numero)]);
     }
 
     /** Salva (ou atualiza, se já existir com o mesmo nome) o filtro atual do usuário. O mês não vai junto. */

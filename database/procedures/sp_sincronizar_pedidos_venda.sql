@@ -27,6 +27,13 @@
  * - "extras" (JSON, FOR JSON: SQL Server 2016+): campos do WMS (C9_ORDSEP, C9_CARGA, C9_SEQCAR, C9_SERVIC, C9_STSERV,
  *   C9_ENDPAD = EtapasPedidoVenda::CAMPOS_WMS) e os das regras ativas de dbo.regras_etapa_pedido, só os que EXISTEM na
  *   SC9010 (nome validado: letras, números e _). As etapas são calculadas depois pelo PHP, só com as tabelas do portal.
+ * WMS E NOTAS (16/12/2026), no MESMO sincronismo e na mesma janela, só dos itens que vieram:
+ * - D12010 → dbo.pedidos_venda_wms: serviços do WMS (D12_ORIGEM = 'SC9'; D12_DOC = pedido, D12_SERIE = item; liga à
+ *   liberação pelo D12_IDDCF = C9_IDDCF), com o nome do operador (DCD010.DCD_NOMFUN pelo D12_RECHUM);
+ * - DCU010 → dbo.pedidos_venda_volumes: montagem de volumes / conferência (pelo DCU_PEDIDO, ou pela DCU_CARGA quando a
+ *   montagem é por carga), com o embalador (DCU_OPERAD / DCU_NOMOPE);
+ * - SD2010 → dbo.pedidos_venda_notas: itens faturados (D2_PEDIDO + D2_ITEMPV), para o faturado do dia.
+ *   Cada uma: MERGE pelo R_E_C_N_O_; apaga as da janela que não vieram, só se a leitura trouxe alguma linha.
  * ETAPAS: no fim, chama dbo.sp_calcular_etapas_pedidos_venda (etapa de cada pedido em dbo.pedidos_venda_etapas, só com
  * as tabelas do portal). O portal NUNCA lê o Protheus direto e só faz EXEC desta procedure: tudo acontece aqui.
  * Devolve uma linha: lidos, novos, atualizados, excluidos, ignorados, ultimo_recno, corte (AAAAMMDD; 00000000 = tudo),
@@ -48,6 +55,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM dbo.pedidos_venda WHERE c6_oper = '' AND c5_emissao >= '00000000') SET @corte = '00000000';
     DECLARE @lidos int, @ultimo int, @excluidos int = 0, @lidos9 int = 0;
     DECLARE @extras9 nvarchar(max), @rem9 nvarchar(max), @etapas int = 0;
+    DECLARE @lidosD12 int = 0, @lidosDcu int = 0, @lidosD2 int = 0;
     DECLARE @acoes TABLE (acao nvarchar(10));
 
     IF NOT EXISTS (SELECT 1 FROM sys.servers WHERE name = N'ALUMBRAPRD')
@@ -183,20 +191,25 @@ BEGIN
         c9_blcred nvarchar(2) COLLATE DATABASE_DEFAULT NOT NULL,
         c9_nfiscal nvarchar(9) COLLATE DATABASE_DEFAULT NOT NULL,
         c9_serienf nvarchar(3) COLLATE DATABASE_DEFAULT NOT NULL,
+        c9_blwms nvarchar(2) COLLATE DATABASE_DEFAULT NOT NULL,
+        c9_iddcf nvarchar(6) COLLATE DATABASE_DEFAULT NOT NULL,
+        c9_carga nvarchar(6) COLLATE DATABASE_DEFAULT NOT NULL,
         extras nvarchar(max) COLLATE DATABASE_DEFAULT NULL,
         c5_emissao nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL,
         r_e_c_n_o_ int NOT NULL PRIMARY KEY
     );
     SET @remota = N'SELECT C9.C9_FILIAL, C9.C9_PEDIDO, C9.C9_ITEM, C9.C9_SEQUEN, C9.C9_PRODUTO, C9.C9_QTDLIB, C9.C9_PRCVEN, '
-        + N'C9.C9_DATALIB, C9.C9_BLEST, C9.C9_BLCRED, C9.C9_NFISCAL, C9.C9_SERIENF, C5.C5_EMISSAO, C9.R_E_C_N_O_ AS C9_RECNO' + @rem9 + N' '
+        + N'C9.C9_DATALIB, C9.C9_BLEST, C9.C9_BLCRED, C9.C9_NFISCAL, C9.C9_SERIENF, C9.C9_BLWMS AS BLWMS, C9.C9_IDDCF AS IDDCF, '
+        + N'C9.C9_CARGA AS CARGA9, C5.C5_EMISSAO, C9.R_E_C_N_O_ AS C9_RECNO' + @rem9 + N' '
         + N'FROM CMT8F4_145045_PR_PD.dbo.SC9010 C9 '
         + N'JOIN CMT8F4_145045_PR_PD.dbo.SC5010 C5 ON C5.C5_FILIAL = C9.C9_FILIAL AND C5.C5_NUM = C9.C9_PEDIDO AND C5.D_E_L_E_T_ = '' '' '
         + N'WHERE C9.D_E_L_E_T_ = '' '' AND C5.C5_EMISSAO >= ''' + @corte + N'''';
     SET @sql = N'INSERT INTO #sc9 (c9_filial, c9_pedido, c9_item, c9_sequen, c9_produto, c9_qtdlib, c9_prcven, c9_datalib, '
-        + N'c9_blest, c9_blcred, c9_nfiscal, c9_serienf, extras, c5_emissao, r_e_c_n_o_) '
+        + N'c9_blest, c9_blcred, c9_nfiscal, c9_serienf, c9_blwms, c9_iddcf, c9_carga, extras, c5_emissao, r_e_c_n_o_) '
         + N'SELECT LEFT(RTRIM(q.C9_FILIAL), 8), LEFT(RTRIM(q.C9_PEDIDO), 10), LEFT(RTRIM(q.C9_ITEM), 4), LEFT(RTRIM(q.C9_SEQUEN), 3), '
         + N'LEFT(RTRIM(q.C9_PRODUTO), 30), ISNULL(q.C9_QTDLIB, 0), ISNULL(q.C9_PRCVEN, 0), LEFT(RTRIM(q.C9_DATALIB), 8), '
         + N'LEFT(RTRIM(q.C9_BLEST), 2), LEFT(RTRIM(q.C9_BLCRED), 2), LEFT(RTRIM(q.C9_NFISCAL), 9), LEFT(RTRIM(q.C9_SERIENF), 3), '
+        + N'LEFT(RTRIM(ISNULL(q.BLWMS, '''')), 2), LEFT(RTRIM(ISNULL(q.IDDCF, '''')), 6), LEFT(RTRIM(ISNULL(q.CARGA9, '''')), 6), '
         + CASE WHEN @extras9 IS NULL THEN N'NULL' ELSE N'(SELECT ' + @extras9 + N' FOR JSON PATH, WITHOUT_ARRAY_WRAPPER)' END + N', '
         + N'LEFT(RTRIM(q.C5_EMISSAO), 8), q.C9_RECNO '
         + N'FROM OPENQUERY(ALUMBRAPRD, ''' + REPLACE(@remota, N'''', N'''''') + N''') q';
@@ -205,6 +218,96 @@ BEGIN
     DELETE s FROM #sc9 s
     WHERE NOT EXISTS (SELECT 1 FROM #pv p WHERE p.c5_filial = s.c9_filial AND p.c5_num = s.c9_pedido AND p.c6_item = s.c9_item);
     SELECT @lidos9 = COUNT(*) FROM #sc9;
+
+    -- 1c) Serviços do WMS (D12010) das liberações da janela, com o nome do operador (DCD010).
+    CREATE TABLE #d12 (
+        d12_filial nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL, d12_doc nvarchar(10) COLLATE DATABASE_DEFAULT NOT NULL,
+        d12_serie nvarchar(4) COLLATE DATABASE_DEFAULT NOT NULL, d12_produt nvarchar(30) COLLATE DATABASE_DEFAULT NOT NULL,
+        d12_iddcf nvarchar(6) COLLATE DATABASE_DEFAULT NOT NULL, d12_idmov nvarchar(10) COLLATE DATABASE_DEFAULT NOT NULL,
+        d12_status nvarchar(1) COLLATE DATABASE_DEFAULT NOT NULL, d12_servic nvarchar(3) COLLATE DATABASE_DEFAULT NOT NULL,
+        d12_tarefa nvarchar(3) COLLATE DATABASE_DEFAULT NOT NULL, d12_ativid nvarchar(3) COLLATE DATABASE_DEFAULT NOT NULL,
+        d12_ordati nvarchar(2) COLLATE DATABASE_DEFAULT NOT NULL, d12_qtdori float NOT NULL, d12_qtdmov float NOT NULL,
+        d12_dtgera nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL, d12_hrgera nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL,
+        d12_datini nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL, d12_horini nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL,
+        d12_datfim nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL, d12_horfim nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL,
+        d12_rechum nvarchar(6) COLLATE DATABASE_DEFAULT NOT NULL, recurso_nome nvarchar(30) COLLATE DATABASE_DEFAULT NOT NULL,
+        d12_endori nvarchar(15) COLLATE DATABASE_DEFAULT NOT NULL, d12_enddes nvarchar(15) COLLATE DATABASE_DEFAULT NOT NULL,
+        d12_carga nvarchar(6) COLLATE DATABASE_DEFAULT NOT NULL, c5_emissao nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL,
+        r_e_c_n_o_ int NOT NULL PRIMARY KEY
+    );
+    SET @remota = N'SELECT D12.D12_FILIAL, D12.D12_DOC, D12.D12_SERIE, D12.D12_PRODUT, D12.D12_IDDCF, D12.D12_IDMOV, D12.D12_STATUS, '
+        + N'D12.D12_SERVIC, D12.D12_TAREFA, D12.D12_ATIVID, D12.D12_ORDATI, D12.D12_QTDORI, D12.D12_QTDMOV, D12.D12_DTGERA, '
+        + N'D12.D12_HRGERA, D12.D12_DATINI, D12.D12_HORINI, D12.D12_DATFIM, D12.D12_HORFIM, D12.D12_RECHUM, '
+        + N'ISNULL(F.DCD_NOMFUN, '''') AS NOMFUN, D12.D12_ENDORI, D12.D12_ENDDES, D12.D12_CARGA, C5.C5_EMISSAO, D12.R_E_C_N_O_ AS D12_RECNO '
+        + N'FROM CMT8F4_145045_PR_PD.dbo.D12010 D12 '
+        + N'JOIN CMT8F4_145045_PR_PD.dbo.SC5010 C5 ON C5.C5_FILIAL = D12.D12_FILIAL AND C5.C5_NUM = D12.D12_DOC AND C5.D_E_L_E_T_ = '' '' '
+        + N'OUTER APPLY (SELECT TOP 1 DCD_NOMFUN FROM CMT8F4_145045_PR_PD.dbo.DCD010 DCD WHERE DCD.DCD_CODFUN = D12.D12_RECHUM '
+        + N'AND D12.D12_RECHUM <> '' '' AND DCD.D_E_L_E_T_ = '' '' AND (DCD.DCD_FILIAL = D12.D12_FILIAL OR DCD.DCD_FILIAL = '' '') '
+        + N'ORDER BY DCD.DCD_FILIAL DESC) F '
+        + N'WHERE D12.D_E_L_E_T_ = '' '' AND D12.D12_ORIGEM = ''SC9'' AND C5.C5_EMISSAO >= ''' + @corte + N'''';
+    SET @sql = N'INSERT INTO #d12 SELECT LEFT(RTRIM(D12_FILIAL), 8), LEFT(RTRIM(D12_DOC), 10), LEFT(RTRIM(D12_SERIE), 4), '
+        + N'LEFT(RTRIM(D12_PRODUT), 30), LEFT(RTRIM(D12_IDDCF), 6), LEFT(RTRIM(D12_IDMOV), 10), LEFT(RTRIM(D12_STATUS), 1), '
+        + N'LEFT(RTRIM(D12_SERVIC), 3), LEFT(RTRIM(D12_TAREFA), 3), LEFT(RTRIM(D12_ATIVID), 3), LEFT(RTRIM(D12_ORDATI), 2), '
+        + N'ISNULL(D12_QTDORI, 0), ISNULL(D12_QTDMOV, 0), LEFT(RTRIM(D12_DTGERA), 8), LEFT(RTRIM(D12_HRGERA), 8), '
+        + N'LEFT(RTRIM(D12_DATINI), 8), LEFT(RTRIM(D12_HORINI), 8), LEFT(RTRIM(D12_DATFIM), 8), LEFT(RTRIM(D12_HORFIM), 8), '
+        + N'LEFT(RTRIM(D12_RECHUM), 6), LEFT(RTRIM(NOMFUN), 30), LEFT(RTRIM(D12_ENDORI), 15), LEFT(RTRIM(D12_ENDDES), 15), '
+        + N'LEFT(RTRIM(D12_CARGA), 6), LEFT(RTRIM(C5_EMISSAO), 8), D12_RECNO '
+        + N'FROM OPENQUERY(ALUMBRAPRD, ''' + REPLACE(@remota, N'''', N'''''') + N''')';
+    EXEC sp_executesql @sql;
+    DELETE s FROM #d12 s
+    WHERE NOT EXISTS (SELECT 1 FROM #pv p WHERE p.c5_filial = s.d12_filial AND p.c5_num = s.d12_doc AND p.c6_item = s.d12_serie);
+    SELECT @lidosD12 = COUNT(*) FROM #d12;
+
+    -- 1d) Volumes / conferência (DCU010): pelo pedido ou, na montagem por carga, pela carga das liberações da janela.
+    CREATE TABLE #dcu (
+        dcu_filial nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL, dcu_pedido nvarchar(10) COLLATE DATABASE_DEFAULT NOT NULL,
+        dcu_carga nvarchar(6) COLLATE DATABASE_DEFAULT NOT NULL, dcu_codmnt nvarchar(6) COLLATE DATABASE_DEFAULT NOT NULL,
+        dcu_codvol nvarchar(10) COLLATE DATABASE_DEFAULT NOT NULL, dcu_datini nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL,
+        dcu_horini nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL, dcu_datfim nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL,
+        dcu_horfim nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL, dcu_operad nvarchar(6) COLLATE DATABASE_DEFAULT NOT NULL,
+        dcu_nomope nvarchar(30) COLLATE DATABASE_DEFAULT NOT NULL, dcu_stconf nvarchar(1) COLLATE DATABASE_DEFAULT NOT NULL,
+        dcu_origem nvarchar(1) COLLATE DATABASE_DEFAULT NOT NULL, dcu_docto nvarchar(9) COLLATE DATABASE_DEFAULT NOT NULL,
+        c5_emissao nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL, r_e_c_n_o_ int NOT NULL PRIMARY KEY
+    );
+    SET @remota = N'SELECT DCU.DCU_FILIAL, DCU.DCU_PEDIDO, DCU.DCU_CARGA, DCU.DCU_CODMNT, DCU.DCU_CODVOL, DCU.DCU_DATINI, DCU.DCU_HORINI, '
+        + N'DCU.DCU_DATFIM, DCU.DCU_HORFIM, DCU.DCU_OPERAD, DCU.DCU_NOMOPE, DCU.DCU_STCONF, DCU.DCU_ORIGEM, DCU.DCU_DOCTO, '
+        + N'ISNULL(P.C5_EMISSAO, K.C5_EMISSAO) AS EMISSAO, DCU.R_E_C_N_O_ AS DCU_RECNO '
+        + N'FROM CMT8F4_145045_PR_PD.dbo.DCU010 DCU '
+        + N'OUTER APPLY (SELECT TOP 1 C5.C5_EMISSAO FROM CMT8F4_145045_PR_PD.dbo.SC5010 C5 WHERE C5.C5_FILIAL = DCU.DCU_FILIAL '
+        + N'AND C5.C5_NUM = DCU.DCU_PEDIDO AND DCU.DCU_PEDIDO <> '' '' AND C5.D_E_L_E_T_ = '' '') P '
+        + N'OUTER APPLY (SELECT MAX(C5.C5_EMISSAO) AS C5_EMISSAO FROM CMT8F4_145045_PR_PD.dbo.SC9010 C9 '
+        + N'JOIN CMT8F4_145045_PR_PD.dbo.SC5010 C5 ON C5.C5_FILIAL = C9.C9_FILIAL AND C5.C5_NUM = C9.C9_PEDIDO AND C5.D_E_L_E_T_ = '' '' '
+        + N'WHERE DCU.DCU_CARGA <> '' '' AND C9.C9_FILIAL = DCU.DCU_FILIAL AND C9.C9_CARGA = DCU.DCU_CARGA AND C9.D_E_L_E_T_ = '' '') K '
+        + N'WHERE DCU.D_E_L_E_T_ = '' '' AND ISNULL(P.C5_EMISSAO, K.C5_EMISSAO) >= ''' + @corte + N'''';
+    SET @sql = N'INSERT INTO #dcu SELECT LEFT(RTRIM(DCU_FILIAL), 8), LEFT(RTRIM(DCU_PEDIDO), 10), LEFT(RTRIM(DCU_CARGA), 6), '
+        + N'LEFT(RTRIM(DCU_CODMNT), 6), LEFT(RTRIM(DCU_CODVOL), 10), LEFT(RTRIM(DCU_DATINI), 8), LEFT(RTRIM(DCU_HORINI), 8), '
+        + N'LEFT(RTRIM(DCU_DATFIM), 8), LEFT(RTRIM(DCU_HORFIM), 8), LEFT(RTRIM(DCU_OPERAD), 6), LEFT(RTRIM(DCU_NOMOPE), 30), '
+        + N'LEFT(RTRIM(DCU_STCONF), 1), LEFT(RTRIM(DCU_ORIGEM), 1), LEFT(RTRIM(DCU_DOCTO), 9), LEFT(RTRIM(EMISSAO), 8), DCU_RECNO '
+        + N'FROM OPENQUERY(ALUMBRAPRD, ''' + REPLACE(@remota, N'''', N'''''') + N''')';
+    EXEC sp_executesql @sql;
+    SELECT @lidosDcu = COUNT(*) FROM #dcu;
+
+    -- 1e) Itens faturados (SD2010) dos pedidos da janela.
+    CREATE TABLE #sd2 (
+        d2_filial nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL, d2_pedido nvarchar(10) COLLATE DATABASE_DEFAULT NOT NULL,
+        d2_itempv nvarchar(4) COLLATE DATABASE_DEFAULT NOT NULL, d2_doc nvarchar(9) COLLATE DATABASE_DEFAULT NOT NULL,
+        d2_serie nvarchar(3) COLLATE DATABASE_DEFAULT NOT NULL, d2_cod nvarchar(30) COLLATE DATABASE_DEFAULT NOT NULL,
+        d2_emissao nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL, d2_quant float NOT NULL, d2_prcven float NOT NULL,
+        d2_total float NOT NULL, c5_emissao nvarchar(8) COLLATE DATABASE_DEFAULT NOT NULL, r_e_c_n_o_ int NOT NULL PRIMARY KEY
+    );
+    SET @remota = N'SELECT D2.D2_FILIAL, D2.D2_PEDIDO, D2.D2_ITEMPV, D2.D2_DOC, D2.D2_SERIE, D2.D2_COD, D2.D2_EMISSAO, D2.D2_QUANT, '
+        + N'D2.D2_PRCVEN, D2.D2_TOTAL, C5.C5_EMISSAO, D2.R_E_C_N_O_ AS D2_RECNO '
+        + N'FROM CMT8F4_145045_PR_PD.dbo.SD2010 D2 '
+        + N'JOIN CMT8F4_145045_PR_PD.dbo.SC5010 C5 ON C5.C5_FILIAL = D2.D2_FILIAL AND C5.C5_NUM = D2.D2_PEDIDO AND C5.D_E_L_E_T_ = '' '' '
+        + N'WHERE D2.D_E_L_E_T_ = '' '' AND D2.D2_PEDIDO <> '' '' AND C5.C5_EMISSAO >= ''' + @corte + N'''';
+    SET @sql = N'INSERT INTO #sd2 SELECT LEFT(RTRIM(D2_FILIAL), 8), LEFT(RTRIM(D2_PEDIDO), 10), LEFT(RTRIM(D2_ITEMPV), 4), '
+        + N'LEFT(RTRIM(D2_DOC), 9), LEFT(RTRIM(D2_SERIE), 3), LEFT(RTRIM(D2_COD), 30), LEFT(RTRIM(D2_EMISSAO), 8), '
+        + N'ISNULL(D2_QUANT, 0), ISNULL(D2_PRCVEN, 0), ISNULL(D2_TOTAL, 0), LEFT(RTRIM(C5_EMISSAO), 8), D2_RECNO '
+        + N'FROM OPENQUERY(ALUMBRAPRD, ''' + REPLACE(@remota, N'''', N'''''') + N''')';
+    EXEC sp_executesql @sql;
+    DELETE s FROM #sd2 s
+    WHERE NOT EXISTS (SELECT 1 FROM #pv p WHERE p.c5_filial = s.d2_filial AND p.c5_num = s.d2_pedido AND p.c6_item = s.d2_itempv);
+    SELECT @lidosD2 = COUNT(*) FROM #sd2;
 
     BEGIN TRANSACTION;
 
@@ -260,20 +363,115 @@ BEGIN
     USING #sc9 AS s ON t.r_e_c_n_o_ = s.r_e_c_n_o_
     WHEN MATCHED AND EXISTS (
         SELECT s.c9_filial, s.c9_pedido, s.c9_item, s.c9_sequen, s.c9_produto, s.c9_qtdlib, s.c9_prcven, s.c9_datalib,
-               s.c9_blest, s.c9_blcred, s.c9_nfiscal, s.c9_serienf, s.extras, s.c5_emissao
+               s.c9_blest, s.c9_blcred, s.c9_nfiscal, s.c9_serienf, s.c9_blwms, s.c9_iddcf, s.c9_carga, s.extras, s.c5_emissao
         EXCEPT
         SELECT t.c9_filial, t.c9_pedido, t.c9_item, t.c9_sequen, t.c9_produto, t.c9_qtdlib, t.c9_prcven, t.c9_datalib,
-               t.c9_blest, t.c9_blcred, t.c9_nfiscal, t.c9_serienf, t.extras, t.c5_emissao
+               t.c9_blest, t.c9_blcred, t.c9_nfiscal, t.c9_serienf, t.c9_blwms, t.c9_iddcf, t.c9_carga, t.extras, t.c5_emissao
     ) THEN UPDATE SET
         c9_filial = s.c9_filial, c9_pedido = s.c9_pedido, c9_item = s.c9_item, c9_sequen = s.c9_sequen, c9_produto = s.c9_produto,
         c9_qtdlib = s.c9_qtdlib, c9_prcven = s.c9_prcven, c9_datalib = s.c9_datalib, c9_blest = s.c9_blest, c9_blcred = s.c9_blcred,
-        c9_nfiscal = s.c9_nfiscal, c9_serienf = s.c9_serienf, extras = s.extras, c5_emissao = s.c5_emissao, sincronizado_em = @agora
+        c9_nfiscal = s.c9_nfiscal, c9_serienf = s.c9_serienf, c9_blwms = s.c9_blwms, c9_iddcf = s.c9_iddcf, c9_carga = s.c9_carga,
+        extras = s.extras, c5_emissao = s.c5_emissao, sincronizado_em = @agora
     WHEN NOT MATCHED BY TARGET THEN INSERT (
         c9_filial, c9_pedido, c9_item, c9_sequen, c9_produto, c9_qtdlib, c9_prcven, c9_datalib, c9_blest, c9_blcred, c9_nfiscal,
-        c9_serienf, extras, c5_emissao, r_e_c_n_o_, sincronizado_em
+        c9_serienf, c9_blwms, c9_iddcf, c9_carga, extras, c5_emissao, r_e_c_n_o_, sincronizado_em
     ) VALUES (
         s.c9_filial, s.c9_pedido, s.c9_item, s.c9_sequen, s.c9_produto, s.c9_qtdlib, s.c9_prcven, s.c9_datalib, s.c9_blest,
-        s.c9_blcred, s.c9_nfiscal, s.c9_serienf, s.extras, s.c5_emissao, s.r_e_c_n_o_, @agora
+        s.c9_blcred, s.c9_nfiscal, s.c9_serienf, s.c9_blwms, s.c9_iddcf, s.c9_carga, s.extras, s.c5_emissao, s.r_e_c_n_o_, @agora
+    )
+    OUTPUT $action INTO @acoes (acao);
+
+    -- 5b) Serviços do WMS (D12): apaga os da janela que não vieram (só com leitura) e MERGE pelo R_E_C_N_O_.
+    IF @lidosD12 > 0
+    BEGIN
+        DELETE t FROM dbo.pedidos_venda_wms t
+        WHERE t.c5_emissao >= @corte AND NOT EXISTS (SELECT 1 FROM #d12 s WHERE s.r_e_c_n_o_ = t.r_e_c_n_o_);
+        SET @excluidos += @@ROWCOUNT;
+    END;
+    MERGE dbo.pedidos_venda_wms WITH (HOLDLOCK) AS t
+    USING #d12 AS s ON t.r_e_c_n_o_ = s.r_e_c_n_o_
+    WHEN MATCHED AND EXISTS (
+        SELECT s.d12_filial, s.d12_doc, s.d12_serie, s.d12_produt, s.d12_iddcf, s.d12_idmov, s.d12_status, s.d12_servic, s.d12_tarefa,
+               s.d12_ativid, s.d12_ordati, s.d12_qtdori, s.d12_qtdmov, s.d12_dtgera, s.d12_hrgera, s.d12_datini, s.d12_horini,
+               s.d12_datfim, s.d12_horfim, s.d12_rechum, s.recurso_nome, s.d12_endori, s.d12_enddes, s.d12_carga, s.c5_emissao
+        EXCEPT
+        SELECT t.d12_filial, t.d12_doc, t.d12_serie, t.d12_produt, t.d12_iddcf, t.d12_idmov, t.d12_status, t.d12_servic, t.d12_tarefa,
+               t.d12_ativid, t.d12_ordati, t.d12_qtdori, t.d12_qtdmov, t.d12_dtgera, t.d12_hrgera, t.d12_datini, t.d12_horini,
+               t.d12_datfim, t.d12_horfim, t.d12_rechum, t.recurso_nome, t.d12_endori, t.d12_enddes, t.d12_carga, t.c5_emissao
+    ) THEN UPDATE SET
+        d12_filial = s.d12_filial, d12_doc = s.d12_doc, d12_serie = s.d12_serie, d12_produt = s.d12_produt, d12_iddcf = s.d12_iddcf,
+        d12_idmov = s.d12_idmov, d12_status = s.d12_status, d12_servic = s.d12_servic, d12_tarefa = s.d12_tarefa,
+        d12_ativid = s.d12_ativid, d12_ordati = s.d12_ordati, d12_qtdori = s.d12_qtdori, d12_qtdmov = s.d12_qtdmov,
+        d12_dtgera = s.d12_dtgera, d12_hrgera = s.d12_hrgera, d12_datini = s.d12_datini, d12_horini = s.d12_horini,
+        d12_datfim = s.d12_datfim, d12_horfim = s.d12_horfim, d12_rechum = s.d12_rechum, recurso_nome = s.recurso_nome,
+        d12_endori = s.d12_endori, d12_enddes = s.d12_enddes, d12_carga = s.d12_carga, c5_emissao = s.c5_emissao,
+        sincronizado_em = @agora
+    WHEN NOT MATCHED BY TARGET THEN INSERT (
+        d12_filial, d12_doc, d12_serie, d12_produt, d12_iddcf, d12_idmov, d12_status, d12_servic, d12_tarefa, d12_ativid,
+        d12_ordati, d12_qtdori, d12_qtdmov, d12_dtgera, d12_hrgera, d12_datini, d12_horini, d12_datfim, d12_horfim, d12_rechum,
+        recurso_nome, d12_endori, d12_enddes, d12_carga, c5_emissao, r_e_c_n_o_, sincronizado_em
+    ) VALUES (
+        s.d12_filial, s.d12_doc, s.d12_serie, s.d12_produt, s.d12_iddcf, s.d12_idmov, s.d12_status, s.d12_servic, s.d12_tarefa,
+        s.d12_ativid, s.d12_ordati, s.d12_qtdori, s.d12_qtdmov, s.d12_dtgera, s.d12_hrgera, s.d12_datini, s.d12_horini,
+        s.d12_datfim, s.d12_horfim, s.d12_rechum, s.recurso_nome, s.d12_endori, s.d12_enddes, s.d12_carga, s.c5_emissao,
+        s.r_e_c_n_o_, @agora
+    )
+    OUTPUT $action INTO @acoes (acao);
+
+    -- 5c) Volumes / conferência (DCU).
+    IF @lidosDcu > 0
+    BEGIN
+        DELETE t FROM dbo.pedidos_venda_volumes t
+        WHERE t.c5_emissao >= @corte AND NOT EXISTS (SELECT 1 FROM #dcu s WHERE s.r_e_c_n_o_ = t.r_e_c_n_o_);
+        SET @excluidos += @@ROWCOUNT;
+    END;
+    MERGE dbo.pedidos_venda_volumes WITH (HOLDLOCK) AS t
+    USING #dcu AS s ON t.r_e_c_n_o_ = s.r_e_c_n_o_
+    WHEN MATCHED AND EXISTS (
+        SELECT s.dcu_filial, s.dcu_pedido, s.dcu_carga, s.dcu_codmnt, s.dcu_codvol, s.dcu_datini, s.dcu_horini, s.dcu_datfim,
+               s.dcu_horfim, s.dcu_operad, s.dcu_nomope, s.dcu_stconf, s.dcu_origem, s.dcu_docto, s.c5_emissao
+        EXCEPT
+        SELECT t.dcu_filial, t.dcu_pedido, t.dcu_carga, t.dcu_codmnt, t.dcu_codvol, t.dcu_datini, t.dcu_horini, t.dcu_datfim,
+               t.dcu_horfim, t.dcu_operad, t.dcu_nomope, t.dcu_stconf, t.dcu_origem, t.dcu_docto, t.c5_emissao
+    ) THEN UPDATE SET
+        dcu_filial = s.dcu_filial, dcu_pedido = s.dcu_pedido, dcu_carga = s.dcu_carga, dcu_codmnt = s.dcu_codmnt,
+        dcu_codvol = s.dcu_codvol, dcu_datini = s.dcu_datini, dcu_horini = s.dcu_horini, dcu_datfim = s.dcu_datfim,
+        dcu_horfim = s.dcu_horfim, dcu_operad = s.dcu_operad, dcu_nomope = s.dcu_nomope, dcu_stconf = s.dcu_stconf,
+        dcu_origem = s.dcu_origem, dcu_docto = s.dcu_docto, c5_emissao = s.c5_emissao, sincronizado_em = @agora
+    WHEN NOT MATCHED BY TARGET THEN INSERT (
+        dcu_filial, dcu_pedido, dcu_carga, dcu_codmnt, dcu_codvol, dcu_datini, dcu_horini, dcu_datfim, dcu_horfim, dcu_operad,
+        dcu_nomope, dcu_stconf, dcu_origem, dcu_docto, c5_emissao, r_e_c_n_o_, sincronizado_em
+    ) VALUES (
+        s.dcu_filial, s.dcu_pedido, s.dcu_carga, s.dcu_codmnt, s.dcu_codvol, s.dcu_datini, s.dcu_horini, s.dcu_datfim,
+        s.dcu_horfim, s.dcu_operad, s.dcu_nomope, s.dcu_stconf, s.dcu_origem, s.dcu_docto, s.c5_emissao, s.r_e_c_n_o_, @agora
+    )
+    OUTPUT $action INTO @acoes (acao);
+
+    -- 5d) Itens faturados (SD2).
+    IF @lidosD2 > 0
+    BEGIN
+        DELETE t FROM dbo.pedidos_venda_notas t
+        WHERE t.c5_emissao >= @corte AND NOT EXISTS (SELECT 1 FROM #sd2 s WHERE s.r_e_c_n_o_ = t.r_e_c_n_o_);
+        SET @excluidos += @@ROWCOUNT;
+    END;
+    MERGE dbo.pedidos_venda_notas WITH (HOLDLOCK) AS t
+    USING #sd2 AS s ON t.r_e_c_n_o_ = s.r_e_c_n_o_
+    WHEN MATCHED AND EXISTS (
+        SELECT s.d2_filial, s.d2_pedido, s.d2_itempv, s.d2_doc, s.d2_serie, s.d2_cod, s.d2_emissao, s.d2_quant, s.d2_prcven,
+               s.d2_total, s.c5_emissao
+        EXCEPT
+        SELECT t.d2_filial, t.d2_pedido, t.d2_itempv, t.d2_doc, t.d2_serie, t.d2_cod, t.d2_emissao, t.d2_quant, t.d2_prcven,
+               t.d2_total, t.c5_emissao
+    ) THEN UPDATE SET
+        d2_filial = s.d2_filial, d2_pedido = s.d2_pedido, d2_itempv = s.d2_itempv, d2_doc = s.d2_doc, d2_serie = s.d2_serie,
+        d2_cod = s.d2_cod, d2_emissao = s.d2_emissao, d2_quant = s.d2_quant, d2_prcven = s.d2_prcven, d2_total = s.d2_total,
+        c5_emissao = s.c5_emissao, sincronizado_em = @agora
+    WHEN NOT MATCHED BY TARGET THEN INSERT (
+        d2_filial, d2_pedido, d2_itempv, d2_doc, d2_serie, d2_cod, d2_emissao, d2_quant, d2_prcven, d2_total, c5_emissao,
+        r_e_c_n_o_, sincronizado_em
+    ) VALUES (
+        s.d2_filial, s.d2_pedido, s.d2_itempv, s.d2_doc, s.d2_serie, s.d2_cod, s.d2_emissao, s.d2_quant, s.d2_prcven, s.d2_total,
+        s.c5_emissao, s.r_e_c_n_o_, @agora
     )
     OUTPUT $action INTO @acoes (acao);
 
@@ -297,7 +495,7 @@ BEGIN
     -- 6) Etapas dos pedidos (Faturamento), em SQL, sem devolver linha (o resumo abaixo é a única linha da procedure).
     EXEC dbo.sp_calcular_etapas_pedidos_venda @devolver = 0, @alterados = @etapas OUTPUT;
 
-    SELECT ISNULL(@lidos, 0) + @lidos9 AS lidos,
+    SELECT ISNULL(@lidos, 0) + @lidos9 + @lidosD12 + @lidosDcu + @lidosD2 AS lidos,
            (SELECT COUNT(*) FROM @acoes WHERE acao = 'INSERT') AS novos,
            (SELECT COUNT(*) FROM @acoes WHERE acao = 'UPDATE') AS atualizados,
            @excluidos AS excluidos,

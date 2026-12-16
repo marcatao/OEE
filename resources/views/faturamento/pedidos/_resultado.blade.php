@@ -1,55 +1,59 @@
-{{-- Resultado da tela Pedidos de venda (trocado sem recarregar a página: ?parcial=1). Variáveis: $pedidos (paginados),
-     $cartoes, $totais, $filtro. --}}
+{{-- Resultado da aba Etapas (trocado sem recarregar a página: ?parcial=1). Variáveis: $cartoes, $pedidos (paginados), $filtro. --}}
 @php($moeda = fn ($v) => \App\Support\Formato::moeda((float) $v))
+@php($qtd = fn ($v) => \App\Support\Formato::quantidade((float) $v))
 @php($etapas = \App\Services\Faturamento\EtapasPedidoVenda::ETAPAS)
 @php($linkEtapa = fn (?string $e) => route('faturamento.pedidos.index', $filtro->parametros(['etapas' => $e ? [$e] : null, 'page' => null])))
+@php($agora = \Carbon\CarbonImmutable::now())
 
 <section class="cartao">
-  <h2 style="margin-top:0">Pedidos por etapa <small class="suave">{{ $filtro->rotuloMes() }} · clique para filtrar a lista</small></h2>
-  <p class="suave"><small>Em aberto: <strong>{{ $totais['abertos'] }}</strong> {{ $totais['abertos'] === 1 ? 'pedido' : 'pedidos' }}
-    · <strong>{{ $moeda($totais['valor_aberto']) }}</strong> a faturar ({{ mb_strtolower(\App\Services\Faturamento\FiltroPedidosVenda::ABERTOS[$filtro->abertos]) }}).</small></p>
+  <h2 style="margin-top:0">Pedidos por etapa <small class="suave">em aberto agora · faturados em {{ $filtro->rotuloMes() }} · clique para ver os pedidos</small></h2>
   <div class="pv-cartoes">
     @foreach ($etapas as $chave => $e)
       @php($ativo = $filtro->etapas === [$chave])
       <a class="tempo-cartao pv-cartao pv-{{ $chave }} @if ($ativo) ativo @endif" href="{{ $linkEtapa($ativo ? null : $chave) }}"
          data-parcial data-etapa="{{ $ativo ? '' : $chave }}" @if ($ativo) aria-current="true" @endif>
         <span class="pv-etapa pv-{{ $chave }}">{{ $e['rotulo'] }}</span>
-        <strong>{{ $cartoes[$chave]['quantidade'] }}</strong>
-        <span class="pv-valor">{{ $moeda($cartoes[$chave]['valor']) }}</span>
-        <small>{{ $e['descricao'] }}</small>
+        <strong>{{ $moeda($cartoes[$chave]['valor']) }}</strong>
+        <span class="pv-valor">{{ $cartoes[$chave]['pedidos'] }} {{ $cartoes[$chave]['pedidos'] === 1 ? 'pedido' : 'pedidos' }} ·
+          {{ $cartoes[$chave]['itens'] }} {{ $cartoes[$chave]['itens'] === 1 ? 'item' : 'itens' }}</span>
+        <small>{{ $qtd($cartoes[$chave]['quantidade']) }} peças · {{ $e['descricao'] }}</small>
       </a>
     @endforeach
   </div>
 </section>
 
 <section class="cartao">
-  <h2 style="margin-top:0">Pedidos <small class="suave">{{ $pedidos->total() }} no filtro</small></h2>
-  <div class="rolagem">
+  <h2 style="margin-top:0">Pedidos
+    <small class="suave">{{ $pedidos->total() }} {{ $filtro->etapas ? 'em '.collect($filtro->etapas)->map(fn ($e) => mb_strtolower($etapas[$e]['rotulo']))->implode(', ') : 'no filtro' }}
+      · clique no pedido para ver os itens</small></h2>
+  <div class="rolagem" tabindex="0" role="region" aria-label="Pedidos">
   <table class="tabela">
-    <thead><tr><th>Pedido</th><th>Cliente</th><th>Emissão</th><th>Entrega prevista</th><th class="num">Valor</th><th>Etapa</th><th class="num">Dias na etapa</th></tr></thead>
+    <thead><tr><th>Pedido</th><th>Cliente</th><th>Emissão</th><th>Entrega</th><th class="num">{{ $filtro->etapas ? 'Valor na etapa' : 'Valor' }}</th>
+      <th>Partes do pedido</th><th class="num">Dias</th></tr></thead>
     <tbody>
     @forelse ($pedidos as $p)
-      @php($dias = $p->diasNaEtapa())
-      @php($atrasado = $p->emAberto() && trim($p->entrega_prevista) !== '' && $p->entrega_prevista < now(\App\Services\Faturamento\FiltroPedidosVenda::fuso())->format('Ymd'))
+      @php($c = $p->cabecalho)
       <tr>
-        <td><code>{{ $p->numero() }}</code>@if (trim($p->c5_filial) !== '')<br><small class="suave">filial {{ $p->c5_filial }}</small>@endif</td>
-        <td class="quebra">{{ trim($p->cliente_nome) ?: 'Cliente '.$p->c5_cliente }}<br><small class="suave">{{ $p->c5_cliente }}@if (trim($p->c5_lojacli) !== '') / {{ $p->c5_lojacli }}@endif</small></td>
-        <td>{{ \App\Models\Faturamento\PedidoVendaEtapa::data($p->c5_emissao) }}</td>
-        <td>{{ \App\Models\Faturamento\PedidoVendaEtapa::data($p->entrega_prevista) }}
-          @if ($atrasado)<br><small class="erro">atrasado</small>@endif
-          @if (! $p->emAberto() && trim($p->faturado_em) !== '')<br><small class="suave">faturado {{ \App\Models\Faturamento\PedidoVendaEtapa::data($p->faturado_em) }}</small>@endif</td>
-        <td class="num" title="Total do pedido: {{ $moeda($p->valor_total) }}">{{ $moeda($p->valor()) }}
-          <br><small class="suave">{{ $p->emAberto() ? 'a faturar' : 'faturado' }}</small></td>
-        <td><span class="pv-etapa pv-{{ $p->etapa }}">{{ $p->rotuloEtapa() }}</span>
-          @if ($p->parcial)<br><small class="suave">parcialmente faturado</small>@endif</td>
-        <td class="num">{{ $dias === null ? '-' : $dias }}</td>
+        <td><a href="{{ route('faturamento.pedidos.show', ['numero' => rtrim($p->c5_num), 'filial' => rtrim($p->c5_filial)]) }}"><code>{{ rtrim($p->c5_num) }}</code></a>
+          <br><small class="suave">filial {{ rtrim($p->c5_filial) }}</small></td>
+        <td class="quebra">{{ trim((string) $c?->cliente_nome) ?: 'Cliente '.$c?->c5_cliente }}<br><small class="suave">{{ $c?->c5_cliente }}@if (trim((string) $c?->c5_lojacli) !== '') / {{ $c?->c5_lojacli }}@endif</small></td>
+        <td>{{ \App\Services\Faturamento\PainelPedidosVenda::data($c?->c5_emissao) }}</td>
+        <td>{{ \App\Services\Faturamento\PainelPedidosVenda::data($c?->entrega_prevista) }}</td>
+        <td class="num">{{ $moeda($p->valor) }}<br><small class="suave">{{ $p->itens }} {{ (int) $p->itens === 1 ? 'item' : 'itens' }} · {{ $qtd($p->quantidade) }} pç</small></td>
+        <td class="pv-chips">
+          @foreach ($p->partes as $parte)
+            <span class="pv-etapa pv-{{ $parte->etapa }}" title="{{ $etapas[$parte->etapa]['rotulo'] ?? $parte->etapa }}: {{ $qtd($parte->quantidade) }} peças">{{ $etapas[$parte->etapa]['rotulo'] ?? $parte->etapa }} · {{ $moeda($parte->valor) }}</span>
+          @endforeach
+        </td>
+        <td class="num">{{ $p->desde ? (int) floor($p->desde->diffInMinutes($agora, true) / 1440) : '-' }}</td>
       </tr>
     @empty
-      <tr><td colspan="7" class="suave">Nenhum pedido no filtro. Os pedidos vêm do Protheus (SC5, SC6 e SC9, pela procedure): sincronize "Pedidos de venda" em Segurança › Banco de dados.</td></tr>
+      <tr><td colspan="7" class="suave">Nenhum pedido no filtro. Os pedidos vêm do Protheus pela procedure: sincronize "Pedidos de venda" em Segurança › Banco de dados.</td></tr>
     @endforelse
     </tbody>
   </table>
   </div>
+  <p class="suave"><small>Dias = desde a parte mais antiga nas etapas do filtro (ex.: há quantos dias está em separação).</small></p>
   @if ($pedidos->hasPages())
     <nav class="paginacao" aria-label="Paginação">
       @if ($pedidos->onFirstPage())<span>‹ Anterior</span>@else<a href="{{ $pedidos->previousPageUrl() }}" data-parcial>‹ Anterior</a>@endif

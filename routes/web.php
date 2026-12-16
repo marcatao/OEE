@@ -313,16 +313,16 @@ Route::middleware('auth')->group(function () {
         Route::post('filtros', [FaltaProdutoController::class, 'salvarFiltro'])->name('filtros.salvar');
         Route::delete('filtros/{filtro}', [FaltaProdutoController::class, 'excluirFiltro'])->name('filtros.excluir');
     });
-    // Faturamento: pedidos de venda do Protheus (SC5/SC6/SC9) por etapa e as regras das etapas do WMS.
+    // Faturamento: pedidos de venda do Protheus por etapa (SC5/SC6/SC9 + WMS D12/DCU + SD2), página do pedido, regras e tipos de operação.
     Route::middleware('permissao:faturamento_pedidos')->prefix('faturamento/pedidos-de-venda')->name('faturamento.pedidos.')->group(function () {
         Route::get('/', [PedidoVendaController::class, 'index'])->name('index');
+        Route::get('pedido/{numero}', [PedidoVendaController::class, 'show'])->where('numero', '[A-Za-z0-9]{1,10}')->name('show');
         Route::post('filtros', [PedidoVendaController::class, 'salvarFiltro'])->name('filtros.salvar');
         Route::delete('filtros/{filtro}', [PedidoVendaController::class, 'excluirFiltro'])->name('filtros.excluir');
     });
     Route::middleware('permissao:faturamento_etapas')->prefix('faturamento/etapas')->name('faturamento.etapas.')->group(function () {
         Route::get('/', [EtapaPedidoController::class, 'index'])->name('index');
-        Route::post('/', [EtapaPedidoController::class, 'store'])->name('store');
-        Route::patch('{regra}', [EtapaPedidoController::class, 'alternar'])->whereNumber('regra')->name('alternar');
+        Route::post('recalcular', [EtapaPedidoController::class, 'recalcular'])->name('recalcular');
         // Tipos de operação (C6_OPER) dos pedidos de venda que a procedure sincroniza.
         Route::post('tipos-operacao', [TipoOperacaoPedidoController::class, 'store'])->name('tipos.store');
         Route::delete('tipos-operacao/{tipo}', [TipoOperacaoPedidoController::class, 'destroy'])->whereNumber('tipo')->name('tipos.destroy');

@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **157** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **165** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1429,6 +1429,15 @@ erDiagram
         nchar(8) faturado_em
         datetime calculado_em
     }
+    pedidos_venda_etapas_vistas {
+        bigint id PK
+        nvarchar(8) c5_filial
+        nvarchar(10) c5_num
+        nvarchar(4) c6_item
+        nvarchar(30) etapa
+        datetime primeira_vez
+        datetime ultima_vez
+    }
     pedidos_venda_liberacoes {
         bigint id PK
         nvarchar(8) c9_filial
@@ -1444,6 +1453,119 @@ erDiagram
         nvarchar(9) c9_nfiscal
         nvarchar(3) c9_serienf
         nvarchar(max) extras
+        nchar(8) c5_emissao
+        int r_e_c_n_o_ UK
+        datetime sincronizado_em
+        nvarchar(2) c9_blwms
+        nvarchar(6) c9_iddcf
+        nvarchar(6) c9_carga
+    }
+    pedidos_venda_movimento_dia {
+        bigint id PK
+        nchar(8) dia
+        nvarchar(20) indicador
+        float(53) quantidade
+        float(53) valor
+        int pedidos
+        int itens
+    }
+    pedidos_venda_notas {
+        bigint id PK
+        nvarchar(8) d2_filial
+        nvarchar(10) d2_pedido
+        nvarchar(4) d2_itempv
+        nvarchar(9) d2_doc
+        nvarchar(3) d2_serie
+        nvarchar(30) d2_cod
+        nchar(8) d2_emissao
+        float(53) d2_quant
+        float(53) d2_prcven
+        float(53) d2_total
+        nchar(8) c5_emissao
+        int r_e_c_n_o_ UK
+        datetime sincronizado_em
+    }
+    pedidos_venda_partes {
+        bigint id PK
+        nvarchar(8) c5_filial
+        nvarchar(10) c5_num
+        nvarchar(4) c6_item
+        nvarchar(30) etapa
+        float(53) quantidade
+        float(53) valor
+        datetime desde
+        nchar(8) dia_referencia
+    }
+    pedidos_venda_produtividade {
+        bigint id PK
+        nchar(8) dia
+        nvarchar(20) atividade
+        nvarchar(6) funcionario
+        nvarchar(30) funcionario_nome
+        float(53) quantidade
+        float(53) valor
+        int movimentos
+        int pedidos
+        int itens
+        int minutos
+    }
+    pedidos_venda_tempos {
+        bigint id PK
+        nvarchar(8) c5_filial
+        nvarchar(10) c5_num
+        nvarchar(4) c6_item
+        nvarchar(30) etapa
+        datetime inicio
+        datetime fim
+        int minutos
+        nvarchar(20) origem
+    }
+    pedidos_venda_volumes {
+        bigint id PK
+        nvarchar(8) dcu_filial
+        nvarchar(10) dcu_pedido
+        nvarchar(6) dcu_carga
+        nvarchar(6) dcu_codmnt
+        nvarchar(10) dcu_codvol
+        nchar(8) dcu_datini
+        nvarchar(8) dcu_horini
+        nchar(8) dcu_datfim
+        nvarchar(8) dcu_horfim
+        nvarchar(6) dcu_operad
+        nvarchar(30) dcu_nomope
+        nchar(1) dcu_stconf
+        nchar(1) dcu_origem
+        nvarchar(9) dcu_docto
+        nchar(8) c5_emissao
+        int r_e_c_n_o_ UK
+        datetime sincronizado_em
+    }
+    pedidos_venda_wms {
+        bigint id PK
+        nvarchar(8) d12_filial
+        nvarchar(10) d12_doc
+        nvarchar(4) d12_serie
+        nvarchar(30) d12_produt
+        nvarchar(6) d12_iddcf
+        nvarchar(10) d12_idmov
+        nchar(1) d12_status
+        nvarchar(3) d12_servic
+        nvarchar(3) d12_tarefa
+        nvarchar(3) d12_ativid
+        nvarchar(2) d12_ordati
+        float(53) d12_qtdori
+        float(53) d12_qtdmov
+        nchar(8) d12_dtgera
+        nvarchar(8) d12_hrgera
+        nchar(8) d12_datini
+        nvarchar(8) d12_horini
+        nchar(8) d12_datfim
+        nvarchar(8) d12_horfim
+        nvarchar(6) d12_rechum
+        nvarchar(30) recurso_nome
+        nvarchar(15) d12_endori
+        nvarchar(15) d12_enddes
+        nvarchar(6) d12_carga
         nchar(8) c5_emissao
         int r_e_c_n_o_ UK
         datetime sincronizado_em
@@ -2582,7 +2704,15 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`pedidos_compra_itens`](#pedidos_compra_itens) | Sistema | `id` | 17 | 4 |
 | [`pedidos_venda`](#pedidos_venda) | Protheus | `id` | 38 | 0 |
 | [`pedidos_venda_etapas`](#pedidos_venda_etapas) | Sistema | `id` | 16 | 0 |
-| [`pedidos_venda_liberacoes`](#pedidos_venda_liberacoes) | Protheus | `id` | 17 | 0 |
+| [`pedidos_venda_etapas_vistas`](#pedidos_venda_etapas_vistas) | Sistema | `id` | 7 | 0 |
+| [`pedidos_venda_liberacoes`](#pedidos_venda_liberacoes) | Protheus | `id` | 20 | 0 |
+| [`pedidos_venda_movimento_dia`](#pedidos_venda_movimento_dia) | Sistema | `id` | 7 | 0 |
+| [`pedidos_venda_notas`](#pedidos_venda_notas) | Protheus | `id` | 14 | 0 |
+| [`pedidos_venda_partes`](#pedidos_venda_partes) | Sistema | `id` | 9 | 0 |
+| [`pedidos_venda_produtividade`](#pedidos_venda_produtividade) | Sistema | `id` | 11 | 0 |
+| [`pedidos_venda_tempos`](#pedidos_venda_tempos) | Sistema | `id` | 9 | 0 |
+| [`pedidos_venda_volumes`](#pedidos_venda_volumes) | Protheus | `id` | 18 | 0 |
+| [`pedidos_venda_wms`](#pedidos_venda_wms) | Protheus | `id` | 28 | 0 |
 | [`perdas_op`](#perdas_op) | Sistema | `id` | 17 | 5 |
 | [`plantas`](#plantas) | Sistema | `id` | 9 | 2 |
 | [`portaria_de_para_usuarios`](#portaria_de_para_usuarios) | Sistema | `id` | 8 | 3 |
@@ -4796,7 +4926,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 ### pedidos_venda
 
-**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC5010] + [SC6010] + [SC9010]` (procedure `dbo.sp_sincronizar_pedidos_venda`) · **Chave primária:** `id`
+**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC5010] + [SC6010] + [SC9010] + [D12010] + [DCU010] + [SD2010]` (procedure `dbo.sp_sincronizar_pedidos_venda`) · **Chave primária:** `id`
 
 | Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
 |---|---|---|---|---|
@@ -4866,6 +4996,22 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `pedidos_venda_etapas_c5_filial_c5_num_unique` único (c5_filial, c5_num) · `pedidos_venda_etapas_c5_num_index` (c5_num) · `pedidos_venda_etapas_etapa_entrega_prevista_index` (etapa, entrega_prevista) · `pedidos_venda_etapas_faturado_em_index` (faturado_em)
 
+### pedidos_venda_etapas_vistas
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `c5_filial` | `nvarchar(8)` | não | `''` |  |
+| `c5_num` | `nvarchar(10)` | não | `''` |  |
+| `c6_item` | `nvarchar(4)` | não | `''` |  |
+| `etapa` | `nvarchar(30)` | não |  |  |
+| `primeira_vez` | `datetime` | não |  |  |
+| `ultima_vez` | `datetime` | não |  |  |
+
+**Índices:** `pedidos_venda_etapas_vistas_c5_num_c5_filial_c6_item_etapa_unique` único (c5_num, c5_filial, c6_item, etapa)
+
 ### pedidos_venda_liberacoes
 
 **Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC9010]` (procedure `dbo.sp_sincronizar_pedidos_venda`) · **Chave primária:** `id`
@@ -4889,8 +5035,170 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `c5_emissao` | `nchar(8)` | não | `''` |  |
 | `r_e_c_n_o_` | `int` | não |  |  |
 | `sincronizado_em` | `datetime` | sim |  |  |
+| `c9_blwms` | `nvarchar(2)` | não | `''` |  |
+| `c9_iddcf` | `nvarchar(6)` | não | `''` |  |
+| `c9_carga` | `nvarchar(6)` | não | `''` |  |
 
 **Índices:** `pedidos_venda_liberacoes_r_e_c_n_o__unique` único (r_e_c_n_o_) · `pedidos_venda_liberacoes_c9_pedido_c9_filial_index` (c9_pedido, c9_filial) · `pedidos_venda_liberacoes_c5_emissao_index` (c5_emissao)
+
+### pedidos_venda_movimento_dia
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `dia` | `nchar(8)` | não |  |  |
+| `indicador` | `nvarchar(20)` | não |  |  |
+| `quantidade` | `float(53)` | não | `'0'` |  |
+| `valor` | `float(53)` | não | `'0'` |  |
+| `pedidos` | `int` | não | `'0'` |  |
+| `itens` | `int` | não | `'0'` |  |
+
+**Índices:** `pedidos_venda_movimento_dia_dia_indicador_unique` único (dia, indicador)
+
+### pedidos_venda_notas
+
+**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SD2010]` (procedure `dbo.sp_sincronizar_pedidos_venda`) · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `d2_filial` | `nvarchar(8)` | não | `''` |  |
+| `d2_pedido` | `nvarchar(10)` | não | `''` |  |
+| `d2_itempv` | `nvarchar(4)` | não | `''` |  |
+| `d2_doc` | `nvarchar(9)` | não | `''` |  |
+| `d2_serie` | `nvarchar(3)` | não | `''` |  |
+| `d2_cod` | `nvarchar(30)` | não | `''` |  |
+| `d2_emissao` | `nchar(8)` | não | `''` |  |
+| `d2_quant` | `float(53)` | não | `'0'` |  |
+| `d2_prcven` | `float(53)` | não | `'0'` |  |
+| `d2_total` | `float(53)` | não | `'0'` |  |
+| `c5_emissao` | `nchar(8)` | não | `''` |  |
+| `r_e_c_n_o_` | `int` | não |  |  |
+| `sincronizado_em` | `datetime` | sim |  |  |
+
+**Índices:** `pedidos_venda_notas_r_e_c_n_o__unique` único (r_e_c_n_o_) · `pedidos_venda_notas_d2_pedido_d2_filial_index` (d2_pedido, d2_filial) · `pedidos_venda_notas_d2_emissao_index` (d2_emissao)
+
+### pedidos_venda_partes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `c5_filial` | `nvarchar(8)` | não | `''` |  |
+| `c5_num` | `nvarchar(10)` | não | `''` |  |
+| `c6_item` | `nvarchar(4)` | não | `''` |  |
+| `etapa` | `nvarchar(30)` | não |  |  |
+| `quantidade` | `float(53)` | não | `'0'` |  |
+| `valor` | `float(53)` | não | `'0'` |  |
+| `desde` | `datetime` | sim |  |  |
+| `dia_referencia` | `nchar(8)` | não | `''` |  |
+
+**Índices:** `pedidos_venda_partes_etapa_c5_num_index` (etapa, c5_num) · `pedidos_venda_partes_c5_num_c5_filial_index` (c5_num, c5_filial)
+
+### pedidos_venda_produtividade
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `dia` | `nchar(8)` | não |  |  |
+| `atividade` | `nvarchar(20)` | não |  |  |
+| `funcionario` | `nvarchar(6)` | não | `''` |  |
+| `funcionario_nome` | `nvarchar(30)` | não | `''` |  |
+| `quantidade` | `float(53)` | não | `'0'` |  |
+| `valor` | `float(53)` | não | `'0'` |  |
+| `movimentos` | `int` | não | `'0'` |  |
+| `pedidos` | `int` | não | `'0'` |  |
+| `itens` | `int` | não | `'0'` |  |
+| `minutos` | `int` | não | `'0'` |  |
+
+**Índices:** `pedidos_venda_produtividade_dia_atividade_index` (dia, atividade) · `pedidos_venda_produtividade_funcionario_index` (funcionario)
+
+### pedidos_venda_tempos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `c5_filial` | `nvarchar(8)` | não | `''` |  |
+| `c5_num` | `nvarchar(10)` | não | `''` |  |
+| `c6_item` | `nvarchar(4)` | não | `''` |  |
+| `etapa` | `nvarchar(30)` | não |  |  |
+| `inicio` | `datetime` | sim |  |  |
+| `fim` | `datetime` | sim |  |  |
+| `minutos` | `int` | sim |  |  |
+| `origem` | `nvarchar(20)` | não | `''` |  |
+
+**Índices:** `pedidos_venda_tempos_c5_num_c5_filial_c6_item_index` (c5_num, c5_filial, c6_item)
+
+### pedidos_venda_volumes
+
+**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[DCU010]` (procedure `dbo.sp_sincronizar_pedidos_venda`) · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `dcu_filial` | `nvarchar(8)` | não | `''` |  |
+| `dcu_pedido` | `nvarchar(10)` | não | `''` |  |
+| `dcu_carga` | `nvarchar(6)` | não | `''` |  |
+| `dcu_codmnt` | `nvarchar(6)` | não | `''` |  |
+| `dcu_codvol` | `nvarchar(10)` | não | `''` |  |
+| `dcu_datini` | `nchar(8)` | não | `''` |  |
+| `dcu_horini` | `nvarchar(8)` | não | `''` |  |
+| `dcu_datfim` | `nchar(8)` | não | `''` |  |
+| `dcu_horfim` | `nvarchar(8)` | não | `''` |  |
+| `dcu_operad` | `nvarchar(6)` | não | `''` |  |
+| `dcu_nomope` | `nvarchar(30)` | não | `''` |  |
+| `dcu_stconf` | `nchar(1)` | não | `''` |  |
+| `dcu_origem` | `nchar(1)` | não | `''` |  |
+| `dcu_docto` | `nvarchar(9)` | não | `''` |  |
+| `c5_emissao` | `nchar(8)` | não | `''` |  |
+| `r_e_c_n_o_` | `int` | não |  |  |
+| `sincronizado_em` | `datetime` | sim |  |  |
+
+**Índices:** `pedidos_venda_volumes_r_e_c_n_o__unique` único (r_e_c_n_o_) · `pedidos_venda_volumes_dcu_pedido_dcu_filial_index` (dcu_pedido, dcu_filial) · `pedidos_venda_volumes_dcu_datini_index` (dcu_datini)
+
+### pedidos_venda_wms
+
+**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[D12010] (+ DCD010)` (procedure `dbo.sp_sincronizar_pedidos_venda`) · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `d12_filial` | `nvarchar(8)` | não | `''` |  |
+| `d12_doc` | `nvarchar(10)` | não | `''` |  |
+| `d12_serie` | `nvarchar(4)` | não | `''` |  |
+| `d12_produt` | `nvarchar(30)` | não | `''` |  |
+| `d12_iddcf` | `nvarchar(6)` | não | `''` |  |
+| `d12_idmov` | `nvarchar(10)` | não | `''` |  |
+| `d12_status` | `nchar(1)` | não | `''` |  |
+| `d12_servic` | `nvarchar(3)` | não | `''` |  |
+| `d12_tarefa` | `nvarchar(3)` | não | `''` |  |
+| `d12_ativid` | `nvarchar(3)` | não | `''` |  |
+| `d12_ordati` | `nvarchar(2)` | não | `''` |  |
+| `d12_qtdori` | `float(53)` | não | `'0'` |  |
+| `d12_qtdmov` | `float(53)` | não | `'0'` |  |
+| `d12_dtgera` | `nchar(8)` | não | `''` |  |
+| `d12_hrgera` | `nvarchar(8)` | não | `''` |  |
+| `d12_datini` | `nchar(8)` | não | `''` |  |
+| `d12_horini` | `nvarchar(8)` | não | `''` |  |
+| `d12_datfim` | `nchar(8)` | não | `''` |  |
+| `d12_horfim` | `nvarchar(8)` | não | `''` |  |
+| `d12_rechum` | `nvarchar(6)` | não | `''` |  |
+| `recurso_nome` | `nvarchar(30)` | não | `''` |  |
+| `d12_endori` | `nvarchar(15)` | não | `''` |  |
+| `d12_enddes` | `nvarchar(15)` | não | `''` |  |
+| `d12_carga` | `nvarchar(6)` | não | `''` |  |
+| `c5_emissao` | `nchar(8)` | não | `''` |  |
+| `r_e_c_n_o_` | `int` | não |  |  |
+| `sincronizado_em` | `datetime` | sim |  |  |
+
+**Índices:** `pedidos_venda_wms_r_e_c_n_o__unique` único (r_e_c_n_o_) · `pedidos_venda_wms_d12_doc_d12_filial_index` (d12_doc, d12_filial) · `pedidos_venda_wms_d12_iddcf_index` (d12_iddcf) · `pedidos_venda_wms_d12_datfim_index` (d12_datfim)
 
 ### perdas_op
 
