@@ -51,7 +51,7 @@ class BibliotecaTest extends TestCase
         parent::setUp();
         Carbon::setTestNow(Carbon::parse('2026-12-14 13:00:00', 'UTC')); // segunda-feira, 10:00 em Brasília
         Storage::fake('local');
-        $this->rh = $this->usuario('rh', ['gestao_rh']);
+        $this->rh = $this->usuario('rh', ['rh_biblioteca']);
         $this->ana = $this->usuario('ana');   // sem perfil: só o que é de todos
         $this->beto = $this->usuario('beto', ['operador']);
     }
@@ -366,7 +366,7 @@ class BibliotecaTest extends TestCase
 
         $semPerfil = $this->usuario('direto', ['admin_producao'], ['biblioteca_gerenciar']); // liberada direto, sem o perfil
         $outros = array_merge(array_map(fn ($p) => $this->usuario('p-'.$p, [$p]),
-            array_values(array_diff(array_keys(Usuario::perfisDisponiveis()), ['gestao_rh']))), [$semPerfil]);
+            array_values(array_diff(array_keys(Usuario::perfisDisponiveis()), ['rh_biblioteca']))), [$semPerfil]);
         foreach ($outros as $u) {
             $this->assertFalse($u->pode('biblioteca_gerenciar'), $u->nome);
             foreach ($acoes() as [$metodo, $url, $dados]) {
@@ -388,7 +388,7 @@ class BibliotecaTest extends TestCase
 
         // O perfil Gestão de RH dado por um GRUPO também vale.
         $doGrupo = $this->usuario('pelo-grupo');
-        $grupo = Grupo::create(['nome' => 'Gestão de RH', 'ativo' => true, 'perfis' => ['gestao_rh']]);
+        $grupo = Grupo::create(['nome' => 'Gestão de RH', 'ativo' => true, 'perfis' => ['rh_biblioteca']]);
         DB::table('grupo_usuario')->insert(['grupo_id' => $grupo->id, 'usuario_id' => $doGrupo->id]);
         $doGrupo = $doGrupo->fresh();
         $this->assertTrue($doGrupo->pode('biblioteca_gerenciar'));

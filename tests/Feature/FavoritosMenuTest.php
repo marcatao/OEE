@@ -25,7 +25,7 @@ class FavoritosMenuTest extends TestCase
 
     public function test_estrela_liga_e_desliga_e_o_menu_mostra_o_grupo(): void
     {
-        $u = $this->usuario('ana', ['gestao_rh']);
+        $u = $this->usuario('ana', ['rh_cardapio']);
 
         $this->actingAs($u)->get('/oee/integra')->assertOk()
             ->assertSee('data-favoritar="cardapio.index"', false)->assertSee('data-rotas=\'[]\'', false);
@@ -47,7 +47,7 @@ class FavoritosMenuTest extends TestCase
     /** Como as outras seções: o grupo começa fechado (só o título "Meus favoritos"), mesmo com favoritos. */
     public function test_grupo_comeca_fechado_como_as_outras_secoes(): void
     {
-        $ana = $this->usuario('ana', ['gestao_rh']);
+        $ana = $this->usuario('ana', ['rh_cardapio']);
         $this->actingAs($ana)->postJson('/oee/favoritos', ['rota' => 'cardapio.index'])->assertOk();
 
         $this->actingAs($ana)->get('/oee/integra')->assertOk()
@@ -57,7 +57,7 @@ class FavoritosMenuTest extends TestCase
 
     public function test_recusa_rota_que_nao_e_tela_e_cada_um_ve_so_os_seus(): void
     {
-        $ana = $this->usuario('ana', ['gestao_rh']);
+        $ana = $this->usuario('ana', ['rh_cardapio']);
         $beto = $this->usuario('beto', ['operador']);
 
         $this->actingAs($ana)->postJson('/oee/favoritos', ['rota' => 'nao.existe'])->assertStatus(422);

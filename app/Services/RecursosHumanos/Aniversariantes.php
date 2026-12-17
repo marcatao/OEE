@@ -24,7 +24,7 @@ use Throwable;
 /**
  * Recursos humanos › Aniversariantes (pedido do usuário em 16/12/2026) — regra ÚNICA do módulo:
  * - todos veem os aniversariantes do mês (permissão `aniversariantes`, de todo usuário ativo), por dia, com o setor;
- * - a Gestão de RH (`aniversariantes_gerenciar`, só com o perfil `gestao_rh`) envia a planilha Excel do mês: cada envio
+ * - a Gestão de RH (`aniversariantes_gerenciar`, só com o perfil Controle dos Aniversariantes `rh_aniversariantes`) envia a planilha Excel do mês: cada envio
  *   é uma lista nova e a mais recente do mês vale (nada é apagado). A planilha é lida em todas as abas que tenham o
  *   cabeçalho DATA + COLABORADOR + SETOR (REG opcional) e as pessoas repetidas entre abas viram uma só;
  * - cada pessoa é ligada ao login do portal pelo REG (= `usuarios.matricula`) ou pelo nome (primeiro e último nome
@@ -795,7 +795,7 @@ class Aniversariantes
         if ($enviou && $enviou->ativo && $this->podeGerenciar($enviou)) {
             return $enviou;
         }
-        $ids = DB::table('usuario_perfis')->where('perfil', 'gestao_rh')->orderBy('usuario_id')->pluck('usuario_id');
+        $ids = DB::table('usuario_perfis')->where('perfil', 'rh_aniversariantes')->orderBy('usuario_id')->pluck('usuario_id');
 
         return Usuario::query()->whereIntegerInRaw('id', $ids->map(fn ($i) => (int) $i)->all())->where('ativo', true)
             ->orderBy('id')->get()->first(fn (Usuario $u) => $this->podeGerenciar($u)) ?? ($enviou?->ativo ? $enviou : null);
@@ -804,7 +804,7 @@ class Aniversariantes
     private function exigir(bool $pode): void
     {
         if (! $pode) {
-            throw new HttpException(403, 'Só a Gestão de RH cuida da lista de aniversariantes.');
+            throw new HttpException(403, 'Só quem tem o perfil Controle dos Aniversariantes (Gestão de RH) cuida da lista de aniversariantes.');
         }
     }
 }

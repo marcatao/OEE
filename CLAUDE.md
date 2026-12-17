@@ -26,7 +26,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   permissão de APLICATIVO `GroupMember.Read.All`); "Entra manda": membros (transitivos) só no Entra, copiados a cada
   importação (`grupos.entra_id`; nome/descrição do Entra; grupo que some = inativo e sem membros, nunca apagado); no
   portal o administrador só escolhe situação, páginas e perfis; quem ENTRA num grupo ativo que dá perfil (ou quando o
-  administrador marca perfil no grupo) é desbloqueado (`ativo`); o cadastro do usuário não mexe nos grupos do Entra. **Módulos só com o perfil** (pedido do usuário em 03/12/2026; `oee.permissoes_exigem_perfil`, conferido em `Usuario::pode()`): Portaria (`portaria_*`, inclusive relatórios) só com o perfil `portaria`, Faturamento (`faturamento_*`) só com o perfil `faturamento` (área própria no cadastro do usuário; idem Gestão de RH, `gestao_rh`) e a aba Tecnologia (`inventario_ti`) só com `admin_tecnologia` — nem o `*` dos administradores, nem grupo, nem liberação direta abrem sem o perfil; "Meus equipamentos" fica no Meu perfil e no aviso do termo. Perfil NOVO em `perfis_acesso` = migração que refaz a regra CHECK `ck_usuario_perfis_perfil` do SQL Server (sem ela o cadastro do usuário dá erro 500 só no servidor; `RegraPerfisBancoTest` confere). Usuário sem linhas em `usuario_perfis` segue a coluna antiga `perfil` (admin = todos os
+  administrador marca perfil no grupo) é desbloqueado (`ativo`); o cadastro do usuário não mexe nos grupos do Entra. **Módulos só com o perfil** (pedido do usuário em 03/12/2026; `oee.permissoes_exigem_perfil`, conferido em `Usuario::pode()`): Portaria (`portaria_*`, inclusive relatórios) só com o perfil `portaria`, Faturamento (`faturamento_*`) só com o perfil `faturamento` (área própria no cadastro do usuário; idem Gestão de RH: um perfil por tela, `rh_integra|rh_cardapio|rh_biblioteca|rh_aniversariantes`) e a aba Tecnologia (`inventario_ti`) só com `admin_tecnologia` — nem o `*` dos administradores, nem grupo, nem liberação direta abrem sem o perfil; "Meus equipamentos" fica no Meu perfil e no aviso do termo. Perfil NOVO em `perfis_acesso` = migração que refaz a regra CHECK `ck_usuario_perfis_perfil` do SQL Server (sem ela o cadastro do usuário dá erro 500 só no servidor; `RegraPerfisBancoTest` confere). Usuário sem linhas em `usuario_perfis` segue a coluna antiga `perfil` (admin = todos os
   perfis, operador = operador). Administrador de Tecnologia abre todas as PÁGINAS e é o único na aba **Segurança**
   (usuários, grupos, banco, aplicativo: `perfil:admin_tecnologia`; controle de acessos por permissão restrita, ver abaixo), mas DADOS só da Tecnologia: ninguém vê unidade que
   não está habilitada nos perfis dele (cadastros, filtros, listas, SS/OS, app; `AcessoOs::unidadesHabilitadas` =
@@ -946,11 +946,18 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   passado fechado, futuro aberto; pedido do usuário em 14/12/2026) — horário
   (08:30 desde 14/12/2026, constante `CardapioSemanal::LIGHT_ATE` no CÓDIGO — o `config:cache` do servidor guardava o antigo; portal, Integra, tour e API leem dela; o app lê da API, campo `ate`); lista do dia (com impressão) para quem publica; aviso no sino (`NotificacoesUsuario`,
   tipo `cardapio`, id muda a cada pedido) para quem postou o cardápio MAIS RECENTE.
-  **Gestão de RH** (perfil `gestao_rh`, área própria "Gestão de RH" no cadastro do usuário; pedido do usuário em
-  14/12/2026): permissão `cardapio_gerenciar` (também por grupo/direto) troca o cardápio, as opções de prato e vê
-  os pedidos; o PERFIL também tem `integra_publicar` + `integra_moderar` (14/12/2026: "edição e postagens no Integra");
-  só `cardapio_gerenciar` (grupo/direto) gerencia SEM publicar no Integra (`CardapioSemanal::podeGerenciar` = `cardapio_gerenciar` OU quem publica no
-  Integra; as rotas de gestão só têm `permissao:cardapio` e quem gerencia é conferido SÓ no `CardapioSemanal`, 403 com o motivo); a postagem do cardápio sai pelo
+  **Gestão de RH SEPARADA POR TELA** (pedido do usuário em 17/12/2026; substitui o perfil único `gestao_rh` de
+  14/12/2026): no bloco "Gestão de RH" do cadastro do usuário (e dos grupos) há QUATRO perfis independentes — uma, várias
+  ou nenhuma: **Gestão do Integra** `rh_integra` (`integra_publicar` + `integra_moderar`), **Controle do Cardápio**
+  `rh_cardapio` (`cardapio_gerenciar`), **Controle da Biblioteca** `rh_biblioteca` (`biblioteca_gerenciar`) e
+  **Controle dos Aniversariantes** `rh_aniversariantes` (`aniversariantes_gerenciar`). SÓ quem tem a opção entra no
+  controle (`permissoes_exigem_perfil`: nem o "*" dos administradores, nem grupo, nem liberação direta, nem o
+  Administrador de Tecnologia sem o check); `integra_publicar` também é RESTRITA (o "*" dos administradores de área não
+  publica; grupo/direto continuam publicando as próprias). `CardapioSemanal::podeGerenciar` = só `cardapio_gerenciar`
+  (publicar no Integra NÃO dá mais o cardápio; as rotas de gestão só têm `permissao:cardapio` e o serviço confere, 403
+  com o motivo). O `gestao_rh` antigo ficou no config como `legado` (sem permissões; no cadastro só aparece para quem
+  ainda o tem, para desmarcar; aceito na regra CHECK); `perfis:separar-gestao-rh [--confirmar]` (à mão, decisão do
+  usuário) dá os quatro novos a quem (usuário ou grupo) tinha o antigo, sem tirar o antigo. A postagem do cardápio sai pelo
   `publicarAutomatica(..., autorizado: true)`, que libera SÓ aquela postagem (`postagemAutorizada`) — depois ela segue
   as regras do Integra.
   **Integra como rede social** (mesmo pedido): cartão no estilo Instagram (`integra._postagem`): pessoa + tempo
@@ -975,7 +982,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   CSS `.bib-*` + cores `--bib-capa-*`): a "Biblioteca Claudio Barberini" da Intranet antiga (`INTRANET/BIBLIOTECA`, PHP
   antigo; a Intranet 5 só listava e mandava e-mail de reserva). Permissão `biblioteca` de TODO usuário ativo (consulta,
   busca, reserva, "Meus livros"); `biblioteca_gerenciar` (cadastrar, emprestar, prorrogar, devolver) EXIGE o perfil
-  `gestao_rh` (`permissoes_exigem_perfil`: nem o Administrador de Tecnologia sem o perfil). Sem unidade. Tabelas NOVAS
+  `rh_biblioteca` = Controle da Biblioteca (`permissoes_exigem_perfil`: nem o Administrador de Tecnologia sem o perfil). Sem unidade. Tabelas NOVAS
   `biblioteca_livros` (`codigo` = CD_LIVRO da etiqueta, único; `ativo` false = fora do acervo com motivo),
   `biblioteca_autores|editoras|categorias|localizacoes|doadores` (= INF_BIBLI_AUTOR/EDITORA/CATEGORIA/CAMINHO/DOADOR;
   desativados, nunca excluídos; no cadastro do livro vêm pelo NOME, o que não existe é criado), `biblioteca_emprestimos`
@@ -1031,7 +1038,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `cardapio.*`, `biblioteca.*`, `igualdade-salarial`; sugestões antigas com módulo `cardapio`/`biblioteca`/`igualdade-salarial` só mostram o nome) e
   `MenusPermissoes` `recursos-humanos`. **Aniversariantes** (rotas `aniversariantes.*`, `AniversariantesController`,
   telas `aniversariantes.*`, CSS `.aniv-*` + cores `--aniv-*` iguais nos dois temas, ícone `bolo`; atalho no topo do
-  Integra): permissão `aniversariantes` de TODO usuário ativo; `aniversariantes_gerenciar` EXIGE o perfil `gestao_rh`
+  Integra): permissão `aniversariantes` de TODO usuário ativo; `aniversariantes_gerenciar` EXIGE o perfil `rh_aniversariantes`
   (conferida no serviço, 403). Regra ÚNICA `App\Services\RecursosHumanos\Aniversariantes` (scoped): a Gestão de RH envia a
   planilha .xlsx do mês (ZipArchive + XML, sem pacote; TODAS as abas com o cabeçalho DATA + COLABORADOR + SETOR, REG
   opcional; a mesma pessoa em várias abas = uma, prefere a grafia com acento; mês escrito na planilha diferente do

@@ -28,6 +28,7 @@ use App\Services\Protheus\AgendaSincronizacoes;
 use App\Services\Protheus\SincronizadorProtheus;
 use App\Services\RecursosHumanos\Aniversariantes;
 use App\Services\Seguranca\PainelAcessos;
+use App\Services\Seguranca\SeparacaoGestaoRh;
 use App\Services\Site\AvisosSite;
 use App\Services\Site\TrabalheConosco;
 use App\Services\SituacaoMaquina;
@@ -584,3 +585,25 @@ Artisan::command('aniversariantes:postar', function (Aniversariantes $aniversari
 })->purpose('Publica no Integra os aniversariantes do dia (uma postagem por dia)');
 // Sem runInBackground: roda rápido e o erro fica no log do agendador. Também tenta ao abrir o Integra e a página.
 Schedule::command('aniversariantes:postar')->everyFifteenMinutes()->between('07:00', '22:00')->withoutOverlapping(10);
+
+// Gestão de RH separada por tela (pedido do usuário em 17/12/2026): quem tinha o perfil antigo `gestao_rh` (usuário ou
+// grupo) perdeu os controles; este comando dá os quatro perfis novos (Integra, Cardápio, Biblioteca, Aniversariantes) a
+// essas pessoas e grupos. Só ACRESCENTA (o `gestao_rh` fica, sem efeito). Migração nunca muda registros: à mão.
+Artisan::command('perfis:separar-gestao-rh {--confirmar : Grava de verdade}', function () {
+    $separacao = new SeparacaoGestaoRh;
+    $plano = $separacao->plano();
+    $this->info('Usuários com o perfil antigo Gestão de RH: '.count($plano['usuarios']));
+    $this->table(['Id', 'Nome', 'E-mail', 'Situação'], array_map(fn ($u) => [$u->id, $u->nome, $u->email, $u->ativo ? 'ativo' : 'inativo'], $plano['usuarios']));
+    $this->info('Grupos com o perfil antigo: '.count($plano['grupos']));
+    $this->table(['Id', 'Grupo'], array_map(fn ($g) => [$g->id, $g->nome], $plano['grupos']));
+    $this->line('Cada um recebe: Gestão do Integra, Controle do Cardápio, Controle da Biblioteca e Controle dos Aniversariantes.');
+    if (! $this->option('confirmar')) {
+        $this->warn('Nada foi gravado. Para gravar: php artisan perfis:separar-gestao-rh --confirmar');
+
+        return 0;
+    }
+    $r = $separacao->executar();
+    $this->info("Pronto: {$r['linhas']} perfil(is) novo(s) para {$r['usuarios']} usuário(s) e {$r['grupos']} grupo(s).");
+
+    return 0;
+})->purpose('Dá os perfis novos da Gestão de RH a quem tinha o perfil antigo gestao_rh; sem --confirmar só lista');

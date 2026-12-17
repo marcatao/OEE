@@ -42,7 +42,7 @@ class CardapioTest extends TestCase
         parent::setUp();
         Carbon::setTestNow(Carbon::parse('2026-12-14 11:00:00', 'UTC')); // 08:00 em Brasília: pedidos abertos (até 08:30)
         Storage::fake(config('integra.disco', 'local'));
-        $this->autor = $this->usuario('autor', ['operador'], ['integra_publicar']);
+        $this->autor = $this->usuario('autor', ['operador', 'rh_cardapio'], ['integra_publicar']);
         $this->ana = $this->usuario('ana');               // sem perfil
         $this->beto = $this->usuario('beto', ['operador']);
     }
@@ -108,12 +108,12 @@ class CardapioTest extends TestCase
         $this->assertSame(0, Cardapio::count());
     }
 
-    public function test_gestao_de_rh_troca_o_cardapio_cuida_dos_pratos_e_publica_e_modera_no_integra(): void
+    public function test_controle_do_cardapio_e_gestao_do_integra_trocam_o_cardapio_e_moderam(): void
     {
-        $rh = $this->usuario('rh', ['gestao_rh']);
+        $rh = $this->usuario('rh', ['rh_cardapio', 'rh_integra']);
         $this->assertTrue($rh->pode('cardapio_gerenciar'));
         $this->assertTrue($rh->pode('integra_publicar'));
-        $this->assertTrue($rh->pode('integra_moderar')); // 14/12/2026: "edição e postagens no Integra"
+        $this->assertTrue($rh->pode('integra_moderar'));
         $this->assertFalse($rh->pode('ordens_producao'));
         $this->assertFalse($rh->pode('seguranca_painel'));
 
@@ -138,18 +138,70 @@ class CardapioTest extends TestCase
         $this->get('/oee/integra/minhas')->assertOk();
     }
 
-    public function test_gestao_do_cardapio_por_liberacao_direta_e_aviso_para_quem_nao_gerencia(): void
+    public function test_gestao_do_cardapio_so_com_o_perfil_controle_do_cardapio(): void
     {
-        // Liberação direta (ou grupo) de `cardapio_gerenciar`: a mesma regra única do CardapioSemanal::podeGerenciar.
-        $rh = $this->usuario('rh2', ['operador'], ['cardapio_gerenciar']);
-        $this->actingAs($rh)->post('/oee/cardapio', ['imagem' => UploadedFile::fake()->image('c.jpg', 600, 400), 'semana' => '2026-12-14'])
-            ->assertRedirect(route('cardapio.index'))->assertSessionHasNoErrors();
         $opcao = OpcaoLight::query()->firstOrFail();
-        $this->patch('/oee/cardapio/opcoes/'.$opcao->id)->assertRedirect();
+        // 17/12/2026: SÓ o perfil Controle do Cardápio. Liberação direta sem o perfil, publicar no Integra, administrador
+        // de área (o "*") e até o Administrador de Tecnologia sem o check não entram no controle.
+        $semPerfil = [
+            $this->usuario('direto', ['operador'], ['cardapio_gerenciar']),
+            $this->usuario('publica', ['operador'], ['integra_publicar']),
+            $this->usuario('admprod', ['admin_producao']),
+            $this->usuario('ti', ['admin_tecnologia']),
+            $this->usuario('antigo', ['gestao_rh']), // perfil antigo: não dá mais nada
+        ];
+        foreach ($semPerfil as $u) {
+            $this->assertFalse($u->pode('cardapio_gerenciar'), $u->nome);
+            $this->actingAs($u)->post('/oee/cardapio/opcoes', ['nome' => 'X'])->assertForbidden()->assertSee('Controle do Cardápio');
+            $this->patch('/oee/cardapio/opcoes/'.$opcao->id)->assertForbidden();
+            $this->get('/oee/cardapio')->assertOk()->assertDontSee('Pedidos de prato —')->assertDontSee('Publicar o cardápio');
+        }
 
-        // Quem não gerencia recebe o motivo (não o "Seus grupos não dão acesso").
-        $this->actingAs($this->beto)->post('/oee/cardapio/opcoes', ['nome' => 'X'])->assertForbidden()->assertSee('Gestão de RH');
-        $this->patch('/oee/cardapio/opcoes/'.$opcao->id)->assertForbidden();
+        // Com o perfil (também pelo grupo), entra.
+        $comPerfil = $this->usuario('rh2', ['rh_cardapio']);
+        $this->actingAs($comPerfil)->post('/oee/cardapio', ['imagem' => UploadedFile::fake()->image('c.jpg', 600, 400), 'semana' => '2026-12-14'])
+            ->assertRedirect(route('cardapio.index'))->assertSessionHasNoErrors();
+        $this->patch('/oee/cardapio/opcoes/'.$opcao->id)->assertRedirect();
+        $this->assertFalse($comPerfil->pode('biblioteca_gerenciar'));
+        $this->assertFalse($comPerfil->pode('integra_moderar'));
+        $this->assertFalse($comPerfil->pode('aniversariantes_gerenciar'));
+    }
+
+    public function test_gestao_de_rh_separada_por_tela_e_comando_que_copia_o_perfil_antigo(): void
+    {
+        $cada = [
+            'rh_integra' => ['integra_publicar', 'integra_moderar'],
+            'rh_cardapio' => ['cardapio_gerenciar'],
+            'rh_biblioteca' => ['biblioteca_gerenciar'],
+            'rh_aniversariantes' => ['aniversariantes_gerenciar'],
+        ];
+        $todas = array_merge(...array_values($cada));
+        foreach ($cada as $perfil => $permissoes) {
+            $u = $this->usuario('p-'.$perfil, [$perfil]);
+            foreach ($todas as $permissao) {
+                $this->assertSame(in_array($permissao, $permissoes, true), $u->pode($permissao), "$perfil × $permissao");
+            }
+        }
+        // O "*" dos administradores de área não publica no Integra (restrita).
+        $this->assertFalse($this->usuario('admprod', ['admin_producao'])->pode('integra_publicar'));
+
+        // O perfil antigo só aparece no cadastro de quem ainda o tem (para desmarcar); os novos aparecem para todos.
+        $ti = $this->usuario('ti', ['admin_tecnologia']);
+        $antigo = $this->usuario('antigo', ['gestao_rh']);
+        $this->actingAs($ti)->get(route('cadastros.usuarios.edit', $this->beto))->assertOk()
+            ->assertSee('Controle do Cardápio')->assertSee('Gestão do Integra')->assertDontSee('Gestão de RH (antigo)');
+        $this->get(route('cadastros.usuarios.edit', $antigo))->assertOk()->assertSee('Gestão de RH (antigo)');
+
+        // Comando: sem --confirmar só lista; com ele dá os quatro perfis novos e mantém o antigo.
+        $this->artisan('perfis:separar-gestao-rh')->assertSuccessful();
+        $this->assertFalse($antigo->fresh()->temPerfil('rh_cardapio'));
+        $this->artisan('perfis:separar-gestao-rh', ['--confirmar' => true])->assertSuccessful();
+        $novo = $antigo->fresh();
+        foreach (array_keys($cada) as $perfil) {
+            $this->assertTrue($novo->temPerfil($perfil), $perfil);
+        }
+        $this->assertTrue($novo->temPerfil('gestao_rh'));
+        $this->assertTrue($novo->pode('cardapio_gerenciar'));
     }
 
     public function test_pedido_de_prato_de_hoje_ate_as_oito_e_meia_com_troca_e_cancelamento(): void

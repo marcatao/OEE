@@ -44,6 +44,8 @@
           <legend><span class="etiqueta unidade-{{ $area }}">{{ $tituloArea }}</span></legend>
           @foreach ($perfis as $valor => $perfil)
             @continue(($perfil['area'] ?? 'manutencao') !== $area)
+            {{-- Perfil antigo (legado, ex.: Gestão de RH de antes de 17/12/2026): só aparece marcado, para poder desmarcar. --}}
+            @continue(! empty($perfil['legado']) && ! in_array($valor, $perfisMarcados, true))
             <label class="opcao">
               <input type="checkbox" name="perfis[]" value="{{ $valor }}" @checked(in_array($valor, $perfisMarcados, true))>
               <span><strong>{{ $perfil['rotulo'] }}</strong>@if (in_array($valor, $perfisDosGrupos, true)) <span class="etiqueta sinc-sucesso">pelo grupo</span>@endif<small>{{ $perfil['descricao'] }}</small></span>

@@ -146,7 +146,7 @@ class IntegraMuralTest extends TestCase
 
         // Moderador exclui o de qualquer um.
         $this->actingAs($this->beto)->postJson(route('integra.comentar', $p->ID_POST), ['texto' => 'Oi'])->assertOk();
-        $moderador = $this->usuario('moderador', ['operador'], ['integra_moderar']);
+        $moderador = $this->usuario('moderador', ['operador', 'rh_integra'], ['integra_moderar']);
         $outro = Comentario::where('ID_FUNC', $this->beto->id)->sole();
         $this->actingAs($moderador)->deleteJson(route('integra.comentarios.excluir', $outro->ID_COMENTARIO))->assertOk();
     }

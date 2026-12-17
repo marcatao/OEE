@@ -19,14 +19,14 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Cardápio (pedido do usuário em 12/12/2026) — regra ÚNICA do módulo:
- * - o cardápio da semana é uma imagem; quem publica no Integra (`integra_publicar`/`integra_moderar`) troca. Cada
+ * - o cardápio da semana é uma imagem; quem tem o perfil Controle do Cardápio (`cardapio_gerenciar`) troca. Cada
  *   troca grava uma linha nova (a mais recente é a da tela) e publica no Integra a postagem "Cardápio" (público Todos,
  *   assunto "Cardápio"): o sino avisa todo mundo;
  * - opções de prato (antes "prato light"): cada pessoa faz UM pedido por dia, escolhendo uma opção ativa servida
  *   NAQUELE dia da semana (`OpcaoLight::dias`, marcados pelo gestor; 17/12/2026), para hoje ou os próximos dias da
  *   semana atual (segunda a domingo); cada dia fecha às `LIGHT_ATE` (08:30, local) do próprio dia e, até lá, pode
- *   trocar ou cancelar. Pedido já feito continua valendo se o dia for desmarcado depois. A lista do dia fica para
- *   quem publica, e quem postou o cardápio mais recente recebe o aviso no sino (NotificacoesUsuario).
+ *   trocar ou cancelar. Pedido já feito continua valendo se o dia for desmarcado depois. A lista do dia fica para o
+ *   Controle do Cardápio, e quem postou o cardápio mais recente recebe o aviso no sino (NotificacoesUsuario).
  */
 class CardapioSemanal
 {
@@ -52,12 +52,12 @@ class CardapioSemanal
     }
 
     /**
-     * Quem troca o cardápio, as opções de prato e vê a lista de pedidos: a permissão `cardapio_gerenciar` (perfil
-     * Gestão de RH, grupo ou direto; 14/12/2026) ou quem publica (ou modera) no Integra.
+     * Quem troca o cardápio, as opções de prato e vê a lista de pedidos: SÓ quem tem o perfil Controle do Cardápio
+     * (`cardapio_gerenciar` exige `rh_cardapio`; 17/12/2026: publicar no Integra ou ser administrador não basta).
      */
     public function podeGerenciar(?Usuario $u): bool
     {
-        return $u !== null && ($u->pode('cardapio_gerenciar') || $this->acesso->podePublicar($u));
+        return $u !== null && $u->pode('cardapio_gerenciar');
     }
 
     /**
@@ -604,6 +604,6 @@ class CardapioSemanal
 
     private function exigir(bool $pode): void
     {
-        abort_unless($pode, 403, 'Só a Gestão de RH ou quem publica no Integra cuida do cardápio. Fale com um administrador.');
+        abort_unless($pode, 403, 'Só quem tem o perfil Controle do Cardápio (Gestão de RH) cuida do cardápio. Fale com um administrador.');
     }
 }

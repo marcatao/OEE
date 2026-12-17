@@ -500,7 +500,7 @@ class GestaoBiblioteca
     private function exigir(bool $pode): void
     {
         if (! $pode) {
-            throw new AuthorizationException('Só a gestão da biblioteca (perfil Gestão de RH) faz esta operação.');
+            throw new AuthorizationException('Só quem tem o perfil Controle da Biblioteca (Gestão de RH) faz esta operação.');
         }
     }
 }

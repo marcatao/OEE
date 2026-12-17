@@ -230,7 +230,7 @@ class IntegraImportacaoTest extends TestCase
         $acesso = app(AcessoIntegra::class);
         $this->assertFalse($acesso->visiveis($this->ana->fresh())->whereKey(103)->exists(), 'Nem a autora vê.');
         $moderador = Usuario::create(['entra_oid' => 'oid-mod', 'nome' => 'Mod', 'email' => 'mod@alumbra.com.br']);
-        $moderador->definirPerfis(['admin_producao']);
+        $moderador->definirPerfis(['admin_producao', 'rh_integra']);
         $moderador->definirPermissoesDiretas(['integra_moderar']);
         $this->assertTrue($acesso->noMural($moderador->fresh())->whereKey(103)->exists());
 

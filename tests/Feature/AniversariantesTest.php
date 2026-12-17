@@ -35,7 +35,7 @@ class AniversariantesTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-12-07 13:00:00', 'UTC')); // 10:00 em Brasília
         Storage::fake('local');
         Storage::fake(config('integra.disco', 'local'));
-        $this->rh = $this->usuario('Rita Recursos', ['gestao_rh']);
+        $this->rh = $this->usuario('Rita Recursos', ['rh_aniversariantes']);
         $this->ana = $this->usuario('Ana Sem Perfil');
     }
 

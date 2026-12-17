@@ -153,6 +153,7 @@ return [
     // Permissões que o "*" dos perfis de administrador de área NÃO cobre: só o Administrador de Tecnologia (que pode
     // tudo) ou quem as recebe num grupo ou direto no usuário (`usuario_permissoes`).
     'permissoes_restritas' => ['seguranca_painel', 'seguranca_historico', 'seguranca_paginas', 'seguranca_sessoes', 'integra_moderar',
+        'integra_publicar', // 17/12/2026: publicar no Integra só pelo perfil Gestão do Integra, grupo ou liberação direta (o * dos administradores não cobre)
         'sugestoes_gerenciar', 'webmaster_contato', 'webmaster_trabalhe'],
 
     // Permissões de TODO usuário ATIVO, mesmo sem perfil (o resto do portal continua fechado para ele): o mural da
@@ -178,9 +179,11 @@ return [
         'estoque' => 'admin_tecnologia',
         // Remoções na Portaria (14/12/2026): só o Administrador de Tecnologia.
         'portaria_remover' => 'admin_tecnologia',
-        // Gestão da biblioteca (14/12/2026): só a Gestão de RH ("somente gestores de RH").
-        'biblioteca_gerenciar' => 'gestao_rh',
-        'aniversariantes_gerenciar' => 'gestao_rh',
+        // Controles da Gestão de RH (17/12/2026: um perfil por tela; só quem tem a opção entra no controle).
+        'biblioteca_gerenciar' => 'rh_biblioteca',
+        'aniversariantes_gerenciar' => 'rh_aniversariantes',
+        'cardapio_gerenciar' => 'rh_cardapio',
+        'integra_moderar' => 'rh_integra',
         // Aprovações das SS da Ferramentaria (17/12/2026): só com o check do perfil, mesmo sendo administrador.
         'ferr_aprovar_projetos' => 'gestor_projetos',
         'ferr_aprovar_ferramentaria' => 'gestor_ferramentaria',
@@ -345,14 +348,46 @@ return [
             'unidades' => [],
             'permissoes' => ['faturamento_pedidos', 'faturamento_etapas'],
         ],
-        // ----- Gestão de RH (fora das três áreas; pedido do usuário em 14/12/2026) -----
-        'gestao_rh' => [
-            'rotulo' => 'Gestão de RH',
+        // ----- Gestão de RH (fora das três áreas) — separada por tela em 17/12/2026 (pedido do usuário): cada controle é
+        // uma opção própria; a pessoa pode ter uma, várias ou nenhuma, e SÓ quem tem a opção entra no controle
+        // (`permissoes_exigem_perfil`: nem o "*" dos administradores, nem grupo, nem liberação direta sem o perfil). -----
+        'rh_integra' => [
+            'rotulo' => 'Gestão do Integra',
             'area' => 'rh',
-            'descricao' => 'Cuida do Cardápio (troca o cardápio da semana, as opções de prato e vê os pedidos), da Biblioteca (cadastra e edita livros, autores, editoras e categorias, empresta, prorroga e devolve; recebe o aviso semanal dos atrasados), dos Aniversariantes (envia a planilha do mês) e do Integra: cria postagens e edita, exclui e fixa qualquer uma (moderação).',
+            'descricao' => 'Gerencia as postagens do Integra: cria postagens e edita, exclui e fixa qualquer uma, exclui comentários e cuida dos assuntos (moderação).',
             'unidades' => [],
-            // Integra: publicar e moderar (pedido do usuário em 14/12/2026, "edição e postagens no Integra").
-            'permissoes' => ['cardapio_gerenciar', 'integra_publicar', 'integra_moderar', 'biblioteca_gerenciar', 'aniversariantes_gerenciar'],
+            'permissoes' => ['integra_publicar', 'integra_moderar'],
+        ],
+        'rh_cardapio' => [
+            'rotulo' => 'Controle do Cardápio',
+            'area' => 'rh',
+            'descricao' => 'Troca o cardápio da semana, cuida das opções de prato (dias, prazo, premium) e vê os pedidos do dia.',
+            'unidades' => [],
+            'permissoes' => ['cardapio_gerenciar'],
+        ],
+        'rh_biblioteca' => [
+            'rotulo' => 'Controle da Biblioteca',
+            'area' => 'rh',
+            'descricao' => 'Cadastra e edita livros, autores, editoras e categorias, empresta, prorroga e devolve; recebe os avisos dos atrasados.',
+            'unidades' => [],
+            'permissoes' => ['biblioteca_gerenciar'],
+        ],
+        'rh_aniversariantes' => [
+            'rotulo' => 'Controle dos Aniversariantes',
+            'area' => 'rh',
+            'descricao' => 'Envia a planilha do mês, liga cada pessoa ao login do portal e publica a postagem do dia no Integra.',
+            'unidades' => [],
+            'permissoes' => ['aniversariantes_gerenciar'],
+        ],
+        // Perfil ANTIGO (14/12/2026), substituído pelos quatro acima: não dá mais acesso a nada e não aparece no cadastro
+        // (as linhas de quem o tinha continuam no banco; `perfis:separar-gestao-rh` copia para os novos, se o usuário decidir).
+        'gestao_rh' => [
+            'rotulo' => 'Gestão de RH (antigo)',
+            'area' => 'rh',
+            'legado' => true,
+            'descricao' => 'Substituído por Gestão do Integra, Controle do Cardápio, Controle da Biblioteca e Controle dos Aniversariantes.',
+            'unidades' => [],
+            'permissoes' => [],
         ],
         // ----- Webmaster (fora das três áreas: o site público não tem unidade; pedido do usuário em 14/12/2026) -----
         'webmaster' => [

@@ -131,9 +131,14 @@ class IntegraBaseTest extends TestCase
     public function test_moderar_e_restrita_e_publicar_vem_do_grupo_ou_direto(): void
     {
         $adminArea = $this->usuario('adminproducao', ['admin_producao']);
-        $this->assertTrue($adminArea->pode('integra_publicar'), 'O * dos administradores cobre publicar.');
+        // 17/12/2026 (Gestão de RH separada por tela): o "*" dos administradores não cobre publicar nem moderar; moderar
+        // exige o perfil Gestão do Integra (nem o Administrador de Tecnologia modera sem ele).
+        $this->assertFalse($adminArea->pode('integra_publicar'), 'Publicar é restrita: o * não cobre.');
         $this->assertFalse($adminArea->pode('integra_moderar'), 'Moderar é restrita: o * não cobre.');
-        $this->assertTrue($this->usuario('ti', ['admin_tecnologia'])->pode('integra_moderar'));
+        $this->assertTrue($this->usuario('ti', ['admin_tecnologia'])->pode('integra_publicar'));
+        $this->assertFalse($this->usuario('ti2', ['admin_tecnologia'])->pode('integra_moderar'));
+        $this->assertTrue($this->usuario('ti3', ['admin_tecnologia', 'rh_integra'])->pode('integra_moderar'));
+        $this->assertFalse($this->usuario('direto', ['operador'], ['integra_moderar'])->pode('integra_moderar'), 'Direto sem o perfil não modera.');
 
         $rh = $this->usuario('rh', ['operador']);
         $g = $this->grupo('Comunicação', [$rh]);
@@ -172,7 +177,7 @@ class IntegraBaseTest extends TestCase
     public function test_moderador_ve_todas_as_publicadas_mas_nao_os_rascunhos_dos_outros(): void
     {
         $autor = $this->usuario('autor', ['operador'], ['integra_publicar']);
-        $moderador = $this->usuario('moderador', ['operador'], ['integra_moderar']);
+        $moderador = $this->usuario('moderador', ['operador', 'rh_integra'], ['integra_moderar']);
         $semPublico = $this->postagem($autor, []);
         $rascunho = $this->postagem($autor, [null], Postagem::RASCUNHO);
 
@@ -186,7 +191,7 @@ class IntegraBaseTest extends TestCase
         $autor = $this->usuario('autor', ['operador'], ['integra_publicar']);
         $colega = $this->usuario('colega', ['operador'], ['integra_publicar']);
         $leitor = $this->usuario('leitor');
-        $moderador = $this->usuario('moderador', ['operador'], ['integra_moderar']);
+        $moderador = $this->usuario('moderador', ['operador', 'rh_integra'], ['integra_moderar']);
         $p = $this->postagem($autor, [null]);
 
         $this->assertTrue($this->acesso->podeEditar($autor, $p));
@@ -211,7 +216,7 @@ class IntegraBaseTest extends TestCase
         $autor = $this->usuario('autor', ['operador'], ['integra_publicar']);
         $ana = $this->usuario('ana');
         $beto = $this->usuario('beto');
-        $moderador = $this->usuario('moderador', ['operador'], ['integra_moderar']);
+        $moderador = $this->usuario('moderador', ['operador', 'rh_integra'], ['integra_moderar']);
         $p = $this->postagem($autor, [null]);
         $c = Comentario::create(['ID_POST' => $p->ID_POST, 'ID_FUNC' => $ana->id, 'DN_COMENTARIO' => 'Legal', 'DT_COMENTARIO' => now()]);
 

@@ -44,7 +44,7 @@ class IntegraPublicacaoTest extends TestCase
         $this->rh = $this->usuario('rh', ['operador'], ['integra_publicar']);
         $this->colega = $this->usuario('colega', ['operador'], ['integra_publicar']);
         $this->leitor = $this->usuario('leitor');
-        $this->moderador = $this->usuario('moderador', ['operador'], ['integra_moderar']);
+        $this->moderador = $this->usuario('moderador', ['operador', 'rh_integra'], ['integra_moderar']);
         $this->tag = Tag::create(['NOME_TAG' => 'Comunicado']);
     }
 
