@@ -1201,4 +1201,13 @@
     var grupo = e.target.closest && e.target.closest('[data-grupo-marcar]');
     if (grupo && e.target.type === 'checkbox') textoMarcar(grupo);
   });
+  // <details data-acordeao="grupo">: abrir um fecha os outros abertos do mesmo grupo (o atributo name="grupo" faz o
+  // mesmo nos navegadores novos; isto cobre os antigos).
+  document.addEventListener('toggle', function (e) {
+    var d = e.target;
+    if (!d.open || !d.dataset || !d.dataset.acordeao) return;
+    document.querySelectorAll('details[data-acordeao="' + d.dataset.acordeao + '"][open]').forEach(function (outro) {
+      if (outro !== d) outro.open = false;
+    });
+  }, true);
 })();

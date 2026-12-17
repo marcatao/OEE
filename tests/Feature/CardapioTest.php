@@ -11,6 +11,7 @@ use App\Models\Integra\PostagemPortal;
 use App\Models\Integra\PublicoPostagem;
 use App\Models\Usuario;
 use App\Services\Aplicativo\InicioAplicativo;
+use App\Services\Cardapio\CardapioSemanal;
 use App\Services\Integra\AcessoIntegra;
 use App\Services\Integra\HtmlPostagem;
 use App\Services\Notificacoes\NotificacoesUsuario;
@@ -18,6 +19,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\MessageBag;
+use Illuminate\Support\ViewErrorBag;
 use Tests\TestCase;
 
 /**
@@ -326,6 +329,18 @@ class CardapioTest extends TestCase
         $this->assertSame(0, substr_count($resumo, '<li>Filé de frango</li>'));
         $this->assertSame(5, substr_count($html, 'Nenhuma opção: o dia não aparece.'));
         $this->assertStringContainsString('data-marcar-todos', $html);
+        // Bloco recolhido por padrão e opções em acordeão (abrir uma fecha a outra).
+        $this->assertStringContainsString('<details class="cardapio-gestao" data-manter-aberto="gestao-opcoes" >', $html);
+        $this->assertSame(OpcaoLight::query()->naoExcluidas()->count(), substr_count($html, 'name="cardapio-opcao" data-acordeao="cardapio-opcao"'));
+        $this->assertStringContainsString('2 ativas · 1 desativada', $html);
+        // Com erro numa opção o bloco abre sozinho, com a opção aberta.
+        $this->patch('/oee/cardapio/opcoes/'.$this->opcao('Omelete')->id.'/dias', ['dias' => [], 'opcao_dias' => $this->opcao('Omelete')->id])
+            ->assertSessionHasErrors('dias');
+        $cardapio = app(CardapioSemanal::class);
+        $erros = (new ViewErrorBag)->put('default', new MessageBag(['dias' => ['Marque ao menos um dia da semana.']]));
+        $comErro = view('cardapio._gestao-opcoes', ['errors' => $erros, 'semanaGestao' => $cardapio->semana(),
+            'todasOpcoes' => $cardapio->opcoesParaGerenciar()])->render();
+        $this->assertMatchesRegularExpression('/<details class="cardapio-gestao" data-manter-aberto="gestao-opcoes"\s+open\s*>/', $comErro);
         $this->assertStringContainsString('data-manter-posicao', $html);
 
         // Quem só pede não vê a gestão.

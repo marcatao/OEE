@@ -2573,6 +2573,14 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .cardapio-resumo-dias p { margin:0; font-size:.85rem; }
 .cardapio-checks-dias .cardapio-marcar-todos { margin-left:.25rem; }
 #opcoes-light h2 .etiqueta { vertical-align:middle; margin-left:.35rem; font-size:.75rem; color:var(--primaria); }
+.cardapio-gestao > summary { list-style:none; display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .9rem; cursor:pointer; }
+.cardapio-gestao > summary::-webkit-details-marker { display:none; }
+.cardapio-gestao > summary::before { content:""; width:.6rem; height:.6rem; border-right:2px solid var(--suave); border-bottom:2px solid var(--suave); transform:rotate(-45deg); transition:transform .15s; flex:0 0 auto; }
+.cardapio-gestao[open] > summary::before { transform:rotate(45deg); }
+.cardapio-gestao > summary:focus-visible { outline:3px solid var(--primaria); outline-offset:4px; border-radius:6px; }
+.cardapio-gestao > summary h2 { margin:0; }
+.cardapio-gestao-resumo { font-size:.9rem; }
+.cardapio-gestao[open] > summary { margin-bottom:.5rem; }
 .cardapio-subtitulo { margin:1.5rem 0 .5rem; font-size:1rem; }
 .cardapio-anteriores { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(9rem, 1fr)); gap:.75rem; }
 .cardapio-anteriores li { display:grid; gap:.3rem; font-size:.85rem; }

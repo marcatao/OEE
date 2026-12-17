@@ -886,7 +886,8 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   checks seg–dom, ao menos um; pausar = Desativar). A pessoa só vê e só pede (servidor confere, `CardapioSemanal::
   pedir`) a opção nos dias marcados; dia sem opção nem pedido não aparece (`diasVisiveis`); pedido já feito vale mesmo
   com o dia desmarcado depois; app = `opcoesDoDia()` de hoje. Datas especiais (Natal, feriado) ficam de fora. Cardápios
-  anteriores = até 3, um por semana (o envio mais recente). Gestão (`cardapio._gestao-opcoes`, só quem gerencia) LOGO
+  anteriores = até 3, um por semana (o envio mais recente). Gestão (`cardapio._gestao-opcoes`, só quem gerencia, RECOLHIDA
+  por padrão com o total de ativas/desativadas; opções em acordeão `details[name][data-acordeao]`: abrir uma fecha a outra) LOGO
   ABAIXO da imagem: resumo "O que os solicitantes veem em cada dia" + opções com "Marcar todos | Desmarcar todos"
   (`[data-marcar-todos]`); salvar volta ao mesmo lugar da página com as opções abertas (`[data-manter-posicao]` +
   `details[data-manter-aberto]`, componentes.js 13). Lista de pedidos: coluna "Último salvamento" = `atualizado_em`

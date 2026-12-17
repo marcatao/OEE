@@ -4,8 +4,18 @@
 @php
   $cs = \App\Services\Cardapio\CardapioSemanal::class;
 @endphp
+@php
+  $ativasGestao = $todasOpcoes->where('ativo', true)->count();
+  $desativadasGestao = $todasOpcoes->count() - $ativasGestao;
+@endphp
+{{-- Bloco recolhido por padrão (pedido do usuário em 17/12/2026); abre sozinho com erro de opção e volta aberto depois
+     de salvar (data-manter-aberto). As opções são um acordeão: abrir uma fecha a outra ([data-acordeao], componentes.js 13). --}}
 <section class="cartao nao-imprimir" id="opcoes-light" aria-labelledby="opcoes-titulo">
-  <h2 id="opcoes-titulo">Opções de prato <span class="etiqueta">Gestão do cardápio</span></h2>
+<details class="cardapio-gestao" data-manter-aberto="gestao-opcoes" @if ($errors->has('dias') || $errors->has('nome')) open @endif>
+  <summary>
+    <h2 id="opcoes-titulo">Opções de prato <span class="etiqueta">Gestão do cardápio</span></h2>
+    <span class="suave cardapio-gestao-resumo">{{ $ativasGestao }} {{ $ativasGestao === 1 ? 'ativa' : 'ativas' }}@if ($desativadasGestao) · {{ $desativadasGestao }} {{ $desativadasGestao === 1 ? 'desativada' : 'desativadas' }}@endif</span>
+  </summary>
   <p class="suave">Cada opção aparece para pedir só nos dias marcados. Clique na opção para mudar os dias.
     <strong>Desativar</strong> pausa a opção sem perder os dias; <strong>Excluir</strong> tira da lista (os pedidos já feitos continuam valendo).</p>
 
@@ -36,7 +46,7 @@
     @foreach ($todasOpcoes as $o)
       @php($diasDaOpcao = $o->dias())
       <li id="opcao-{{ $o->id }}" @class(['inativa' => ! $o->ativo])>
-        <details class="cardapio-opcao" data-manter-aberto="opcao-{{ $o->id }}"
+        <details class="cardapio-opcao" name="cardapio-opcao" data-acordeao="cardapio-opcao" data-manter-aberto="opcao-{{ $o->id }}"
                  @if ($errors->has('dias') && (int) old('opcao_dias') === (int) $o->id) open @endif>
           <summary>
             <span class="cardapio-opcao-nome">{{ $o->nome }} @unless ($o->ativo)<span class="etiqueta">Desativada</span>@endunless</span>
@@ -80,4 +90,5 @@
     @include('cardapio._checks-dias', ['legenda' => 'Servida em',
       'marcados' => old('opcao_dias') || ! old('dias_enviados') ? \App\Models\Cardapio\OpcaoLight::TODOS_OS_DIAS : array_map('intval', (array) old('dias', []))])
   </form>
+</details>
 </section>
