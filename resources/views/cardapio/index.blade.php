@@ -77,9 +77,8 @@
         <div class="acoes nao-imprimir">
           <form method="get" class="cardapio-dia" action="{{ route('cardapio.index') }}#pedidos-light">
             <label class="visualmente-oculto" for="cardapio-dia">Dia</label>
-            {{-- Trocar a data já carrega (data-auto-enviar, componentes.js 13); o "Ver" fica só sem JavaScript. --}}
+            {{-- Trocar a data já carrega (data-auto-enviar, componentes.js 13); sem botão "Ver" (pedido do usuário). --}}
             <input type="date" id="cardapio-dia" name="dia" value="{{ $dia }}" data-auto-enviar>
-            <noscript><button class="botao secundario" type="submit">Ver</button></noscript>
           </form>
           <button class="botao secundario" type="button" data-imprimir>@include('layouts.partials.icone', ['nome' => 'imprimir']) Imprimir</button>
         </div>
