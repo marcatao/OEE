@@ -153,7 +153,8 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `max`…) ganha o aviso em vermelho embaixo dele (`.aviso-campo`, `.campo-invalido`), o primeiro recebe o foco, um resumo
   aparece junto do botão e o `confirm()` do formulário não abre; funciona na lista com busca (o `<select>` escondido,
   que o navegador não consegue avisar). Erros do servidor vão para o campo pelo `#erros-campos` (JSON do layout).
-  Campo obrigatório novo: marque `required` no HTML (e valide no servidor); rótulo do aviso = `data-rotulo`,
+  Campo obrigatório novo: marque `required` no HTML (e valide no servidor); texto curto próprio para o campo vazio =
+  `data-aviso-faltando` (ex.: "Informe o horário." no Cardápio); rótulo do aviso = `data-rotulo`,
   `aria-label` ou o `<label>`. Para ficar de fora: `novalidate` no form ou `formnovalidate` no botão.
 - Toda rota interna fica no grupo `auth`. `tests/Feature/AcessoDiretoRotasTest.php` tenta TODAS as rotas sem a permissão (rota
   só com login precisa estar justificada em `SO_LOGIN`). Página nova: registre a chave em `config/oee.php` (`permissoes`), proteja a

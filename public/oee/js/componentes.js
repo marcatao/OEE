@@ -750,6 +750,8 @@
 
   function mensagemDo(el) {
     var v = el.validity, nome = rotuloDo(el), alvo = nome === ROTULO_NEUTRO ? nome : '"' + nome + '"';
+    // data-aviso-faltando="…": texto curto próprio para o campo vazio (ex.: o horário da refeição do Cardápio).
+    if (v.valueMissing && el.dataset.avisoFaltando) return el.dataset.avisoFaltando;
     if (v.valueMissing) {
       if (el.tagName === 'SELECT' || el.type === 'radio') return 'Escolha ' + alvo + '.';
       if (el.type === 'checkbox') return 'Marque ' + alvo + '.';

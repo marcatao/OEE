@@ -135,7 +135,7 @@
                            value="{{ $doDia ? old('observacao') : ($p?->observacao ?? '') }}" placeholder="Ex.: sem cebola">
                   </label>
                   <label class="cardapio-hora-refeicao">Horário da refeição
-                    <input type="time" name="hora_refeicao" required data-rotulo="Horário da refeição de {{ $nomeDia }}"
+                    <input type="time" name="hora_refeicao" required data-rotulo="Horário da refeição de {{ $nomeDia }}" data-aviso-faltando="Informe o horário."
                            value="{{ $doDia ? old('hora_refeicao') : ($p?->hora_refeicao ?? '') }}">
                   </label>
                   <button class="botao" type="submit">{{ $p ? 'Trocar' : 'Pedir' }}</button>
