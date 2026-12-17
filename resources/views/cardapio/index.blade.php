@@ -62,8 +62,9 @@
     <p class="suave">Escolha o seu prato para qualquer dia da semana. Cada dia fecha às <strong>{{ $horaLimite }}</strong>
       do próprio dia (hoje até as {{ $horaLimite }}, amanhã até as {{ $horaLimite }} de amanhã…). Até lá dá para trocar ou cancelar.</p>
 
-    @if ($opcoes->isEmpty())
-      <p class="suave">Nenhuma opção de prato disponível no momento.</p>
+    {{-- Só os dias com alguma opção servida (ou com pedido seu): cada opção vale nos dias marcados pelo gestor. --}}
+    @if (empty($semana))
+      <p class="suave">Nenhuma opção de prato disponível nesta semana.</p>
     @endif
 
     <ol class="cardapio-dias" aria-label="Dias da semana">
@@ -91,7 +92,10 @@
               <p class="suave cardapio-sem-pedido">Sem pedido.</p>
             @endif
 
-            @if ($d['aberto'] && $opcoes->isNotEmpty())
+            @if ($d['aberto'] && $d['opcoes']->isEmpty())
+              <p class="suave cardapio-sem-pedido">Nenhuma opção servida neste dia.</p>
+            @endif
+            @if ($d['aberto'] && $d['opcoes']->isNotEmpty())
               <div class="cardapio-dia-acoes">
                 <form method="post" action="{{ route('cardapio.light.pedir') }}" class="cardapio-pedido">
                   @csrf
@@ -99,7 +103,7 @@
                   <label>Prato
                     <select name="opcao_id" required data-rotulo="Prato de {{ $nomeDia }}">
                       <option value="">Escolha…</option>
-                      @foreach ($opcoes as $o)
+                      @foreach ($d['opcoes'] as $o)
                         <option value="{{ $o->id }}" @selected((int) ($doDia ? old('opcao_id') : ($p?->opcao_id ?? 0)) === (int) $o->id)>{{ $o->nome }}</option>
                       @endforeach
                     </select>
@@ -168,22 +172,63 @@
 
     <section class="cartao nao-imprimir" id="opcoes-light" aria-labelledby="opcoes-titulo">
       <h2 id="opcoes-titulo">Opções de prato</h2>
+      <p class="suave">Cada opção aparece para pedir só nos dias marcados. Clique na opção para mudar os dias.
+        <strong>Desativar</strong> pausa a opção sem perder os dias; <strong>Excluir</strong> tira da lista (os pedidos já feitos continuam valendo).</p>
+      @php($diasCurtos = \App\Services\Cardapio\CardapioSemanal::DIAS_CURTOS)
       <ul class="cardapio-opcoes">
         @foreach ($todasOpcoes as $o)
-          <li @class(['inativa' => ! $o->ativo])>
-            <span>{{ $o->nome }} @unless ($o->ativo)<span class="etiqueta">Desativada</span>@endunless</span>
-            <form method="post" action="{{ route('cardapio.opcoes.alternar', $o) }}">
-              @csrf @method('PATCH')
-              <button class="botao secundario pequeno" type="submit">{{ $o->ativo ? 'Desativar' : 'Reativar' }}</button>
-            </form>
+          @php($diasDaOpcao = $o->dias())
+          <li id="opcao-{{ $o->id }}" @class(['inativa' => ! $o->ativo])>
+            <details class="cardapio-opcao" @if ($errors->has('dias') && (int) old('opcao_dias') === (int) $o->id) open @endif>
+              <summary>
+                <span class="cardapio-opcao-nome">{{ $o->nome }} @unless ($o->ativo)<span class="etiqueta">Desativada</span>@endunless</span>
+                <span class="cardapio-opcao-dias" aria-label="Dias: {{ \App\Services\Cardapio\CardapioSemanal::textoDias($diasDaOpcao) }}">
+                  @foreach ($diasCurtos as $iso => $curto)
+                    <span @class(['cardapio-chip-dia', 'marcado' => in_array($iso, $diasDaOpcao, true)]) aria-hidden="true">{{ $curto }}</span>
+                  @endforeach
+                </span>
+              </summary>
+              <form method="post" action="{{ route('cardapio.opcoes.dias', $o) }}" class="cardapio-opcao-form">
+                @csrf @method('PATCH')
+                <input type="hidden" name="opcao_dias" value="{{ $o->id }}">
+                <fieldset class="cardapio-checks-dias">
+                  <legend>Dias em que "{{ $o->nome }}" é servido</legend>
+                  @foreach (\App\Services\Cardapio\CardapioSemanal::DIAS_NOMES as $iso => $nomeDiaSemana)
+                    <label><input type="checkbox" name="dias[]" value="{{ $iso }}" @checked(in_array($iso, $diasDaOpcao, true))> {{ $nomeDiaSemana }}</label>
+                  @endforeach
+                </fieldset>
+                <button class="botao pequeno" type="submit">Salvar dias</button>
+              </form>
+            </details>
+            <div class="cardapio-opcao-acoes">
+              <form method="post" action="{{ route('cardapio.opcoes.alternar', $o) }}">
+                @csrf @method('PATCH')
+                <button class="botao secundario pequeno" type="submit">{{ $o->ativo ? 'Desativar' : 'Reativar' }}</button>
+              </form>
+              <form method="post" action="{{ route('cardapio.opcoes.excluir', $o) }}"
+                    data-confirmar-envio="Excluir a opção &quot;{{ $o->nome }}&quot;? Ela sai da lista e não pode mais ser pedida (os pedidos já feitos continuam valendo).">
+                @csrf @method('DELETE')
+                <button class="botao perigo pequeno" type="submit">Excluir</button>
+              </form>
+            </div>
           </li>
         @endforeach
       </ul>
       <form method="post" action="{{ route('cardapio.opcoes.criar') }}" class="cardapio-nova-opcao">
         @csrf
-        <label class="visualmente-oculto" for="nova-opcao">Nova opção</label>
-        <input type="text" id="nova-opcao" name="nome" maxlength="100" required placeholder="Nova opção (ex.: Peixe grelhado)" data-rotulo="Nova opção">
-        <button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'mais']) Incluir</button>
+        <input type="hidden" name="dias_enviados" value="1">
+        <div class="cardapio-nova-opcao-linha">
+          <label class="visualmente-oculto" for="nova-opcao">Nova opção</label>
+          <input type="text" id="nova-opcao" name="nome" maxlength="100" required placeholder="Nova opção (ex.: Peixe grelhado)" data-rotulo="Nova opção"
+                 value="{{ old('opcao_dias') ? '' : old('nome') }}">
+          <button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'mais']) Incluir</button>
+        </div>
+        <fieldset class="cardapio-checks-dias">
+          <legend>Servida em</legend>
+          @foreach (\App\Services\Cardapio\CardapioSemanal::DIAS_NOMES as $iso => $nomeDiaSemana)
+            <label><input type="checkbox" name="dias[]" value="{{ $iso }}" @checked(old('opcao_dias') || ! old('dias_enviados') || in_array((string) $iso, (array) old('dias', []), true))> {{ $nomeDiaSemana }}</label>
+          @endforeach
+        </fieldset>
       </form>
 
       @if ($anteriores->isNotEmpty())

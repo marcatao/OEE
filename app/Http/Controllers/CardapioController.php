@@ -24,10 +24,10 @@ class CardapioController extends Controller
     {
         $u = $request->user();
         $gerencia = $this->cardapio->podeGerenciar($u);
+        $atual = $this->cardapio->atual();
         $dados = [
-            'atual' => $this->cardapio->atual(),
-            'opcoes' => $this->cardapio->opcoesAtivas(),
-            'semana' => $this->cardapio->semana($u),
+            'atual' => $atual,
+            'semana' => $this->cardapio->diasVisiveis($this->cardapio->semana($u)),
             'horaLimite' => $this->cardapio->horaLimite(),
             'gerencia' => $gerencia,
         ];
@@ -36,8 +36,11 @@ class CardapioController extends Controller
             $pedidos = $this->cardapio->pedidosDoDia($dia);
             $dados += [
                 'dia' => $dia, 'pedidos' => $pedidos, 'resumo' => $this->cardapio->resumo($pedidos),
-                'todasOpcoes' => OpcaoLight::query()->ordenadas()->get(),
-                'anteriores' => Cardapio::query()->with('postadoPor')->orderByDesc('id')->skip(1)->limit(8)->get(),
+                'todasOpcoes' => $this->cardapio->opcoesParaGerenciar(),
+                // Um por semana (o envio mais recente dela), sem a semana do cardápio atual.
+                'anteriores' => Cardapio::query()->with('postadoPor')->orderByDesc('id')->limit(40)->get()
+                    ->reject(fn (Cardapio $c) => $atual && $c->inicio()->isSameDay($atual->inicio()))
+                    ->unique(fn (Cardapio $c) => $c->inicio()->toDateString())->take(8)->values(),
                 'semanaPadrao' => now()->setTimezone(config('oee.fuso_exibicao'))->startOfWeek(Carbon::MONDAY)->toDateString(),
             ];
         }
@@ -92,10 +95,30 @@ class CardapioController extends Controller
 
     public function criarOpcao(Request $request): RedirectResponse
     {
-        $dados = $request->validate(['nome' => ['required', 'string', 'max:100']], ['nome.required' => 'Informe o nome da opção.']);
-        $opcao = $this->cardapio->criarOpcao($request->user(), $dados['nome']);
+        $dados = $request->validate(['nome' => ['required', 'string', 'max:100'], 'dias' => ['nullable', 'array'], 'dias.*' => ['integer']],
+            ['nome.required' => 'Informe o nome da opção.']);
+        // Formulário da tela sempre manda os dias (o campo `dias_enviados` diz que veio); sem ele (chamadas antigas) = todos.
+        $dias = $request->boolean('dias_enviados') ? array_values($dados['dias'] ?? []) : null;
+        $opcao = $this->cardapio->criarOpcao($request->user(), $dados['nome'], $dias);
 
-        return redirect()->to(route('cardapio.index').'#opcoes-light')->with('ok', 'Opção "'.$opcao->nome.'" disponível.');
+        return redirect()->to(route('cardapio.index').'#opcoes-light')
+            ->with('ok', 'Opção "'.$opcao->nome.'" disponível ('.mb_strtolower(CardapioSemanal::textoDias($opcao->dias())).').');
+    }
+
+    public function diasOpcao(Request $request, OpcaoLight $opcao): RedirectResponse
+    {
+        $dados = $request->validate(['dias' => ['nullable', 'array'], 'dias.*' => ['integer']]);
+        $opcao = $this->cardapio->definirDias($request->user(), $opcao, array_values($dados['dias'] ?? []));
+
+        return redirect()->to(route('cardapio.index').'#opcao-'.$opcao->id)
+            ->with('ok', 'Opção "'.$opcao->nome.'": '.mb_strtolower(CardapioSemanal::textoDias($opcao->dias())).'.');
+    }
+
+    public function excluirOpcao(Request $request, OpcaoLight $opcao): RedirectResponse
+    {
+        $opcao = $this->cardapio->excluirOpcao($request->user(), $opcao);
+
+        return redirect()->to(route('cardapio.index').'#opcoes-light')->with('ok', 'Opção "'.$opcao->nome.'" excluída.');
     }
 
     public function alternarOpcao(Request $request, OpcaoLight $opcao): RedirectResponse

@@ -22,10 +22,11 @@ use Illuminate\Validation\ValidationException;
  * - o cardápio da semana é uma imagem; quem publica no Integra (`integra_publicar`/`integra_moderar`) troca. Cada
  *   troca grava uma linha nova (a mais recente é a da tela) e publica no Integra a postagem "Cardápio" (público Todos,
  *   assunto "Cardápio"): o sino avisa todo mundo;
- * - opções de prato (antes "prato light"): cada pessoa faz UM pedido por dia, escolhendo uma opção ativa, para
- *   qualquer dia da semana atual (segunda a domingo); cada dia fecha às `LIGHT_ATE` (08:30, local) do próprio dia e,
- *   até lá, pode trocar ou cancelar. A lista do dia fica para quem publica, e quem postou o cardápio
- *   mais recente recebe o aviso no sino (NotificacoesUsuario).
+ * - opções de prato (antes "prato light"): cada pessoa faz UM pedido por dia, escolhendo uma opção ativa servida
+ *   NAQUELE dia da semana (`OpcaoLight::dias`, marcados pelo gestor; 17/12/2026), para hoje ou os próximos dias da
+ *   semana atual (segunda a domingo); cada dia fecha às `LIGHT_ATE` (08:30, local) do próprio dia e, até lá, pode
+ *   trocar ou cancelar. Pedido já feito continua valendo se o dia for desmarcado depois. A lista do dia fica para
+ *   quem publica, e quem postou o cardápio mais recente recebe o aviso no sino (NotificacoesUsuario).
  */
 class CardapioSemanal
 {
@@ -145,7 +146,9 @@ class CardapioSemanal
     /**
      * Os 7 dias da semana ATUAL (segunda a domingo, local), cada um com a situação e o pedido do usuário.
      *
-     * @return list<array{dia: string, data: Carbon, hoje: bool, aberto: bool, pedido: ?PedidoLight}>
+     * `opcoes` = as opções ativas servidas naquele dia da semana.
+     *
+     * @return list<array{dia: string, data: Carbon, hoje: bool, aberto: bool, pedido: ?PedidoLight, opcoes: Collection<int, OpcaoLight>}>
      */
     public function semana(?Usuario $u = null): array
     {
@@ -153,11 +156,29 @@ class CardapioSemanal
         $pedidos = $u ? PedidoLight::query()->validos()->with('opcao')->where('usuario_id', $u->id)
             ->whereIn('dia', $dias)->get()->keyBy('dia') : collect();
         $hoje = $this->hoje();
+        $ativas = $this->opcoesAtivas();
 
-        return array_map(fn (string $dia) => [
-            'dia' => $dia, 'data' => Carbon::createFromFormat('Y-m-d', $dia, config('oee.fuso_exibicao', 'America/Sao_Paulo'))->startOfDay(),
-            'hoje' => $dia === $hoje, 'aberto' => $this->prazoAberto($dia), 'pedido' => $pedidos->get($dia),
-        ], $dias);
+        return array_map(function (string $dia) use ($pedidos, $hoje, $ativas) {
+            $data = Carbon::createFromFormat('Y-m-d', $dia, config('oee.fuso_exibicao', 'America/Sao_Paulo'))->startOfDay();
+
+            return [
+                'dia' => $dia, 'data' => $data, 'hoje' => $dia === $hoje, 'aberto' => $this->prazoAberto($dia),
+                'pedido' => $pedidos->get($dia),
+                'opcoes' => $ativas->filter(fn (OpcaoLight $o) => $o->valeNoDia($data->dayOfWeekIso))->values(),
+            ];
+        }, $dias);
+    }
+
+    /**
+     * Dias que aparecem em "Opções de prato": os que têm alguma opção ativa servida ou um pedido da pessoa (pedido
+     * feito antes de o dia ser desmarcado continua valendo e aparece).
+     *
+     * @param  list<array<string, mixed>>  $semana
+     * @return list<array<string, mixed>>
+     */
+    public function diasVisiveis(array $semana): array
+    {
+        return array_values(array_filter($semana, fn (array $d) => $d['pedido'] !== null || $d['opcoes']->isNotEmpty()));
     }
 
     /** @return list<string> segunda a domingo da semana atual (AAAA-MM-DD, local) */
@@ -174,6 +195,20 @@ class CardapioSemanal
         return OpcaoLight::query()->ativas()->ordenadas()->get();
     }
 
+    /** Opções ativas servidas no dia (AAAA-MM-DD local; padrão hoje). @return Collection<int, OpcaoLight> */
+    public function opcoesDoDia(?string $dia = null): Collection
+    {
+        $iso = $this->diaIso($dia ?? $this->hoje());
+
+        return $this->opcoesAtivas()->filter(fn (OpcaoLight $o) => $o->valeNoDia($iso))->values();
+    }
+
+    /** Opções da gestão (ativas e desativadas; as excluídas não aparecem). @return Collection<int, OpcaoLight> */
+    public function opcoesParaGerenciar(): Collection
+    {
+        return OpcaoLight::query()->naoExcluidas()->ordenadas()->get();
+    }
+
     public function pedidoDe(Usuario $u, ?string $dia = null): ?PedidoLight
     {
         return PedidoLight::query()->with('opcao')->where('dia', $dia ?? $this->hoje())->where('usuario_id', $u->id)->first();
@@ -186,6 +221,11 @@ class CardapioSemanal
         $opcao = OpcaoLight::query()->ativas()->whereKey($opcaoId)->first();
         if (! $opcao) {
             throw ValidationException::withMessages(['opcao_id' => 'Escolha uma das opções de prato.']);
+        }
+        $iso = $this->diaIso($dia);
+        if (! $opcao->valeNoDia($iso)) {
+            throw ValidationException::withMessages(['opcao_id' => '"'.$opcao->nome.'" não é servido '.self::DIAS_ARTIGO[$iso]
+                .'. Escolha uma das opções '.$this->rotuloDia($dia).'.']);
         }
         $observacao = trim((string) $observacao);
         if (mb_strlen($observacao) > self::OBSERVACAO_MAX) {
@@ -227,6 +267,21 @@ class CardapioSemanal
     public const DIAS_CURTOS = [1 => 'seg', 2 => 'ter', 3 => 'qua', 4 => 'qui', 5 => 'sex', 6 => 'sáb', 7 => 'dom'];
 
     public const DIAS_NOMES = [1 => 'Segunda', 2 => 'Terça', 3 => 'Quarta', 4 => 'Quinta', 5 => 'Sexta', 6 => 'Sábado', 7 => 'Domingo'];
+
+    public const DIAS_ARTIGO = [1 => 'na segunda', 2 => 'na terça', 3 => 'na quarta', 4 => 'na quinta', 5 => 'na sexta',
+        6 => 'no sábado', 7 => 'no domingo'];
+
+    /** "Todos os dias", "Segunda a sexta" ou "seg, qua, sex". @param  list<int>  $dias */
+    public static function textoDias(array $dias): string
+    {
+        sort($dias);
+
+        return match ($dias) {
+            OpcaoLight::TODOS_OS_DIAS => 'Todos os dias',
+            [1, 2, 3, 4, 5] => 'Segunda a sexta',
+            default => implode(', ', array_map(fn (int $d) => self::DIAS_CURTOS[$d], $dias)),
+        };
+    }
 
     /** Pedidos válidos do dia, por opção e nome. @return Collection<int, PedidoLight> */
     public function pedidosDoDia(string $dia): Collection
@@ -270,31 +325,87 @@ class CardapioSemanal
 
     // ----------------------------------------------------------------- opções
 
-    public function criarOpcao(Usuario $u, string $nome): OpcaoLight
+    /**
+     * Inclui uma opção servida nos dias marcados (null = todos). Nome igual ao de outra opção não excluída (sem
+     * diferença de maiúsculas) é recusado; a desativada se reativa pela lista (17/12/2026).
+     *
+     * @param  list<int>|null  $dias
+     */
+    public function criarOpcao(Usuario $u, string $nome, ?array $dias = null): OpcaoLight
     {
         $this->exigir($this->podeGerenciar($u));
         $nome = Str::limit(trim(preg_replace('/\s+/u', ' ', $nome) ?? ''), 100, '');
         if ($nome === '') {
             throw ValidationException::withMessages(['nome' => 'Informe o nome da opção.']);
         }
-        $existente = OpcaoLight::query()->get()->first(fn ($o) => Str::lower($o->nome) === Str::lower($nome));
+        $dias = $dias === null ? OpcaoLight::TODOS_OS_DIAS : $this->conferirDias($dias);
+        $existente = OpcaoLight::query()->naoExcluidas()->get()->first(fn ($o) => Str::lower($o->nome) === Str::lower($nome));
         if ($existente) {
-            if (! $existente->ativo) {
-                $existente->fill(['ativo' => true])->save(); // a mesma opção volta a valer
-            }
-
-            return $existente;
+            throw ValidationException::withMessages(['nome' => 'Já existe a opção "'.$existente->nome.'"'
+                .($existente->ativo ? '.' : ' (desativada): use "Reativar" na lista.')]);
         }
 
-        return OpcaoLight::create(['nome' => $nome, 'ativo' => true, 'ordem' => (int) OpcaoLight::query()->max('ordem') + 1]);
+        return OpcaoLight::create(['nome' => $nome, 'ativo' => true, 'ordem' => (int) OpcaoLight::query()->max('ordem') + 1,
+            'dias_semana' => OpcaoLight::textoDosDias($dias)]);
+    }
+
+    /**
+     * Dias da semana em que a opção aparece para pedir (ao menos um; para pausar, "Desativar"). Os pedidos já feitos
+     * continuam valendo.
+     *
+     * @param  array<mixed>  $dias
+     */
+    public function definirDias(Usuario $u, OpcaoLight $opcao, array $dias): OpcaoLight
+    {
+        $this->exigir($this->podeGerenciar($u));
+        $this->exigirNaoExcluida($opcao);
+        $opcao->fill(['dias_semana' => OpcaoLight::textoDosDias($this->conferirDias($dias))])->save();
+
+        return $opcao;
     }
 
     public function alternarOpcao(Usuario $u, OpcaoLight $opcao): OpcaoLight
     {
         $this->exigir($this->podeGerenciar($u));
+        $this->exigirNaoExcluida($opcao);
         $opcao->fill(['ativo' => ! $opcao->ativo])->save();
 
         return $opcao;
+    }
+
+    /** Exclui a opção: some das telas e não pode mais ser pedida; a linha fica (pedidos antigos apontam para ela). */
+    public function excluirOpcao(Usuario $u, OpcaoLight $opcao): OpcaoLight
+    {
+        $this->exigir($this->podeGerenciar($u));
+        $this->exigirNaoExcluida($opcao);
+        $opcao->fill(['ativo' => false, 'excluido_em' => now(), 'excluido_por_id' => (int) $u->id])->save();
+
+        return $opcao;
+    }
+
+    /** @param  array<mixed>  $dias  @return list<int> */
+    private function conferirDias(array $dias): array
+    {
+        $validos = array_values(array_unique(array_filter(
+            array_map(fn ($d) => is_numeric($d) ? (int) $d : 0, $dias), fn (int $d) => $d >= 1 && $d <= 7,
+        )));
+        sort($validos);
+        if ($validos === []) {
+            throw ValidationException::withMessages(['dias' => 'Marque ao menos um dia da semana (para pausar a opção, use "Desativar").']);
+        }
+
+        return $validos;
+    }
+
+    private function exigirNaoExcluida(OpcaoLight $opcao): void
+    {
+        abort_if($opcao->excluido_em !== null, 404);
+    }
+
+    /** Dia da semana ISO (1 = segunda … 7 = domingo) de um dia AAAA-MM-DD. */
+    private function diaIso(string $dia): int
+    {
+        return Carbon::createFromFormat('Y-m-d', $dia, config('oee.fuso_exibicao', 'America/Sao_Paulo'))->dayOfWeekIso;
     }
 
     private function agoraLocal(): Carbon

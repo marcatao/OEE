@@ -174,6 +174,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/', [CardapioController::class, 'trocar'])->middleware('throttle:20,1')->name('trocar');
         Route::post('opcoes', [CardapioController::class, 'criarOpcao'])->name('opcoes.criar');
         Route::patch('opcoes/{opcao}', [CardapioController::class, 'alternarOpcao'])->whereNumber('opcao')->name('opcoes.alternar');
+        Route::patch('opcoes/{opcao}/dias', [CardapioController::class, 'diasOpcao'])->whereNumber('opcao')->name('opcoes.dias');
+        Route::delete('opcoes/{opcao}', [CardapioController::class, 'excluirOpcao'])->whereNumber('opcao')->name('opcoes.excluir');
     });
 
     // Igualdade salarial (14/12/2026; permissão `igualdade_salarial`: todo usuário ATIVO, mesmo sem perfil): o PDF do

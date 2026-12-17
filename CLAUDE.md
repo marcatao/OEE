@@ -879,9 +879,16 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   "Cardápio" no Integra (`PublicacaoIntegra::publicarAutomatica`: postagem NOVA, imagem, assunto "Cardápio", público
   Todos, publicada na hora → o sino avisa todos). **Opções de prato** (nas telas; era "prato light", renomeado em
   14/12/2026 — tabelas/rotas/classes continuam `*_light`): opções em `cardapio_opcoes_light` (nascem Omelete,
-  Omelete de frios, Filé de frango; quem publica inclui/desativa, nunca exclui); UM pedido por pessoa e dia LOCAL em
+  Omelete de frios, Filé de frango; quem gerencia inclui, desativa e EXCLUI — `excluido_em/por`, a linha fica para os
+  pedidos antigos; nome repetido sem diferença de maiúsculas entre as não excluídas é recusado). **Dias da semana por
+  opção** (pedido do usuário em 17/12/2026): `cardapio_opcoes_light.dias_semana` ("1,3" = seg e qua; VAZIO = todos,
+  por isso as antigas continuam em todos os dias), editados na linha da opção (recolhida com os dias em pílulas; abre os
+  checks seg–dom, ao menos um; pausar = Desativar). A pessoa só vê e só pede (servidor confere, `CardapioSemanal::
+  pedir`) a opção nos dias marcados; dia sem opção nem pedido não aparece (`diasVisiveis`); pedido já feito vale mesmo
+  com o dia desmarcado depois; app = `opcoesDoDia()` de hoje. Datas especiais (Natal, feriado) ficam de fora. Cardápios
+  anteriores = um por semana (o envio mais recente). UM pedido por pessoa e dia LOCAL em
   `cardapio_pedidos_light` (`dia` texto AAAA-MM-DD; trocar/cancelar = `cancelado_em`) para QUALQUER dia da semana
-  atual (segunda a domingo, `CardapioSemanal::semana`/`diasDaSemana`; a tela mostra os 7 dias, campo `dia` no
+  atual (segunda a domingo, `CardapioSemanal::semana`/`diasDaSemana`; a tela mostra os dias com opção, campo `dia` no
   pedir/cancelar do portal e da API — sem = hoje) e CADA DIA fecha às 08:30 do PRÓPRIO dia (`prazoAberto($dia)`: dia
   passado fechado, futuro aberto; pedido do usuário em 14/12/2026) — horário
   (08:30 desde 14/12/2026, constante `CardapioSemanal::LIGHT_ATE` no CÓDIGO — o `config:cache` do servidor guardava o antigo; portal, Integra, tour e API leem dela; o app lê da API, campo `ate`); lista do dia (com impressão) para quem publica; aviso no sino (`NotificacoesUsuario`,

@@ -167,7 +167,7 @@ class InicioAplicativo
                 'ate' => $this->cardapio->horaLimite(),
                 'pedido' => $valido ? ['opcao_id' => (int) $pedido->opcao_id, 'nome' => (string) $pedido->opcao?->nome,
                     'observacao' => $pedido->observacao] : null,
-                'opcoes' => $this->cardapio->opcoesAtivas()->map(fn ($o) => ['id' => (int) $o->id, 'nome' => (string) $o->nome])->values()->all(),
+                'opcoes' => $this->cardapio->opcoesDoDia()->map(fn ($o) => ['id' => (int) $o->id, 'nome' => (string) $o->nome])->values()->all(),
             ],
         ];
     }

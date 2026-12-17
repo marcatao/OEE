@@ -376,6 +376,9 @@ erDiagram
         bigint criado_por_id FK
         datetime atualizado_em
         bigint atualizado_por_id FK
+        nvarchar(20) dias_semana
+        datetime excluido_em
+        bigint excluido_por_id FK
     }
     cardapio_pedidos_light {
         bigint id PK
@@ -2374,6 +2377,7 @@ erDiagram
     biblioteca_emprestimos |o--o{ biblioteca_reservas : "emprestimo_id"
     usuarios |o--o{ biblioteca_reservas : "cancelada_por_id"
     calendarios ||--o{ calendario_dias : "calendario_id"
+    usuarios |o--o{ cardapio_opcoes_light : "excluido_por_id"
     usuarios ||--o{ cardapio_pedidos_light : "usuario_id"
     cardapio_opcoes_light ||--o{ cardapio_pedidos_light : "opcao_id"
     maquinas ||--o{ consumos_materiais : "maquina_id"
@@ -2651,7 +2655,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`cache_locks`](#cache_locks) | Infra | `key` | 3 | 0 |
 | [`calendario_dias`](#calendario_dias) | Sistema | `id` | 9 | 3 |
 | [`calendarios`](#calendarios) | Sistema | `id` | 11 | 2 |
-| [`cardapio_opcoes_light`](#cardapio_opcoes_light) | Sistema | `id` | 8 | 2 |
+| [`cardapio_opcoes_light`](#cardapio_opcoes_light) | Sistema | `id` | 11 | 3 |
 | [`cardapio_pedidos_light`](#cardapio_pedidos_light) | Sistema | `id` | 8 | 2 |
 | [`cardapios`](#cardapios) | Sistema | `id` | 13 | 2 |
 | [`centros_custo`](#centros_custo) | Protheus | `id` | 16 | 2 |
@@ -3383,6 +3387,9 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 | `atualizado_em` | `datetime` | sim |  |  |
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `dias_semana` | `nvarchar(20)` | sim |  |  |
+| `excluido_em` | `datetime` | sim |  |  |
+| `excluido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 ### cardapio_pedidos_light
 

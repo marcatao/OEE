@@ -10,6 +10,7 @@ use App\Models\Integra\Postagem;
 use App\Models\Integra\PostagemPortal;
 use App\Models\Integra\PublicoPostagem;
 use App\Models\Usuario;
+use App\Services\Aplicativo\InicioAplicativo;
 use App\Services\Integra\AcessoIntegra;
 use App\Services\Integra\HtmlPostagem;
 use App\Services\Notificacoes\NotificacoesUsuario;
@@ -210,6 +211,96 @@ class CardapioTest extends TestCase
 
         $this->actingAs($this->ana)->post('/oee/cardapio/light', ['opcao_id' => $omelete->id])->assertSessionHasErrors('opcao_id');
         $this->patch('/oee/cardapio/opcoes/'.$omelete->id)->assertForbidden(); // sem perfil: abre o cardápio, mas só quem gerencia mexe nas opções
+    }
+
+    public function test_opcoes_existentes_valem_todos_os_dias_e_cada_opcao_so_aparece_nos_dias_marcados(): void
+    {
+        // Opções antigas (sem dias gravados) continuam em todos os dias.
+        $this->assertSame([1, 2, 3, 4, 5, 6, 7], $this->opcao('Omelete')->dias());
+        $omelete = $this->opcao('Omelete');
+        $frango = $this->opcao('Filé de frango');
+
+        // Omelete só segunda e quarta; Filé de frango só domingo; Omelete de frios desativada.
+        $this->actingAs($this->autor)->patch('/oee/cardapio/opcoes/'.$omelete->id.'/dias', ['dias' => [3, 1]])
+            ->assertRedirect(route('cardapio.index').'#opcao-'.$omelete->id)->assertSessionHasNoErrors();
+        $this->assertSame('1,3', $omelete->fresh()->dias_semana);
+        $this->patch('/oee/cardapio/opcoes/'.$frango->id.'/dias', ['dias' => ['7']])->assertSessionHasNoErrors();
+        $this->patch('/oee/cardapio/opcoes/'.$this->opcao('Omelete de frios')->id)->assertSessionHasNoErrors();
+        // Sem nenhum dia: recusado (para pausar, Desativar).
+        $this->patch('/oee/cardapio/opcoes/'.$frango->id.'/dias', ['dias' => []])->assertSessionHasErrors('dias');
+        $this->assertSame([7], $frango->fresh()->dias());
+
+        // Segunda 14/12, 08:00: só aparecem segunda (Omelete), quarta (Omelete) e domingo (Filé de frango).
+        $html = $this->actingAs($this->ana)->get('/oee/cardapio')->assertOk()->getContent();
+        foreach (['2026-12-14', '2026-12-16', '2026-12-20'] as $dia) {
+            $this->assertStringContainsString('id="pedido-'.$dia.'"', $html);
+        }
+        foreach (['2026-12-15', '2026-12-17', '2026-12-18', '2026-12-19'] as $dia) {
+            $this->assertStringNotContainsString('id="pedido-'.$dia.'"', $html);
+        }
+
+        // O servidor recusa opção fora do dia (não basta esconder).
+        $this->post('/oee/cardapio/light', ['opcao_id' => $omelete->id, 'dia' => '2026-12-20'])
+            ->assertSessionHasErrors(['opcao_id' => '"Omelete" não é servido no domingo. Escolha uma das opções de dom 20/12.']);
+        $this->post('/oee/cardapio/light', ['opcao_id' => $frango->id, 'dia' => '2026-12-14'])->assertSessionHasErrors('opcao_id');
+        $this->post('/oee/cardapio/light', ['opcao_id' => $omelete->id, 'dia' => '2026-12-16'])->assertSessionHasNoErrors();
+        $this->post('/oee/cardapio/light', ['opcao_id' => $frango->id, 'dia' => '2026-12-20'])->assertSessionHasNoErrors();
+
+        // Pedido já feito continua valendo (e o dia continua aparecendo) quando o dia é desmarcado depois.
+        $this->actingAs($this->autor)->patch('/oee/cardapio/opcoes/'.$omelete->id.'/dias', ['dias' => [1]])->assertSessionHasNoErrors();
+        $pedido = PedidoLight::where('dia', '2026-12-16')->sole();
+        $this->assertNull($pedido->cancelado_em);
+        $this->actingAs($this->ana)->get('/oee/cardapio')->assertSee('id="pedido-2026-12-16"', false)->assertSee('Seu prato:')
+            ->assertSee('Nenhuma opção servida neste dia.');
+
+        // App: só as opções de hoje (segunda = Omelete).
+        $this->assertSame(['Omelete'], array_column(app(InicioAplicativo::class)->cardapio($this->ana)['light']['opcoes'], 'nome'));
+    }
+
+    public function test_nova_opcao_com_dias_nome_repetido_bloqueado_e_exclusao_so_pelo_gestor(): void
+    {
+        $this->actingAs($this->autor)->post('/oee/cardapio/opcoes', ['nome' => 'Feijoada light', 'dias_enviados' => '1', 'dias' => [5]])
+            ->assertSessionHasNoErrors();
+        $feijoada = $this->opcao('Feijoada light');
+        $this->assertSame([5], $feijoada->dias());
+        $this->post('/oee/cardapio/opcoes', ['nome' => 'Sem dia', 'dias_enviados' => '1'])->assertSessionHasErrors('dias');
+        $this->assertFalse(OpcaoLight::where('nome', 'Sem dia')->exists());
+
+        // Nome repetido (sem diferença de maiúsculas) é recusado, ativa ou desativada.
+        $this->post('/oee/cardapio/opcoes', ['nome' => 'FEIJOADA LIGHT'])->assertSessionHasErrors('nome');
+        $this->patch('/oee/cardapio/opcoes/'.$feijoada->id)->assertSessionHasNoErrors();
+        $this->post('/oee/cardapio/opcoes', ['nome' => 'feijoada light'])->assertSessionHasErrors('nome');
+        $this->assertSame(1, OpcaoLight::whereRaw('LOWER(nome) = ?', ['feijoada light'])->count());
+
+        // Pedido de sexta com a Omelete; depois a Omelete é excluída: o pedido fica, a opção some e não aceita pedido.
+        $omelete = $this->opcao('Omelete');
+        $this->actingAs($this->ana)->post('/oee/cardapio/light', ['opcao_id' => $omelete->id, 'dia' => '2026-12-18'])->assertSessionHasNoErrors();
+        $this->delete('/oee/cardapio/opcoes/'.$omelete->id)->assertForbidden(); // quem não gerencia não exclui
+        $this->patch('/oee/cardapio/opcoes/'.$omelete->id.'/dias', ['dias' => [1]])->assertForbidden();
+        $this->actingAs($this->autor)->delete('/oee/cardapio/opcoes/'.$omelete->id)->assertRedirect()->assertSessionHasNoErrors();
+        $omelete->refresh();
+        $this->assertNotNull($omelete->excluido_em);
+        $this->assertSame((int) $this->autor->id, (int) $omelete->excluido_por_id);
+        $this->assertFalse($omelete->ativo);
+        $this->assertNull(PedidoLight::where('dia', '2026-12-18')->value('cancelado_em'));
+        $this->get('/oee/cardapio')->assertDontSee('id="opcao-'.$omelete->id.'"', false);
+        $this->patch('/oee/cardapio/opcoes/'.$omelete->id)->assertNotFound();
+        $this->delete('/oee/cardapio/opcoes/'.$omelete->id)->assertNotFound();
+        $this->actingAs($this->ana)->post('/oee/cardapio/light', ['opcao_id' => $omelete->id, 'dia' => '2026-12-17'])->assertSessionHasErrors('opcao_id');
+
+        // Excluída não conta como repetida: pode cadastrar de novo.
+        $this->actingAs($this->autor)->post('/oee/cardapio/opcoes', ['nome' => 'Omelete'])->assertSessionHasNoErrors();
+        $this->assertSame(2, OpcaoLight::where('nome', 'Omelete')->count());
+    }
+
+    public function test_cardapios_anteriores_um_por_semana(): void
+    {
+        foreach (['2026-12-07', '2026-12-07', '2026-12-14'] as $i => $semana) {
+            Cardapio::create(['semana_inicio' => $semana, 'semana_fim' => $semana, 'arquivo' => "cardapio/{$i}.jpg", 'tipo' => 'image/jpeg',
+                'observacao' => "envio-{$i}"]);
+        }
+        $html = $this->actingAs($this->autor)->get('/oee/cardapio')->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, 'Cardápio da semana de 07/12'), 'só o envio mais recente da semana anterior');
     }
 
     public function test_lista_e_aviso_dos_pedidos_para_quem_postou_o_cardapio(): void

@@ -2505,7 +2505,7 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .cardapio-trocar summary::-webkit-details-marker { display:none; }
 .cardapio-form { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap:.75rem 1rem; margin-top:1rem; padding:1rem; border:1px solid var(--borda); border-radius:12px; }
 .cardapio-form label, .cardapio-pedido label { display:grid; gap:.3rem; font-weight:600; font-size:.9rem; }
-.cardapio-form input, .cardapio-pedido input, .cardapio-pedido select, .cardapio-nova-opcao input, .cardapio-dia input {
+.cardapio-form input, .cardapio-pedido input, .cardapio-pedido select, .cardapio-nova-opcao input[type="text"], .cardapio-dia input {
   min-height:2.5rem; border:1px solid var(--borda-campo); border-radius:8px; padding:.4rem .6rem; font:inherit; font-size:1rem; font-weight:400; background:var(--cartao); color:var(--texto); }
 .cardapio-form-largo { grid-column:1 / -1; margin:0; }
 .cardapio-light > p { margin:.35rem 0 0; }
@@ -2540,11 +2540,27 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .cardapio-resumo li:first-child { background:var(--primaria); color:var(--primaria-texto); }
 .cardapio-quebra { white-space:normal !important; min-width:10rem; }
 .cardapio-opcoes { list-style:none; margin:1rem 0; padding:0; display:grid; gap:.4rem; }
-.cardapio-opcoes li { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:.45rem .75rem; border:1px solid var(--borda); border-radius:10px; }
-.cardapio-opcoes li.inativa > span { color:var(--suave); }
+.cardapio-opcoes li { display:flex; justify-content:space-between; align-items:flex-start; gap:.5rem 1rem; flex-wrap:wrap; padding:.45rem .75rem; border:1px solid var(--borda); border-radius:10px; }
+.cardapio-opcoes li.inativa .cardapio-opcao-nome { color:var(--suave); }
 .cardapio-opcoes form { margin:0; }
-.cardapio-nova-opcao { display:flex; flex-wrap:wrap; gap:.5rem; }
-.cardapio-nova-opcao input { flex:1 1 14rem; }
+.cardapio-opcao { flex:1 1 20rem; min-width:0; }
+.cardapio-opcao summary { list-style:none; display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .9rem; cursor:pointer; padding:.2rem 0; }
+.cardapio-opcao summary::-webkit-details-marker { display:none; }
+.cardapio-opcao summary::before { content:""; width:.5rem; height:.5rem; border-right:2px solid var(--suave); border-bottom:2px solid var(--suave); transform:rotate(-45deg); transition:transform .15s; flex:0 0 auto; }
+.cardapio-opcao[open] summary::before { transform:rotate(45deg); }
+.cardapio-opcao summary:focus-visible { outline:3px solid var(--primaria); outline-offset:2px; border-radius:6px; }
+.cardapio-opcao-nome { font-weight:600; }
+.cardapio-opcao-dias { display:inline-flex; flex-wrap:wrap; gap:.25rem; }
+.cardapio-chip-dia { min-width:2.3rem; text-align:center; padding:.05rem .4rem; border-radius:999px; font-size:.76rem; border:1px solid var(--borda-campo); color:var(--suave); }
+.cardapio-chip-dia.marcado { background:var(--primaria); border-color:var(--primaria); color:var(--primaria-texto); font-weight:600; }
+.cardapio-opcao-form { display:flex; flex-wrap:wrap; align-items:flex-end; gap:.5rem 1rem; margin:.6rem 0 .3rem; }
+.cardapio-checks-dias { display:flex; flex-wrap:wrap; gap:.35rem .9rem; margin:0; padding:0; border:0; min-width:0; }
+.cardapio-checks-dias legend { padding:0; margin-bottom:.3rem; font-weight:600; font-size:.9rem; width:100%; }
+.cardapio-checks-dias label { display:inline-flex; align-items:center; gap:.3rem; font-size:.9rem; cursor:pointer; }
+.cardapio-opcao-acoes { display:flex; gap:.4rem; align-items:center; }
+.cardapio-nova-opcao { display:grid; gap:.6rem; padding:.75rem; border:1px dashed var(--borda-campo); border-radius:10px; }
+.cardapio-nova-opcao-linha { display:flex; flex-wrap:wrap; gap:.5rem; }
+.cardapio-nova-opcao-linha input { flex:1 1 14rem; }
 .cardapio-subtitulo { margin:1.5rem 0 .5rem; font-size:1rem; }
 .cardapio-anteriores { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(9rem, 1fr)); gap:.75rem; }
 .cardapio-anteriores li { display:grid; gap:.3rem; font-size:.85rem; }
