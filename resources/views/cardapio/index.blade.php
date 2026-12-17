@@ -124,7 +124,7 @@
               @if ($prazoPedido && $d['pode_cancelar'])
                 <p class="cardapio-prazo-alteracao">
                   @include('layouts.partials.icone', ['nome' => 'relogio'])
-                  <span>Você pode alterar ou cancelar este pedido <strong>{{ $cardapio->textoPrazoAlteracao($prazoPedido, $d['dia']) }}</strong>. Depois disso, ele fica como está.</span>
+                  <span>Você pode alterar ou cancelar este pedido <strong>{{ $cardapio->textoPrazoAlteracao($prazoPedido, $d['dia']) }}</strong>.</span>
                 </p>
               @elseif ($prazoPedido)
                 <p class="cardapio-prazo-alteracao encerrado">

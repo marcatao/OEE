@@ -2516,8 +2516,11 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 /* Pedido feito (17/12/2026): resumo em campos (prato, horário, observação), "Cancelar pedido" à direita. */
 .cardapio-meu-pedido { display:flex; gap:.75rem; align-items:center; margin:1rem 0 0; padding:.75rem 1rem; border-radius:10px; background:var(--ok-suave); color:var(--ok); }
 .cardapio-meu-pedido > .icone { flex:0 0 auto; width:1.35rem; height:1.35rem; }
-.cardapio-pedido-dados { display:flex; flex-wrap:wrap; gap:.35rem 1.75rem; margin:0; flex:1 1 auto; min-width:0; }
-.cardapio-pedido-dados dt { font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:var(--suave); }
+.cardapio-pedido-dados { display:grid; grid-template-columns:minmax(9rem, max-content) max-content minmax(8rem, 1fr); gap:.5rem 0; align-items:start; margin:0; flex:1 1 auto; min-width:0; }
+.cardapio-pedido-dados > div { display:grid; gap:.15rem; padding:0 1.25rem; border-left:1px solid var(--borda-forte); min-width:0; }
+.cardapio-pedido-dados > div:first-child { padding-left:0; border-left:0; }
+@media (max-width: 40rem) { .cardapio-pedido-dados { grid-template-columns:1fr; } .cardapio-pedido-dados > div { padding:0; border-left:0; } }
+.cardapio-pedido-dados dt { white-space:nowrap; font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:var(--suave); }
 .cardapio-pedido-dados dd { margin:0; color:var(--texto); }
 .cardapio-pedido-obs { min-width:0; overflow-wrap:anywhere; }
 .cardapio-pedido-cancelar { margin:0 0 0 auto; flex:none; }
@@ -2536,6 +2539,7 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
    campo dele sem empurrar os outros, e o resumo "Falta 1 campo…" ocupa uma faixa própria abaixo de tudo. */
 .cardapio-pedido { display:grid; grid-template-columns:minmax(9rem, 1.3fr) minmax(8rem, 1fr) 10.5rem auto; gap:.75rem 1rem; align-items:start; margin-top:1rem; }
 .cardapio-pedido label { line-height:1.25; min-width:0; }
+.cardapio-pedido label > input, .cardapio-pedido label > select { width:100%; min-width:0; box-sizing:border-box; } /* nunca passa da coluna: campos separados */
 .cardapio-pedido > .botao { align-self:start; margin-top:calc(.9rem * 1.25 + .3rem); }
 .cardapio-pedido .aviso-campo { margin-top:.1rem; white-space:nowrap; }
 .cardapio-pedido .aviso-formulario { grid-column:1 / -1; margin:0; padding:.45rem .75rem; font-size:.85rem; }
