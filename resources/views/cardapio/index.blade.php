@@ -99,21 +99,51 @@
           </div>
 
           <div class="cardapio-dia-corpo">
+            @php
+              $prazoPedido = $p && $p->opcao ? $cardapio->prazoDaOpcao($p->opcao, $d['dia']) : null;
+              $podeAlterar = $p && $d['aberto'];
+            @endphp
             @if ($p)
-              <p class="cardapio-meu-pedido" role="status">
+              {{-- Pedido feito (17/12/2026): resumo em campos, o prazo para alterar bem visível e "Alterar pedido" recolhido. --}}
+              <div class="cardapio-meu-pedido" role="status">
                 @include('layouts.partials.icone', ['nome' => 'check'])
-                <span>Seu prato: <strong>{{ $p->opcao?->nome }}</strong>@if ($p->hora_refeicao) às <strong>{{ $p->hora_refeicao }}</strong>@endif @if ($p->observacao) — {{ $p->observacao }}@endif</span>
-              </p>
-              @if (! $d['pode_cancelar'] && $p->opcao)
-                <p class="suave cardapio-sem-pedido">Não dá mais para trocar nem cancelar: o prazo terminou às
-                  {{ $cardapio->textoPrazoDoDia($cardapio->prazoDaOpcao($p->opcao, $d['dia']), $d['dia']) }}.</p>
+                <dl class="cardapio-pedido-dados">
+                  <div><dt>Seu prato</dt><dd><strong>{{ $p->opcao?->nome }}</strong></dd></div>
+                  <div><dt>Horário da refeição</dt><dd><strong>{{ $p->hora_refeicao ?: '—' }}</strong></dd></div>
+                  <div class="cardapio-pedido-obs"><dt>Observação</dt><dd>{{ $p->observacao ?: '—' }}</dd></div>
+                </dl>
+                @if ($d['pode_cancelar'])
+                  <form method="post" action="{{ route('cardapio.light.cancelar') }}" class="cardapio-pedido-cancelar"
+                        data-confirmar-envio="Cancelar o seu prato de {{ $nomeDia }} ({{ $d['data']->format('d/m') }})?">
+                    @csrf @method('DELETE')
+                    <input type="hidden" name="dia" value="{{ $d['dia'] }}">
+                    <button class="botao secundario" type="submit">Cancelar pedido</button>
+                  </form>
+                @endif
+              </div>
+              @if ($prazoPedido && $d['pode_cancelar'])
+                <p class="cardapio-prazo-alteracao">
+                  @include('layouts.partials.icone', ['nome' => 'relogio'])
+                  <span>Você pode alterar ou cancelar este pedido <strong>{{ $cardapio->textoPrazoAlteracao($prazoPedido, $d['dia']) }}</strong>. Depois disso, ele fica como está.</span>
+                </p>
+              @elseif ($prazoPedido)
+                <p class="cardapio-prazo-alteracao encerrado">
+                  @include('layouts.partials.icone', ['nome' => 'relogio'])
+                  <span>Prazo encerrado: não dá mais para alterar nem cancelar (era {{ $cardapio->textoPrazoAlteracao($prazoPedido, $d['dia']) }}).</span>
+                </p>
+              @endif
+              @if ($d['pode_cancelar'] && ! $d['aberto'])
+                <p class="suave cardapio-sem-pedido">{{ $d['opcoes']->isEmpty() ? 'Nenhuma opção servida neste dia.' : 'Nenhuma outra opção no prazo para trocar.' }}</p>
               @endif
             @elseif (! $d['aberto'])
               <p class="suave cardapio-sem-pedido">Sem pedido.</p>
             @endif
 
             @if ($d['aberto'])
-              <div class="cardapio-dia-acoes">
+              @if ($podeAlterar)
+                <details class="cardapio-alterar" data-manter-aberto="alterar-{{ $d['dia'] }}" @if ($doDia && $errors->any()) open @endif>
+                  <summary>@include('layouts.partials.icone', ['nome' => 'atualizar']) Alterar pedido</summary>
+              @endif
                 <form method="post" action="{{ route('cardapio.light.pedir') }}" class="cardapio-pedido">
                   @csrf
                   <input type="hidden" name="dia" value="{{ $d['dia'] }}">
@@ -138,24 +168,11 @@
                     <input type="time" name="hora_refeicao" required data-rotulo="Horário da refeição de {{ $nomeDia }}" data-aviso-faltando="Informe o horário."
                            value="{{ $doDia ? old('hora_refeicao') : ($p?->hora_refeicao ?? '') }}">
                   </label>
-                  <button class="botao" type="submit">{{ $p ? 'Trocar' : 'Pedir' }}</button>
+                  <button class="botao" type="submit">{{ $p ? 'Salvar alteração' : 'Pedir' }}</button>
                 </form>
-                @if ($p && $d['pode_cancelar'])
-                  <form method="post" action="{{ route('cardapio.light.cancelar') }}" data-confirmar-envio="Cancelar o seu prato de {{ $nomeDia }} ({{ $d['data']->format('d/m') }})?">
-                    @csrf @method('DELETE')
-                    <input type="hidden" name="dia" value="{{ $d['dia'] }}">
-                    <button class="botao secundario" type="submit">Cancelar</button>
-                  </form>
-                @endif
-              </div>
-            @elseif ($p && $d['pode_cancelar'])
-              {{-- O pedido ainda está no prazo, mas não há outra opção aberta para trocar: só cancelar. --}}
-              <p class="suave cardapio-sem-pedido">{{ $d['opcoes']->isEmpty() ? 'Nenhuma opção servida neste dia.' : 'Nenhuma outra opção no prazo para trocar.' }}</p>
-              <form method="post" action="{{ route('cardapio.light.cancelar') }}" data-confirmar-envio="Cancelar o seu prato de {{ $nomeDia }} ({{ $d['data']->format('d/m') }})?">
-                @csrf @method('DELETE')
-                <input type="hidden" name="dia" value="{{ $d['dia'] }}">
-                <button class="botao secundario" type="submit">Cancelar</button>
-              </form>
+              @if ($podeAlterar)
+                </details>
+              @endif
             @endif
           </div>
         </li>

@@ -174,6 +174,22 @@ class CardapioSemanal
     }
 
     /**
+     * Prazo para ALTERAR ou cancelar um pedido, bem explícito (17/12/2026): "até as 08:30 do dia da refeição (sexta,
+     * 18/12)", "até as 08:30 de hoje, dia da refeição" ou "até as 11:00 de quinta, 17/12 (dia anterior à refeição)".
+     */
+    public function textoPrazoAlteracao(Carbon $prazo, string $dia): string
+    {
+        $data = fn (Carbon $c) => mb_strtolower(self::DIAS_NOMES[$c->dayOfWeekIso]).', '.$c->format('d/m');
+        if ($prazo->toDateString() === $dia) {
+            return 'até as '.$prazo->format('H:i').($dia === $this->hoje() ? ' de hoje, dia da refeição'
+                : ' do dia da refeição ('.$data($prazo).')');
+        }
+
+        return 'até as '.$prazo->format('H:i').' de '.($prazo->toDateString() === $this->hoje() ? 'hoje' : $data($prazo))
+            .' (dia anterior à refeição)';
+    }
+
+    /**
      * Lembrete dos prazos para quem pede (as opções ativas; 17/12/2026): as normais agrupadas pelo horário e cada
      * premium com o dela (títulos "Opção Light" e "Premium", 17/12/2026).
      *

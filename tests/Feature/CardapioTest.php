@@ -161,7 +161,8 @@ class CardapioTest extends TestCase
         $pedido = PedidoLight::sole();
         $this->assertSame('2026-12-14', substr((string) $pedido->dia, 0, 10));
         $this->assertSame((int) $this->opcao('Filé de frango')->id, (int) $pedido->opcao_id);
-        $this->get('/oee/cardapio')->assertSee('Opções de prato')->assertSee('Seu prato:')->assertSee('Trocar');
+        $this->get('/oee/cardapio')->assertSee('Opções de prato')->assertSee('Seu prato')->assertSee('Alterar pedido')
+            ->assertSee('Você pode alterar ou cancelar este pedido')->assertSee('até as 08:30 de hoje, dia da refeição');
 
         $this->delete('/oee/cardapio/light')->assertSessionHasNoErrors();
         $this->assertNotNull($pedido->fresh()->cancelado_em);
@@ -253,7 +254,7 @@ class CardapioTest extends TestCase
         $this->actingAs($this->autor)->patch('/oee/cardapio/opcoes/'.$omelete->id.'/dias', ['dias' => [1]])->assertSessionHasNoErrors();
         $pedido = PedidoLight::where('dia', '2026-12-16')->sole();
         $this->assertNull($pedido->cancelado_em);
-        $this->actingAs($this->ana)->get('/oee/cardapio')->assertSee('id="pedido-2026-12-16"', false)->assertSee('Seu prato:')
+        $this->actingAs($this->ana)->get('/oee/cardapio')->assertSee('id="pedido-2026-12-16"', false)->assertSee('Seu prato')
             ->assertSee('Nenhuma opção servida neste dia.');
 
         // App: só as opções de hoje (segunda = Omelete).
@@ -363,6 +364,8 @@ class CardapioTest extends TestCase
         $this->actingAs($this->autor)->get('/oee/cardapio')->assertOk()->assertSee('Pedidos de prato —')
             ->assertSee('Ana')->assertSee('Beto')->assertSee('bem passado');
         $this->actingAs($this->beto)->get('/oee/cardapio')->assertDontSee('bem passado');
+        // A lista de pedidos é só de quem gerencia o cardápio.
+        $this->actingAs($this->beto)->get('/oee/cardapio')->assertDontSee('Pedidos de prato —')->assertDontSee('id="pedidos-light"', false);
     }
 
     public function test_lista_mostra_a_data_completa_do_ultimo_salvamento_e_acompanha_troca_e_cancelamento(): void
@@ -444,7 +447,8 @@ class CardapioTest extends TestCase
 
         // Na tela: o premium aparece encerrado para quem não pediu; quem pediu vê que não dá mais para trocar.
         $this->actingAs($this->beto)->get('/oee/cardapio')->assertSee('encerrado (11:00 de hoje)');
-        $this->actingAs($this->ana)->get('/oee/cardapio')->assertSee('Não dá mais para trocar nem cancelar');
+        $this->actingAs($this->ana)->get('/oee/cardapio')->assertSee('Prazo encerrado: não dá mais para alterar nem cancelar')
+            ->assertSee('até as 11:00 de hoje (dia anterior à refeição)');
     }
 
     public function test_gestor_muda_o_horario_de_cada_opcao_e_o_padrao_continua_08_30(): void

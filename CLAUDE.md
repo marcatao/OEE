@@ -935,7 +935,10 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   componentes.js 13); quem pede vê o lembrete "Prazos para pedir" (`lembretes()`) e cada opção do dia com o prazo
   (encerrada = desabilitada). **Horário da refeição** (17/12/2026): `cardapio_pedidos_light.hora_refeicao` (HH:MM),
   OBRIGATÓRIO no pedido do portal (`pedir(..., exigirHora: true)`); a API do app aceita `hora_refeicao` opcional (sem =
-  mantém o do pedido); coluna "Horário da refeição" ao lado da Observação na lista. App: só as opções de hoje ainda no prazo. UM pedido por pessoa e dia LOCAL em
+  mantém o do pedido); coluna "Horário da refeição" ao lado da Observação na lista. Dia COM pedido: resumo em campos
+  (prato, horário, observação) com "Cancelar pedido", o prazo para alterar em destaque (`textoPrazoAlteracao`: "até as
+  08:30 do dia da refeição (sexta, 18/12)") e o formulário recolhido em "Alterar pedido". A lista de pedidos é SÓ de
+  quem gerencia o cardápio. App: só as opções de hoje ainda no prazo. UM pedido por pessoa e dia LOCAL em
   `cardapio_pedidos_light` (`dia` texto AAAA-MM-DD; trocar/cancelar = `cancelado_em`) para QUALQUER dia da semana
   atual (segunda a domingo, `CardapioSemanal::semana`/`diasDaSemana`; a tela mostra os dias com opção, campo `dia` no
   pedir/cancelar do portal e da API — sem = hoje) e CADA DIA fecha às 08:30 do PRÓPRIO dia (`prazoAberto($dia)`: dia
