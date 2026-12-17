@@ -178,8 +178,11 @@
         <label>Tipo
           {{-- Nova SS (17/12/2026): o Tipo acompanha o "O chamado é para" (Serviço geral → Serviço geral; Máquina ou item
                de TI → Corretiva); a pessoa pode trocar depois. Na edição não muda sozinho. --}}
+          {{-- Tipos de cada unidade (17/12/2026): Ferramentaria = Corretiva, Troca de formação e Andamento; as outras, os de
+               antes (SolicitacaoServico::tiposDaUnidade). O que a SS já é fica sempre (data-fixa). --}}
+          @php($unidadesDoTipo = fn ($t) => collect(\App\Support\Unidades::areas())->filter(fn ($un) => isset(SolicitacaoServico::tiposDaUnidade($un)[$t]))->implode(','))
           <select name="tipo" id="ss-tipo" required @unless ($ss->exists) data-tipo-automatico='@json(['geral' => 'servico_geral', 'maquina' => 'corretiva', 'item_ti' => 'corretiva'])' @endunless>
-            @foreach (SolicitacaoServico::TIPOS as $valor => $rotulo)<option value="{{ $valor }}" @selected(old('tipo', $ss->tipo) === $valor)>{{ $rotulo }}</option>@endforeach
+            @foreach (SolicitacaoServico::TIPOS_TODOS as $valor => $rotulo)<option value="{{ $valor }}" data-unidades="{{ $unidadesDoTipo($valor) }}" @if ($ss->tipo === $valor) data-fixa="1" @endif @selected(old('tipo', $ss->tipo) === $valor)>{{ $rotulo }}</option>@endforeach
           </select>
         </label>
         <label>Prioridade
@@ -207,13 +210,13 @@
       <textarea name="descricao" rows="6" maxlength="2000" required id="ss-descricao" placeholder="O que está acontecendo, desde quando, o que já foi feito…">{{ old('descricao', $ss->descricao) }}</textarea>
     </fieldset>
 
-    {{-- Prazo de entrega (17/12/2026): só na Ferramentaria, obrigatório; aparece na abertura e nas duas aprovações. --}}
+    {{-- Prazo de entrega (17/12/2026): só na Ferramentaria, OPCIONAL; aparece na abertura e nas duas aprovações. --}}
     <fieldset class="ss-etapa ss-etapa-prazo" id="ss-prazo-etapa" @if ((string) $unidadeAtual !== 'ferramentaria') hidden @endif>
-      <legend><span class="ss-passo">5</span> Qual o prazo para entrega?</legend>
+      <legend><span class="ss-passo">5</span> Qual o prazo para entrega? <small class="suave">(opcional)</small></legend>
       <p class="suave ss-ajuda">(Se basear na quantidade de dias de estoque)</p>
       <label class="ss-prazo-campo">Prazo de entrega
         <input type="date" name="prazo_entrega" id="ss-prazo" data-rotulo="Prazo para entrega" value="{{ old('prazo_entrega', $ss->prazo_entrega?->format('Y-m-d')) }}"
-          @unless ($ss->prazo_entrega) min="{{ now(config('oee.fuso_exibicao'))->format('Y-m-d') }}" @endunless @if ((string) $unidadeAtual === 'ferramentaria') required @endif>
+          @unless ($ss->prazo_entrega) min="{{ now(config('oee.fuso_exibicao'))->format('Y-m-d') }}" @endunless>
       </label>
     </fieldset>
 <script>
@@ -279,8 +282,13 @@
       cabem.forEach(function (o) { recurso.add(o); });
       var continua = cabem.some(function (o) { return o.value === atual; });
       var padrao = padraoRecurso[un] && cabem.some(function (o) { return o.value === padraoRecurso[un]; }) ? padraoRecurso[un] : '';
-      recurso.value = continua ? atual : padrao;
+      // Uma opção só (Ferramentaria = Ferramenta / molde, 17/12/2026): já escolhida e travada.
+      var unica = un && cabem.length === 1 ? cabem[0].value : '';
+      recurso.value = unica || (continua ? atual : padrao);
       recurso.disabled = !un;
+      recurso.options[0].hidden = !!unica;
+      recurso.classList.toggle('ss-recurso-travado', !!unica);
+      recurso.setAttribute('aria-readonly', unica ? 'true' : 'false');
       recurso.options[0].textContent = un ? 'Escolha…' : 'Escolha primeiro a unidade';
     }
     var tipoSs = document.getElementById('ss-tipo'), recursoAnterior = recurso.value;
@@ -293,7 +301,7 @@
       recursoAnterior = recurso.value;
       var nFerr = filtrarFerramentas(un, inicio), nItens = filtrarItens(un, inicio), nAtivos = filtrarAtivos(un, inicio);
       var escolhido = recurso.value;
-      recursoInfo.textContent = !un ? 'Escolha primeiro a unidade.' : (escolhido ? '' : 'Obrigatório: os campos de baixo mudam conforme a escolha.');
+      recursoInfo.textContent = !un ? 'Escolha primeiro a unidade.' : (recurso.classList.contains('ss-recurso-travado') ? 'Fixo nesta unidade.' : (escolhido ? '' : 'Obrigatório: os campos de baixo mudam conforme a escolha.'));
       Object.keys(campos).forEach(function (k) {
         campos[k].hidden = k !== escolhido;
         if (k !== 'maquina') selects[k].required = k === escolhido && !selects[k].dataset.opcional;
@@ -339,9 +347,14 @@
       var s = [ativoSel, itemTi].filter(function (x) { return x.value && x.selectedOptions[0] && x.selectedOptions[0].dataset.cc; });
       return s.length > 0;
     }
+    // Ferramentaria (17/12/2026): sem o campo Local.
+    var localCampo = document.getElementById('ss-local-campo');
     function aplicarLocais(inicio) {
       var un = unidade.value, n = filtrarLocais(un, inicio);
-      localSel.disabled = !un;
+      var semLocalNaUnidade = un === 'ferramentaria';
+      localCampo.hidden = semLocalNaUnidade;
+      if (semLocalNaUnidade && localSel.value) { localSel.value = ''; }
+      localSel.disabled = !un || semLocalNaUnidade;
       semLocal.textContent = un ? 'Sem local específico' : 'Escolha primeiro a unidade';
       localInfo.textContent = un ? (n ? n + ' local(is) desta unidade. Pode ir sozinho ou junto do que foi escolhido acima.' : 'Nenhum local cadastrado nesta unidade (Ordens de serviço › Locais).') : '';
     }
@@ -354,7 +367,7 @@
       var un = unidade.value;
       // Prazo de entrega: só na Ferramentaria (obrigatório); as fotos passam a ser o passo 6.
       var prazoEtapa = document.getElementById('ss-prazo-etapa'), prazo = document.getElementById('ss-prazo'), passoFotos = document.getElementById('ss-passo-fotos');
-      if (prazoEtapa) { prazoEtapa.hidden = un !== 'ferramentaria'; prazo.required = un === 'ferramentaria'; }
+      if (prazoEtapa) { prazoEtapa.hidden = un !== 'ferramentaria'; }
       if (passoFotos) passoFotos.textContent = un === 'ferramentaria' ? '6' : '5';
       var nAreas = filtrarAreas(un, inicio), nMaquinas = filtrarMaquinas(un, inicio);
       area.disabled = !un;
@@ -364,7 +377,18 @@
       maquinaInfo.textContent = un ? (nMaquinas ? nMaquinas + ' máquina(s) desta unidade.' : 'Nenhuma máquina cadastrada nesta unidade.') : '';
       if (!inicio && nAreas === 1) { area.value = area.options[1].value; }
     }
-    unidade.addEventListener('change', function () { aplicarUnidade(false); aplicarRecurso(false); aplicarLocais(false); });
+    // Tipo: só os da unidade (e o que a SS já é).
+    var filtrarTipos = (function () {
+      var todas = Array.prototype.slice.call(tipoSs.options);
+      return function (un) {
+        var atual = tipoSs.value;
+        todas.forEach(function (o) { if (o.parentNode) o.remove(); });
+        var cabem = todas.filter(function (o) { return o.dataset.fixa || !un || o.dataset.unidades.split(',').indexOf(un) >= 0; });
+        cabem.forEach(function (o) { tipoSs.add(o); });
+        tipoSs.value = cabem.some(function (o) { return o.value === atual; }) ? atual : (cabem[0] ? cabem[0].value : '');
+      };
+    })();
+    unidade.addEventListener('change', function () { aplicarUnidade(false); aplicarRecurso(false); aplicarLocais(false); filtrarTipos(unidade.value); });
     maquina.addEventListener('change', function () { aplicarMaquina(false); });
     cc.addEventListener('change', function () { if (!cc.disabled && cc.value) info.textContent = cc.value === ccUsuario ? 'Centro de custo do cadastro do solicitante.' : ''; });
     // Solicitante (abrir em nome de outra pessoa): o campo só aparece nas unidades em que o login pode trocar; a lista
@@ -396,6 +420,7 @@
       aplicarSolicitante(true);
     }
     aplicarUnidade(true);
+    filtrarTipos(unidade.value);
     aplicarRecurso(true);
     aplicarLocais(true);
     aplicarMaquina(true);

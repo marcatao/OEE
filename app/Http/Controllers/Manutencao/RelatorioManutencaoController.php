@@ -36,7 +36,7 @@ class RelatorioManutencaoController extends Controller
             [$de, $ate] = [$ate, $de];
         }
         $filtros = [
-            'tipo' => isset(SolicitacaoServico::TIPOS[$request->input('tipo')]) ? $request->input('tipo') : null,
+            'tipo' => isset(SolicitacaoServico::TIPOS_TODOS[$request->input('tipo')]) ? $request->input('tipo') : null,
             'maquina' => $request->integer('maquina') ?: null,
             'mantenedor' => $request->integer('mantenedor') ?: null,
             'centro_custo' => trim((string) $request->input('centro_custo')) ?: null,
@@ -91,7 +91,7 @@ class RelatorioManutencaoController extends Controller
         return array_filter([
             'Unidade' => $f['unidade'] ? (config('oee.unidades')[$f['unidade']] ?? $f['unidade']) : 'Todas as minhas',
             'Área executante' => $f['area'] ? $nome(AcessoOs::areas(), $f['area'], fn ($a) => $a->nome) : 'Todas',
-            'Tipo' => $f['tipo'] ? SolicitacaoServico::TIPOS[$f['tipo']] : 'Todos',
+            'Tipo' => $f['tipo'] ? SolicitacaoServico::TIPOS_TODOS[$f['tipo']] : 'Todos',
             'Mantenedor' => $f['mantenedor'] ? $nome(AcessoOs::mantenedores(), $f['mantenedor'], fn ($m) => $m->nome) : 'Todos',
             'Máquina' => $f['maquina'] ? $nome(AcessoOs::maquinasParaChamado(), $f['maquina'], fn ($m) => $m->codigo.' — '.$m->nome) : 'Todas',
             'Centro de custo' => $f['centro_custo'] ?: 'Todos',
@@ -215,7 +215,7 @@ class RelatorioManutencaoController extends Controller
                     fputcsv($saida, array_map(self::celulaSegura(...), [
                         $os->numeroFormatado(), $a->inicio->setTimezone($fuso)->format('d/m/Y'),
                         config('oee.unidades')[$os->unidade] ?? $os->unidade, $os->areaExecutante?->nome,
-                        trim(($os->maquina?->codigo ?? '').' '.($os->maquina?->nome ?? '')), SolicitacaoServico::TIPOS[$os->tipo] ?? $os->tipo,
+                        trim(($os->maquina?->codigo ?? '').' '.($os->maquina?->nome ?? '')), SolicitacaoServico::TIPOS_TODOS[$os->tipo] ?? $os->tipo,
                         $a->inicio->setTimezone($fuso)->format('H:i'), $a->fim->setTimezone($fuso)->format('H:i'),
                         HorasManutencao::hhmm($a->minutos_normais), HorasManutencao::hhmm($a->minutos_extras), HorasManutencao::hhmm($total),
                         HorasManutencao::decimal($total), $a->mantenedor?->nome, $a->criadoPor?->nome, $os->centro_custo, $os->centro_custo_solicitante,

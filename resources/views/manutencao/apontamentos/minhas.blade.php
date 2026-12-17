@@ -55,17 +55,18 @@
         <label class="ap-rodando-concluir"><input type="checkbox" name="concluir_os" value="1">
           <span><strong>Concluir a OS também</strong><small>Marque se o serviço terminou. Desmarcado, encerra só este apontamento e a OS continua aberta.</small></span></label>
         <div class="acoes"><button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'cronometro']) Encerrar apontamento</button>
-          @if ($ferrRodando && ! $ferrRodando->concluido_em && \App\Services\Ferramentaria\ComponentesFerramentaria::podeMexer(auth()->user(), $ferrRodando))
-            {{-- "Concluir etapa" (Ferramentaria): encerra este apontamento (com a descrição) e conclui a etapa atual, se
-                 ninguém mais estiver apontando no componente; o componente vai para a próxima etapa marcada. --}}
-            <button class="botao secundario" type="submit" formaction="{{ route('ferramentaria.componentes.concluir-etapa', $ferrRodando->id) }}"
-              name="voltar" value="apontar">@include('layouts.partials.icone', ['nome' => 'check']) Concluir etapa {{ $ferrRodando->etapaAtual?->nome }}</button>
+          @php($loteRodando = $ferrRodando && $rodando->ferr_lote_id ? $ferrRodando->lotes->firstWhere('id', (int) $rodando->ferr_lote_id) : null)
+          @if ($loteRodando && ! $loteRodando->concluido_em && \App\Services\Ferramentaria\ComponentesFerramentaria::podeMexer(auth()->user(), $ferrRodando))
+            {{-- OK do lote (Ferramentaria, 17/12/2026): encerra este apontamento (com a descrição) e conclui a etapa atual
+                 para as peças do lote, se ninguém mais estiver apontando nele; o lote vai para a próxima etapa do roteiro. --}}
+            <button class="botao secundario" type="submit" formaction="{{ route('ferramentaria.lotes.ok', $loteRodando->id) }}"
+              name="voltar" value="apontar">@include('layouts.partials.icone', ['nome' => 'check']) OK — {{ $loteRodando->etapaAtual?->nome }} ({{ $loteRodando->rotuloPecas() }})</button>
           @endif
         </div>
         @if ($ferrRodando)<input type="hidden" name="mantenedor_id" value="{{ $rodando->mantenedor_id }}">@endif
       </form>
       @if ($ferrRodando)
-        @include('ferramentaria._controles-apontar', ['item' => $ferrRodando, 'prioridades' => $ferrPrioridades, 'mantenedorId' => $rodando->mantenedor_id])
+        @include('ferramentaria._controles-apontar', ['item' => $ferrRodando, 'prioridades' => $ferrPrioridades, 'mantenedorId' => $rodando->mantenedor_id, 'loteId' => $lotePedido])
       @endif
     </div>
     <script>
@@ -183,19 +184,21 @@
         </span>
       </div>
       @if (! $rodando && (int) $os->id === (int) $ordemPedida && ($pedidoItem = $compsOs->firstWhere('id', $componentePedido)))
-        @include('ferramentaria._controles-apontar', ['item' => $pedidoItem, 'mantenedorId' => $mantenedor?->id, 'comConcluir' => true,
+        @include('ferramentaria._controles-apontar', ['item' => $pedidoItem, 'mantenedorId' => $mantenedor?->id, 'loteId' => $lotePedido,
           'prioridades' => \App\Services\Ferramentaria\ComponentesFerramentaria::podeMudarPrioridade(auth()->user(), $pedidoItem) ? app(\App\Services\Ferramentaria\ComponentesFerramentaria::class)->listaPrioridades() : []])
       @endif
       @if ($mantenedor && ! $rodando && ($podeIniciar[$os->id] ?? false))
         <form method="post" action="{{ route('os.apontamentos.iniciar', $os) }}">@csrf
           @if ($outro)<input type="hidden" name="mantenedor_id" value="{{ $mantenedor->id }}">@endif
           @if ($compsOs->isNotEmpty())
-            {{-- Ferramentaria: o apontamento é num componente (o do START do painel já vem escolhido). --}}
-            <label>Componente
-              <select name="componente_id" required data-rotulo="Componente">
-                <option value="">Escolha o componente…</option>
+            {{-- Ferramentaria (17/12/2026): o apontamento é num LOTE de peças (o do START do painel já vem escolhido). --}}
+            <label>Lote de peças
+              <select name="lote_id" required data-rotulo="Lote de peças">
+                <option value="">Escolha o lote…</option>
                 @foreach ($compsOs->whereNull('concluido_em') as $co)
-                  <option value="{{ $co->id }}" @selected((int) $co->id === (int) $componentePedido)>P{{ $co->prioridade }} · {{ $co->nome() }} — {{ $co->etapaAtual?->nome }} ({{ $co->etapasConcluidas() }} de {{ $co->totalEtapas() }}){{ $co->parado() ? ' · parado' : '' }}</option>
+                  @foreach ($co->lotes->whereNull('concluido_em') as $lt)
+                    <option value="{{ $lt->id }}" @selected((int) $lt->id === (int) $lotePedido || (! $lotePedido && (int) $co->id === (int) $componentePedido && $co->lotes->whereNull('concluido_em')->count() === 1))>P{{ $co->prioridade }} · {{ $co->nome() }} — {{ $lt->rotuloPecas() }} em {{ $lt->etapaAtual?->nome }}@php($feitasLt = $co->etapas->filter(fn ($e) => $lt->concluiu((int) $e->etapa_id))->map(fn ($e) => $e->etapa?->nome))@if ($feitasLt->isNotEmpty()) (✓ {{ $feitasLt->join(', ') }})@endif{{ $lt->parado() ? ' · parado' : '' }}</option>
+                  @endforeach
                 @endforeach
               </select></label>
           @endif

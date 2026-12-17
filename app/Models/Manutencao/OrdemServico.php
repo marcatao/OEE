@@ -102,7 +102,7 @@ class OrdemServico extends Model
 
     public function rotuloTipo(): string
     {
-        return self::TIPOS[$this->tipo] ?? (string) $this->tipo;
+        return SolicitacaoServico::TIPOS_TODOS[$this->tipo] ?? (string) $this->tipo;
     }
 
     public function rotuloPrioridade(): string

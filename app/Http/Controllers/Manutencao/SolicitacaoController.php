@@ -266,11 +266,12 @@ class SolicitacaoController extends Controller
             'podeCancelar' => AcessoOs::podeCancelar($request->user(), $ss),
             // Ferramentaria (17/12/2026): componentes da 1ª aprovação, as listas do passo "Componentes" (1º nível) e as
             // etapas ativas do passo "Etapas" (2º nível).
+            // 2ª aprovação (17/12/2026): o Gestor da Ferramentaria também edita os componentes (mesmas listas).
             'ferr' => $ss->ehAprovacaoFerramentaria() ? [
                 'itens' => $ss->componentesFerramentaria()->with('componente')->get(),
-                'componentes' => $revisar && ! $ss->aguardaFerramentaria()
+                'componentes' => $revisar
                     ? AcessoOs::componentes()->filter(fn ($c) => in_array($c->unidade, ['ferramentaria', 'ambos'], true))->values() : collect(),
-                'prioridades' => $revisar && ! $ss->aguardaFerramentaria() ? app(ComponentesFerramentaria::class)->listaPrioridades() : [],
+                'prioridades' => $revisar ? app(ComponentesFerramentaria::class)->listaPrioridades() : [],
                 'etapas' => $revisar && $ss->aguardaFerramentaria() ? EtapaFerramentaria::withoutGlobalScopes()->ativas()->naOrdem()->get() : collect(),
             ] : null,
         ]);
@@ -324,6 +325,12 @@ class SolicitacaoController extends Controller
                 $this->fluxo->registrar(null, $ss, 'alterada', 'pendente', 'pendente', 'Revisada pelo aprovador: '.implode(', ', $alterados), $request->user());
             }
             if ($request->input('acao') === 'salvar') {
+                // 2ª aprovação da Ferramentaria: os componentes editados também são gravados.
+                if ($ss->aguardaFerramentaria() && AcessoOs::podeAprovar($request->user(), $ss)) {
+                    [$edicao, $novos] = $this->edicaoComponentes($request);
+                    app(ComponentesFerramentaria::class)->salvarNaFerramentaria($ss, $edicao, $novos, $request->user());
+                }
+
                 return ['os' => null, 'ss' => $ss, 'mensagem' => 'Alterações salvas. A SS continua aguardando aprovação.'];
             }
             $ss->refresh();
@@ -382,9 +389,38 @@ class SolicitacaoController extends Controller
             'mantenedores.*' => ['integer', Rule::exists('os_mantenedores', 'id')],
             'observacao' => ['nullable', 'string', 'max:1000'],
         ], ['etapas.required' => 'Marque as etapas de cada componente.']);
-        $os = $servico->aprovarFerramentaria($ss, $dados['etapas'], $request->user(), $dados['mantenedores'] ?? [], $dados['observacao'] ?? null);
+        [$edicao, $novos] = $this->edicaoComponentes($request);
+        $os = $servico->aprovarFerramentaria($ss, $dados['etapas'], $request->user(), $dados['mantenedores'] ?? [], $dados['observacao'] ?? null, $edicao, $novos);
 
         return ['os' => $os, 'ss' => $ss, 'mensagem' => "2ª aprovação registrada: emitida a {$os->numeroFormatado()}."];
+    }
+
+    /**
+     * Componentes editados na 2ª aprovação da Ferramentaria (17/12/2026): `itens[id][componente_id|quantidade|prioridade|
+     * imagem|remover]` e os incluídos `novos[n][…]` (como na 1ª aprovação), com os arquivos.
+     *
+     * @return array{0: array<int, array<string, mixed>>, 1: array<int|string, array<string, mixed>>}
+     */
+    private function edicaoComponentes(Request $request): array
+    {
+        $request->validate([
+            'itens' => ['nullable', 'array', 'max:30'], 'novos' => ['nullable', 'array', 'max:30'],
+            'itens.*.imagem' => ['nullable', 'file', 'image', 'max:'.ComponentesFerramentaria::IMAGEM_MAX_KB],
+            'novos.*.imagem' => ['nullable', 'file', 'image', 'max:'.ComponentesFerramentaria::IMAGEM_MAX_KB],
+        ], ['itens.*.imagem.image' => 'A imagem precisa ser uma foto (JPG, PNG…).', 'itens.*.imagem.max' => 'A imagem passa de 20 MB.',
+            'novos.*.imagem.image' => 'A imagem precisa ser uma foto (JPG, PNG…).', 'novos.*.imagem.max' => 'A imagem passa de 20 MB.']);
+        $edicao = [];
+        foreach ((array) $request->input('itens', []) as $id => $l) {
+            $edicao[(int) $id] = ['componente_id' => $l['componente_id'] ?? null, 'quantidade' => $l['quantidade'] ?? null,
+                'prioridade' => $l['prioridade'] ?? null, 'remover' => ! empty($l['remover']), 'imagem' => $request->file("itens.{$id}.imagem")];
+        }
+        $novos = [];
+        foreach ((array) $request->input('novos', []) as $i => $l) {
+            $novos[$i] = ['componente_id' => $l['componente_id'] ?? null, 'quantidade' => $l['quantidade'] ?? null,
+                'prioridade' => $l['prioridade'] ?? null, 'imagem' => $request->file("novos.{$i}.imagem")];
+        }
+
+        return [$edicao, $novos];
     }
 
     /**
@@ -583,7 +619,7 @@ class SolicitacaoController extends Controller
         $dados = $request->validate([
             'unidade' => ['nullable', 'string', 'max:20'],
             'titulo' => ['required', 'string', 'max:120'],
-            'tipo' => ['required', Rule::in(array_keys(SolicitacaoServico::TIPOS))],
+            'tipo' => ['required', Rule::in(array_keys(SolicitacaoServico::TIPOS_TODOS))],
             'maquina_id' => ['nullable', 'integer', Rule::exists('maquinas', 'id')],
             'ferramenta_id' => ['nullable', 'integer', Rule::exists('ferramentas', 'id')],
             'ferramenta_molde_id' => ['nullable', 'integer', Rule::exists('ferr_ferramentas', 'id')],
@@ -721,15 +757,18 @@ class SolicitacaoController extends Controller
         if ($molde) {
             $ferramenta = $molde; // para as regras de "só um recurso" abaixo
         }
-        // Prazo de entrega (17/12/2026): obrigatório na Ferramentaria ("se basear na quantidade de dias de estoque"); data no
-        // passado só se for a que a SS já tinha. Nas outras unidades não existe.
+        // Tipo (17/12/2026): cada unidade com os dela (Ferramentaria: Corretiva, Troca de formação, Andamento); o que a SS
+        // já é continua aceito na revisão.
+        if (! isset(SolicitacaoServico::tiposDaUnidade($unidade)[$dados['tipo']]) && $dados['tipo'] !== $ss->tipo) {
+            throw ValidationException::withMessages(['tipo' => 'Escolha um dos tipos de '.(config('oee.unidades')[$unidade] ?? $unidade).'.']);
+        }
+        // Prazo de entrega (17/12/2026): só na Ferramentaria e OPCIONAL (pedido do usuário em 17/12/2026); data no passado
+        // só se for a que a SS já tinha. Nas outras unidades não existe. Na Ferramentaria também não há Local.
         if ($unidade === 'ferramentaria') {
             $prazo = $dados['prazo_entrega'] ?? null;
-            if (! $prazo) {
-                throw ValidationException::withMessages(['prazo_entrega' => 'Informe o prazo para entrega.']);
-            }
+            $dados['local_id'] = $ss->local_id; // sem o campo Local na Ferramentaria: a SS antiga fica com o que tinha
             $hoje = CarbonImmutable::now(config('oee.fuso_exibicao'))->format('Y-m-d');
-            if ($prazo < $hoje && $prazo !== $ss->prazo_entrega?->format('Y-m-d')) {
+            if ($prazo && $prazo < $hoje && $prazo !== $ss->prazo_entrega?->format('Y-m-d')) {
                 throw ValidationException::withMessages(['prazo_entrega' => 'O prazo para entrega não pode ser uma data que já passou.']);
             }
         } else {

@@ -32,9 +32,29 @@
     </div>
   </header>
 
+  @if (session('painel_ok') || $errors->any())
+    <p class="ferr-tv-aviso {{ $errors->any() ? 'erro' : '' }}" role="status">{{ $errors->first() ?: session('painel_ok') }}</p>
+  @endif
   <main class="tv-conteudo ferr-tv-conteudo" data-tv-conteudo data-url="{{ route('ferramentaria.painel', ['parcial' => 1]) }}">
     @include('ferramentaria.painel._conteudo')
   </main>
+
+  {{-- Prioridade pelo painel (17/12/2026; só Gestores e Administrador de Ferramentaria): seletor 1–50 com as "em uso";
+       escolher uma em uso desce 1 o que estava nela e os seguintes (regra única ComponentesFerramentaria). --}}
+  <dialog class="ferr-prio-dialogo" data-ferr-prio-dialogo aria-labelledby="ferr-prio-titulo">
+    <form method="post" action="" data-ferr-prio-form>
+      @csrf
+      <input type="hidden" name="voltar" value="painel">
+      <h2 id="ferr-prio-titulo">Prioridade</h2>
+      <p class="ferr-prio-nome" data-ferr-prio-nome></p>
+      <div class="ferr-prio-lista" data-ferr-prio-lista role="radiogroup" aria-label="Prioridade de 1 a 50" tabindex="0"></div>
+      <p class="ferr-prio-dica">Escolher uma prioridade <strong>em uso</strong> desce 1 o componente que estava nela e os seguintes.</p>
+      <div class="ferr-prio-acoes">
+        <button type="submit" class="tv-botao ferr-prio-salvar">Salvar</button>
+        <button type="button" class="tv-botao" data-ferr-prio-fechar>Cancelar</button>
+      </div>
+    </form>
+  </dialog>
 
   <script>
   (function () {
@@ -91,6 +111,35 @@
       if (Date.now() - abertoEm > 6 * 3600 * 1000) { location.reload(); }
     }
     setInterval(atualizar, 30000);
+
+    // Botão de prioridade do card: monta a lista 1–50 com a situação mais recente (vem em cada atualização do conteúdo).
+    var dlgPrio = document.querySelector('[data-ferr-prio-dialogo]');
+    conteudo.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-prioridade-url]');
+      if (!b || !dlgPrio) { return; }
+      var dados = {};
+      try { dados = JSON.parse((conteudo.querySelector('[data-ferr-prioridades]') || {}).textContent || '{}'); } catch (x) { dados = {}; }
+      var atual = parseInt(b.dataset.prioridadeAtual, 10);
+      var lista = dlgPrio.querySelector('[data-ferr-prio-lista]');
+      lista.textContent = '';
+      Object.keys(dados).forEach(function (n) {
+        var num = parseInt(n, 10), uso = dados[n];
+        var rotulo = document.createElement('label');
+        rotulo.className = 'ferr-prio-opcao' + (num === atual ? ' este' : (uso ? ' em-uso' : ''));
+        var r = document.createElement('input');
+        r.type = 'radio'; r.name = 'prioridade'; r.value = String(num); r.checked = num === atual;
+        var t = document.createElement('span');
+        t.textContent = num + (num === atual ? ' — este' : (uso ? ' — em uso · ' + uso : ' — livre'));
+        rotulo.appendChild(r); rotulo.appendChild(t);
+        lista.appendChild(rotulo);
+      });
+      dlgPrio.querySelector('[data-ferr-prio-form]').action = b.dataset.prioridadeUrl;
+      dlgPrio.querySelector('[data-ferr-prio-nome]').textContent = b.dataset.prioridadeNome || '';
+      dlgPrio.showModal();
+      var marcado = lista.querySelector('input:checked');
+      if (marcado) { marcado.focus(); marcado.closest('label').scrollIntoView({ block: 'center' }); }
+    });
+    if (dlgPrio) { dlgPrio.querySelector('[data-ferr-prio-fechar]').addEventListener('click', function () { dlgPrio.close(); }); }
 
     document.querySelector('[data-tv-tela-cheia]').addEventListener('click', function () {
       if (document.fullscreenElement) { document.exitFullscreen(); } else if (document.documentElement.requestFullscreen) { document.documentElement.requestFullscreen(); }

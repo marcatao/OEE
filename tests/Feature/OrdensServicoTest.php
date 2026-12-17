@@ -592,8 +592,10 @@ class OrdensServicoTest extends TestCase
 
         // Solicitante de Ferramentaria só abre para as áreas da Ferramentaria.
         $this->actingAs($solicitante)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Moldes')->assertDontSee('Mecânica');
+        // Ferramentaria (17/12/2026): o chamado é só para ferramenta/molde ("Serviço geral" saiu).
+        $molde = FerramentaMolde::create(['unidade' => 'ferramentaria', 'codigo' => 'MD-12', 'descricao' => 'Molde 12']);
         $ss = $this->abrirSs($solicitante, ['area_executante_id' => $ferr->id, 'titulo' => 'Molde 12 com rebarba', 'maquina_id' => '', 'centro_custo' => '1001',
-            'recurso' => 'geral', 'prazo_entrega' => now(config('oee.fuso_exibicao'))->addDays(3)->format('Y-m-d')]);
+            'recurso' => 'ferramenta', 'ferramenta_molde_id' => $molde->id, 'prazo_entrega' => now(config('oee.fuso_exibicao'))->addDays(3)->format('Y-m-d')]);
         $this->assertSame('ferramentaria', $ss->unidade);
         // Mantenedor de Ferramentaria vê; o de Produção não. Aprovação em 2 níveis (17/12/2026): nem o administrador nem o
         // mantenedor aprovam; o detalhe é testado em FerramentariaTest.

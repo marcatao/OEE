@@ -392,7 +392,7 @@ final class FluxoOrdemServico
     }
 
     /** Começa a contar as horas do mantenedor na OS (um apontamento aberto por mantenedor). */
-    public function iniciarApontamento(OrdemServico $os, Mantenedor $mantenedor, Usuario $usuario, ?int $ordemComponenteId = null): ApontamentoHoras
+    public function iniciarApontamento(OrdemServico $os, Mantenedor $mantenedor, Usuario $usuario, ?int $ordemComponenteId = null, ?int $ferrLoteId = null): ApontamentoHoras
     {
         if (in_array($os->status, ['concluida', 'encerrada', 'cancelada'], true)) {
             throw ValidationException::withMessages(['os' => 'Esta OS não está em aberto.']);
@@ -402,10 +402,11 @@ final class FluxoOrdemServico
             throw ValidationException::withMessages(['os' => "{$mantenedor->nome} já está com um apontamento rodando na OS ".str_pad((string) $aberto->ordem_servico_id, 6, '0', STR_PAD_LEFT).'. Encerre antes de começar outro.']);
         }
 
-        return DB::transaction(function () use ($os, $mantenedor, $usuario, $ordemComponenteId) {
-            // Componente da OS (Ferramentaria, 17/12/2026: START do painel / Apontar horas): as horas ficam no componente.
+        return DB::transaction(function () use ($os, $mantenedor, $usuario, $ordemComponenteId, $ferrLoteId) {
+            // Componente da OS (Ferramentaria, 17/12/2026: START do painel / Apontar horas): as horas ficam no componente e
+            // no lote de peças em que a pessoa trabalha.
             $ap = ApontamentoHoras::create(['ordem_servico_id' => $os->id, 'mantenedor_id' => $mantenedor->id, 'inicio' => now()->startOfMinute(),
-                'ordem_componente_id' => $ordemComponenteId]);
+                'ordem_componente_id' => $ordemComponenteId, 'ferr_lote_id' => $ferrLoteId]);
             if ($os->status === 'aberta') {
                 $this->executarAcao($os, 'iniciar', $usuario, 'Início do apontamento de horas');
             }

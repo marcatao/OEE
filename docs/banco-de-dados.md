@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **169** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **170** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -651,6 +651,21 @@ erDiagram
         datetime atualizado_em
         bigint atualizado_por_id FK
     }
+    ferr_lotes {
+        bigint id PK
+        bigint ferr_componente_id FK
+        int quantidade
+        bigint etapa_atual_id FK
+        nvarchar(12) estado
+        nvarchar(400) concluidas
+        datetime concluido_em
+        datetime encerrado_em
+        bigint juntado_no_id
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
     ferramentas {
         bigint id PK
         nvarchar(8) h4_filial
@@ -1082,6 +1097,7 @@ erDiagram
         datetime atualizado_em
         bigint atualizado_por_id FK
         bigint ordem_componente_id FK
+        bigint ferr_lote_id FK
     }
     os_areas_executantes {
         bigint id PK
@@ -2461,6 +2477,8 @@ erDiagram
     os_componentes ||--o{ ferr_componentes : "componente_id"
     ferr_etapas |o--o{ ferr_componentes : "etapa_atual_id"
     usuarios |o--o{ ferr_componentes : "excluido_por_id"
+    ferr_componentes ||--o{ ferr_lotes : "ferr_componente_id"
+    ferr_etapas |o--o{ ferr_lotes : "etapa_atual_id"
     usuarios ||--o{ filtros_usuarios : "usuario_id"
     grupos ||--o{ grupo_permissoes : "grupo_id"
     grupos ||--o{ grupo_usuario : "grupo_id"
@@ -2513,6 +2531,7 @@ erDiagram
     ordens_servico ||--o{ os_apontamentos_horas : "ordem_servico_id"
     os_mantenedores ||--o{ os_apontamentos_horas : "mantenedor_id"
     os_ordem_componentes |o--o{ os_apontamentos_horas : "ordem_componente_id"
+    ferr_lotes |o--o{ os_apontamentos_horas : "ferr_lote_id"
     ordens_servico ||--o{ os_assinaturas : "ordem_servico_id"
     usuarios |o--o{ os_assinaturas : "assinado_por_id"
     usuarios |o--o{ os_assinaturas : "registrado_por_id"
@@ -2748,6 +2767,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`ferr_componentes`](#ferr_componentes) | Sistema | `id` | 19 | 8 |
 | [`ferr_etapas`](#ferr_etapas) | Sistema | `id` | 9 | 2 |
 | [`ferr_ferramentas`](#ferr_ferramentas) | Sistema | `id` | 10 | 2 |
+| [`ferr_lotes`](#ferr_lotes) | Sistema | `id` | 13 | 4 |
 | [`ferramentas`](#ferramentas) | Mista | `id` | 18 | 2 |
 | [`filtros_usuarios`](#filtros_usuarios) | Sistema | `id` | 8 | 1 |
 | [`grupo_permissoes`](#grupo_permissoes) | Sistema | `grupo_id, permissao` | 2 | 1 |
@@ -2778,7 +2798,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`operadores_responsaveis`](#operadores_responsaveis) | Sistema | `id` | 12 | 4 |
 | [`ordens_producao`](#ordens_producao) | Protheus | `id` | 30 | 0 |
 | [`ordens_servico`](#ordens_servico) | Sistema | `id` | 42 | 17 |
-| [`os_apontamentos_horas`](#os_apontamentos_horas) | Sistema | `id` | 13 | 5 |
+| [`os_apontamentos_horas`](#os_apontamentos_horas) | Sistema | `id` | 14 | 6 |
 | [`os_areas_executantes`](#os_areas_executantes) | Sistema | `id` | 11 | 2 |
 | [`os_assinaturas`](#os_assinaturas) | Sistema | `id` | 8 | 3 |
 | [`os_ativos`](#os_ativos) | Sistema | `id` | 16 | 3 |
@@ -3885,6 +3905,28 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `ferr_ferramentas_codigo_unique` único (codigo) · `ferr_ferramentas_unidade_index` (unidade)
 
+### ferr_lotes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `ferr_componente_id` | `bigint` | não |  | FK → `ferr_componentes.id` |
+| `quantidade` | `int` | não |  |  |
+| `etapa_atual_id` | `bigint` | sim |  | FK → `ferr_etapas.id` |
+| `estado` | `nvarchar(12)` | não | `'andamento'` |  |
+| `concluidas` | `nvarchar(400)` | não | `''` |  |
+| `concluido_em` | `datetime` | sim |  |  |
+| `encerrado_em` | `datetime` | sim |  |  |
+| `juntado_no_id` | `bigint` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `ferr_lotes_ferr_componente_id_encerrado_em_index` (ferr_componente_id, encerrado_em)
+
 ### ferramentas
 
 **Origem:** Mista — parte dos campos vem de `Compras.SH4` (Protheus), o resto é do Sistema OEE · **Chave primária:** `id`
@@ -4533,7 +4575,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `ux_ordens_servico_solicitacao` único (solicitacao_id) filtrado `WHERE solicitacao_id IS NOT NULL` (só SQL Server) · `ux_ordens_servico_plano_prevista` único (plano_preventiva_id, prevista_para) filtrado `WHERE plano_preventiva_id IS NOT NULL` (só SQL Server) · `ordens_servico_unidade_status_id_index` (unidade, status, id) · `ordens_servico_responsavel_id_status_index` (responsavel_id, status) · `ordens_servico_maquina_id_criado_em_index` (maquina_id, criado_em) · `ordens_servico_status_prevista_para_index` (status, prevista_para) · `ordens_servico_solicitante_id_index` (solicitante_id) · `ordens_servico_ferramenta_id_index` (ferramenta_id) · `ordens_servico_item_ti_id_index` (item_ti_id) · `ordens_servico_ativo_manutencao_id_index` (ativo_manutencao_id) · `ordens_servico_local_id_index` (local_id)
 
-**Regras (CHECK, só no SQL Server):** `ck_ordens_servico_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria')` · `ck_ordens_servico_tipo`: `tipo IN ('corretiva', 'preventiva', 'servico_geral')` · `ck_ordens_servico_prioridade`: `prioridade IN ('baixa', 'media', 'alta', 'urgente')` · `ck_ordens_servico_status`: `status IN ('aberta', 'em_execucao', 'aguardando_material', 'concluida', 'encerrada', 'cancelada', 'aguard_solicitante')` · `ck_ordens_servico_total_minutos`: `total_minutos >= 0` · `ck_ordens_servico_avaliacao`: `avaliacao IS NULL OR avaliacao IN ('excelente', 'boa', 'ruim')`
+**Regras (CHECK, só no SQL Server):** `ck_ordens_servico_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria')` · `ck_ordens_servico_tipo`: `tipo IN ('corretiva', 'preventiva', 'servico_geral', 'troca_formacao', 'andamento')` · `ck_ordens_servico_prioridade`: `prioridade IN ('baixa', 'media', 'alta', 'urgente')` · `ck_ordens_servico_status`: `status IN ('aberta', 'em_execucao', 'aguardando_material', 'concluida', 'encerrada', 'cancelada', 'aguard_solicitante')` · `ck_ordens_servico_total_minutos`: `total_minutos >= 0` · `ck_ordens_servico_avaliacao`: `avaliacao IS NULL OR avaliacao IN ('excelente', 'boa', 'ruim')`
 
 ### os_apontamentos_horas
 
@@ -4554,6 +4596,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_em` | `datetime` | sim |  |  |
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 | `ordem_componente_id` | `bigint` | sim |  | FK → `os_ordem_componentes.id` |
+| `ferr_lote_id` | `bigint` | sim |  | FK → `ferr_lotes.id` |
 
 **Índices:** `ux_os_apontamentos_horas_aberto` único (mantenedor_id) filtrado `WHERE fim IS NULL` (só SQL Server) · `os_apontamentos_horas_ordem_servico_id_inicio_index` (ordem_servico_id, inicio) · `os_apontamentos_horas_mantenedor_id_inicio_index` (mantenedor_id, inicio) · `os_apontamentos_horas_inicio_index` (inicio) · `os_apontamentos_horas_ordem_componente_id_index` (ordem_componente_id)
 
@@ -6079,7 +6122,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `solicitacoes_servico_unidade_status_id_index` (unidade, status, id) · `solicitacoes_servico_solicitante_id_id_index` (solicitante_id, id) · `solicitacoes_servico_maquina_id_index` (maquina_id) · `solicitacoes_servico_ferramenta_id_index` (ferramenta_id) · `solicitacoes_servico_item_ti_id_index` (item_ti_id) · `solicitacoes_servico_ativo_manutencao_id_index` (ativo_manutencao_id) · `solicitacoes_servico_componente_id_index` (componente_id) · `solicitacoes_servico_local_id_index` (local_id)
 
-**Regras (CHECK, só no SQL Server):** `ck_solicitacoes_servico_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria')` · `ck_solicitacoes_servico_tipo`: `tipo IN ('corretiva', 'preventiva', 'servico_geral')` · `ck_solicitacoes_servico_prioridade`: `prioridade IN ('baixa', 'media', 'alta', 'urgente')` · `ck_solicitacoes_servico_status`: `status IN ('pendente', 'aprovada', 'rejeitada', 'cancelada')`
+**Regras (CHECK, só no SQL Server):** `ck_solicitacoes_servico_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria')` · `ck_solicitacoes_servico_tipo`: `tipo IN ('corretiva', 'preventiva', 'servico_geral', 'troca_formacao', 'andamento')` · `ck_solicitacoes_servico_prioridade`: `prioridade IN ('baixa', 'media', 'alta', 'urgente')` · `ck_solicitacoes_servico_status`: `status IN ('pendente', 'aprovada', 'rejeitada', 'cancelada')`
 
 ### ss_anexos
 
@@ -6501,7 +6544,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `usuario_perfis_usuario_id_perfil_unique` único (usuario_id, perfil)
 
-**Regras (CHECK, só no SQL Server):** `ck_usuario_perfis_perfil`: `perfil IN ('operador', 'admin_producao', 'admin_tecnologia', 'mantenedor_producao', 'mantenedor_tecnologia', 'solicitante_manutencao', 'solicitante_tecnologia', 'solicitante_ferramentaria', 'mantenedor_ferramentaria', 'admin_ferramentaria', 'portaria', 'faturamento', 'gestao_rh', 'webmaster', 'gestor_projetos', 'gestor_ferramentaria')`
+**Regras (CHECK, só no SQL Server):** `ck_usuario_perfis_perfil`: `perfil IN ('operador', 'admin_producao', 'admin_tecnologia', 'mantenedor_producao', 'mantenedor_tecnologia', 'solicitante_manutencao', 'solicitante_tecnologia', 'solicitante_ferramentaria', 'mantenedor_ferramentaria', 'admin_ferramentaria', 'portaria', 'faturamento', 'gestao_rh', 'webmaster', 'gestor_projetos', 'gestor_ferramentaria', 'rh_integra', 'rh_cardapio', 'rh_biblioteca', 'rh_aniversariantes')`
 
 ### usuario_permissoes
 

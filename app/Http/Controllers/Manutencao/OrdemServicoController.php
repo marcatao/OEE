@@ -87,7 +87,7 @@ class OrdemServicoController extends Controller
         } elseif (isset(OrdemServico::STATUS[$f['status']])) {
             $consulta->where('status', $f['status']);
         }
-        if (isset(SolicitacaoServico::TIPOS[$f['tipo']])) {
+        if (isset(SolicitacaoServico::TIPOS_TODOS[$f['tipo']])) {
             $consulta->where('tipo', $f['tipo']);
         }
         if ($f['maquina']) {

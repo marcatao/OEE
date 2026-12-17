@@ -44,6 +44,9 @@
      (cinza-avermelhado) e a barra do status. Texto escuro sobre o verde e claro sobre o parado: contraste AA. */
   --ferr-titulo:#1b3326; --ferr-rodando:#3fd18b; --ferr-rodando-texto:#04170d; --ferr-parado:#3a2a2a; --ferr-parado-titulo:#4a2b2b;
   --ferr-parado-borda:#ff6b6b; --ferr-selo-parado-texto:#2a0606; --ferr-trilha:#24392d; --ferr-imagem:#20382b;
+  /* Lotes do mesmo componente dividido no Painel TV (17/12/2026): a mesma cor de borda; 8 cores ≥ 3:1 sobre --tv-cartao-2. */
+  --ferr-lote-1:#f59e0b; --ferr-lote-2:#38bdf8; --ferr-lote-3:#c084fc; --ferr-lote-4:#f472b6; --ferr-lote-5:#a3e635; --ferr-lote-6:#fb923c;
+  --ferr-lote-7:#2dd4bf; --ferr-lote-8:#facc15;
   --largura-menu:clamp(14.5rem, 13vw, 16.5rem); --largura-menu-recolhido:4.25rem; --altura-topo:3.75rem;
 }
 /* Tema escuro: segue o sistema, a não ser que o usuário tenha escolhido no botão do topo (data-tema no <html>). */
@@ -3807,9 +3810,9 @@ img.bib-capa.grande { cursor:zoom-in; }
 /* ===== Ferramentaria (pedido do usuário em 17/12/2026) ===== */
 /* Aprovação da SS: passo Componentes (1º nível) e Etapas (2º nível). */
 .ferr-linhas { display:flex; flex-direction:column; gap:.8rem; margin:.6rem 0; }
-.ferr-linha { display:grid; grid-template-columns:9rem 1fr; gap:1rem; border:1px solid var(--borda-forte); border-radius:10px; padding:.8rem; background:var(--cartao); }
+.ferr-linha { display:grid; grid-template-columns:11rem 1fr; gap:1rem; border:1px solid var(--borda-forte); border-radius:10px; padding:.8rem; background:var(--cartao); }
 .ferr-linha-imagem { display:flex; flex-direction:column; gap:.4rem; }
-.ferr-previa { width:9rem; aspect-ratio:1; border-radius:8px; border:1px dashed var(--borda-campo); display:flex; align-items:center; justify-content:center;
+.ferr-previa { width:100%; aspect-ratio:1; border-radius:8px; border:1px dashed var(--borda-campo); display:flex; align-items:center; justify-content:center;
   color:var(--suave); font-size:.8rem; overflow:hidden; background:var(--fundo); }
 .ferr-previa img { width:100%; height:100%; object-fit:cover; }
 .ferr-imagem-campo { font-size:.85rem; }
@@ -3895,3 +3898,88 @@ body.tv-ferr { font-size:max(11px, .72vw); }
 /* Painel de logins (17/12/2026): cada dia de "Entradas por dia" abre o Histórico de logins daquele dia. */
 .grafico-colunas > a { flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; border-radius:3px 3px 0 0; }
 .grafico-colunas > a:hover, .grafico-colunas > a:focus-visible { background:var(--primaria-suave); outline-offset:1px; }
+/* Ferramentaria — ajustes de 17/12/2026 (prévia aprovada): "O chamado é para" travado, imagem por arquivo/print/Ctrl+V,
+   cards da 2ª aprovação com o roteiro ordenável, lotes de peças na OS e o card por lote no Painel TV. */
+.ss-chamado-para select.ss-recurso-travado { pointer-events:none; background:var(--fundo); color:var(--texto); border-style:dashed; }
+.ferr-img-zona { display:flex; flex-direction:column; gap:.45rem; padding:.5rem; border:2px dashed var(--borda-campo); border-radius:10px; background:var(--fundo); }
+.ferr-img-zona:focus-visible, .ferr-img-zona.ferr-img-ativa { border-color:var(--primaria); outline:none; }
+.ferr-img-acoes { display:flex; flex-direction:column; gap:.35rem; }
+.ferr-img-acoes small { font-size:.75rem; }
+.ferr-img-arquivo { position:relative; overflow:hidden; cursor:pointer; }
+.ferr-img-arquivo input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; }
+.ferr-recorte { width:min(64rem, 96vw); }
+.ferr-recorte-dica { margin:.2rem 0 .6rem; font-size:.9rem; }
+.ferr-recorte-area { position:relative; background:var(--recorte-fundo); border-radius:.6rem; overflow:hidden; cursor:crosshair; touch-action:none; user-select:none;
+  display:flex; align-items:center; justify-content:center; max-height:70vh; }
+.ferr-recorte-area canvas { display:block; max-width:100%; max-height:70vh; width:auto; height:auto; }
+.ferr-recorte-selecao { position:absolute; border:2px solid var(--recorte-guia); box-shadow:0 0 0 100vmax var(--recorte-mascara); pointer-events:none; }
+.ferr-cards2 { display:flex; flex-direction:column; gap:.6rem; margin:.6rem 0; }
+.ferr-card2 { border:1px solid var(--borda-forte); border-radius:10px; background:var(--cartao); }
+.ferr-card2[open] { border:2px solid var(--primaria); }
+.ferr-card2-resumo { display:flex; align-items:center; gap:.8rem; padding:.6rem .8rem; cursor:pointer; list-style:none; }
+.ferr-card2-resumo::-webkit-details-marker { display:none; }
+.ferr-card2-texto { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; min-width:0; }
+.ferr-card2-texto small { flex-basis:100%; }
+.ferr-card2-abrir { margin-left:auto; color:var(--primaria); font-weight:600; font-size:.85rem; white-space:nowrap; }
+.ferr-card2-abrir::before { content:"▸ "; }
+.ferr-card2[open] .ferr-card2-abrir::before { content:"▾ "; }
+.ferr-card2-corpo { display:grid; grid-template-columns:10rem 1fr; gap:1rem; padding:0 .8rem .8rem; }
+.ferr-card2-removido .ferr-card2-resumo strong { text-decoration:line-through; color:var(--suave); }
+.ferr-remover-comp { display:inline-flex; align-items:center; gap:.4rem; font-size:.88rem; margin:.3rem 0 .6rem; }
+.ferr-linha .ferr-roteiro-ed { margin-top:.6rem; }
+.ferr-roteiro-tit { display:block; margin-bottom:.35rem; }
+.ferr-rot-lista { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.3rem; max-width:30rem; }
+.ferr-rot-item { display:flex; align-items:center; gap:.45rem; border:1px solid var(--borda); border-radius:7px; padding:.25rem .45rem; background:var(--cartao); font-size:.88rem; }
+.ferr-rot-item.marcada { border-color:var(--primaria); background:var(--primaria-suave); }
+.ferr-rot-item.arrastando { opacity:.6; }
+.ferr-rot-alca { color:var(--suave); letter-spacing:-2px; visibility:hidden; cursor:grab; }
+.ferr-rot-item.marcada .ferr-rot-alca { visibility:visible; }
+.ferr-rot-rotulo { display:flex; align-items:center; gap:.4rem; flex:1; min-width:0; cursor:pointer; }
+.ferr-rot-rotulo input { width:1.1rem; height:1.1rem; accent-color:var(--primaria); }
+.ferr-rot-num { min-width:1.35rem; height:1.35rem; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:.75rem; font-weight:700; }
+.ferr-rot-item.marcada .ferr-rot-num { background:var(--primaria); color:var(--primaria-texto); }
+.ferr-rot-mover { display:none; gap:.2rem; }
+.ferr-rot-item.marcada .ferr-rot-mover { display:inline-flex; }
+.ferr-rot-mover .botao { padding:.05rem .4rem; min-height:0; }
+.ferr-lotes { list-style:none; margin:.5rem 0 0; padding:0; display:flex; flex-direction:column; gap:.35rem; }
+.ferr-lote { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .8rem; border:1px solid var(--borda); border-left:5px solid var(--primaria); border-radius:8px; padding:.4rem .6rem; font-size:.9rem; background:var(--cartao); }
+.ferr-lote-parado { border-left-color:var(--erro); background:var(--erro-suave); }
+.ferr-lote-concluido { border-left-color:var(--borda-forte); color:var(--suave); }
+.ferr-lote-foco { outline:3px solid var(--primaria); outline-offset:1px; }
+.ferr-lote-texto { flex:1 1 16rem; min-width:0; }
+.ferr-lote-estado.erro { color:var(--erro); font-weight:700; }
+.ferr-lote-feitas { display:block; font-size:.78rem; }
+.ferr-lote-acoes { display:flex; flex-wrap:wrap; gap:.35rem; margin-left:auto; }
+.ferr-lote-acoes form { margin:0; }
+.ferr-ap-prioridade { margin-top:.6rem; max-width:16rem; }
+@media (max-width: 700px) { .ferr-card2-corpo { grid-template-columns:1fr; } }
+/* Painel TV: card por lote. */
+.ferr-card-lote .ferr-card-texto-lote { padding:.45em .6em .3em; }
+.ferr-card-lote .ferr-card-titulo { flex-wrap:wrap; }
+.ferr-card-link { color:inherit; flex:1 1 7em; min-width:0; overflow-wrap:anywhere; }
+.ferr-card-lote .ferr-card-selos { flex-wrap:wrap; justify-content:flex-end; margin-left:auto; }
+.ferr-card-link:focus-visible { outline:3px solid var(--tv-texto); outline-offset:2px; }
+.ferr-cor-1 { border-left:.45em solid var(--ferr-lote-1); } .ferr-cor-2 { border-left:.45em solid var(--ferr-lote-2); }
+.ferr-cor-3 { border-left:.45em solid var(--ferr-lote-3); } .ferr-cor-4 { border-left:.45em solid var(--ferr-lote-4); }
+.ferr-cor-5 { border-left:.45em solid var(--ferr-lote-5); } .ferr-cor-6 { border-left:.45em solid var(--ferr-lote-6); }
+.ferr-cor-7 { border-left:.45em solid var(--ferr-lote-7); } .ferr-cor-8 { border-left:.45em solid var(--ferr-lote-8); }
+.ferr-card-rodando { box-shadow:inset 0 0 0 2px var(--ferr-rodando); }
+.ferr-selo-pecas { background:var(--ferr-trilha); color:var(--tv-texto); border-radius:.25em; padding:0 .35em; font-size:.85em; white-space:nowrap; }
+.ferr-prio-botao { font:inherit; font-weight:800; color:var(--tv-texto); background:var(--ferr-trilha); border:1px solid var(--tv-borda); border-radius:.35em; padding:0 .4em; cursor:pointer; }
+.ferr-card-rodando .ferr-prio-botao { color:var(--ferr-rodando-texto); background:transparent; border-color:var(--ferr-rodando-texto); }
+.ferr-prio-botao:focus-visible { outline:3px solid var(--tv-texto); outline-offset:2px; }
+.ferr-prio-dialogo { background:var(--tv-cartao); color:var(--tv-texto); border:1px solid var(--tv-borda); border-radius:.8em; padding:1em 1.2em; width:min(30em, 92vw); }
+.ferr-prio-dialogo::backdrop { background:var(--fundo-escurecido); }
+.ferr-prio-dialogo h2 { margin:0 0 .2em; }
+.ferr-prio-nome { margin:0 0 .6em; color:var(--tv-suave); }
+.ferr-prio-lista { max-height:55vh; overflow-y:auto; border:1px solid var(--tv-borda); border-radius:.5em; }
+.ferr-prio-opcao { display:flex; align-items:center; gap:.5em; padding:.35em .6em; border-top:1px solid var(--tv-borda); cursor:pointer; }
+.ferr-prio-opcao:first-child { border-top:0; }
+.ferr-prio-opcao.em-uso span { color:var(--tv-ambar); }
+.ferr-prio-opcao.este { background:var(--ferr-trilha); font-weight:700; }
+.ferr-prio-opcao input { accent-color:var(--tv-verde); }
+.ferr-prio-dica { color:var(--tv-suave); font-size:.9em; }
+.ferr-prio-acoes { display:flex; gap:.5em; justify-content:flex-end; }
+.ferr-prio-salvar { background:var(--tv-verde); color:var(--ferr-rodando-texto); }
+.ferr-tv-aviso { margin:0 1em .5em; padding:.4em .8em; border-radius:.4em; background:var(--ferr-trilha); color:var(--tv-texto); }
+.ferr-tv-aviso.erro { background:var(--ferr-parado-titulo); }

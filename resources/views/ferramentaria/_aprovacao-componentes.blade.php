@@ -2,7 +2,9 @@
      por SS. Cada um: componente do cadastro (unidade Ferramentaria), imagem (1, até 20 MB), quantidade a fabricar e
      prioridade 1–50 única no sistema (as ocupadas aparecem como "N — em uso" e podem ser escolhidas: o novo fica nela e o
      que estava nela e os seguidos descem 1, ao aprovar). Regra única: App\Services\Ferramentaria\ComponentesFerramentaria.
-     Variáveis: $ferr (componentes, prioridades). Dentro do <form> da revisão (multipart). --}}
+     Imagem: arquivo, "Tirar print" ou Ctrl+V (ferramentaria._imagem-componente). Variáveis: $ferr (componentes,
+     prioridades). Dentro do <form> da revisão (multipart). --}}
+<script src="{{ asset('oee/js/imagem-componente.js') }}?v={{ @filemtime(public_path('oee/js/imagem-componente.js')) }}" defer></script>
 @php($linhasAntigas = old('componentes', [['componente_id' => '', 'quantidade' => 1, 'prioridade' => '']]))
 @php($primeiraLivre = collect($ferr['prioridades'])->search(fn ($v) => $v === null) ?: '')
 <fieldset class="ss-etapa ferr-aprovacao" id="ferr-componentes" data-ferr-componentes>
@@ -59,19 +61,6 @@
     });
     lista.addEventListener('change', function (e) {
       if (e.target.matches('select[data-ferr-prioridade]')) renumerar();
-      // Prévia da imagem escolhida.
-      if (e.target.matches('input[type=file]')) {
-        var previa = e.target.closest('[data-ferr-linha]').querySelector('[data-ferr-previa]');
-        var arq = e.target.files && e.target.files[0];
-        if (previa) {
-          previa.textContent = '';
-          if (arq && /^image\//.test(arq.type)) {
-            var img = document.createElement('img');
-            img.alt = 'Prévia da imagem'; img.src = URL.createObjectURL(arq);
-            previa.appendChild(img);
-          } else { previa.textContent = 'Sem imagem'; }
-        }
-      }
     });
     renumerar();
   })();

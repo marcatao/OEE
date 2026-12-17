@@ -52,7 +52,7 @@
       </select></label>
     <label>Tipo
       <select name="tipo"><option value="">Todos</option>
-        @foreach (SolicitacaoServico::TIPOS as $v => $r)<option value="{{ $v }}" @selected($f['tipo'] === $v)>{{ $r }}</option>@endforeach
+        @foreach (SolicitacaoServico::TIPOS_TODOS as $v => $r)<option value="{{ $v }}" @selected($f['tipo'] === $v)>{{ $r }}</option>@endforeach
       </select></label>
     <label>Emitida de <input type="date" name="de" value="{{ $f['de'] }}"></label>
     <label>até <input type="date" name="ate" value="{{ $f['ate'] }}"></label>

@@ -18,7 +18,7 @@ class ApontamentoHoras extends Model
 
     protected $table = 'os_apontamentos_horas';
 
-    protected $fillable = ['ordem_servico_id', 'mantenedor_id', 'inicio', 'fim', 'minutos_normais', 'minutos_extras', 'descricao', 'ordem_componente_id'];
+    protected $fillable = ['ordem_servico_id', 'mantenedor_id', 'inicio', 'fim', 'minutos_normais', 'minutos_extras', 'descricao', 'ordem_componente_id', 'ferr_lote_id'];
 
     protected function casts(): array
     {

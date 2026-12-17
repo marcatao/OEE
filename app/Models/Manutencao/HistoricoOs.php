@@ -59,6 +59,11 @@ class HistoricoOs extends Model
         'nao_aceita' => 'SS não aceita pelo mantenedor (aplicativo)',
         'desvinculada' => 'Apontamento de origem excluído',
         'componente' => 'Componente da OS',
+        // Ferramentaria (17/12/2026): aprovações em 2 níveis, componentes e lotes de peças.
+        'aprovada_projetos' => '1ª aprovação (Projetos)', 'aprovada_ferramentaria' => '2ª aprovação (Ferramentaria)',
+        'componente_estado' => 'Componente: estado', 'componente_etapa' => 'Componente: etapa', 'componente_prioridade' => 'Componente: prioridade',
+        'componente_editado' => 'Componente alterado', 'lote_criado' => 'Lote de peças criado', 'lote_dividido' => 'Lote dividido',
+        'lote_ok' => 'Etapa concluída (lote)', 'lote_estado' => 'Lote: estado', 'lotes_juntados' => 'Lotes juntados',
     ];
 
     /** Ações que marcam as etapas da SS/OS (destacadas). */

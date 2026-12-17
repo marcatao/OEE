@@ -17,7 +17,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Componente de uma SS/OS da Ferramentaria (o card do Kanban; regra única em
  * App\Services\Ferramentaria\ComponentesFerramentaria): nasce na 1ª aprovação (componente do cadastro, imagem,
  * quantidade, prioridade 1–50 única entre os "em uso"), ganha as etapas na 2ª e, com a OS, o vínculo com o componente
- * da OS (`ordem_componente_id`, para as horas e a regra de concluir a OS). Status = etapas concluídas ÷ marcadas.
+ * da OS (`ordem_componente_id`, para as horas e a regra de concluir a OS). Na OS as peças andam em LOTES (ferr_lotes,
+ * 17/12/2026): status = soma das etapas concluídas por peça ÷ (peças × etapas do roteiro).
  */
 class ComponenteFerramentaria extends Model
 {
@@ -87,6 +88,12 @@ class ComponenteFerramentaria extends Model
         return $this->hasMany(ComponenteEtapa::class, 'ferr_componente_id')->orderBy('ordem')->orderBy('id');
     }
 
+    /** Lotes de peças (os juntados em outro ficam de fora), do mais antigo para o mais novo. */
+    public function lotes(): HasMany
+    {
+        return $this->hasMany(LoteFerramentaria::class, 'ferr_componente_id')->whereNull('ferr_lotes.encerrado_em')->orderBy('id');
+    }
+
     /** Apontamentos de horas do componente (pelo componente da OS). */
     public function apontamentos(): HasMany
     {
@@ -103,8 +110,15 @@ class ComponenteFerramentaria extends Model
         return self::ESTADOS[$this->estado] ?? (string) $this->estado;
     }
 
+    /** Parado = todos os lotes ainda não concluídos estão parados (sem lotes, o estado gravado). */
     public function parado(): bool
     {
+        if ($this->relationLoaded('lotes') && $this->lotes->isNotEmpty()) {
+            $abertos = $this->lotes->whereNull('concluido_em');
+
+            return $abertos->isNotEmpty() && $abertos->every(fn ($l) => $l->parado());
+        }
+
         return $this->estado === 'parado';
     }
 
@@ -120,11 +134,31 @@ class ComponenteFerramentaria extends Model
         return $this->etapas->whereNotNull('concluida_em')->count();
     }
 
+    /**
+     * [etapas-peça concluídas, total] — com lotes: Σ (peças do lote × etapas do roteiro que elas concluíram) e
+     * peças × etapas do roteiro; sem lotes (SS ainda em aprovação): etapas concluídas e marcadas.
+     *
+     * @return array{0: int, 1: int}
+     */
+    public function etapasPecas(): array
+    {
+        $roteiro = $this->etapas->pluck('etapa_id')->map(fn ($id) => (int) $id)->all();
+        if ($this->lotes->isEmpty()) {
+            return [$this->etapasConcluidas(), $this->totalEtapas()];
+        }
+        $feitas = 0;
+        foreach ($this->lotes as $lote) {
+            $feitas += $lote->quantidade * count(array_intersect($lote->concluidasIds(), $roteiro));
+        }
+
+        return [$feitas, max(0, (int) $this->quantidade) * count($roteiro)];
+    }
+
     public function percentual(): int
     {
-        $total = $this->totalEtapas();
+        [$feitas, $total] = $this->etapasPecas();
 
-        return $total > 0 ? (int) floor($this->etapasConcluidas() * 100 / $total) : 0;
+        return $total > 0 ? (int) min(100, floor($feitas * 100 / $total)) : 0;
     }
 
     /** "FRESA/TORNO -> RETÍFICA -> FIO". */

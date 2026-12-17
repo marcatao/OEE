@@ -605,8 +605,8 @@ Route::middleware('auth')->group(function () {
 
     // Ferramentaria (pedido do usuário em 17/12/2026): Painel TV (Kanban), Ferramentas / moldes, Componentes (o mesmo
     // cadastro de Ordens de serviço › Componentes, na unidade Ferramentaria) e Etapas. Consulta para os perfis da
-    // Ferramentaria; incluir/editar só o Administrador de Ferramentaria. Controles do componente da OS (estado, etapa,
-    // prioridade, concluir etapa): regra única ComponentesFerramentaria (o controlador confere quem pode).
+    // Ferramentaria; incluir/editar só o Administrador de Ferramentaria. Prioridade do componente e lotes de peças da OS
+    // (estado, dividir, OK): ComponentesFerramentaria / LotesFerramentaria (o controlador confere quem pode).
     Route::prefix('ferramentaria')->name('ferramentaria.')->group(function () {
         Route::get('painel', PainelFerramentariaController::class)->middleware('permissao:ferr_painel')->name('painel');
         Route::middleware('permissao:ferr_ferramentas')->group(function () {
@@ -638,10 +638,11 @@ Route::middleware('auth')->group(function () {
         Route::get('componentes-os/{item}/imagem', [ComponenteKanbanController::class, 'imagem'])->whereNumber('item')
             ->middleware('permissao:os_solicitar,os_aprovar,solicitacoes_manutencao,os_almoxarifado,ferr_painel')->name('componentes.imagem');
         Route::middleware('permissao:solicitacoes_manutencao,os_aprovar,ferr_aprovar_projetos,ferr_aprovar_ferramentaria')->group(function () {
-            Route::post('componentes-os/{item}/estado', [ComponenteKanbanController::class, 'estado'])->whereNumber('item')->name('componentes.estado');
-            Route::post('componentes-os/{item}/etapa', [ComponenteKanbanController::class, 'etapa'])->whereNumber('item')->name('componentes.etapa');
             Route::post('componentes-os/{item}/prioridade', [ComponenteKanbanController::class, 'prioridade'])->whereNumber('item')->name('componentes.prioridade');
-            Route::post('componentes-os/{item}/concluir-etapa', [ComponenteKanbanController::class, 'concluirEtapa'])->whereNumber('item')->name('componentes.concluir-etapa');
+            // Lotes de peças (17/12/2026): estado, dividir e OK — regra única LotesFerramentaria.
+            Route::post('lotes/{lote}/estado', [ComponenteKanbanController::class, 'loteEstado'])->whereNumber('lote')->name('lotes.estado');
+            Route::post('lotes/{lote}/dividir', [ComponenteKanbanController::class, 'dividir'])->whereNumber('lote')->name('lotes.dividir');
+            Route::post('lotes/{lote}/ok', [ComponenteKanbanController::class, 'ok'])->whereNumber('lote')->name('lotes.ok');
         });
     });
     Route::middleware('permissao:estoque')->prefix('tecnologia/estoque')->name('estoque.')->group(function () {

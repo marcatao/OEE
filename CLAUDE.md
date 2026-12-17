@@ -41,7 +41,17 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   "sem uso há N dias" para bloquear; o bloco "Último uso" começa RECOLHIDO e tem busca + a opção "Recusados na conexão" = `PainelAcessos::recusados`, um por e-mail, filtro motivo/dia; cada dia do gráfico e "Entradas hoje" abrem o Histórico daquele dia — 17/12/2026), Histórico de logins (`cadastros.acessos`, filtros período/usuário/e-mail/resultado/
   motivo/IP, sem CSV), Acesso às páginas (`cadastros.acessos-paginas`) e Sessões ativas (`cadastros.sessoes`,
   `SessoesAtivas`: tabela `sessions` com SESSION_DRIVER=database + tokens válidos do app; "Desconectar" apaga a sessão ou
-  revoga o token; o id da sessão nunca vai para a tela, só o SHA-256). Permissões `seguranca_painel|historico|paginas|
+  revoga o token; o id da sessão nunca vai para a tela, só o SHA-256). **Auditoria de acessos** (17/12/2026, prévia
+  aprovada; `cadastros.auditoria`, permissão RESTRITA `seguranca_auditoria`, `AuditoriaAcessosController` + regra
+  `App\Services\Seguranca\AuditoriaAcessos`, telas `cadastros.auditoria.*`, CSS `.aud-*`, cor `--aud-restrita`): o que
+  cada usuário abre e DE ONDE vem (perfil próprio, perfil pelo grupo, grupo, liberação direta, todos os ativos), abas Por
+  usuário · Por página · Matriz por módulo, indicadores-filtro, pontos de atenção (liberação direta e repetida, página
+  restrita, "recebe e não abre" = exige perfil/sem perfil, sem uso há `DIAS_SEM_USO` 90 dias, mobile), CSV; detalhe no
+  quadro do `[data-detalhe-url]` (`data-detalhe-rotulo`, `data-detalhe-abrir`); "Editar usuário" (só `podeSeguranca()`)
+  leva `?voltar=auditoria` e o salvar volta com `?abrir=ID`. Só leitura. **`Usuario::pode()` = regra ÚNICA
+  `App\Support\RegraPermissao::avaliar`** (devolve também as origens e o motivo; `explicarPermissao`), a mesma da
+  auditoria, que monta todos os usuários em lote (`Usuario::perfisGravados|juntarPerfis|unidadesDosPerfis`) — mudou uma
+  regra de acesso? mude SÓ lá (`AuditoriaAcessosTest` confere portal × auditoria em todas as páginas). Permissões `seguranca_painel|historico|paginas|
   sessoes` são RESTRITAS (`oee.permissoes_restritas`): o `*` dos administradores de área NÃO as cobre; só o Administrador
   de Tecnologia ou quem as recebe num grupo ou DIRETO no usuário. Usuários e Grupos continuam `perfil:admin_tecnologia`.
   **Edição do usuário** (14/12/2026): Situação no topo (campo do form pelo atributo `form`); Grupos e Páginas recolhidos
@@ -536,7 +546,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   da página, borda fina, verde só no foco; etapa "2 Onde" com ícone e subtítulo, Local e Centro de custo lado a lado em
   `.ss-onde-dupla`), obrigatório e vazio (Tecnologia já vem com
   item de TI), campo `recurso` (maquina | ativo | ferramenta | item_ti | geral). Manutenção: máquina/componentes, ativo,
-  serviço geral; Ferramentaria (17/12/2026): ferramenta/molde do portal (padrão) e serviço geral; Tecnologia: item de TI e
+  serviço geral; Ferramentaria (17/12/2026): SÓ ferramenta/molde do portal (travado, sem Local); Tecnologia: item de TI e
   serviço geral (sem máquina, sem "Oferece risco à integridade" — gravado Não). A escolha descarta os campos das outras;
   "maquina" exige máquina OU componente; "geral" = só local + CC. Sem `recurso` (app antigo) vale o que veio preenchido;
   a opção que a SS já é continua aceita na revisão (`doChamado`). Item de TI = `AcessoOs::rotuloItemTi` (Tipo + Modelo +
@@ -553,27 +563,53 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `gestor_projetos` (1ª aprovação) e `gestor_ferramentaria` (2ª) — `ferr_aprovar_projetos|ferramentaria` em
   `permissoes_exigem_perfil` (nem admin aprova sem o check); mantenedor e administrador de Ferramentaria NÃO aprovam SS;
   gestores veem todas as SS/OS da Ferramentaria (`AcessoOs::ehGestorFerramentaria`). Bloco Ferramentaria do cadastro do
-  usuário na 2ª linha (ao lado de Webmaster). **SS da Ferramentaria**: "O chamado é para" só `ferramenta` (padrão, campo
-  `ferramenta_molde_id`) e `geral`; passo "Qual o prazo para entrega?" (`prazo_entrega`, obrigatório, nunca no passado na
-  abertura; editável nas aprovações); o app NÃO abre SS da Ferramentaria (fora do formulário da API; o servidor recusa) nem
+  usuário na 2ª linha (ao lado de Webmaster). **SS da Ferramentaria** (ajustes de 17/12/2026, prévia aprovada): "O chamado é
+  para" TRAVADO em `ferramenta` (campo `ferramenta_molde_id`; `geral` saiu — a SS antiga que já é geral continua aceita na
+  revisão), sem o campo Local (a SS antiga fica com o que tinha), Tipo = `SolicitacaoServico::TIPOS_FERRAMENTARIA`
+  (Corretiva, Troca de formação, Andamento; `tiposDaUnidade`, `TIPOS_TODOS` = rótulos/filtros; CHECK do SQL Server
+  refeito; as outras unidades seguem com `TIPOS`); passo "Qual o prazo para entrega?" (`prazo_entrega`, OPCIONAL, nunca no
+  passado na abertura; editável nas aprovações; sem prazo = "—"); o app NÃO abre SS da Ferramentaria (fora do formulário da API; o servidor recusa) nem
   as aprova. **Aprovação em 2 níveis**: status continua `pendente`, `aprovacao_nivel` (vazio/1 = Projetos, 2 =
   Ferramentaria) e `rotuloStatus` "Ag. aprovação de Projetos|da Ferramentaria"; `AcessoOs::podeAprovar` desvia para
   `podeAprovarFerramentaria`; `SolicitacaoController::revisarEAprovar` → `aprovarFerramentaria`. Regra ÚNICA
   `App\Services\Ferramentaria\ComponentesFerramentaria`: 1º nível grava `ferr_componentes` (componente da Ferramentaria,
   imagem até 20 MB no disco local `ferramentaria/componentes/{ss}`, quantidade, prioridade 1–50 ÚNICA entre os "em uso" =
   SS pendente ou OS aberta; escolher uma ocupada desce 1 a ocupada e as SEGUIDAS até a primeira livre, sem livre até 50 =
-  recusa; trava `ferr-prioridades` + transação; OS finalizada/cancelada libera, ninguém sobe); 2º nível marca as etapas
-  (`ferr_componente_etapas`, ordem do cadastro), gera a OS (`FluxoOrdemServico::aprovar`) com molde e prazo, cria o
-  `os_ordem_componentes` de cada um (horas e regra de concluir a OS) e põe na 1ª etapa. Histórico: `aprovada_projetos`,
-  `aprovada_ferramentaria`, `componente_estado|etapa|prioridade` (de → para). **Na OS** (`ferramentaria._componentes-os`,
-  no lugar do box comum): estado Andamento/Parado e etapa atual (manual; pular não conclui) para quem executa; prioridade só
-  os gestores; "Concluir etapa" só sem NINGUÉM apontando no componente (encerra antes o apontamento de quem conclui),
-  vai para a próxima marcada não concluída; X de Y = concluídas ÷ marcadas, % no `ComponenteOs` (100% = concluído).
-  **Apontar horas**: OS com componentes exige `componente_id` ao iniciar (`ordem_componente_id` no apontamento);
-  `?ordem=&componente=` põe a OS no topo e mostra os controles (`ferramentaria._controles-apontar`). **Painel TV**
-  (`ferramentaria.painel`, `PainelFerramentaria`, tela cheia escura, `?parcial=1` a cada 30 s, classes `.ferr-*`, variáveis
-  `--ferr-*`): uma coluna por etapa ativa, cards pela prioridade, faixa verde = apontamento aberto, "Parado" em vermelho;
-  START/OK → Apontar horas com OS e componente. Testes: `FerramentariaTest`.
+  recusa; trava `ferr-prioridades` + transação; OS finalizada/cancelada libera, ninguém sobe). **Imagem do componente**
+  (17/12/2026; `ferramentaria._imagem-componente` + `public/oee/js/imagem-componente.js`): "Escolher arquivo", "Tirar
+  print" (`getDisplayMedia`: a pessoa escolhe tela/janela/aba, quadro de recorte `.ferr-recorte`) ou colar com Ctrl+V (no
+  quadro com foco ou o último usado); o arquivo entra no próprio `<input type=file>` (DataTransfer). **2º nível**
+  (`ferramentaria._aprovacao-etapas`): card RESUMIDO por componente (`<details>`), clicar abre para EDITAR componente,
+  imagem, quantidade, prioridade, remover (`itens[id][…]`) e incluir (`novos[n][…]`) — `aprovarFerramentaria(...,
+  $edicao, $novos)`/`salvarNaFerramentaria` ("Só salvar"), histórico `componente_editado` — e o ROTEIRO
+  (`ferramentaria._roteiro-ordenavel`: marcar entra pela ordem do cadastro, arrastar ou ↑ ↓ reordena; `etapas[chave][]` na
+  ORDEM do envio = `ferr_componente_etapas.ordem`); gera a OS (`FluxoOrdemServico::aprovar`) com molde e prazo, cria o
+  `os_ordem_componentes` de cada um (horas e regra de concluir a OS) e o LOTE inicial. **Lotes de peças** (17/12/2026,
+  tabela `ferr_lotes`, `LoteFerramentaria`; regra ÚNICA `App\Services\Ferramentaria\LotesFerramentaria`): ao virar OS, 1 lote
+  com todas as peças na 1ª etapa do roteiro (OS antiga sem lote = `garantir` cria na 1ª vez que abre, com a etapa e as
+  concluídas do componente); "Dividir lote" = N peças (1 a qtd − 1) para outra etapa do roteiro ainda não feita por elas
+  (nunca a atual); OK = conclui a etapa atual para as peças do lote e vai para a próxima não concluída do roteiro (a seguinte;
+  depois as que ficaram para trás; o mantenedor pode escolher outra; sem nenhuma = lote concluído; a etapa nova começa em
+  Andamento) — só sem OUTRA pessoa apontando no lote (o controlador encerra antes o apontamento de quem dá o OK);
+  mesmo componente + mesma etapa + mesmas concluídas = JUNTAM sozinhos (o mais antigo fica, o outro `encerrado_em` +
+  `juntado_no_id`, apontamentos abertos passam para ele; Andamento se algum estava); estado Andamento/Parado por lote.
+  STATUS do componente = Σ (peças × etapas do roteiro concluídas) ÷ (peças × etapas) (`ComponenteFerramentaria::
+  etapasPecas|percentual`, também o `ComponenteOs`); etapa do componente "✓" = todas as peças a fizeram. Histórico
+  `lote_dividido|lote_ok|lote_estado|lotes_juntados` (quem, quando, de → para, qtd). Rotas `ferramentaria.lotes.estado|
+  dividir|ok` (quem executa a OS); `ferramentaria.componentes.prioridade` = Gestores + `admin_ferramentaria`
+  (`ComponentesFerramentaria::gerePrioridades`; o mantenedor só vê). **Na OS** (`ferramentaria._componentes-os`, no lugar
+  do box comum; SEM o quadro Estoque na Ferramentaria): roteiro, status e os lotes (`ferramentaria._lote`: "2 pç — CNC
+  ACABAMENTO — Andamento", Parar/Retomar, Dividir lote e OK em `<dialog>`, Apontar horas). **Apontar horas**: OS com
+  componentes exige o LOTE ao iniciar (`lote_id`; `componente_id` só vale com um lote aberto) — `os_apontamentos_horas.
+  ferr_lote_id` + `ordem_componente_id`; `?ordem=&componente=&lote=` põe a OS no topo com os lotes
+  (`ferramentaria._controles-apontar`; `&ok=1` abre o quadro do OK); o apontamento rodando tem "OK — etapa (N pç)".
+  **Painel TV** (`ferramentaria.painel`, `PainelFerramentaria`, tela cheia escura, `?parcial=1` a cada 30 s, classes
+  `.ferr-*`, variáveis `--ferr-*`): uma coluna por etapa ativa, UM CARD POR LOTE pela prioridade do componente; card só
+  com título (abre a OS), "OS nº", "Prazo" (vermelho vencido, "—" sem), barra com %, START/OK (Apontar horas com OS,
+  componente e lote) e a prioridade — botão "⇅ Pn" com o seletor 1–50 ("em uso", `<dialog>` fora da área que atualiza,
+  lista em `data-ferr-prioridades`, volta ao painel com `painel_ok`) só para quem `gerePrioridades`; componente em mais de
+  um lote = mesma cor de borda (`--ferr-lote-1..8`) + selo "2/4 pç"; borda verde = alguém apontando no lote. Testes:
+  `FerramentariaTest`.
 - **Abertura de SS**: em etapas (unidade → área executante → máquina/CC → o que precisa → descrição); a unidade só
   lista as liberadas ao login (`SolicitacaoController::unidadesPermitidas`) e filtra áreas e máquinas; recurso = MÁQUINA ou FERRAMENTA/MOLDE (SH4, `ferramenta_id` na SS e na OS, só nas unidades de
   `oee.os_unidades_ferramenta` = Manutenção e Ferramentaria, da mesma unidade; nunca os dois; `AcessoOs::ferramentas()`); flags "máquina

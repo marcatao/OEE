@@ -33,7 +33,7 @@
       @csrf
       @if ($ferr)
         {{-- Ferramentaria (17/12/2026): aprovação em 2 níveis. --}}
-        <p class="aviso">@if ($ss->aguardaFerramentaria())<strong>2ª aprovação — Gestor da Ferramentaria.</strong> Revise os dados e o prazo e marque as etapas de cada componente: ao aprovar, a SS vira OS.
+        <p class="aviso">@if ($ss->aguardaFerramentaria())<strong>2ª aprovação — Gestor da Ferramentaria.</strong> Revise os dados, os componentes e o roteiro de cada um: ao aprovar, a SS vira OS.
           @else<strong>1ª aprovação — Gestor de Projetos.</strong> Revise os dados e o prazo e inclua os componentes: ao aprovar, a SS vai para a aprovação da Ferramentaria.@endif</p>
         @if ($ss->aprovadoProjetosPor)<p class="suave">1ª aprovação por {{ $ss->aprovadoProjetosPor->nome }} em @dataHora($ss->aprovado_projetos_em).</p>@endif
       @else
@@ -43,7 +43,6 @@
       @if ($ferr && ! $ss->aguardaFerramentaria())
         @include('ferramentaria._aprovacao-componentes')
       @elseif ($ferr)
-        <fieldset class="ss-etapa"><legend><span class="ss-passo">C</span> Componentes (1ª aprovação)</legend>@include('ferramentaria._componentes-ss', ['itens' => $ferr['itens']])</fieldset>
         @include('ferramentaria._aprovacao-etapas')
       @endif
       @if (! $ferr || $ss->aguardaFerramentaria())

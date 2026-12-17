@@ -27,8 +27,9 @@ class RecursosChamado
     /** Opções de cada unidade, na ordem da tela. Unidade fora da lista: máquina e serviço geral. */
     public const POR_UNIDADE = [
         'manutencao' => ['maquina', 'ativo', 'geral'],
-        // Ferramentaria (17/12/2026): só a ferramenta/molde do portal (Ferramentaria › Ferramentas / moldes) e o serviço geral.
-        'ferramentaria' => ['ferramenta', 'geral'],
+        // Ferramentaria (17/12/2026): SÓ a ferramenta/molde do portal (Ferramentaria › Ferramentas / moldes) — travado; o
+        // "Serviço geral" saiu (pedido do usuário em 17/12/2026; a SS antiga que já é "geral" continua aceita na revisão).
+        'ferramentaria' => ['ferramenta'],
         'tecnologia' => ['item_ti', 'geral'],
     ];
 

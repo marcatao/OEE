@@ -32,6 +32,25 @@ class SolicitacaoServico extends Model
         'servico_geral' => 'Serviço geral',
     ];
 
+    /**
+     * Tipos da Ferramentaria (pedido do usuário em 17/12/2026): só estes três na abertura e nas aprovações de lá. As outras
+     * unidades continuam com TIPOS. Regra única do que vale em cada unidade: tiposDaUnidade().
+     */
+    public const TIPOS_FERRAMENTARIA = [
+        'corretiva' => 'Corretiva',
+        'troca_formacao' => 'Troca de formação',
+        'andamento' => 'Andamento',
+    ];
+
+    /** Todos os tipos (rótulos, filtros das listas e relatórios). */
+    public const TIPOS_TODOS = self::TIPOS + self::TIPOS_FERRAMENTARIA;
+
+    /** @return array<string, string> */
+    public static function tiposDaUnidade(?string $unidade): array
+    {
+        return $unidade === 'ferramentaria' ? self::TIPOS_FERRAMENTARIA : self::TIPOS;
+    }
+
     /** Prioridades que se escolhem na SS, na OS e nos planos de preventiva. */
     public const PRIORIDADES = [
         'alta' => 'Alta',
@@ -97,7 +116,7 @@ class SolicitacaoServico extends Model
 
     public function rotuloTipo(): string
     {
-        return self::TIPOS[$this->tipo] ?? (string) $this->tipo;
+        return self::TIPOS_TODOS[$this->tipo] ?? (string) $this->tipo;
     }
 
     public function rotuloPrioridade(): string

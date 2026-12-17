@@ -273,7 +273,7 @@
           <dt>Materiais (almoxarifado)</dt>
           <dd>{{ \App\Services\Manutencao\CustoOrdemServico::reais($custo['materiais']) }}
             @if ($custo['materiais_sem_custo'])<small class="suave">{{ $custo['materiais_sem_custo'] }} sem custo informado</small>@endif</dd>
-          @if ($custo['estoque_itens'] || $podeEstoque)
+          @if ($custo['estoque_itens'] || ($podeEstoque && $os->unidade !== 'ferramentaria'))
           <dt>Estoque</dt>
           <dd>{{ \App\Services\Manutencao\CustoOrdemServico::reais($custo['estoque']) }}
             <small class="suave"><a href="#estoque">{{ $custo['estoque_itens'] }} {{ $custo['estoque_itens'] === 1 ? 'item' : 'itens' }}</a>@if ($custo['estoque_sem_valor']) · {{ $custo['estoque_sem_valor'] }} sem valor @endif</small></dd>
@@ -382,7 +382,10 @@
   @endif
 </section>
 
+{{-- Ferramentaria (pedido do usuário em 17/12/2026): sem o quadro "Estoque" (o que já foi usado continua no custo). --}}
+@unless ($os->unidade === 'ferramentaria')
 @include('manutencao.ordens._estoque')
+@endunless
 
 @php($qtdMateriais = $materiais->where('status', '<>', 'cancelado')->count())
 <details class="cartao os-quadro" id="materiais" @if ($materiais->isNotEmpty()) open @endif>
