@@ -154,9 +154,11 @@
                         @php
                           $aberta = $d['abertas']->contains('id', $o->id);
                           $prazoTexto = $cardapio->textoPrazoDoDia($d['prazos'][$o->id], $d['dia']);
+                          // O prazo padrão já aparece no topo do dia ("Aberto até …"): só mostra quando é diferente ou encerrou.
+                          $prazoDiferente = $o->premium || $o->horaLimite() !== \App\Models\Cardapio\OpcaoLight::HORA_PADRAO;
                         @endphp
                         <option value="{{ $o->id }}" @disabled(! $aberta)
-                                @selected($aberta && (int) ($doDia ? old('opcao_id') : ($p?->opcao_id ?? 0)) === (int) $o->id)>{{ $o->nome }}{{ $o->premium ? ' (premium)' : '' }} — {{ $aberta ? 'até '.$prazoTexto : 'encerrado ('.$prazoTexto.')' }}</option>
+                                @selected($aberta && (int) ($doDia ? old('opcao_id') : ($p?->opcao_id ?? 0)) === (int) $o->id)>{{ $o->nome }}{{ $o->premium ? ' (premium)' : '' }}{{ ! $aberta ? ' — encerrado ('.$prazoTexto.')' : ($prazoDiferente ? ' — até '.$prazoTexto : '') }}</option>
                       @endforeach
                     </select>
                   </label>

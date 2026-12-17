@@ -2514,18 +2514,18 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .cardapio-form-largo { grid-column:1 / -1; margin:0; }
 .cardapio-light > p { margin:.35rem 0 0; }
 /* Pedido feito (17/12/2026): resumo em campos (prato, horário, observação), "Cancelar pedido" à direita. */
-.cardapio-meu-pedido { display:flex; gap:.75rem; align-items:center; margin:1rem 0 0; padding:.75rem 1rem; border-radius:10px; background:var(--ok-suave); color:var(--ok); }
+.cardapio-meu-pedido { display:flex; flex-wrap:wrap; gap:.6rem .75rem; align-items:center; margin:1rem 0 0; padding:.75rem 1rem; border-radius:10px; background:var(--ok-suave); color:var(--ok); }
 .cardapio-meu-pedido > .icone { flex:0 0 auto; width:1.35rem; height:1.35rem; }
 .cardapio-pedido-dados { display:grid; grid-template-columns:minmax(9rem, max-content) max-content minmax(8rem, 1fr); gap:.5rem 0; align-items:start; margin:0; flex:1 1 auto; min-width:0; }
 .cardapio-pedido-dados > div { display:grid; gap:.15rem; padding:0 1.25rem; border-left:1px solid var(--borda-forte); min-width:0; }
 .cardapio-pedido-dados > div:first-child { padding-left:0; border-left:0; }
-@media (max-width: 40rem) { .cardapio-pedido-dados { grid-template-columns:1fr; } .cardapio-pedido-dados > div { padding:0; border-left:0; } }
+@container cardapio-dia (max-width: 32rem) { .cardapio-pedido-dados { grid-template-columns:1fr; } .cardapio-pedido-dados > div { padding:0; border-left:0; } }
 .cardapio-pedido-dados dt { white-space:nowrap; font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:var(--suave); }
 .cardapio-pedido-dados dd { margin:0; color:var(--texto); }
 .cardapio-pedido-obs { min-width:0; overflow-wrap:anywhere; }
 .cardapio-pedido-cancelar { margin:0 0 0 auto; flex:none; }
 /* Prazo para alterar: âmbar enquanto dá para mudar; cinza depois de encerrado. */
-.cardapio-prazo-alteracao { display:flex; gap:.5rem; align-items:flex-start; margin:0; padding:.5rem .75rem; border-radius:8px; border:1px solid var(--alerta); background:var(--alerta-suave); color:var(--texto); font-size:.88rem; }
+.cardapio-prazo-alteracao { display:flex; justify-content:center; text-align:center; gap:.5rem; align-items:flex-start; margin:0; padding:.5rem .75rem; border-radius:8px; border:1px solid var(--alerta); background:var(--alerta-suave); color:var(--texto); font-size:.88rem; }
 .cardapio-prazo-alteracao .icone { flex:none; width:1.1rem; height:1.1rem; color:var(--alerta); margin-top:.1rem; }
 .cardapio-prazo-alteracao.encerrado { border-color:var(--borda); background:transparent; color:var(--suave); }
 .cardapio-prazo-alteracao.encerrado .icone { color:var(--suave); }
@@ -2537,32 +2537,36 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 @media (max-width: 40rem) { .cardapio-meu-pedido { flex-wrap:wrap; } .cardapio-pedido-cancelar { margin-left:0; } }
 /* Pedido do dia em GRADE (17/12/2026): rótulos no topo e campos na mesma linha; o aviso de campo vazio fica embaixo do
    campo dele sem empurrar os outros, e o resumo "Falta 1 campo…" ocupa uma faixa própria abaixo de tudo. */
-.cardapio-pedido { display:grid; grid-template-columns:minmax(9rem, 1.3fr) minmax(8rem, 1fr) 10.5rem auto; gap:.75rem 1rem; align-items:start; margin-top:1rem; }
+.cardapio-pedido { display:grid; grid-template-columns:minmax(8rem, 1.4fr) minmax(10.5rem, 1.6fr) 9.5rem auto; gap:.75rem 1rem; align-items:start; margin-top:1rem; }
 .cardapio-pedido label { line-height:1.25; min-width:0; }
 .cardapio-pedido label > input, .cardapio-pedido label > select { width:100%; min-width:0; box-sizing:border-box; } /* nunca passa da coluna: campos separados */
 .cardapio-pedido > .botao { align-self:start; margin-top:calc(.9rem * 1.25 + .3rem); }
 .cardapio-pedido .aviso-campo { margin-top:.1rem; white-space:nowrap; }
 .cardapio-pedido .aviso-formulario { grid-column:1 / -1; margin:0; padding:.45rem .75rem; font-size:.85rem; }
-@media (max-width: 48rem) {
-  .cardapio-pedido { grid-template-columns:1fr 1fr; }
-  .cardapio-pedido > .botao { grid-column:1 / -1; margin-top:0; justify-self:start; }
+/* Os campos se rearrumam pelo espaço do BLOCO do dia (container query em .cardapio-dia-corpo), sem cortar o texto:
+   estreito = Prato numa linha inteira, Observação + Horário na seguinte e o botão embaixo à direita. */
+@container cardapio-dia (max-width: 42rem) {
+  .cardapio-pedido { grid-template-columns:minmax(0, 1fr) 9.5rem; }
+  .cardapio-pedido > label:first-of-type { grid-column:1 / -1; }
+  .cardapio-pedido > .botao { grid-column:1 / -1; margin-top:0; justify-self:end; }
+}
+@container cardapio-dia (max-width: 26rem) {
+  .cardapio-pedido { grid-template-columns:minmax(0, 1fr); }
+  .cardapio-pedido > .botao { justify-self:stretch; }
 }
 .cardapio-hora-col { white-space:nowrap; font-weight:600; }
 .cardapio-dias { list-style:none; margin:1rem 0 0; padding:0; display:grid; gap:.6rem; }
-.cardapio-dia-pedido { display:grid; grid-template-columns:9rem 1fr; gap:.5rem 1rem; align-items:start; padding:.75rem 1rem; border:1px solid var(--borda); border-radius:12px; background:var(--cartao); }
+/* Dia: nome e data no TOPO do bloco e o conteúdo com a largura inteira (17/12/2026: nada de texto cortado). */
+.cardapio-dia-pedido { display:grid; grid-template-columns:minmax(0, 1fr); gap:.6rem; align-items:start; padding:.75rem 1rem; border:1px solid var(--borda); border-radius:12px; background:var(--cartao); }
 .cardapio-dia-pedido.hoje { border-color:var(--primaria); box-shadow:inset 3px 0 0 var(--primaria); }
 .cardapio-dia-pedido.fechado { background:var(--fundo); }
 .cardapio-dia-cabeca { display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem .5rem; }
 .cardapio-dia-cabeca strong { font-size:1.02rem; }
-.cardapio-dia-situacao { flex:1 0 100%; color:var(--suave); }
-.cardapio-dia-corpo { display:grid; gap:.5rem; min-width:0; }
+.cardapio-dia-situacao { flex:0 1 auto; margin-left:auto; color:var(--suave); }
+.cardapio-dia-corpo { display:grid; grid-template-columns:minmax(0, 1fr); gap:.5rem; min-width:0; container:cardapio-dia / inline-size; }
 .cardapio-dia-corpo .cardapio-meu-pedido { margin:0; padding:.6rem .85rem; }
 .cardapio-dia-corpo > .cardapio-pedido { margin:0; }
 .cardapio-sem-pedido { margin:0; }
-@media (max-width:40rem) {
-  .cardapio-dia-pedido { grid-template-columns:1fr; }
-  .cardapio-dia-situacao { flex:0 1 auto; }
-}
 .cardapio-lista .acoes { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
 .cardapio-dia { display:flex; gap:.4rem; align-items:center; margin:0; }
 .cardapio-resumo { list-style:none; display:flex; flex-wrap:wrap; gap:.5rem; margin:1rem 0 .25rem; padding:0; }
