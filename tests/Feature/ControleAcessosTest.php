@@ -116,6 +116,40 @@ class ControleAcessosTest extends TestCase
         $this->get('/oee/cadastros/logins/painel?mostrar=nunca')->assertSee('nunca@empresa.com')->assertDontSee('antigo@empresa.com');
     }
 
+    public function test_painel_lista_recusados_recolhido_com_busca_motivo_e_dia(): void
+    {
+        $admin = $this->usuario(['admin_tecnologia'], 'ti@empresa.com', ['ultimo_login_em' => now()]);
+        $inativo = $this->usuario(['operador'], 'joao@empresa.com', ['ativo' => false]);
+        RegistroLogin::create(['usuario_id' => $inativo->id, 'email' => 'joao@empresa.com', 'data_hora' => now(), 'sucesso' => false, 'motivo' => 'usuário desativado no portal', 'ip' => '10.0.0.5']);
+        RegistroLogin::create(['usuario_id' => $inativo->id, 'email' => 'JOAO@empresa.com', 'data_hora' => now()->subDays(2), 'sucesso' => false, 'motivo' => 'usuário desativado no portal']);
+        RegistroLogin::create(['email' => 'estranho@outra.com', 'data_hora' => now()->subDay(), 'sucesso' => false, 'motivo' => 'outro locatário']);
+        RegistroLogin::create(['email' => 'velho@outra.com', 'data_hora' => now()->subDays(40), 'sucesso' => false, 'motivo' => 'outro locatário']);
+        $this->actingAs($admin);
+
+        // Padrão: o bloco começa recolhido e mostra a contagem de recusados (2 e-mails no período de 30 dias).
+        $r = $this->get('/oee/cadastros/logins/painel')->assertOk()->assertSee('Recusados na conexão (2)');
+        $this->assertFalse($r->viewData('blocoAberto'));
+        $r->assertSee('/oee/cadastros/logins/acessos?de=', false); // dias e "Entradas hoje" levam ao histórico
+
+        $r = $this->get('/oee/cadastros/logins/painel?mostrar=recusados')->assertOk();
+        $this->assertTrue($r->viewData('blocoAberto'));
+        $lista = $r->viewData('recusados');
+        $this->assertCount(2, $lista);
+        $this->assertSame('joao@empresa.com', $lista[0]['email']); // mais recente primeiro; maiúsculas não separam
+        $this->assertSame(2, $lista[0]['tentativas']);
+        $r->assertSee('Inativo')->assertSee('sem cadastro no portal')->assertDontSee('velho@outra.com');
+
+        $this->assertCount(1, $this->get('/oee/cadastros/logins/painel?mostrar=recusados&busca=JOÃO')->viewData('recusados'));
+        $porMotivo = $this->get('/oee/cadastros/logins/painel?mostrar=recusados&motivo='.urlencode('outro locatário'))->viewData('recusados');
+        $this->assertSame(['estranho@outra.com'], $porMotivo->pluck('email')->all());
+        $hoje = now(config('oee.fuso_exibicao'))->format('Y-m-d');
+        $doDia = $this->get("/oee/cadastros/logins/painel?mostrar=recusados&dia={$hoje}")->viewData('recusados');
+        $this->assertSame(1, $doDia[0]['tentativas']);
+
+        // A busca vale também para a lista de último uso.
+        $this->assertCount(1, $this->get('/oee/cadastros/logins/painel?mostrar=todos&busca=ti@')->viewData('lista'));
+    }
+
     public function test_historico_filtra_por_usuario_periodo_motivo_e_ip(): void
     {
         $admin = $this->usuario(['admin_tecnologia'], 'ti@empresa.com');

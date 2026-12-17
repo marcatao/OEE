@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Segurança › Painel de logins: entradas por dia e por hora, recusas por motivo, usuários ativos hoje (portal ou app),
@@ -151,6 +152,46 @@ class PainelAcessos
                 ];
             })
             ->sortBy(fn ($l) => $l['ultimo_uso']?->getTimestamp() ?? 0)
+            ->values();
+    }
+
+    /**
+     * Quem foi RECUSADO na entrada, uma linha por e-mail (ou usuário, quando não há e-mail): tentativas, motivos,
+     * primeira e última tentativa e o último IP. Período [início, fim) em UTC; `busca` procura no e-mail e no nome
+     * (sem diferença de maiúsculas e acentos); `motivo` = um motivo exato ou "-" para os sem motivo. Mais recente primeiro.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function recusados(Carbon $inicio, ?Carbon $fim = null, string $busca = '', string $motivo = ''): Collection
+    {
+        $normalizar = fn (?string $t) => mb_strtolower(Str::ascii((string) $t));
+        $termo = $normalizar(trim($busca));
+
+        return RegistroLogin::with('usuario:id,nome,email,ativo')
+            ->where('sucesso', false)
+            ->where('data_hora', '>=', $inicio)
+            ->when($fim, fn ($q) => $q->where('data_hora', '<', $fim))
+            ->when($motivo !== '', fn ($q) => $motivo === '-' ? $q->whereNull('motivo') : $q->where('motivo', $motivo))
+            ->orderByDesc('data_hora')
+            ->get(['id', 'usuario_id', 'email', 'data_hora', 'motivo', 'ip'])
+            ->groupBy(fn ($l) => $l->email ? 'e:'.mb_strtolower(trim($l->email)) : 'u:'.(int) $l->usuario_id)
+            ->map(function (Collection $ls) {
+                $ultimo = $ls->first();
+                $usuario = $ls->first(fn ($l) => $l->usuario)?->usuario;
+
+                return [
+                    'email' => $ultimo->email,
+                    'usuario' => $usuario,
+                    'tentativas' => $ls->count(),
+                    'motivos' => $ls->map(fn ($l) => $l->motivo ?: 'sem motivo informado')->countBy()->sortDesc(),
+                    'primeira' => $ls->last()->data_hora,
+                    'ultima' => $ultimo->data_hora,
+                    'ip' => $ultimo->ip,
+                ];
+            })
+            ->filter(fn ($r) => $termo === '' || str_contains($normalizar($r['email']), $termo)
+                || str_contains($normalizar($r['usuario']?->nome), $termo))
+            ->sortByDesc(fn ($r) => $r['ultima']->getTimestamp())
             ->values();
     }
 

@@ -3850,3 +3850,6 @@ body.tv-ferr { font-size:max(11px, .72vw); }
 .ferr-start { background:var(--tv-verde); color:var(--ferr-rodando-texto); }
 .ferr-ok { background:var(--ferr-trilha); color:var(--tv-texto); border:1px solid var(--tv-borda); }
 .ferr-start:focus-visible, .ferr-ok:focus-visible { outline:3px solid var(--tv-texto); outline-offset:2px; }
+/* Painel de logins (17/12/2026): cada dia de "Entradas por dia" abre o Histórico de logins daquele dia. */
+.grafico-colunas > a { flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; border-radius:3px 3px 0 0; }
+.grafico-colunas > a:hover, .grafico-colunas > a:focus-visible { background:var(--primaria-suave); outline-offset:1px; }

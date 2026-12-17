@@ -38,7 +38,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
 - **Controle de logins e acessos** (Segurança, pedido do usuário em 26/11/2026; dados PESSOAIS): Painel de logins
   (`cadastros.painel-acessos`, `App\Services\Seguranca\PainelAcessos`: entradas por dia/hora no fuso local, recusas por
   motivo, ativos hoje = login, página ou app, páginas mais abertas, último uso de cada usuário ativo com "nunca entrou" e
-  "sem uso há N dias" para bloquear), Histórico de logins (`cadastros.acessos`, filtros período/usuário/e-mail/resultado/
+  "sem uso há N dias" para bloquear; o bloco "Último uso" começa RECOLHIDO e tem busca + a opção "Recusados na conexão" = `PainelAcessos::recusados`, um por e-mail, filtro motivo/dia; cada dia do gráfico e "Entradas hoje" abrem o Histórico daquele dia — 17/12/2026), Histórico de logins (`cadastros.acessos`, filtros período/usuário/e-mail/resultado/
   motivo/IP, sem CSV), Acesso às páginas (`cadastros.acessos-paginas`) e Sessões ativas (`cadastros.sessoes`,
   `SessoesAtivas`: tabela `sessions` com SESSION_DRIVER=database + tokens válidos do app; "Desconectar" apaga a sessão ou
   revoga o token; o id da sessão nunca vai para a tela, só o SHA-256). Permissões `seguranca_painel|historico|paginas|

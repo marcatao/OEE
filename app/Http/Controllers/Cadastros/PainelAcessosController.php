@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Cadastros;
 use App\Http\Controllers\Controller;
 use App\Services\Seguranca\PainelAcessos;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /** Segurança › Painel de logins (permissão `seguranca_painel`). */
@@ -17,15 +18,38 @@ class PainelAcessosController extends Controller
         $dias = in_array((int) $request->query('dias'), self::PERIODOS, true) ? (int) $request->query('dias') : 30;
         $semUso = (int) $request->query('sem_uso', config('oee.acessos_paginas.dias_sem_uso', 60));
         $semUso = max(1, min(3650, $semUso));
-        $mostrar = in_array($request->query('mostrar'), ['nunca', 'sem_uso', 'hoje'], true) ? $request->query('mostrar') : null;
+        $mostrar = in_array($request->query('mostrar'), ['todos', 'nunca', 'sem_uso', 'hoje', 'recusados'], true) ? $request->query('mostrar') : null;
+        // Consulta e filtro do bloco "Último uso" (nome/e-mail em todas as opções; motivo e dia só nas recusas).
+        $busca = mb_substr(trim((string) $request->query('busca')), 0, 100);
+        $motivo = mb_substr(trim((string) $request->query('motivo')), 0, 255);
+        $dia = (string) $request->query('dia');
 
         $r = $painel->resumo($dias, $semUso);
+
+        $lista = $mostrar && ! in_array($mostrar, ['todos', 'recusados'], true) ? $r['usuarios']->where('situacao', $mostrar)->values() : $r['usuarios'];
+        if ($busca !== '') {
+            $termo = mb_strtolower(Str::ascii($busca));
+            $lista = $lista->filter(fn ($l) => str_contains(mb_strtolower(Str::ascii($l['usuario']->nome.' '.$l['usuario']->email)), $termo))->values();
+        }
+
+        [$inicioDia, $fimDia] = PainelAcessos::periodo($dia, $dia);
+        if (! $inicioDia) {
+            $dia = '';
+        }
+        $recusados = $painel->recusados($inicioDia ?? $r['inicio'], $fimDia, $busca, $motivo);
 
         return view('cadastros.painel-acessos', $r + [
             'dias' => $dias,
             'semUsoDias' => $semUso,
             'mostrar' => $mostrar,
-            'lista' => $mostrar ? $r['usuarios']->where('situacao', $mostrar)->values() : $r['usuarios'],
+            'busca' => $busca,
+            'motivo' => $motivo,
+            'dia' => $dia,
+            'lista' => $lista,
+            'recusados' => $recusados,
+            'usuariosRecusados' => $mostrar === 'recusados' || ($busca === '' && $motivo === '' && $dia === '')
+                ? $recusados->count() : $painel->recusados($r['inicio'])->count(),
+            'blocoAberto' => $mostrar !== null || $busca !== '' || $motivo !== '' || $dia !== '',
             'periodos' => self::PERIODOS,
             'rotulosPaginas' => self::rotulosPaginas(),
         ]);
