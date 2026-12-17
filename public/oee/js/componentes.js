@@ -1231,6 +1231,38 @@
   document.addEventListener('input', function (e) {
     if (e.target.matches && e.target.matches('input[data-hora-limite]') && e.target.form) resumoPrazo(e.target.form);
   });
+  // <button data-recolher="id"> (Cardápio › Pedidos de prato, 17/12/2026): esconde/mostra o bloco #id; começa aberto e
+  // nada é lembrado. [data-recolher-texto] troca entre "Esconder" e "Mostrar".
+  document.addEventListener('click', function (e) {
+    var botao = e.target.closest && e.target.closest('[data-recolher]');
+    if (!botao) return;
+    var alvo = document.getElementById(botao.dataset.recolher);
+    if (!alvo) return;
+    alvo.hidden = !alvo.hidden;
+    botao.setAttribute('aria-expanded', alvo.hidden ? 'false' : 'true');
+    var texto = botao.querySelector('[data-recolher-texto]');
+    if (texto) texto.textContent = alvo.hidden ? 'Mostrar' : 'Esconder';
+  });
+  // <input data-auto-enviar>: mudou o valor (ex.: a data dos Pedidos de prato) = envia o formulário na hora.
+  document.addEventListener('change', function (e) {
+    var campo = e.target;
+    if (!campo.matches || !campo.matches('[data-auto-enviar]') || !campo.form || !campo.value) return;
+    // Data digitada à mão: o navegador avisa a cada dígito do ano ("0002", "0020"…); só envia com o ano completo.
+    if (campo.type === 'date' && parseInt(campo.value.slice(0, 4), 10) < 2000) return;
+    if (typeof campo.form.requestSubmit === 'function') campo.form.requestSubmit(); else campo.form.submit();
+  });
+  // Bloco escondido também sai na impressão ([data-abrir-ao-imprimir]).
+  window.addEventListener('beforeprint', function () {
+    document.querySelectorAll('[data-abrir-ao-imprimir][hidden]').forEach(function (b) {
+      b.hidden = false;
+      var botao = document.querySelector('[data-recolher="' + b.id + '"]');
+      if (botao) {
+        botao.setAttribute('aria-expanded', 'true');
+        var texto = botao.querySelector('[data-recolher-texto]');
+        if (texto) texto.textContent = 'Esconder';
+      }
+    });
+  });
   // <details data-acordeao="grupo">: abrir um fecha os outros abertos do mesmo grupo (o atributo name="grupo" faz o
   // mesmo nos navegadores novos; isto cobre os antigos).
   document.addEventListener('toggle', function (e) {

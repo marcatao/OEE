@@ -938,7 +938,8 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   mantém o do pedido); coluna "Horário da refeição" ao lado da Observação na lista. Dia COM pedido: resumo em campos
   (prato, horário, observação) com "Cancelar pedido", o prazo para alterar em destaque (`textoPrazoAlteracao`: "até as
   08:30 do dia da refeição (sexta, 18/12)") e o formulário recolhido em "Alterar pedido". A lista de pedidos é SÓ de
-  quem gerencia o cardápio. App: só as opções de hoje ainda no prazo. UM pedido por pessoa e dia LOCAL em
+  quem gerencia o cardápio e fica ACIMA das Opções de prato (aberta por padrão, "Esconder" `[data-recolher]`; trocar a
+  data carrega sozinho, `[data-auto-enviar]`; escondida ainda sai na impressão, `[data-abrir-ao-imprimir]`). App: só as opções de hoje ainda no prazo. UM pedido por pessoa e dia LOCAL em
   `cardapio_pedidos_light` (`dia` texto AAAA-MM-DD; trocar/cancelar = `cancelado_em`) para QUALQUER dia da semana
   atual (segunda a domingo, `CardapioSemanal::semana`/`diasDaSemana`; a tela mostra os dias com opção, campo `dia` no
   pedir/cancelar do portal e da API — sem = hoje) e CADA DIA fecha às 08:30 do PRÓPRIO dia (`prazoAberto($dia)`: dia

@@ -2568,6 +2568,13 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .cardapio-dia-corpo > .cardapio-pedido { margin:0; }
 .cardapio-sem-pedido { margin:0; }
 .cardapio-lista .acoes { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+.cardapio-recolher-titulo { margin:0; }
+.cardapio-recolher { display:inline-flex; align-items:center; gap:.55rem; padding:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer; text-align:left; }
+.cardapio-recolher-seta { width:.55rem; height:.55rem; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg); margin-top:-.25rem; transition:transform .15s; flex:none; }
+.cardapio-recolher[aria-expanded="false"] .cardapio-recolher-seta { transform:rotate(-45deg); margin-top:0; }
+.cardapio-recolher-texto { font-size:.8rem; font-weight:600; color:var(--primaria); padding:.1rem .55rem; border:1px solid var(--borda-campo); border-radius:999px; }
+.cardapio-recolher:focus-visible { outline:2px solid var(--primaria); outline-offset:3px; border-radius:6px; }
+.cardapio-lista-corpo { margin-top:.25rem; }
 .cardapio-dia { display:flex; gap:.4rem; align-items:center; margin:0; }
 .cardapio-resumo { list-style:none; display:flex; flex-wrap:wrap; gap:.5rem; margin:1rem 0 .25rem; padding:0; }
 .cardapio-resumo li { padding:.35rem .8rem; border-radius:999px; background:var(--primaria-suave); color:var(--texto); font-size:.92rem; }

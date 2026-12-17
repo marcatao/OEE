@@ -62,6 +62,60 @@
     @include('cardapio._gestao-opcoes')
   @endif
 
+  {{-- Pedidos de prato (só quem gerencia o cardápio), ACIMA das opções de quem pede (17/12/2026): aberto por padrão,
+       com "Esconder"; trocar a data já carrega. --}}
+  @if ($gerencia)
+    <section class="cartao cardapio-lista" id="pedidos-light" aria-labelledby="lista-titulo">
+      <div class="titulo-com-acao">
+        <h2 id="lista-titulo" class="cardapio-recolher-titulo">
+          <button type="button" class="cardapio-recolher" data-recolher="pedidos-light-corpo" aria-expanded="true" aria-controls="pedidos-light-corpo">
+            <span class="cardapio-recolher-seta" aria-hidden="true"></span>
+            <span>Pedidos de prato — {{ \Illuminate\Support\Carbon::parse($dia)->format('d/m/Y') }}</span>
+            <span class="cardapio-recolher-texto nao-imprimir" data-recolher-texto>Esconder</span>
+          </button>
+        </h2>
+        <div class="acoes nao-imprimir">
+          <form method="get" class="cardapio-dia" action="{{ route('cardapio.index') }}#pedidos-light">
+            <label class="visualmente-oculto" for="cardapio-dia">Dia</label>
+            {{-- Trocar a data já carrega (data-auto-enviar, componentes.js 13); o "Ver" fica só sem JavaScript. --}}
+            <input type="date" id="cardapio-dia" name="dia" value="{{ $dia }}" data-auto-enviar>
+            <noscript><button class="botao secundario" type="submit">Ver</button></noscript>
+          </form>
+          <button class="botao secundario" type="button" data-imprimir>@include('layouts.partials.icone', ['nome' => 'imprimir']) Imprimir</button>
+        </div>
+      </div>
+      <div id="pedidos-light-corpo" class="cardapio-lista-corpo" data-abrir-ao-imprimir>
+      @if ($pedidos->isEmpty())
+        <p class="suave">Nenhum pedido neste dia.</p>
+      @else
+        <ul class="cardapio-resumo" aria-label="Quantidade por prato">
+          <li><strong>{{ $pedidos->count() }}</strong> {{ $pedidos->count() === 1 ? 'pedido' : 'pedidos' }}</li>
+          @foreach ($resumo as $nome => $qtd)
+            <li><strong>{{ $qtd }}</strong> {{ $nome }}</li>
+          @endforeach
+        </ul>
+        <div class="rolagem" tabindex="0" role="region" aria-label="Pedidos de prato">
+          <table class="tabela">
+            <thead><tr><th>Pessoa</th><th>Setor</th><th>Prato</th><th>Observação</th><th>Horário da refeição</th><th title="Data e hora do último salvamento do pedido (pedido ou troca)">Último salvamento</th></tr></thead>
+            <tbody>
+              @foreach ($pedidos as $p)
+                <tr>
+                  <td>{{ $p->usuario?->nome }}</td>
+                  <td>{{ $p->usuario?->departamento ?: ($p->usuario?->setor ?: '—') }}</td>
+                  <td><strong>{{ $p->opcao?->nome }}</strong></td>
+                  <td class="cardapio-quebra">{{ $p->observacao ?: '—' }}</td>
+                  <td class="cardapio-hora-col">{{ $p->hora_refeicao ?: '—' }}</td>
+                  <td class="cardapio-salvo">@dataHora($p->atualizado_em)@if ($p->foiAlterado())<small class="suave">Alterado · 1º pedido em @dataHora($p->criado_em)</small>@endif</td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
+        </div>
+      @endif
+      </div>
+    </section>
+  @endif
+
   <section class="cartao cardapio-light" id="pratos" aria-labelledby="light-titulo">
     <h2 id="light-titulo">Opções de prato</h2>
     <p class="suave">Escolha o seu prato para qualquer dia da semana. Até o prazo do prato escolhido dá para trocar ou cancelar.</p>
@@ -183,46 +237,6 @@
   </section>
 
   @if ($gerencia)
-    <section class="cartao cardapio-lista" id="pedidos-light" aria-labelledby="lista-titulo">
-      <div class="titulo-com-acao">
-        <h2 id="lista-titulo">Pedidos de prato — {{ \Illuminate\Support\Carbon::parse($dia)->format('d/m/Y') }}</h2>
-        <div class="acoes nao-imprimir">
-          <form method="get" class="cardapio-dia">
-            <label class="visualmente-oculto" for="cardapio-dia">Dia</label>
-            <input type="date" id="cardapio-dia" name="dia" value="{{ $dia }}">
-            <button class="botao secundario" type="submit">Ver</button>
-          </form>
-          <button class="botao secundario" type="button" data-imprimir>@include('layouts.partials.icone', ['nome' => 'imprimir']) Imprimir</button>
-        </div>
-      </div>
-      @if ($pedidos->isEmpty())
-        <p class="suave">Nenhum pedido neste dia.</p>
-      @else
-        <ul class="cardapio-resumo" aria-label="Quantidade por prato">
-          <li><strong>{{ $pedidos->count() }}</strong> {{ $pedidos->count() === 1 ? 'pedido' : 'pedidos' }}</li>
-          @foreach ($resumo as $nome => $qtd)
-            <li><strong>{{ $qtd }}</strong> {{ $nome }}</li>
-          @endforeach
-        </ul>
-        <div class="rolagem" tabindex="0" role="region" aria-label="Pedidos de prato">
-          <table class="tabela">
-            <thead><tr><th>Pessoa</th><th>Setor</th><th>Prato</th><th>Observação</th><th>Horário da refeição</th><th title="Data e hora do último salvamento do pedido (pedido ou troca)">Último salvamento</th></tr></thead>
-            <tbody>
-              @foreach ($pedidos as $p)
-                <tr>
-                  <td>{{ $p->usuario?->nome }}</td>
-                  <td>{{ $p->usuario?->departamento ?: ($p->usuario?->setor ?: '—') }}</td>
-                  <td><strong>{{ $p->opcao?->nome }}</strong></td>
-                  <td class="cardapio-quebra">{{ $p->observacao ?: '—' }}</td>
-                  <td class="cardapio-hora-col">{{ $p->hora_refeicao ?: '—' }}</td>
-                  <td class="cardapio-salvo">@dataHora($p->atualizado_em)@if ($p->foiAlterado())<small class="suave">Alterado · 1º pedido em @dataHora($p->criado_em)</small>@endif</td>
-                </tr>
-              @endforeach
-            </tbody>
-          </table>
-        </div>
-      @endif
-    </section>
 
     @if ($anteriores->isNotEmpty())
       <section class="cartao nao-imprimir cardapio-anteriores-bloco" aria-labelledby="anteriores-titulo">
