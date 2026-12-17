@@ -24,6 +24,8 @@ final class ModuloAtual
             'admin.integra.*', 'admin.biblioteca.*', 'admin.iot.*', 'admin.centros-custo.*']],
         // Recursos humanos (16/12/2026, pedido do usuário): Aniversariantes, Cardápio, Biblioteca, GRHNET e Igualdade salarial; o ÚLTIMO bloco do menu.
         'recursos-humanos' => ['Recursos Humanos', ['aniversariantes.*', 'cardapio.*', 'biblioteca.*', 'igualdade-salarial']],
+        // Ferramentaria (17/12/2026): abaixo de Recursos humanos.
+        'ferramentaria' => ['Ferramentaria', ['ferramentaria.*']],
     ];
 
     /** A página aberta é deste módulo (chave do bloco do menu)? */

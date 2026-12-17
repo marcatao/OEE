@@ -3,19 +3,23 @@
 @section('titulo', 'Componentes')
 
 @section('conteudo')
+{{-- Ferramentaria › Componentes (17/12/2026): a mesma tela, na unidade Ferramentaria; incluir/editar só o administrador dela. --}}
+@php($ferr ??= false)
+@php($podeCadastrar ??= true)
+@php($rota = $ferr ? 'ferramentaria.componentes' : 'os.cadastros.componentes')
 <section class="cartao">
-  <p class="trilha">Ordens de serviço › Cadastros</p>
+  <p class="trilha">{{ $ferr ? 'Ferramentaria' : 'Ordens de serviço › Cadastros' }}</p>
   <div class="titulo-com-acao">
     <h1>Componentes</h1>
-    <a class="botao" href="{{ route('os.cadastros.componentes.create') }}">@include('layouts.partials.icone', ['nome' => 'mais']) Novo componente</a>
+    @if ($podeCadastrar)<a class="botao" href="{{ route($rota.'.create') }}">@include('layouts.partials.icone', ['nome' => 'mais']) Novo componente</a>@endif
   </div>
   <p class="suave">Partes de um equipamento tratadas como uma <strong>submáquina</strong> — redutor, painel elétrico, cabeçote, bomba
     hidráulica… Na tela da OS, o box <strong>Componentes</strong> inclui os desta lista (da mesma unidade da OS), com prazo,
     prioridade, andamento e as horas de cada um.</p>
 
   <div class="os-totais">
-    <a href="{{ route('os.cadastros.componentes', array_filter(['unidade' => $unidade, 'maquina' => $maquina])) }}" @class(['ativo' => $situacao !== 'inativos'])>Ativos <strong>{{ $totais['ativos'] }}</strong></a>
-    <a href="{{ route('os.cadastros.componentes', ['situacao' => 'inativos'] + array_filter(['unidade' => $unidade, 'maquina' => $maquina])) }}" @class(['ativo' => $situacao === 'inativos'])>Inativos <strong>{{ $totais['inativos'] }}</strong></a>
+    <a href="{{ route($rota, array_filter(['unidade' => $unidade, 'maquina' => $maquina])) }}" @class(['ativo' => $situacao !== 'inativos'])>Ativos <strong>{{ $totais['ativos'] }}</strong></a>
+    <a href="{{ route($rota, ['situacao' => 'inativos'] + array_filter(['unidade' => $unidade, 'maquina' => $maquina])) }}" @class(['ativo' => $situacao === 'inativos'])>Inativos <strong>{{ $totais['inativos'] }}</strong></a>
   </div>
 
   <form method="get" class="filtros">
@@ -32,7 +36,7 @@
       </select></label>
     <label>Buscar <input name="busca" value="{{ $busca }}" placeholder="Código ou descrição"></label>
     <button class="botao secundario" type="submit">Filtrar</button>
-    @if ($busca !== '' || $maquina || $unidade !== '')<a href="{{ route('os.cadastros.componentes', array_filter(['situacao' => $situacao])) }}">Limpar</a>@endif
+    @if ($busca !== '' || $maquina || $unidade !== '')<a href="{{ route($rota, array_filter(['situacao' => $situacao])) }}">Limpar</a>@endif
   </form>
 
   <div class="rolagem" tabindex="0" role="region" aria-label="Lista de componentes">
@@ -46,7 +50,7 @@
         <td>{{ $c->maquina ? $c->maquina->nome.' ('.$c->maquina->codigo.')' : '—' }}</td>
         <td class="num">{{ $c->em_os ?: '—' }}</td>
         <td><span class="etiqueta unidade-{{ $c->unidade }}">{{ $c->rotuloUnidade() }}</span></td>
-        <td class="acoes-linha"><a class="botao pequeno secundario" href="{{ route('os.cadastros.componentes.edit', $c) }}">Editar</a></td>
+        <td class="acoes-linha">@if ($podeCadastrar)<a class="botao pequeno secundario" href="{{ route($rota.'.edit', $c) }}">Editar</a>@endif</td>
       </tr>
     @empty
       <tr><td colspan="6" class="suave">Nenhum componente encontrado.</td></tr>

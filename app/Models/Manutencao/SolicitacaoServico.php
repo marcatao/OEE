@@ -5,6 +5,8 @@ namespace App\Models\Manutencao;
 use App\Models\ApontamentoEstado;
 use App\Models\Concerns\Auditavel;
 use App\Models\Ferramenta;
+use App\Models\Ferramentaria\ComponenteFerramentaria;
+use App\Models\Ferramentaria\FerramentaMolde;
 use App\Models\InventarioTi\ItemTi;
 use App\Models\Maquina;
 use App\Models\OrdemProducao;
@@ -60,7 +62,7 @@ class SolicitacaoServico extends Model
 
     protected $table = 'solicitacoes_servico';
 
-    protected $fillable = ['titulo', 'unidade', 'solicitante_id', 'tipo', 'maquina_id', 'ferramenta_id', 'item_ti_id', 'ativo_manutencao_id', 'componente_id', 'local_id', 'area_executante_id', 'centro_custo',
+    protected $fillable = ['titulo', 'unidade', 'solicitante_id', 'tipo', 'maquina_id', 'ferramenta_id', 'ferramenta_molde_id', 'prazo_entrega', 'item_ti_id', 'ativo_manutencao_id', 'componente_id', 'local_id', 'area_executante_id', 'centro_custo',
         'centro_custo_solicitante', 'prioridade', 'maquina_parada', 'descricao', 'status', 'analisado_por_id',
         'analisado_em', 'motivo_rejeicao', 'apontamento_estado_id', 'ordem_producao_id', 'risco_integridade', 'automatica', 'origem_iot'];
 
@@ -68,7 +70,8 @@ class SolicitacaoServico extends Model
 
     protected function casts(): array
     {
-        return ['maquina_parada' => 'boolean', 'risco_integridade' => 'boolean', 'automatica' => 'boolean', 'analisado_em' => 'datetime'];
+        return ['maquina_parada' => 'boolean', 'risco_integridade' => 'boolean', 'automatica' => 'boolean', 'analisado_em' => 'datetime',
+            'prazo_entrega' => 'date:Y-m-d', 'aprovacao_nivel' => 'integer', 'aprovado_projetos_em' => 'datetime'];
     }
 
     /** SS que o usuário enxerga: as da(s) unidade(s) dele e, sempre, as que ele mesmo abriu. */
@@ -104,7 +107,27 @@ class SolicitacaoServico extends Model
 
     public function rotuloStatus(): string
     {
+        if ($this->ehAprovacaoFerramentaria() && $this->status === 'pendente') {
+            return $this->aguardaFerramentaria() ? 'Ag. aprovação da Ferramentaria' : 'Ag. aprovação de Projetos';
+        }
+
         return self::STATUS[$this->status] ?? (string) $this->status;
+    }
+
+    /**
+     * SS da Ferramentaria: aprovação em 2 níveis (pedido do usuário em 17/12/2026) — 1º o Gestor de Projetos (componentes,
+     * quantidade, prioridade), depois o Gestor da Ferramentaria (etapas; gera a OS). O status continua "pendente" nos dois
+     * níveis (as regras de cancelar, rejeitar e editar não mudam); `aprovacao_nivel` diz de quem é a vez (vazio = 1).
+     */
+    public function ehAprovacaoFerramentaria(): bool
+    {
+        return $this->unidade === 'ferramentaria';
+    }
+
+    /** Já passou pela 1ª aprovação e espera o Gestor da Ferramentaria. */
+    public function aguardaFerramentaria(): bool
+    {
+        return $this->ehAprovacaoFerramentaria() && $this->status === 'pendente' && (int) $this->aprovacao_nivel === 2;
     }
 
     /** Situação abreviada para a lista (04/12/2026). */
@@ -141,6 +164,10 @@ class SolicitacaoServico extends Model
 
     public function rotuloStatusCurto(): string
     {
+        if ($this->ehAprovacaoFerramentaria() && $this->status === 'pendente') {
+            return $this->rotuloStatus();
+        }
+
         return self::STATUS_CURTO[$this->status] ?? $this->rotuloStatus();
     }
 
@@ -153,6 +180,23 @@ class SolicitacaoServico extends Model
     public function ferramenta(): BelongsTo
     {
         return $this->belongsTo(Ferramenta::class, 'ferramenta_id')->withoutGlobalScopes();
+    }
+
+    /** Ferramenta / molde do portal (Ferramentaria › Ferramentas / moldes, 17/12/2026). */
+    public function ferramentaMolde(): BelongsTo
+    {
+        return $this->belongsTo(FerramentaMolde::class, 'ferramenta_molde_id')->withoutGlobalScopes();
+    }
+
+    /** Componentes da 1ª aprovação da Ferramentaria (por prioridade). */
+    public function componentesFerramentaria(): HasMany
+    {
+        return $this->hasMany(ComponenteFerramentaria::class, 'solicitacao_id')->whereNull('ferr_componentes.excluido_em')->orderBy('prioridade');
+    }
+
+    public function aprovadoProjetosPor(): BelongsTo
+    {
+        return $this->belongsTo(Usuario::class, 'aprovado_projetos_por_id');
     }
 
     /** Ativo não produtivo do chamado (no lugar da máquina; só Manutenção — Ordens de serviço › Ativos). */

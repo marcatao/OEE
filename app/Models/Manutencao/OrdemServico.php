@@ -5,6 +5,8 @@ namespace App\Models\Manutencao;
 use App\Models\ApontamentoEstado;
 use App\Models\Concerns\Auditavel;
 use App\Models\Ferramenta;
+use App\Models\Ferramentaria\ComponenteFerramentaria;
+use App\Models\Ferramentaria\FerramentaMolde;
 use App\Models\InventarioTi\ItemTi;
 use App\Models\Maquina;
 use App\Models\OrdemProducao;
@@ -46,7 +48,7 @@ class OrdemServico extends Model
 
     protected $table = 'ordens_servico';
 
-    protected $fillable = ['avaliacao', 'titulo', 'unidade', 'solicitacao_id', 'plano_preventiva_id', 'prevista_para', 'tipo', 'maquina_id', 'ferramenta_id', 'item_ti_id', 'ativo_manutencao_id', 'local_id',
+    protected $fillable = ['avaliacao', 'titulo', 'unidade', 'solicitacao_id', 'plano_preventiva_id', 'prevista_para', 'tipo', 'maquina_id', 'ferramenta_id', 'ferramenta_molde_id', 'prazo_entrega', 'item_ti_id', 'ativo_manutencao_id', 'local_id',
         'area_executante_id', 'centro_custo', 'centro_custo_solicitante', 'prioridade', 'maquina_parada', 'descricao',
         'solicitante_id', 'aprovado_por_id', 'responsavel_id', 'status', 'iniciada_em', 'concluida_em', 'solucao',
         'aceite_por_id', 'aceite_em', 'aceite_observacao', 'cancelamento_motivo', 'ordem_producao_id',
@@ -56,7 +58,7 @@ class OrdemServico extends Model
 
     protected function casts(): array
     {
-        return ['maquina_parada' => 'boolean', 'risco_integridade' => 'boolean', 'automatica' => 'boolean', 'prevista_para' => 'date', 'iniciada_em' => 'datetime',
+        return ['maquina_parada' => 'boolean', 'risco_integridade' => 'boolean', 'automatica' => 'boolean', 'prevista_para' => 'date', 'prazo_entrega' => 'date:Y-m-d', 'iniciada_em' => 'datetime',
             'concluida_em' => 'datetime', 'aceite_em' => 'datetime', 'total_minutos' => 'integer'];
     }
 
@@ -146,6 +148,18 @@ class OrdemServico extends Model
     public function ferramenta(): BelongsTo
     {
         return $this->belongsTo(Ferramenta::class, 'ferramenta_id')->withoutGlobalScopes();
+    }
+
+    /** Ferramenta / molde do portal (Ferramentaria › Ferramentas / moldes, 17/12/2026; a SH4 continua em ferramenta()). */
+    public function ferramentaMolde(): BelongsTo
+    {
+        return $this->belongsTo(FerramentaMolde::class, 'ferramenta_molde_id')->withoutGlobalScopes();
+    }
+
+    /** Componentes da Ferramentaria (Kanban), por prioridade. */
+    public function componentesFerramentaria(): HasMany
+    {
+        return $this->hasMany(ComponenteFerramentaria::class, 'ordem_servico_id')->whereNull('ferr_componentes.excluido_em')->orderBy('prioridade');
     }
 
     /** Ativo não produtivo do chamado (no lugar da máquina; só Manutenção — Ordens de serviço › Ativos). */

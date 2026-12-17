@@ -214,13 +214,16 @@
                rótulo do caso; na Tecnologia o rótulo é "Inventário de TI" e mostra o item. --}}
           @php($eqMaquina = $os->maquina ?? $os->solicitacao?->maquina)
           @php($eqAtivo = $eqMaquina ? null : ($os->ativoManutencao ?? $os->solicitacao?->ativoManutencao))
-          @php($eqFerramenta = $eqMaquina || $eqAtivo ? null : ($os->ferramenta ?? $os->solicitacao?->ferramenta))
+          @php($eqFerramenta = $eqMaquina || $eqAtivo ? null : ($os->ferramentaMolde ?? $os->ferramenta ?? $os->solicitacao?->ferramentaMolde ?? $os->solicitacao?->ferramenta))
           @php($eqItemTi = $os->itemTi ?? $os->solicitacao?->itemTi)
           @php($eqTecnologia = $os->unidade === 'tecnologia')
           @php($eqRotulo = $eqTecnologia ? 'Inventário de TI' : ($eqFerramenta ? 'Ferramenta/molde' : ($eqAtivo ? 'Ativo' : ($eqItemTi ? 'Inventário de TI' : 'Máquina'))))
           <dt>{{ $eqRotulo }}</dt><dd>@include('manutencao._maquina', $eqTecnologia
             ? ['maquina' => null, 'itemTi' => $eqItemTi, 'semEtiqueta' => true]
             : ['maquina' => $eqMaquina, 'ferramenta' => $eqFerramenta, 'itemTi' => $eqItemTi, 'ativoManutencao' => $eqAtivo, 'semEtiqueta' => true])</dd>
+          @if ($os->prazo_entrega)
+            <dt>Prazo de entrega</dt><dd>{{ $os->prazo_entrega->format('d/m/Y') }}</dd>
+          @endif
           @if ($os->local)
             <dt>Local</dt><dd>@include('manutencao._local', ['local' => $os->local])</dd>
           @endif
@@ -419,10 +422,13 @@
   </div>
 </details>
 
-{{-- Componentes: fora da Tecnologia (pedido do usuário em 17/12/2026). --}}
-@unless ($os->unidade === 'tecnologia')
+{{-- Componentes: fora da Tecnologia (pedido do usuário em 17/12/2026). Na Ferramentaria, o bloco do Kanban (imagem,
+     quantidade, prioridade, etapas, estado e status), no lugar do box comum. --}}
+@if ($os->unidade === 'ferramentaria' && $os->componentesFerramentaria()->exists())
+@include('ferramentaria._componentes-os')
+@elseif ($os->unidade !== 'tecnologia')
 @include('manutencao.ordens._componentes')
-@endunless
+@endif
 
 {{-- OS aberta: os pedidos/SC e o formulário. OS fechada: só se houver pedido ou SC, com produto e valor do concluído.
      Fora da tela por enquanto (pedido do usuário em 04/12/2026): só volta com config('oee.os_compras_protheus'). --}}

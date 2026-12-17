@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Manutencao;
 use App\Http\Controllers\Controller;
 use App\Models\ApontamentoEstado;
 use App\Models\Ferramenta;
+use App\Models\Ferramentaria\ComponenteFerramentaria;
+use App\Models\Ferramentaria\EtapaFerramentaria;
+use App\Models\Ferramentaria\FerramentaMolde;
 use App\Models\InventarioTi\ItemTi;
 use App\Models\Manutencao\AnexoSolicitacao;
 use App\Models\Manutencao\AreaExecutante;
@@ -16,6 +19,7 @@ use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Manutencao\SugestaoDescricao;
 use App\Models\Maquina;
 use App\Models\Usuario;
+use App\Services\Ferramentaria\ComponentesFerramentaria;
 use App\Services\Manutencao\AnexosSolicitacao;
 use App\Services\Manutencao\FluxoOrdemServico;
 use App\Services\Manutencao\SolicitantesUnidade;
@@ -46,7 +50,7 @@ class SolicitacaoController extends Controller
     public function index(Request $request): View
     {
         $u = $request->user();
-        $status = (string) $request->input('status', AcessoOs::podeAprovar($u) ? 'pendente' : '');
+        $status = (string) $request->input('status', AcessoOs::podeAprovar($u) || AcessoOs::ehGestorFerramentaria($u) ? 'pendente' : '');
         // Unidade (04/12/2026): abas "Todas" + as do usuário, com a padrão gravada (como no Painel); busca e ordenação
         // pelos títulos (mesma regra da lista de OS).
         $unidades = AcessoOs::unidadesHabilitadas($u);
@@ -74,7 +78,7 @@ class SolicitacaoController extends Controller
                 $q->where(fn ($w) => $w->where('titulo', 'like', "%{$busca}%")->orWhere('descricao', 'like', "%{$busca}%")
                     ->when($numero > 0, fn ($n) => $n->orWhere('solicitacoes_servico.id', $numero)));
             });
-        $consulta = $base()->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao', 'local',
+        $consulta = $base()->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'ferramentaMolde', 'itemTi', 'ativoManutencao', 'local',
             'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante', 'ordemServico']);
         // "Concluída (OS)" (14/12/2026): aprovada com a OS concluída ou encerrada; "Aprovada" fica só com as que seguem.
         $osConcluida = fn ($q) => $q->withoutGlobalScopes()->whereIn('status', SolicitacaoServico::STATUS_OS_CONCLUIDA);
@@ -200,6 +204,10 @@ class SolicitacaoController extends Controller
     public function abrir(Request $request, string $origem = 'portal'): SolicitacaoServico
     {
         $this->exigirSolicitante($request);
+        // Ferramentaria só pelo portal (17/12/2026): prazo de entrega e aprovação em 2 níveis ainda não estão no app.
+        if ($origem === 'aplicativo' && $request->input('unidade') === 'ferramentaria') {
+            throw ValidationException::withMessages(['unidade' => 'SS da Ferramentaria: abra pelo portal (o aplicativo ainda não pede o prazo de entrega).']);
+        }
         $u = $request->user();
         $request->validate(['solicitante_id' => ['nullable', 'integer', Rule::exists('usuarios', 'id')], ...AnexosSolicitacao::regras()],
             AnexosSolicitacao::mensagens());
@@ -256,6 +264,15 @@ class SolicitacaoController extends Controller
             'meuMantenedor' => AcessoOs::mantenedorDo($request->user()),
             'podeAprovar' => AcessoOs::podeAprovar($request->user(), $ss),
             'podeCancelar' => AcessoOs::podeCancelar($request->user(), $ss),
+            // Ferramentaria (17/12/2026): componentes da 1ª aprovação, as listas do passo "Componentes" (1º nível) e as
+            // etapas ativas do passo "Etapas" (2º nível).
+            'ferr' => $ss->ehAprovacaoFerramentaria() ? [
+                'itens' => $ss->componentesFerramentaria()->with('componente')->get(),
+                'componentes' => $revisar && ! $ss->aguardaFerramentaria()
+                    ? AcessoOs::componentes()->filter(fn ($c) => in_array($c->unidade, ['ferramentaria', 'ambos'], true))->values() : collect(),
+                'prioridades' => $revisar && ! $ss->aguardaFerramentaria() ? app(ComponentesFerramentaria::class)->listaPrioridades() : [],
+                'etapas' => $revisar && $ss->aguardaFerramentaria() ? EtapaFerramentaria::withoutGlobalScopes()->ativas()->naOrdem()->get() : collect(),
+            ] : null,
         ]);
     }
 
@@ -314,6 +331,11 @@ class SolicitacaoController extends Controller
                 return ['os' => null, 'ss' => $ss, 'mensagem' => 'Alterações salvas. A SS agora é de uma área executante que você não atende: o aprovador dela vai analisar.'];
             }
         }
+        // Ferramentaria (17/12/2026): aprovação em 2 níveis — Gestor de Projetos (componentes) e Gestor da Ferramentaria
+        // (etapas; gera a OS). Regra única em ComponentesFerramentaria.
+        if ($ss->ehAprovacaoFerramentaria()) {
+            return $this->aprovarFerramentaria($request, $ss);
+        }
         $dados = $request->validate([
             'mantenedores' => ['nullable', 'array'],
             'mantenedores.*' => ['integer', Rule::exists('os_mantenedores', 'id')],
@@ -322,6 +344,47 @@ class SolicitacaoController extends Controller
         $os = $this->fluxo->aprovar($ss, $request->user(), $dados['mantenedores'] ?? [], $dados['observacao'] ?? null);
 
         return ['os' => $os, 'ss' => $ss, 'mensagem' => "Solicitação aprovada: emitida a {$os->numeroFormatado()}."];
+    }
+
+    /**  array{os: ?OrdemServico, mensagem: string, ss: SolicitacaoServico} */
+    private function aprovarFerramentaria(Request $request, SolicitacaoServico $ss): array
+    {
+        $servico = app(ComponentesFerramentaria::class);
+        if (! $ss->aguardaFerramentaria()) {
+            $request->validate([
+                'componentes' => ['required', 'array', 'min:1', 'max:30'],
+                'componentes.*.componente_id' => ['required', 'integer'],
+                'componentes.*.quantidade' => ['required', 'integer', 'min:1'],
+                'componentes.*.prioridade' => ['required', 'integer', 'min:1', 'max:'.ComponenteFerramentaria::PRIORIDADE_MAX],
+                'componentes.*.imagem' => ['nullable', 'file', 'image', 'max:'.ComponentesFerramentaria::IMAGEM_MAX_KB],
+            ], [
+                'componentes.required' => 'Inclua ao menos um componente.',
+                'componentes.*.componente_id.required' => 'Escolha o componente.',
+                'componentes.*.quantidade.required' => 'Informe a quantidade a fabricar.',
+                'componentes.*.prioridade.required' => 'Escolha a prioridade.',
+                'componentes.*.imagem.image' => 'A imagem precisa ser uma foto (JPG, PNG…).',
+                'componentes.*.imagem.max' => 'A imagem passa de 20 MB.',
+            ]);
+            $linhas = [];
+            foreach ((array) $request->input('componentes', []) as $i => $l) {
+                $linhas[] = ['componente_id' => $l['componente_id'] ?? null, 'quantidade' => $l['quantidade'] ?? null,
+                    'prioridade' => $l['prioridade'] ?? null, 'imagem' => $request->file("componentes.{$i}.imagem")];
+            }
+            $servico->aprovarProjetos($ss, $linhas, $request->user());
+
+            return ['os' => null, 'ss' => $ss, 'mensagem' => '1ª aprovação registrada: a SS foi para a aprovação da Ferramentaria.'];
+        }
+        $dados = $request->validate([
+            'etapas' => ['required', 'array'],
+            'etapas.*' => ['array'],
+            'etapas.*.*' => ['integer'],
+            'mantenedores' => ['nullable', 'array'],
+            'mantenedores.*' => ['integer', Rule::exists('os_mantenedores', 'id')],
+            'observacao' => ['nullable', 'string', 'max:1000'],
+        ], ['etapas.required' => 'Marque as etapas de cada componente.']);
+        $os = $servico->aprovarFerramentaria($ss, $dados['etapas'], $request->user(), $dados['mantenedores'] ?? [], $dados['observacao'] ?? null);
+
+        return ['os' => $os, 'ss' => $ss, 'mensagem' => "2ª aprovação registrada: emitida a {$os->numeroFormatado()}."];
     }
 
     /**
@@ -382,7 +445,7 @@ class SolicitacaoController extends Controller
     private function buscar(Request $request, int $id): SolicitacaoServico
     {
         return AcessoOs::filtrar(SolicitacaoServico::query(), $request->user())
-            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao', 'local.edificacao', 'componente.maquina', 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante', 'analisadoPor', 'ordemServico', 'anexos'])
+            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'ferramentaMolde', 'itemTi', 'ativoManutencao', 'local.edificacao', 'componente.maquina', 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante', 'analisadoPor', 'ordemServico', 'anexos'])
             ->findOrFail($id);
     }
 
@@ -469,6 +532,8 @@ class SolicitacaoController extends Controller
             'avisoMaquina' => $ss->exists ? self::avisoMaquina($ss->maquina, $ss->areaExecutante, $ss->unidade) : null,
             // Ferramentas/moldes: só nas unidades do RecursosChamado (a tela filtra pela unidade escolhida).
             'ferramentas' => AcessoOs::ferramentas(),
+            // Ferramentas/moldes do portal (Ferramentaria › Ferramentas / moldes): o "Ferramenta / molde" da SS da Ferramentaria.
+            'ferramentasMolde' => AcessoOs::ferramentasMolde(),
             // Itens do inventário de TI: só nas unidades do RecursosChamado (Tecnologia).
             'itensTi' => AcessoOs::itensTi(),
             // Ativos não produtivos (ar-condicionado…): só nas unidades do RecursosChamado (Manutenção).
@@ -521,6 +586,8 @@ class SolicitacaoController extends Controller
             'tipo' => ['required', Rule::in(array_keys(SolicitacaoServico::TIPOS))],
             'maquina_id' => ['nullable', 'integer', Rule::exists('maquinas', 'id')],
             'ferramenta_id' => ['nullable', 'integer', Rule::exists('ferramentas', 'id')],
+            'ferramenta_molde_id' => ['nullable', 'integer', Rule::exists('ferr_ferramentas', 'id')],
+            'prazo_entrega' => ['nullable', 'date_format:Y-m-d'],
             'item_ti_id' => ['nullable', 'integer', Rule::exists('ti_itens', 'id')],
             'ativo_manutencao_id' => ['nullable', 'integer', Rule::exists('os_ativos', 'id')],
             'componente_id' => ['nullable', 'integer', Rule::exists('os_componentes', 'id')],
@@ -546,15 +613,20 @@ class SolicitacaoController extends Controller
         $recurso = (string) ($dados['recurso'] ?? '');
         unset($dados['recurso']);
         if ($recurso !== '') {
-            foreach (['maquina' => ['maquina_id', 'componente_id'], 'ativo' => ['ativo_manutencao_id'], 'ferramenta' => ['ferramenta_id'], 'item_ti' => ['item_ti_id']] as $opcao => $camposDela) {
+            foreach (['maquina' => ['maquina_id', 'componente_id'], 'ativo' => ['ativo_manutencao_id'], 'ferramenta' => ['ferramenta_id', 'ferramenta_molde_id'], 'item_ti' => ['item_ti_id']] as $opcao => $camposDela) {
                 if ($opcao !== $recurso) {
                     foreach ($camposDela as $campo) {
                         $dados[$campo] = null;
                     }
                 }
             }
-            $obrigatorio = ['ativo' => ['ativo_manutencao_id', 'Escolha o ativo.'], 'ferramenta' => ['ferramenta_id', 'Escolha a ferramenta/molde.'],
+            $obrigatorio = ['ativo' => ['ativo_manutencao_id', 'Escolha o ativo.'], 'ferramenta' => ['ferramenta_molde_id', 'Escolha a ferramenta/molde.'],
                 'item_ti' => ['item_ti_id', 'Escolha o item do inventário de TI.']][$recurso] ?? null;
+            // SS antiga com a ferramenta da SH4 (antes do cadastro do portal): continua valendo enquanto não trocar.
+            if ($recurso === 'ferramenta' && empty($dados['ferramenta_molde_id']) && $ss->ferramenta_id && ! $request->filled('ferramenta_id')) {
+                $dados['ferramenta_id'] = $ss->ferramenta_id;
+                $obrigatorio = null;
+            }
             if ($obrigatorio && empty($dados[$obrigatorio[0]])) {
                 throw ValidationException::withMessages([$obrigatorio[0] => $obrigatorio[1]]);
             }
@@ -616,14 +688,53 @@ class SolicitacaoController extends Controller
             if ($maquina) {
                 throw ValidationException::withMessages(['ferramenta_id' => 'Escolha a máquina OU a ferramenta/molde, não os dois.']);
             }
-            if (! RecursosChamado::aceita($unidade, 'ferramenta') && (int) $ss->ferramenta_id !== (int) $ferramenta->id) {
-                throw ValidationException::withMessages(['ferramenta_id' => 'Chamado para ferramenta/molde só na Ferramentaria.']);
+            // A SH4 do Protheus só continua na SS que já a tinha (17/12/2026: o chamado novo usa o cadastro do portal).
+            if ((int) $ss->ferramenta_id !== (int) $ferramenta->id) {
+                throw ValidationException::withMessages(['ferramenta_id' => 'Escolha a ferramenta/molde do cadastro da Ferramentaria (Ferramentaria › Ferramentas / moldes).']);
             }
             if (! in_array($ferramenta->unidade, [$unidade, 'ambos'], true)) {
                 throw ValidationException::withMessages(['ferramenta_id' => 'Esta ferramenta/molde não é da unidade escolhida.']);
             }
         }
         $dados['ferramenta_id'] = $ferramenta?->id;
+        // Ferramenta/molde do portal (Ferramentaria › Ferramentas / moldes, 17/12/2026): só na Ferramentaria, da mesma unidade,
+        // ativa (a que a SS já tinha continua aceita) e nunca junto da máquina ou da ferramenta da SH4.
+        if ($recurso === '' && ! $request->exists('ferramenta_molde_id')) {
+            $dados['ferramenta_molde_id'] = $ss->ferramenta_molde_id; // envio sem o campo (app antigo): fica como estava
+        }
+        $molde = isset($dados['ferramenta_molde_id']) ? FerramentaMolde::withoutGlobalScopes()->find($dados['ferramenta_molde_id']) : null;
+        if ($molde) {
+            if ($maquina || $ferramenta) {
+                throw ValidationException::withMessages(['ferramenta_molde_id' => 'Escolha a máquina OU a ferramenta/molde, não os dois.']);
+            }
+            if (! RecursosChamado::aceita($unidade, 'ferramenta') && (int) $ss->ferramenta_molde_id !== (int) $molde->id) {
+                throw ValidationException::withMessages(['ferramenta_molde_id' => 'Chamado para ferramenta/molde só na Ferramentaria.']);
+            }
+            if (! in_array($molde->unidade, [$unidade, 'ambos'], true)) {
+                throw ValidationException::withMessages(['ferramenta_molde_id' => 'Esta ferramenta/molde não é da unidade escolhida.']);
+            }
+            if (! $molde->ativo && (int) $ss->ferramenta_molde_id !== (int) $molde->id) {
+                throw ValidationException::withMessages(['ferramenta_molde_id' => 'Esta ferramenta/molde está inativa.']);
+            }
+        }
+        $dados['ferramenta_molde_id'] = $molde?->id;
+        if ($molde) {
+            $ferramenta = $molde; // para as regras de "só um recurso" abaixo
+        }
+        // Prazo de entrega (17/12/2026): obrigatório na Ferramentaria ("se basear na quantidade de dias de estoque"); data no
+        // passado só se for a que a SS já tinha. Nas outras unidades não existe.
+        if ($unidade === 'ferramentaria') {
+            $prazo = $dados['prazo_entrega'] ?? null;
+            if (! $prazo) {
+                throw ValidationException::withMessages(['prazo_entrega' => 'Informe o prazo para entrega.']);
+            }
+            $hoje = CarbonImmutable::now(config('oee.fuso_exibicao'))->format('Y-m-d');
+            if ($prazo < $hoje && $prazo !== $ss->prazo_entrega?->format('Y-m-d')) {
+                throw ValidationException::withMessages(['prazo_entrega' => 'O prazo para entrega não pode ser uma data que já passou.']);
+            }
+        } else {
+            $dados['prazo_entrega'] = null;
+        }
         // Item do inventário de TI no lugar da máquina: só nas unidades que aceitam (Tecnologia), da mesma unidade e ativo.
         $itemTi = isset($dados['item_ti_id']) ? ItemTi::withoutGlobalScopes()->find($dados['item_ti_id']) : null;
         if ($itemTi) {

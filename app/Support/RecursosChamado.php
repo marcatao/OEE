@@ -9,7 +9,7 @@ use App\Models\Manutencao\SolicitacaoServico;
  * API do app. Cada unidade tem as suas opções; a escolha define os campos da etapa "Onde":
  *  - maquina:    máquina + componente + local + centro de custo
  *  - ativo:      ativo não produtivo + local + centro de custo
- *  - ferramenta: ferramenta/molde + local + centro de custo
+ *  - ferramenta: ferramenta/molde (do portal, ferr_ferramentas; as SS antigas guardam a SH4) + local + centro de custo
  *  - item_ti:    item do inventário de TI + local + centro de custo
  *  - geral:      só local + centro de custo (serviço geral)
  * Fica no código (não no config) para não depender do `config:cache` do servidor.
@@ -27,12 +27,13 @@ class RecursosChamado
     /** Opções de cada unidade, na ordem da tela. Unidade fora da lista: máquina e serviço geral. */
     public const POR_UNIDADE = [
         'manutencao' => ['maquina', 'ativo', 'geral'],
-        'ferramentaria' => ['ferramenta', 'maquina', 'geral'],
+        // Ferramentaria (17/12/2026): só a ferramenta/molde do portal (Ferramentaria › Ferramentas / moldes) e o serviço geral.
+        'ferramentaria' => ['ferramenta', 'geral'],
         'tecnologia' => ['item_ti', 'geral'],
     ];
 
     /** Opção já escolhida ao abrir a tela (as outras unidades começam vazias: a escolha é obrigatória). */
-    public const PADRAO = ['tecnologia' => 'item_ti'];
+    public const PADRAO = ['tecnologia' => 'item_ti', 'ferramentaria' => 'ferramenta'];
 
     /** Unidades em que "Oferece risco à integridade" não aparece (e é gravado como Não). */
     public const SEM_RISCO = ['tecnologia'];
@@ -79,7 +80,7 @@ class RecursosChamado
         }
 
         return match (true) {
-            (bool) $ss->ferramenta_id => 'ferramenta',
+            (bool) ($ss->ferramenta_molde_id || $ss->ferramenta_id) => 'ferramenta',
             (bool) $ss->item_ti_id => 'item_ti',
             (bool) $ss->ativo_manutencao_id => 'ativo',
             (bool) ($ss->maquina_id || $ss->componente_id) => 'maquina',

@@ -22,6 +22,10 @@
 {{-- A SS revisada que já tinha uma ferramenta (de uma unidade que não oferece mais a opção) continua com ela na lista. --}}
 @php($ferramentaDaSs = $ss->ferramenta_id && ! $ferramentas->contains('id', (int) $ss->ferramenta_id) ? $ss->ferramenta : null)
 @php($ferramentas = $ferramentaDaSs ? $ferramentas->push($ferramentaDaSs) : $ferramentas)
+@php($ferramentasMolde ??= collect())
+{{-- A SS revisada que já tinha uma ferramenta/molde do portal (mesmo desativada depois) continua com ela na lista. --}}
+@php($moldeDaSs = $ss->ferramenta_molde_id && ! $ferramentasMolde->contains('id', (int) $ss->ferramenta_molde_id) ? $ss->ferramentaMolde : null)
+@php($ferramentasMolde = $moldeDaSs ? $ferramentasMolde->push($moldeDaSs) : $ferramentasMolde)
 {{-- "O chamado é para:" (14/12/2026, regra única App\Support\RecursosChamado): o da SS; na abertura, o padrão da unidade. --}}
 @php($recursoDaSs = \App\Support\RecursosChamado::doChamado($ss))
 @php($recursoAtual = (string) old('recurso', $recursoDaSs ?: \App\Support\RecursosChamado::padrao($unidadeAtual)))
@@ -100,13 +104,17 @@
           </select>
           <small id="ss-item-info" class="suave"></small>
         </label>
+        {{-- Ferramenta / molde (17/12/2026): o cadastro do portal (Ferramentaria › Ferramentas / moldes). A SS antiga que guarda
+             a ferramenta da SH4 continua com ela até escolher outra (o campo fica opcional nesse caso). --}}
+        @php($ferramentaSh4 = $ss->ferramenta_id && ! $ss->ferramenta_molde_id ? $ss->ferramenta : null)
         <label class="largo-2" id="ss-ferramenta-campo" hidden>Ferramenta / molde
-          <select name="ferramenta_id" id="ss-ferramenta" data-busca="Buscar ferramenta/molde por código ou descrição…">
+          <select name="ferramenta_molde_id" id="ss-ferramenta" data-busca="Buscar ferramenta/molde por código ou descrição…" data-rotulo="Ferramenta / molde" @if ($ferramentaSh4) data-opcional="1" @endif>
             <option value="">Escolha a ferramenta/molde…</option>
-            @foreach ($ferramentas as $f)
-              <option value="{{ $f->id }}" data-unidade="{{ $f->unidade }}" @selected((int) old('ferramenta_id', $ss->ferramenta_id) === $f->id)>{{ $f->codigo() }} — {{ trim($f->h4_descri) }}</option>
+            @foreach ($ferramentasMolde as $f)
+              <option value="{{ $f->id }}" data-unidade="{{ $f->unidade }}" @selected((int) old('ferramenta_molde_id', $ss->ferramenta_molde_id) === (int) $f->id)>{{ $f->codigo }} — {{ $f->descricao }}{{ $f->ativo ? '' : ' (inativa)' }}</option>
             @endforeach
           </select>
+          @if ($ferramentaSh4)<small class="suave">Esta SS foi aberta com a ferramenta {{ $ferramentaSh4->codigo() }} — {{ trim($ferramentaSh4->h4_descri) }} (Protheus): continua com ela se nada for escolhido.</small>@endif
           <small id="ss-ferramenta-info" class="suave"></small>
         </label>
         <label class="largo-2" id="ss-maquina-campo">Máquina
@@ -198,6 +206,16 @@
       <legend><span class="ss-passo">4</span> Conte o problema ou o serviço</legend>
       <textarea name="descricao" rows="6" maxlength="2000" required id="ss-descricao" placeholder="O que está acontecendo, desde quando, o que já foi feito…">{{ old('descricao', $ss->descricao) }}</textarea>
     </fieldset>
+
+    {{-- Prazo de entrega (17/12/2026): só na Ferramentaria, obrigatório; aparece na abertura e nas duas aprovações. --}}
+    <fieldset class="ss-etapa ss-etapa-prazo" id="ss-prazo-etapa" @if ((string) $unidadeAtual !== 'ferramentaria') hidden @endif>
+      <legend><span class="ss-passo">5</span> Qual o prazo para entrega?</legend>
+      <p class="suave ss-ajuda">(Se basear na quantidade de dias de estoque)</p>
+      <label class="ss-prazo-campo">Prazo de entrega
+        <input type="date" name="prazo_entrega" id="ss-prazo" data-rotulo="Prazo para entrega" value="{{ old('prazo_entrega', $ss->prazo_entrega?->format('Y-m-d')) }}"
+          @unless ($ss->prazo_entrega) min="{{ now(config('oee.fuso_exibicao'))->format('Y-m-d') }}" @endunless @if ((string) $unidadeAtual === 'ferramentaria') required @endif>
+      </label>
+    </fieldset>
 <script>
   (function () {
     var ccUsuario = @json((string) $ccUsuario);
@@ -278,7 +296,7 @@
       recursoInfo.textContent = !un ? 'Escolha primeiro a unidade.' : (escolhido ? '' : 'Obrigatório: os campos de baixo mudam conforme a escolha.');
       Object.keys(campos).forEach(function (k) {
         campos[k].hidden = k !== escolhido;
-        if (k !== 'maquina') selects[k].required = k === escolhido;
+        if (k !== 'maquina') selects[k].required = k === escolhido && !selects[k].dataset.opcional;
         if (k !== escolhido && selects[k].value) { selects[k].value = ''; selects[k].dispatchEvent(new Event('change')); }
       });
       ferramentaInfo.textContent = escolhido === 'ferramenta' ? (nFerr ? nFerr + ' ferramenta(s)/molde(s) desta unidade.' : 'Nenhuma ferramenta/molde desta unidade (no cadastro da ferramenta, a unidade precisa ser esta ou "Todas").') : '';
@@ -334,6 +352,10 @@
 
     function aplicarUnidade(inicio) {
       var un = unidade.value;
+      // Prazo de entrega: só na Ferramentaria (obrigatório); as fotos passam a ser o passo 6.
+      var prazoEtapa = document.getElementById('ss-prazo-etapa'), prazo = document.getElementById('ss-prazo'), passoFotos = document.getElementById('ss-passo-fotos');
+      if (prazoEtapa) { prazoEtapa.hidden = un !== 'ferramentaria'; prazo.required = un === 'ferramentaria'; }
+      if (passoFotos) passoFotos.textContent = un === 'ferramentaria' ? '6' : '5';
       var nAreas = filtrarAreas(un, inicio), nMaquinas = filtrarMaquinas(un, inicio);
       area.disabled = !un;
       area.options[0].textContent = un ? 'Escolha a área…' : 'Escolha primeiro a unidade';

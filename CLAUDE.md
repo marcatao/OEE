@@ -535,12 +535,44 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   da página, borda fina, verde só no foco; etapa "2 Onde" com ícone e subtítulo, Local e Centro de custo lado a lado em
   `.ss-onde-dupla`), obrigatório e vazio (Tecnologia já vem com
   item de TI), campo `recurso` (maquina | ativo | ferramenta | item_ti | geral). Manutenção: máquina/componentes, ativo,
-  serviço geral; Ferramentaria: ferramenta/molde (SÓ nela), máquina/componentes, serviço geral; Tecnologia: item de TI e
+  serviço geral; Ferramentaria (17/12/2026): ferramenta/molde do portal (padrão) e serviço geral; Tecnologia: item de TI e
   serviço geral (sem máquina, sem "Oferece risco à integridade" — gravado Não). A escolha descarta os campos das outras;
   "maquina" exige máquina OU componente; "geral" = só local + CC. Sem `recurso` (app antigo) vale o que veio preenchido;
   a opção que a SS já é continua aceita na revisão (`doChamado`). Item de TI = `AcessoOs::rotuloItemTi` (Tipo + Modelo +
   "de <responsável>" + "(está com você)"), busca por `buscaItemTi` (`data-busca-extra` na opção do `data-busca`).
   Os antigos `oee.os_unidades_ferramenta|ativo|item_ti` saíram do config (use `RecursosChamado::unidadesDo`).
+- **Módulo Ferramentaria** (pedido do usuário em 17/12/2026, prévia aprovada; bloco "Ferramentaria" do menu abaixo de
+  Recursos humanos, rotas `ferramentaria.*`, `ModuloAtual`/`MenusPermissoes` `ferramentaria`): permissões `ferr_painel|
+  ferramentas|componentes|etapas` (perfis da Ferramentaria) + a unidade Ferramentaria habilitada (`App\Support\
+  AcessoFerramentaria`: o `*` de admin de outra área não basta); incluir/editar só `admin_ferramentaria`. Cadastros:
+  **Ferramentas / moldes** (`ferr_ferramentas`, `App\Models\Ferramentaria\FerramentaMolde`, do PORTAL — a SH4 continua só
+  nas SS/OS antigas em `ferramenta_id`; tem `codigo()`/`h4_descri` para os partials `_maquina`/`_recurso-nome`),
+  **Componentes** (o MESMO `ComponenteManutencaoController`, modo `routeIs('ferramentaria.*')` fixo na unidade) e **Etapas**
+  (`ferr_etapas`, nascem as 9 iniciais; só as ATIVAS na 2ª aprovação e no painel, na `ordem`). Perfis novos
+  `gestor_projetos` (1ª aprovação) e `gestor_ferramentaria` (2ª) — `ferr_aprovar_projetos|ferramentaria` em
+  `permissoes_exigem_perfil` (nem admin aprova sem o check); mantenedor e administrador de Ferramentaria NÃO aprovam SS;
+  gestores veem todas as SS/OS da Ferramentaria (`AcessoOs::ehGestorFerramentaria`). Bloco Ferramentaria do cadastro do
+  usuário na 2ª linha (ao lado de Webmaster). **SS da Ferramentaria**: "O chamado é para" só `ferramenta` (padrão, campo
+  `ferramenta_molde_id`) e `geral`; passo "Qual o prazo para entrega?" (`prazo_entrega`, obrigatório, nunca no passado na
+  abertura; editável nas aprovações); o app NÃO abre SS da Ferramentaria (fora do formulário da API; o servidor recusa) nem
+  as aprova. **Aprovação em 2 níveis**: status continua `pendente`, `aprovacao_nivel` (vazio/1 = Projetos, 2 =
+  Ferramentaria) e `rotuloStatus` "Ag. aprovação de Projetos|da Ferramentaria"; `AcessoOs::podeAprovar` desvia para
+  `podeAprovarFerramentaria`; `SolicitacaoController::revisarEAprovar` → `aprovarFerramentaria`. Regra ÚNICA
+  `App\Services\Ferramentaria\ComponentesFerramentaria`: 1º nível grava `ferr_componentes` (componente da Ferramentaria,
+  imagem até 20 MB no disco local `ferramentaria/componentes/{ss}`, quantidade, prioridade 1–50 ÚNICA entre os "em uso" =
+  SS pendente ou OS aberta; escolher uma ocupada desce 1 a ocupada e as SEGUIDAS até a primeira livre, sem livre até 50 =
+  recusa; trava `ferr-prioridades` + transação; OS finalizada/cancelada libera, ninguém sobe); 2º nível marca as etapas
+  (`ferr_componente_etapas`, ordem do cadastro), gera a OS (`FluxoOrdemServico::aprovar`) com molde e prazo, cria o
+  `os_ordem_componentes` de cada um (horas e regra de concluir a OS) e põe na 1ª etapa. Histórico: `aprovada_projetos`,
+  `aprovada_ferramentaria`, `componente_estado|etapa|prioridade` (de → para). **Na OS** (`ferramentaria._componentes-os`,
+  no lugar do box comum): estado Andamento/Parado e etapa atual (manual; pular não conclui) para quem executa; prioridade só
+  os gestores; "Concluir etapa" só sem NINGUÉM apontando no componente (encerra antes o apontamento de quem conclui),
+  vai para a próxima marcada não concluída; X de Y = concluídas ÷ marcadas, % no `ComponenteOs` (100% = concluído).
+  **Apontar horas**: OS com componentes exige `componente_id` ao iniciar (`ordem_componente_id` no apontamento);
+  `?ordem=&componente=` põe a OS no topo e mostra os controles (`ferramentaria._controles-apontar`). **Painel TV**
+  (`ferramentaria.painel`, `PainelFerramentaria`, tela cheia escura, `?parcial=1` a cada 30 s, classes `.ferr-*`, variáveis
+  `--ferr-*`): uma coluna por etapa ativa, cards pela prioridade, faixa verde = apontamento aberto, "Parado" em vermelho;
+  START/OK → Apontar horas com OS e componente. Testes: `FerramentariaTest`.
 - **Abertura de SS**: em etapas (unidade → área executante → máquina/CC → o que precisa → descrição); a unidade só
   lista as liberadas ao login (`SolicitacaoController::unidadesPermitidas`) e filtra áreas e máquinas; recurso = MÁQUINA ou FERRAMENTA/MOLDE (SH4, `ferramenta_id` na SS e na OS, só nas unidades de
   `oee.os_unidades_ferramenta` = Manutenção e Ferramentaria, da mesma unidade; nunca os dois; `AcessoOs::ferramentas()`); flags "máquina

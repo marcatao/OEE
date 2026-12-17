@@ -22,7 +22,7 @@
     @unless ($ss->exists)
       {{-- Fotos e vídeos só na abertura (AnexosSolicitacao): na aprovação vão para as interações da OS. --}}
       <fieldset class="ss-etapa">
-        <legend><span class="ss-passo">5</span> Fotos e vídeos (opcional)</legend>
+        <legend><span class="ss-passo" id="ss-passo-fotos">5</span> Fotos e vídeos (opcional)</legend>
         <p class="suave ss-ajuda">Até {{ \App\Services\Manutencao\AnexosSolicitacao::MAX_ARQUIVOS }} arquivos, somando no máximo
           {{ number_format(\App\Http\Controllers\Manutencao\InteracaoController::limiteKb() / 1024, 0, ',', '.') }} MB. As fotos são reduzidas no servidor para ocupar pouco espaço.</p>
         <input type="file" name="anexos[]" multiple accept="image/*,video/*" aria-label="Fotos e vídeos">

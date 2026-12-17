@@ -94,7 +94,7 @@
           @if ($os->solicitante)@include('partials.pessoa-cartao', ['usuario' => $os->solicitante, 'id' => 'os-sol-'.$os->id])
           @else<span class="suave">{{ $os->plano_preventiva_id ? 'PAMP (preventiva)' : '—' }}</span>@endif
         </td>
-        <td class="col-maquina" data-rotulo="Onde">@include('manutencao._recurso-nome', ['maquina' => $os->maquina, 'ferramenta' => $os->ferramenta, 'itemTi' => $os->itemTi, 'ativoManutencao' => $os->ativoManutencao, 'local' => $os->local])</td>
+        <td class="col-maquina" data-rotulo="Onde">@include('manutencao._recurso-nome', ['maquina' => $os->maquina, 'ferramenta' => $os->ferramentaMolde ?? $os->ferramenta, 'itemTi' => $os->itemTi, 'ativoManutencao' => $os->ativoManutencao, 'local' => $os->local])</td>
         <td class="col-area" data-rotulo="Área / mantenedores"><span class="chamado-area">{{ $os->areaExecutante?->nome }}</span>
           <span class="chamado-pessoas">
             @forelse ($mantenedoresOs as $mt)

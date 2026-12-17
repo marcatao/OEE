@@ -54,8 +54,19 @@
             placeholder="Ex.: Troquei o rolamento do motor principal e ajustei a correia. Máquina testada e liberada.">{{ old('descricao', $rodando->descricao) }}</textarea></label>
         <label class="ap-rodando-concluir"><input type="checkbox" name="concluir_os" value="1">
           <span><strong>Concluir a OS também</strong><small>Marque se o serviço terminou. Desmarcado, encerra só este apontamento e a OS continua aberta.</small></span></label>
-        <div class="acoes"><button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'cronometro']) Encerrar apontamento</button></div>
+        <div class="acoes"><button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'cronometro']) Encerrar apontamento</button>
+          @if ($ferrRodando && ! $ferrRodando->concluido_em && \App\Services\Ferramentaria\ComponentesFerramentaria::podeMexer(auth()->user(), $ferrRodando))
+            {{-- "Concluir etapa" (Ferramentaria): encerra este apontamento (com a descrição) e conclui a etapa atual, se
+                 ninguém mais estiver apontando no componente; o componente vai para a próxima etapa marcada. --}}
+            <button class="botao secundario" type="submit" formaction="{{ route('ferramentaria.componentes.concluir-etapa', $ferrRodando->id) }}"
+              name="voltar" value="apontar">@include('layouts.partials.icone', ['nome' => 'check']) Concluir etapa {{ $ferrRodando->etapaAtual?->nome }}</button>
+          @endif
+        </div>
+        @if ($ferrRodando)<input type="hidden" name="mantenedor_id" value="{{ $rodando->mantenedor_id }}">@endif
       </form>
+      @if ($ferrRodando)
+        @include('ferramentaria._controles-apontar', ['item' => $ferrRodando, 'prioridades' => $ferrPrioridades, 'mantenedorId' => $rodando->mantenedor_id])
+      @endif
     </div>
     <script>
       // Cronômetro hh:mm:ss do apontamento em andamento (conta no navegador desde o início gravado).
@@ -154,10 +165,11 @@
   <div class="os-lista-cartoes">
   @forelse ($ordens as $os)
     @php($equipe = $os->mantenedoresAtribuidos())
-    <article class="cartao">
+    @php($compsOs = $ferr->where('ordem_servico_id', $os->id)->values())
+    <article @class(['cartao', 'ap-os-pedida' => (int) $os->id === (int) $ordemPedida]) @if ((int) $os->id === (int) $ordemPedida) id="os-pedida" @endif>
       <div class="os-cabecalho"><a href="{{ route('os.ordens.show', $os) }}"><strong>{{ $os->numeroFormatado() }}</strong></a>
         <span class="etiqueta os-{{ $os->status }}">{{ $os->rotuloStatus() }}</span><span class="prioridade-{{ $os->prioridade }}">{{ $os->rotuloPrioridade() }}</span></div>
-      <div>@include('manutencao._maquina', ['maquina' => $os->maquina, 'ferramenta' => $os->ferramenta, 'itemTi' => $os->itemTi, 'ativoManutencao' => $os->ativoManutencao, 'local' => $os->local])@if ($os->maquina_parada) <span class="os-parada">parada</span>@endif</div>
+      <div>@include('manutencao._maquina', ['maquina' => $os->maquina, 'ferramenta' => $os->ferramentaMolde ?? $os->ferramenta, 'itemTi' => $os->itemTi, 'ativoManutencao' => $os->ativoManutencao, 'local' => $os->local])@if ($os->maquina_parada) <span class="os-parada">parada</span>@endif</div>
       @if ($os->titulo)<strong>{{ $os->titulo }}</strong>@endif
       <div class="suave">{{ \Illuminate\Support\Str::limit($os->descricao, 140) }}</div>
       <div class="ap-cartao-rodape">
@@ -170,9 +182,23 @@
           @endforelse
         </span>
       </div>
+      @if (! $rodando && (int) $os->id === (int) $ordemPedida && ($pedidoItem = $compsOs->firstWhere('id', $componentePedido)))
+        @include('ferramentaria._controles-apontar', ['item' => $pedidoItem, 'mantenedorId' => $mantenedor?->id, 'comConcluir' => true,
+          'prioridades' => \App\Services\Ferramentaria\ComponentesFerramentaria::podeMudarPrioridade(auth()->user(), $pedidoItem) ? app(\App\Services\Ferramentaria\ComponentesFerramentaria::class)->listaPrioridades() : []])
+      @endif
       @if ($mantenedor && ! $rodando && ($podeIniciar[$os->id] ?? false))
         <form method="post" action="{{ route('os.apontamentos.iniciar', $os) }}">@csrf
           @if ($outro)<input type="hidden" name="mantenedor_id" value="{{ $mantenedor->id }}">@endif
+          @if ($compsOs->isNotEmpty())
+            {{-- Ferramentaria: o apontamento é num componente (o do START do painel já vem escolhido). --}}
+            <label>Componente
+              <select name="componente_id" required data-rotulo="Componente">
+                <option value="">Escolha o componente…</option>
+                @foreach ($compsOs->whereNull('concluido_em') as $co)
+                  <option value="{{ $co->id }}" @selected((int) $co->id === (int) $componentePedido)>P{{ $co->prioridade }} · {{ $co->nome() }} — {{ $co->etapaAtual?->nome }} ({{ $co->etapasConcluidas() }} de {{ $co->totalEtapas() }}){{ $co->parado() ? ' · parado' : '' }}</option>
+                @endforeach
+              </select></label>
+          @endif
           <button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'cronometro']) Iniciar{{ $outro ? ' para '.$mantenedor->nomeExibicao() : '' }}</button></form>
       @endif
     </article>
@@ -181,4 +207,10 @@
   @endforelse
   </div>
 </section>
+@if ($ordemPedida && ! $rodando)
+  <script>
+    // START/OK do Painel TV da Ferramentaria: vai direto para a OS escolhida.
+    (function () { var el = document.getElementById('os-pedida'); if (el) el.scrollIntoView({ block: 'start' }); })();
+  </script>
+@endif
 @endsection

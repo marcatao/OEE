@@ -39,6 +39,10 @@ use App\Http\Controllers\Faturamento\PedidoVendaController;
 use App\Http\Controllers\Faturamento\TipoOperacaoPedidoController;
 use App\Http\Controllers\FavoritoController;
 use App\Http\Controllers\FerramentaController;
+use App\Http\Controllers\Ferramentaria\ComponenteKanbanController;
+use App\Http\Controllers\Ferramentaria\EtapaFerramentariaController;
+use App\Http\Controllers\Ferramentaria\FerramentaMoldeController;
+use App\Http\Controllers\Ferramentaria\PainelFerramentariaController;
 use App\Http\Controllers\IgualdadeSalarialController;
 use App\Http\Controllers\IntegraController;
 use App\Http\Controllers\InventarioTi\InventarioTiController;
@@ -500,9 +504,13 @@ Route::middleware('auth')->group(function () {
             Route::post('solicitacoes/{solicitacao}/cancelar', [SolicitacaoController::class, 'cancelar'])->whereNumber('solicitacao')->name('solicitacoes.cancelar');
             Route::post('ordens/{ordem}/acao', [OrdemServicoController::class, 'acao'])->whereNumber('ordem')->name('ordens.acao');
         });
-        Route::middleware('permissao:os_aprovar')->group(function () {
+        // Aprovar/rejeitar SS: "Aprovar OS"; na Ferramentaria, só os Gestores de Projetos e da Ferramentaria (o controlador
+        // confere o nível pelo AcessoOs::podeAprovar).
+        Route::middleware('permissao:os_aprovar,ferr_aprovar_projetos,ferr_aprovar_ferramentaria')->group(function () {
             Route::post('solicitacoes/{solicitacao}/aprovar', [SolicitacaoController::class, 'aprovar'])->whereNumber('solicitacao')->name('solicitacoes.aprovar');
             Route::post('solicitacoes/{solicitacao}/rejeitar', [SolicitacaoController::class, 'rejeitar'])->whereNumber('solicitacao')->name('solicitacoes.rejeitar');
+        });
+        Route::middleware('permissao:os_aprovar')->group(function () {
             Route::post('ordens/{ordem}/distribuir', [OrdemServicoController::class, 'distribuir'])->whereNumber('ordem')->name('ordens.distribuir');
             Route::delete('apontamentos/{apontamento}', [ApontamentoHorasController::class, 'destroy'])->whereNumber('apontamento')->name('apontamentos.destroy');
         });
@@ -594,6 +602,48 @@ Route::middleware('auth')->group(function () {
     // só muda pela regra única App\Services\Estoque\MovimentacaoEstoque (o controlador confere a unidade do produto).
     // Tecnologia › Painel de TI (11/12/2026): tela cheia para a TV da TI (SS abertas, OS em andamento, indicadores e IoT).
     Route::get('tecnologia/painel', PainelTiController::class)->middleware('permissao:painel_ti')->name('painel-ti');
+
+    // Ferramentaria (pedido do usuário em 17/12/2026): Painel TV (Kanban), Ferramentas / moldes, Componentes (o mesmo
+    // cadastro de Ordens de serviço › Componentes, na unidade Ferramentaria) e Etapas. Consulta para os perfis da
+    // Ferramentaria; incluir/editar só o Administrador de Ferramentaria. Controles do componente da OS (estado, etapa,
+    // prioridade, concluir etapa): regra única ComponentesFerramentaria (o controlador confere quem pode).
+    Route::prefix('ferramentaria')->name('ferramentaria.')->group(function () {
+        Route::get('painel', PainelFerramentariaController::class)->middleware('permissao:ferr_painel')->name('painel');
+        Route::middleware('permissao:ferr_ferramentas')->group(function () {
+            Route::get('ferramentas', [FerramentaMoldeController::class, 'index'])->name('ferramentas');
+            Route::middleware('perfil:admin_ferramentaria')->group(function () {
+                Route::get('ferramentas/nova', [FerramentaMoldeController::class, 'form'])->name('ferramentas.create');
+                Route::post('ferramentas', [FerramentaMoldeController::class, 'salvar'])->name('ferramentas.store');
+                Route::get('ferramentas/{ferramenta}/editar', [FerramentaMoldeController::class, 'form'])->whereNumber('ferramenta')->name('ferramentas.edit');
+                Route::put('ferramentas/{ferramenta}', [FerramentaMoldeController::class, 'salvar'])->whereNumber('ferramenta')->name('ferramentas.update');
+            });
+        });
+        Route::middleware('permissao:ferr_componentes')->group(function () {
+            Route::get('componentes', [ComponenteManutencaoController::class, 'index'])->name('componentes');
+            Route::middleware('perfil:admin_ferramentaria')->group(function () {
+                Route::get('componentes/novo', [ComponenteManutencaoController::class, 'form'])->name('componentes.create');
+                Route::post('componentes', [ComponenteManutencaoController::class, 'salvar'])->name('componentes.store');
+                Route::get('componentes/{componente}/editar', [ComponenteManutencaoController::class, 'form'])->whereNumber('componente')->name('componentes.edit');
+                Route::put('componentes/{componente}', [ComponenteManutencaoController::class, 'salvar'])->whereNumber('componente')->name('componentes.update');
+            });
+        });
+        Route::middleware('permissao:ferr_etapas')->group(function () {
+            Route::get('etapas', [EtapaFerramentariaController::class, 'index'])->name('etapas');
+            Route::middleware('perfil:admin_ferramentaria')->group(function () {
+                Route::post('etapas', [EtapaFerramentariaController::class, 'salvar'])->name('etapas.store');
+                Route::put('etapas/{etapa}', [EtapaFerramentariaController::class, 'salvar'])->whereNumber('etapa')->name('etapas.update');
+            });
+        });
+        // Imagem do componente: quem vê a SS/OS ou o painel (o controlador confere).
+        Route::get('componentes-os/{item}/imagem', [ComponenteKanbanController::class, 'imagem'])->whereNumber('item')
+            ->middleware('permissao:os_solicitar,os_aprovar,solicitacoes_manutencao,os_almoxarifado,ferr_painel')->name('componentes.imagem');
+        Route::middleware('permissao:solicitacoes_manutencao,os_aprovar,ferr_aprovar_projetos,ferr_aprovar_ferramentaria')->group(function () {
+            Route::post('componentes-os/{item}/estado', [ComponenteKanbanController::class, 'estado'])->whereNumber('item')->name('componentes.estado');
+            Route::post('componentes-os/{item}/etapa', [ComponenteKanbanController::class, 'etapa'])->whereNumber('item')->name('componentes.etapa');
+            Route::post('componentes-os/{item}/prioridade', [ComponenteKanbanController::class, 'prioridade'])->whereNumber('item')->name('componentes.prioridade');
+            Route::post('componentes-os/{item}/concluir-etapa', [ComponenteKanbanController::class, 'concluirEtapa'])->whereNumber('item')->name('componentes.concluir-etapa');
+        });
+    });
     Route::middleware('permissao:estoque')->prefix('tecnologia/estoque')->name('estoque.')->group(function () {
         Route::get('/', [EstoqueController::class, 'index'])->name('index');
         Route::get('relatorio', [EstoqueController::class, 'relatorio'])->name('relatorio');

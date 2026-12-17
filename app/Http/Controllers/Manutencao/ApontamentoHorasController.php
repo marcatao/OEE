@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Manutencao;
 
 use App\Http\Controllers\Controller;
 use App\Models\ApontamentoEstado;
+use App\Models\Ferramentaria\ComponenteFerramentaria;
 use App\Models\Manutencao\ApontamentoHoras;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
+use App\Services\Ferramentaria\ComponentesFerramentaria;
 use App\Services\Manutencao\FilaApontamento;
 use App\Services\Manutencao\FluxoOrdemServico;
 use App\Support\AcessoOs;
@@ -38,6 +40,22 @@ class ApontamentoHorasController extends Controller
             ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(),
                 'mantenedores.usuario', 'responsavel.usuario'])
             ->limit(100)->get();
+        // Ferramentaria (17/12/2026): START/OK do painel abrem com a OS e o componente escolhidos (?ordem=&componente=): a
+        // OS vem primeiro, mesmo fora dos filtros (se o usuário a vê e ela está aberta).
+        $ordemPedida = $request->integer('ordem') ?: null;
+        if ($ordemPedida) {
+            $pedida = $ordens->firstWhere('id', $ordemPedida) ?? AcessoOs::filtrar(OrdemServico::query(), $u)->whereKey($ordemPedida)
+                ->whereIn('status', OrdemServico::STATUS_ABERTOS)->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'mantenedores.usuario', 'responsavel.usuario'])->first();
+            if ($pedida) {
+                $ordens = $ordens->reject(fn ($o) => (int) $o->id === (int) $pedida->id)->prepend($pedida)->values();
+            }
+        }
+        $componentePedido = $request->integer('componente') ?: null;
+        // Componentes (Kanban) das OS da Ferramentaria da lista e o do apontamento rodando.
+        $ferr = ComponenteFerramentaria::validos()->whereIn('ordem_servico_id', $ordens->where('unidade', 'ferramentaria')->pluck('id')->push($rodando?->ordem_servico_id)->filter()->unique()->values()->all())
+            ->with(['componente', 'etapas.etapa', 'etapaAtual', 'ordemServico'])->orderBy('prioridade')->get();
+        $ferrRodando = $rodando?->ordem_componente_id ? $ferr->first(fn ($c) => (int) $c->ordem_componente_id === (int) $rodando->ordem_componente_id) : null;
+        $ferrPrioridades = $ferrRodando && ComponentesFerramentaria::podeMudarPrioridade($u, $ferrRodando) ? app(ComponentesFerramentaria::class)->listaPrioridades() : [];
         // Para outro mantenedor, "Iniciar" só nas OS em que o usuário pode lançar por ele (a mesma regra da tela da OS).
         $podeIniciar = $ordens->mapWithKeys(fn ($os) => [$os->id => ! $outro || AcessoOs::podeAprovar($u, $os)]);
         $cabecalho = $mantenedor ? FilaApontamento::cabecalho($mantenedor) : null;
@@ -47,7 +65,8 @@ class ApontamentoHorasController extends Controller
             ? $opcoes->map(fn ($m) => ['mantenedor' => $m, 'eu' => $eu && (int) $m->id === (int) $eu->id] + FilaApontamento::cabecalho($m))->values()
             : null;
 
-        return view('manutencao.apontamentos.minhas', compact('mantenedor', 'rodando', 'ordens', 'opcoes', 'outro', 'filtros', 'podeIniciar', 'cabecalho', 'eu', 'escolha'));
+        return view('manutencao.apontamentos.minhas', compact('mantenedor', 'rodando', 'ordens', 'opcoes', 'outro', 'filtros', 'podeIniciar', 'cabecalho', 'eu', 'escolha',
+            'ferr', 'ferrRodando', 'ferrPrioridades', 'ordemPedida', 'componentePedido'));
     }
 
     public function iniciar(Request $request, int $ordem): RedirectResponse
@@ -56,7 +75,17 @@ class ApontamentoHorasController extends Controller
         AcessoOs::exigirAberta($os);
         $this->exigirArea($request, $os);
         $mantenedor = $this->mantenedor($request, $os);
-        $this->fluxo->iniciarApontamento($os, $mantenedor, $request->user());
+        // Ferramentaria (17/12/2026): com componentes no Kanban, o apontamento é sempre num componente (ainda não concluído).
+        $ordemComponenteId = null;
+        $doKanban = ComponenteFerramentaria::validos()->where('ordem_servico_id', $os->id)->get();
+        if ($doKanban->isNotEmpty()) {
+            $item = $doKanban->firstWhere('id', $request->integer('componente_id'));
+            if (! $item || $item->concluido_em) {
+                throw ValidationException::withMessages(['componente_id' => 'Escolha o componente (ainda não concluído) em que vai apontar.']);
+            }
+            $ordemComponenteId = (int) $item->ordem_componente_id;
+        }
+        $this->fluxo->iniciarApontamento($os, $mantenedor, $request->user(), $ordemComponenteId);
 
         return back()->with('ok', "Apontamento iniciado na {$os->numeroFormatado()} para {$mantenedor->nome}.");
     }

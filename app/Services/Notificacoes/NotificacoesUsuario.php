@@ -5,6 +5,7 @@ namespace App\Services\Notificacoes;
 use App\Models\Manutencao\ComponenteOs;
 use App\Models\Manutencao\HistoricoOs;
 use App\Models\Manutencao\OrdemServico;
+use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Notificacoes\NotificacaoDispensada;
 use App\Models\Usuario;
 use App\Services\Aplicativo\OrdensServicoAplicativo;
@@ -36,6 +37,18 @@ class NotificacoesUsuario
         private readonly MuralIntegra $integra, private readonly HtmlPostagem $html, private readonly CardapioSemanal $cardapio,
         private readonly SugestoesMelhorias $sugestoes) {}
 
+    /** SS pendentes da Ferramentaria na vez deste gestor (nível 1 ou 2). */
+    private function ssFerramentariaParaAprovar(Usuario $u)
+    {
+        if (! AcessoOs::ehGestorFerramentaria($u)) {
+            return collect();
+        }
+
+        return AcessoOs::filtrar(SolicitacaoServico::query(), $u)->where('unidade', 'ferramentaria')
+            ->where('status', 'pendente')->orderBy('id')->limit(30)->get()
+            ->filter(fn ($ss) => AcessoOs::podeAprovarFerramentaria($u, $ss))->values();
+    }
+
     /** @return list<array{id: string, tipo: string, titulo: string, texto: string, url: string, quando: string|null, urgente: bool}> */
     public function para(Usuario $u): array
     {
@@ -48,6 +61,14 @@ class NotificacoesUsuario
             $itens[] = $this->item('ss-'.$ss->id, 'ss', $ss->maquina_parada ? 'Nova SS — máquina parada' : 'Nova SS para atender',
                 $ss->numeroFormatado().' — '.Str::limit((string) $ss->titulo, 60).($maquina ? ' ('.$maquina.')' : ''),
                 route('os.solicitacoes.show', $ss->id), $ss->criado_em ?? null, (bool) $ss->maquina_parada);
+        }
+
+        // SS da Ferramentaria esperando a aprovação do gestor (17/12/2026): Gestor de Projetos (1º nível) e Gestor da
+        // Ferramentaria (2º). O id muda de um nível para o outro (o aviso volta para o próximo gestor).
+        foreach ($this->fonte(fn () => $this->ssFerramentariaParaAprovar($u)) as $ss) {
+            $nivel = $ss->aguardaFerramentaria() ? 2 : 1;
+            $itens[] = $this->item('ss-ferr-'.$ss->id.'-'.$nivel, 'ss', $nivel === 2 ? 'SS esperando a aprovação da Ferramentaria' : 'SS esperando a aprovação de Projetos',
+                $ss->numeroFormatado().' — '.Str::limit((string) $ss->titulo, 60), route('os.solicitacoes.show', $ss->id), $ss->criado_em ?? null);
         }
 
         // OS concluídas esperando a avaliação do solicitante.

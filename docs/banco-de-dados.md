@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **165** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **169** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -598,6 +598,58 @@ erDiagram
         int r_e_c_n_o_ UK
         datetime sincronizado_em
     }
+    ferr_componente_etapas {
+        bigint id PK
+        bigint ferr_componente_id FK
+        bigint etapa_id FK
+        smallint ordem
+        datetime concluida_em
+        bigint concluida_por_id FK
+    }
+    ferr_componentes {
+        bigint id PK
+        bigint solicitacao_id FK
+        bigint ordem_servico_id FK
+        bigint ordem_componente_id FK
+        bigint componente_id FK
+        int quantidade
+        smallint prioridade
+        nvarchar(255) imagem_caminho
+        nvarchar(150) imagem_nome
+        nvarchar(80) imagem_mime
+        nvarchar(12) estado
+        bigint etapa_atual_id FK
+        datetime concluido_em
+        datetime excluido_em
+        bigint excluido_por_id FK
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    ferr_etapas {
+        bigint id PK
+        nvarchar(20) unidade
+        smallint ordem
+        nvarchar(60) nome
+        bit ativo
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    ferr_ferramentas {
+        bigint id PK
+        nvarchar(20) unidade
+        nvarchar(30) codigo UK
+        nvarchar(150) descricao
+        nvarchar(500) observacao
+        bit ativo
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
     ferramentas {
         bigint id PK
         nvarchar(8) h4_filial
@@ -1012,6 +1064,8 @@ erDiagram
         bigint item_ti_id FK
         bigint ativo_manutencao_id FK
         bigint local_id FK
+        bigint ferramenta_molde_id FK
+        date prazo_entrega
     }
     os_apontamentos_horas {
         bigint id PK
@@ -2019,6 +2073,11 @@ erDiagram
         bigint ativo_manutencao_id FK
         bigint componente_id FK
         bigint local_id FK
+        bigint ferramenta_molde_id FK
+        date prazo_entrega
+        tinyint aprovacao_nivel
+        bigint aprovado_projetos_por_id FK
+        datetime aprovado_projetos_em
     }
     ss_anexos {
         bigint id PK
@@ -2392,6 +2451,15 @@ erDiagram
     estoque_produtos ||--o{ estoque_movimentacoes : "produto_id"
     ordens_servico |o--o{ estoque_movimentacoes : "ordem_servico_id"
     usuarios |o--o{ estoque_movimentacoes : "usuario_id"
+    ferr_componentes ||--o{ ferr_componente_etapas : "ferr_componente_id"
+    ferr_etapas ||--o{ ferr_componente_etapas : "etapa_id"
+    usuarios |o--o{ ferr_componente_etapas : "concluida_por_id"
+    solicitacoes_servico ||--o{ ferr_componentes : "solicitacao_id"
+    ordens_servico |o--o{ ferr_componentes : "ordem_servico_id"
+    os_ordem_componentes |o--o{ ferr_componentes : "ordem_componente_id"
+    os_componentes ||--o{ ferr_componentes : "componente_id"
+    ferr_etapas |o--o{ ferr_componentes : "etapa_atual_id"
+    usuarios |o--o{ ferr_componentes : "excluido_por_id"
     usuarios ||--o{ filtros_usuarios : "usuario_id"
     grupos ||--o{ grupo_permissoes : "grupo_id"
     grupos ||--o{ grupo_usuario : "grupo_id"
@@ -2440,6 +2508,7 @@ erDiagram
     ti_itens |o--o{ ordens_servico : "item_ti_id"
     os_ativos |o--o{ ordens_servico : "ativo_manutencao_id"
     os_locais |o--o{ ordens_servico : "local_id"
+    ferr_ferramentas |o--o{ ordens_servico : "ferramenta_molde_id"
     ordens_servico ||--o{ os_apontamentos_horas : "ordem_servico_id"
     os_mantenedores ||--o{ os_apontamentos_horas : "mantenedor_id"
     os_ordem_componentes |o--o{ os_apontamentos_horas : "ordem_componente_id"
@@ -2529,6 +2598,8 @@ erDiagram
     os_ativos |o--o{ solicitacoes_servico : "ativo_manutencao_id"
     os_componentes |o--o{ solicitacoes_servico : "componente_id"
     os_locais |o--o{ solicitacoes_servico : "local_id"
+    ferr_ferramentas |o--o{ solicitacoes_servico : "ferramenta_molde_id"
+    usuarios |o--o{ solicitacoes_servico : "aprovado_projetos_por_id"
     solicitacoes_servico ||--o{ ss_anexos : "solicitacao_id"
     usuarios |o--o{ ss_anexos : "usuario_id"
     usuarios ||--o{ sugestoes : "usuario_id"
@@ -2672,6 +2743,10 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`estruturas_produto`](#estruturas_produto) | Protheus | `id` | 15 | 0 |
 | [`failed_jobs`](#failed_jobs) | Infra | `id` | 7 | 0 |
 | [`faltas_produto`](#faltas_produto) | Protheus | `id` | 20 | 0 |
+| [`ferr_componente_etapas`](#ferr_componente_etapas) | Sistema | `id` | 6 | 3 |
+| [`ferr_componentes`](#ferr_componentes) | Sistema | `id` | 19 | 8 |
+| [`ferr_etapas`](#ferr_etapas) | Sistema | `id` | 9 | 2 |
+| [`ferr_ferramentas`](#ferr_ferramentas) | Sistema | `id` | 10 | 2 |
 | [`ferramentas`](#ferramentas) | Mista | `id` | 18 | 2 |
 | [`filtros_usuarios`](#filtros_usuarios) | Sistema | `id` | 8 | 1 |
 | [`grupo_permissoes`](#grupo_permissoes) | Sistema | `grupo_id, permissao` | 2 | 1 |
@@ -2701,7 +2776,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`operadores`](#operadores) | Sistema | `id` | 18 | 4 |
 | [`operadores_responsaveis`](#operadores_responsaveis) | Sistema | `id` | 12 | 4 |
 | [`ordens_producao`](#ordens_producao) | Protheus | `id` | 30 | 0 |
-| [`ordens_servico`](#ordens_servico) | Sistema | `id` | 40 | 16 |
+| [`ordens_servico`](#ordens_servico) | Sistema | `id` | 42 | 17 |
 | [`os_apontamentos_horas`](#os_apontamentos_horas) | Sistema | `id` | 13 | 5 |
 | [`os_areas_executantes`](#os_areas_executantes) | Sistema | `id` | 11 | 2 |
 | [`os_assinaturas`](#os_assinaturas) | Sistema | `id` | 8 | 3 |
@@ -2771,7 +2846,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`smtp_configuracao`](#smtp_configuracao) | Sistema | `id` | 18 | 2 |
 | [`solicitacoes_material`](#solicitacoes_material) | Sistema | `id` | 9 | 3 |
 | [`solicitacoes_material_itens`](#solicitacoes_material_itens) | Sistema | `id` | 18 | 4 |
-| [`solicitacoes_servico`](#solicitacoes_servico) | Sistema | `id` | 30 | 13 |
+| [`solicitacoes_servico`](#solicitacoes_servico) | Sistema | `id` | 35 | 15 |
 | [`ss_anexos`](#ss_anexos) | Sistema | `id` | 8 | 2 |
 | [`sugestoes`](#sugestoes) | Sistema | `id` | 18 | 4 |
 | [`teams_conta`](#teams_conta) | Sistema | `id` | 14 | 1 |
@@ -3392,6 +3467,8 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `dias_semana` | `nvarchar(20)` | sim |  |  |
 | `excluido_em` | `datetime` | sim |  |  |
 | `excluido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `premium` | `bit` | não | `'0'` |  |
+| `hora_limite` | `nvarchar(5)` | sim |  |  |
 
 ### cardapio_pedidos_light
 
@@ -3467,8 +3544,6 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 |---|---|---|---|---|
 | `id` | `bigint` | não |  | PK (identity) |
 | `a1_filial` | `nvarchar(8)` | não | `''` |  |
-| `premium` | `bit` | não | `'0'` |  |
-| `hora_limite` | `nvarchar(5)` | sim |  |  |
 | `a1_cod` | `nvarchar(10)` | não | `''` |  |
 | `a1_loja` | `nvarchar(4)` | não | `''` |  |
 | `a1_nome` | `nvarchar(60)` | não | `''` |  |
@@ -3727,6 +3802,86 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `sincronizado_em` | `datetime` | sim |  |  |
 
 **Índices:** `faltas_produto_r_e_c_n_o__unique` único (r_e_c_n_o_) · `faltas_produto_zb5_produt_index` (zb5_produt) · `faltas_produto_zb5_status_solicitado_em_index` (zb5_status, solicitado_em) · `faltas_produto_atendido_em_index` (atendido_em)
+
+### ferr_componente_etapas
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `ferr_componente_id` | `bigint` | não |  | FK → `ferr_componentes.id` |
+| `etapa_id` | `bigint` | não |  | FK → `ferr_etapas.id` |
+| `ordem` | `smallint` | não |  |  |
+| `concluida_em` | `datetime` | sim |  |  |
+| `concluida_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `ferr_componente_etapas_ferr_componente_id_etapa_id_unique` único (ferr_componente_id, etapa_id)
+
+### ferr_componentes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `solicitacao_id` | `bigint` | não |  | FK → `solicitacoes_servico.id` |
+| `ordem_servico_id` | `bigint` | sim |  | FK → `ordens_servico.id` |
+| `ordem_componente_id` | `bigint` | sim |  | FK → `os_ordem_componentes.id` |
+| `componente_id` | `bigint` | não |  | FK → `os_componentes.id` |
+| `quantidade` | `int` | não |  |  |
+| `prioridade` | `smallint` | não |  |  |
+| `imagem_caminho` | `nvarchar(255)` | sim |  |  |
+| `imagem_nome` | `nvarchar(150)` | sim |  |  |
+| `imagem_mime` | `nvarchar(80)` | sim |  |  |
+| `estado` | `nvarchar(12)` | não | `'andamento'` |  |
+| `etapa_atual_id` | `bigint` | sim |  | FK → `ferr_etapas.id` |
+| `concluido_em` | `datetime` | sim |  |  |
+| `excluido_em` | `datetime` | sim |  |  |
+| `excluido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `ferr_componentes_solicitacao_id_index` (solicitacao_id) · `ferr_componentes_ordem_servico_id_index` (ordem_servico_id) · `ferr_componentes_prioridade_index` (prioridade)
+
+### ferr_etapas
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `unidade` | `nvarchar(20)` | não | `'ferramentaria'` |  |
+| `ordem` | `smallint` | não |  |  |
+| `nome` | `nvarchar(60)` | não |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `ferr_etapas_ativo_ordem_index` (ativo, ordem) · `ferr_etapas_unidade_index` (unidade)
+
+### ferr_ferramentas
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `unidade` | `nvarchar(20)` | não | `'ferramentaria'` |  |
+| `codigo` | `nvarchar(30)` | não |  |  |
+| `descricao` | `nvarchar(150)` | não |  |  |
+| `observacao` | `nvarchar(500)` | sim |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `ferr_ferramentas_codigo_unique` único (codigo) · `ferr_ferramentas_unidade_index` (unidade)
 
 ### ferramentas
 
@@ -4371,6 +4526,8 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `item_ti_id` | `bigint` | sim |  | FK → `ti_itens.id` |
 | `ativo_manutencao_id` | `bigint` | sim |  | FK → `os_ativos.id` |
 | `local_id` | `bigint` | sim |  | FK → `os_locais.id` |
+| `ferramenta_molde_id` | `bigint` | sim |  | FK → `ferr_ferramentas.id` |
+| `prazo_entrega` | `date` | sim |  |  |
 
 **Índices:** `ux_ordens_servico_solicitacao` único (solicitacao_id) filtrado `WHERE solicitacao_id IS NOT NULL` (só SQL Server) · `ux_ordens_servico_plano_prevista` único (plano_preventiva_id, prevista_para) filtrado `WHERE plano_preventiva_id IS NOT NULL` (só SQL Server) · `ordens_servico_unidade_status_id_index` (unidade, status, id) · `ordens_servico_responsavel_id_status_index` (responsavel_id, status) · `ordens_servico_maquina_id_criado_em_index` (maquina_id, criado_em) · `ordens_servico_status_prevista_para_index` (status, prevista_para) · `ordens_servico_solicitante_id_index` (solicitante_id) · `ordens_servico_ferramenta_id_index` (ferramenta_id) · `ordens_servico_item_ti_id_index` (item_ti_id) · `ordens_servico_ativo_manutencao_id_index` (ativo_manutencao_id) · `ordens_servico_local_id_index` (local_id)
 
@@ -5912,6 +6069,11 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `ativo_manutencao_id` | `bigint` | sim |  | FK → `os_ativos.id` |
 | `componente_id` | `bigint` | sim |  | FK → `os_componentes.id` |
 | `local_id` | `bigint` | sim |  | FK → `os_locais.id` |
+| `ferramenta_molde_id` | `bigint` | sim |  | FK → `ferr_ferramentas.id` |
+| `prazo_entrega` | `date` | sim |  |  |
+| `aprovacao_nivel` | `tinyint` | sim |  |  |
+| `aprovado_projetos_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `aprovado_projetos_em` | `datetime` | sim |  |  |
 
 **Índices:** `solicitacoes_servico_unidade_status_id_index` (unidade, status, id) · `solicitacoes_servico_solicitante_id_id_index` (solicitante_id, id) · `solicitacoes_servico_maquina_id_index` (maquina_id) · `solicitacoes_servico_ferramenta_id_index` (ferramenta_id) · `solicitacoes_servico_item_ti_id_index` (item_ti_id) · `solicitacoes_servico_ativo_manutencao_id_index` (ativo_manutencao_id) · `solicitacoes_servico_componente_id_index` (componente_id) · `solicitacoes_servico_local_id_index` (local_id)
 
@@ -6337,7 +6499,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `usuario_perfis_usuario_id_perfil_unique` único (usuario_id, perfil)
 
-**Regras (CHECK, só no SQL Server):** `ck_usuario_perfis_perfil`: `perfil IN ('operador', 'admin_producao', 'admin_tecnologia', 'mantenedor_producao', 'mantenedor_tecnologia', 'solicitante_manutencao', 'solicitante_tecnologia', 'solicitante_ferramentaria', 'mantenedor_ferramentaria', 'admin_ferramentaria', 'portaria', 'faturamento', 'gestao_rh', 'webmaster')`
+**Regras (CHECK, só no SQL Server):** `ck_usuario_perfis_perfil`: `perfil IN ('operador', 'admin_producao', 'admin_tecnologia', 'mantenedor_producao', 'mantenedor_tecnologia', 'solicitante_manutencao', 'solicitante_tecnologia', 'solicitante_ferramentaria', 'mantenedor_ferramentaria', 'admin_ferramentaria', 'portaria', 'faturamento', 'gestao_rh', 'webmaster', 'gestor_projetos', 'gestor_ferramentaria')`
 
 ### usuario_permissoes
 

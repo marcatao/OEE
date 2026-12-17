@@ -143,7 +143,8 @@ class OrdensServicoAplicativo
             return collect();
         }
 
-        return $this->visiveis(SolicitacaoServico::query(), $u)->where('status', 'pendente')
+        // SS da Ferramentaria (17/12/2026): aprovação em 2 níveis só no portal (componentes, imagem, prioridade, etapas).
+        return $this->visiveis(SolicitacaoServico::query(), $u)->where('status', 'pendente')->where('unidade', '<>', 'ferramentaria')
             ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante'])
             ->orderByDesc('maquina_parada')->orderBy('id')->limit(50)->get()
             ->filter(fn ($ss) => AcessoOs::podeAprovar($u, $ss))->values();
@@ -259,8 +260,12 @@ class OrdensServicoAplicativo
     {
         $areas = AcessoOs::areasParaSolicitar($u);
 
-        return $this->montarFormulario($u, AcessoOs::podeSolicitar($u),
-            SolicitantesUnidade::unidadesParaAbrir($u), $areas, AcessoOs::maquinasDasAreas($areas));
+        // Ferramentaria fora do app (17/12/2026): a SS dela exige o prazo de entrega e tem aprovação em 2 níveis, só no
+        // portal por enquanto (o app passa a pedir o prazo numa versão nova).
+        $unidades = array_values(array_diff(SolicitantesUnidade::unidadesParaAbrir($u), ['ferramentaria']));
+
+        return $this->montarFormulario($u, AcessoOs::podeSolicitar($u) && $unidades !== [],
+            $unidades, $areas, AcessoOs::maquinasDasAreas($areas));
     }
 
     /**

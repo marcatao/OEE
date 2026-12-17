@@ -29,14 +29,29 @@
       <div><dt>Solicitante</dt><dd>{{ $ss->solicitante?->nome }}<br><small class="suave">{{ $ss->centro_custo_solicitante }}</small></dd></div>
       <div><dt>Aberta em</dt><dd>@dataHora($ss->criado_em)</dd></div>
     </dl>
-    <form method="post" action="{{ route('os.solicitacoes.aprovar', $ss) }}" class="formulario-vertical ss-form ss-revisao">
+    <form method="post" action="{{ route('os.solicitacoes.aprovar', $ss) }}" class="formulario-vertical ss-form ss-revisao" @if ($ferr) enctype="multipart/form-data" @endif>
       @csrf
+      @if ($ferr)
+        {{-- Ferramentaria (17/12/2026): aprovação em 2 níveis. --}}
+        <p class="aviso">@if ($ss->aguardaFerramentaria())<strong>2ª aprovação — Gestor da Ferramentaria.</strong> Revise os dados e o prazo e marque as etapas de cada componente: ao aprovar, a SS vira OS.
+          @else<strong>1ª aprovação — Gestor de Projetos.</strong> Revise os dados e o prazo e inclua os componentes: ao aprovar, a SS vai para a aprovação da Ferramentaria.@endif</p>
+        @if ($ss->aprovadoProjetosPor)<p class="suave">1ª aprovação por {{ $ss->aprovadoProjetosPor->nome }} em @dataHora($ss->aprovado_projetos_em).</p>@endif
+      @else
       <p class="aviso">Revise a solicitação: você pode alterar qualquer campo antes de aprovar. Depois de aprovada, a OS não muda mais.</p>
+      @endif
       @include('manutencao.solicitacoes._campos', $campos)
-      @include('manutencao._escolher-mantenedores', ['area' => $ss->areaExecutante?->nome, 'mantenedores' => $mantenedores, 'marcados' => [], 'fixo' => $meuMantenedor])
+      @if ($ferr && ! $ss->aguardaFerramentaria())
+        @include('ferramentaria._aprovacao-componentes')
+      @elseif ($ferr)
+        <fieldset class="ss-etapa"><legend><span class="ss-passo">C</span> Componentes (1ª aprovação)</legend>@include('ferramentaria._componentes-ss', ['itens' => $ferr['itens']])</fieldset>
+        @include('ferramentaria._aprovacao-etapas')
+      @endif
+      @if (! $ferr || $ss->aguardaFerramentaria())
+      @include('manutencao._escolher-mantenedores', ['area' => $ss->areaExecutante?->nome, 'mantenedores' => $mantenedores, 'marcados' => [], 'fixo' => $ferr ? null : $meuMantenedor])
+      @endif
       <div class="acoes">
-        <button class="botao" type="submit" name="acao" value="aprovar">@include('layouts.partials.icone', ['nome' => 'check']) Aprovar e emitir OS</button>
-        <button class="botao secundario" type="submit" name="acao" value="salvar">Só salvar as alterações</button>
+        <button class="botao" type="submit" name="acao" value="aprovar">@include('layouts.partials.icone', ['nome' => 'check']) {{ $ferr ? ($ss->aguardaFerramentaria() ? 'Aprovar e gerar a OS' : 'Aprovar (1ª aprovação)') : 'Aprovar e emitir OS' }}</button>
+        <button class="botao secundario" type="submit" name="acao" value="salvar" @if ($ferr) formnovalidate @endif>Só salvar as alterações</button>
       </div>
     </form>
     <div class="ss-analise">
@@ -58,7 +73,7 @@
       <div><dt>Aberta em</dt><dd>@dataHora($ss->criado_em)</dd></div>
       <div><dt>Tipo</dt><dd>{{ $ss->rotuloTipo() }}</dd></div>
       <div><dt>Prioridade</dt><dd class="prioridade-{{ $ss->prioridade }}">{{ $ss->rotuloPrioridade() }}</dd></div>
-      <div><dt>{{ $ss->ferramenta_id ? 'Ferramenta/molde' : ($ss->item_ti_id ? 'Item de TI' : ($ss->ativo_manutencao_id ? 'Ativo' : 'Máquina')) }}</dt><dd>@include('manutencao._maquina', ['maquina' => $ss->maquina, 'ferramenta' => $ss->ferramenta, 'itemTi' => $ss->itemTi, 'ativoManutencao' => $ss->ativoManutencao])@if ($ss->maquina_parada)<br><span class="os-parada">máquina parada</span>@endif
+      <div><dt>{{ ($ss->ferramenta_id || $ss->ferramenta_molde_id) ? 'Ferramenta/molde' : ($ss->item_ti_id ? 'Item de TI' : ($ss->ativo_manutencao_id ? 'Ativo' : 'Máquina')) }}</dt><dd>@include('manutencao._maquina', ['maquina' => $ss->maquina, 'ferramenta' => $ss->ferramentaMolde ?? $ss->ferramenta, 'itemTi' => $ss->itemTi, 'ativoManutencao' => $ss->ativoManutencao])@if ($ss->maquina_parada)<br><span class="os-parada">máquina parada</span>@endif
         @if ($ss->risco_integridade)<br><span class="os-parada">oferece risco à integridade</span>@endif</dd></div>
       @if ($ss->local)
         <div><dt>Local</dt><dd>@include('manutencao._local', ['local' => $ss->local])</dd></div>
@@ -68,7 +83,13 @@
       @endif
       <div><dt>Área executante</dt><dd>{{ $ss->areaExecutante?->nome }} <span class="etiqueta unidade-{{ $ss->unidade }}">{{ config('oee.unidades')[$ss->unidade] ?? $ss->unidade }}</span></dd></div>
       <div><dt>Centro de custo</dt><dd>{{ $ss->centro_custo ?: '—' }}</dd></div>
+      @if ($ss->prazo_entrega)<div><dt>Prazo de entrega</dt><dd>{{ $ss->prazo_entrega->format('d/m/Y') }}</dd></div>@endif
+      @if ($ss->aprovadoProjetosPor)<div><dt>1ª aprovação (Projetos)</dt><dd>{{ $ss->aprovadoProjetosPor->nome }}<br><small class="suave">@dataHora($ss->aprovado_projetos_em)</small></dd></div>@endif
     </dl>
+    @if ($ferr && $ferr['itens']->isNotEmpty())
+      <h2>Componentes</h2>
+      @include('ferramentaria._componentes-ss', ['itens' => $ferr['itens']])
+    @endif
     <h2>Descrição</h2>
     <p class="os-texto">{{ $ss->descricao }}</p>
     @if ($ss->anexos->isNotEmpty())

@@ -315,6 +315,28 @@
             @endif
           </div>
         </div>
+
+        {{-- Ferramentaria (17/12/2026, pedido do usuário): abaixo de Recursos humanos, para os perfis da Ferramentaria
+             (permissão + a unidade Ferramentaria nos perfis: App\Support\AcessoFerramentaria). --}}
+        @if (\App\Support\AcessoFerramentaria::habilitada($u) && ($u->pode('ferr_painel') || $u->pode('ferr_ferramentas') || $u->pode('ferr_componentes') || $u->pode('ferr_etapas')))
+        <div class="menu-bloco" data-bloco="ferramentaria" @if (\App\Support\ModuloAtual::eh('ferramentaria')) data-modulo-atual @endif>
+          @include('layouts.partials.menu-secao', ['titulo' => 'Ferramentaria'])
+          <div class="menu-itens">
+            @if ($u->pode('ferr_painel'))
+              @include('layouts.partials.menu-link', ['rota' => 'ferramentaria.painel', 'rotulo' => 'Painel TV - Ferramentaria', 'icone' => 'painel', 'ativo' => 'ferramentaria.painel'])
+            @endif
+            @if ($u->pode('ferr_ferramentas'))
+              @include('layouts.partials.menu-link', ['rota' => 'ferramentaria.ferramentas', 'rotulo' => 'Ferramentas / moldes', 'icone' => 'ferramenta', 'ativo' => 'ferramentaria.ferramentas*'])
+            @endif
+            @if ($u->pode('ferr_componentes'))
+              @include('layouts.partials.menu-link', ['rota' => 'ferramentaria.componentes', 'rotulo' => 'Componentes', 'icone' => 'engrenagem', 'ativo' => 'ferramentaria.componentes*'])
+            @endif
+            @if ($u->pode('ferr_etapas'))
+              @include('layouts.partials.menu-link', ['rota' => 'ferramentaria.etapas', 'rotulo' => 'Etapas', 'icone' => 'roteiro', 'ativo' => 'ferramentaria.etapas*'])
+            @endif
+          </div>
+        </div>
+        @endif
       </nav>
       <script>
         // Seções do menu (pedido do usuário em 30/11/2026): na página inicial todas fechadas; nas outras telas só a

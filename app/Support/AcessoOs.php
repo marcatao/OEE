@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\CentroCusto;
 use App\Models\Ferramenta;
+use App\Models\Ferramentaria\FerramentaMolde;
 use App\Models\InventarioTi\ItemTi;
 use App\Models\Manutencao\AreaExecutante;
 use App\Models\Manutencao\AtivoManutencao;
@@ -11,6 +12,7 @@ use App\Models\Manutencao\ComponenteManutencao;
 use App\Models\Manutencao\LocalManutencao;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
+use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Maquina;
 use App\Models\Usuario;
 use App\Services\Manutencao\SolicitantesUnidade;
@@ -120,7 +122,32 @@ final class AcessoOs
     /** Pode aprovar SS (e editar/distribuir OS)? Com o registro, só se a área executante dele for uma das que atende. */
     public static function podeAprovar(Usuario $u, ?object $registro = null): bool
     {
+        // SS da Ferramentaria (17/12/2026): só o Gestor de Projetos (1º nível) ou o Gestor da Ferramentaria (2º), pelo
+        // check do perfil — nem o administrador, nem "Aprovar OS" por grupo aprovam sem ele.
+        if ($registro instanceof SolicitacaoServico && $registro->ehAprovacaoFerramentaria()) {
+            return self::podeAprovarFerramentaria($u, $registro);
+        }
+
         return $u->pode('os_aprovar') && ($registro === null || self::atendeArea($u, $registro));
+    }
+
+    /**
+     * Aprovação em 2 níveis das SS da Ferramentaria: na vez do Gestor de Projetos (nível 1, ainda sem a 1ª aprovação) ou
+     * do Gestor da Ferramentaria (nível 2). SS já analisada: quem tem um dos dois checks (só para ver/editar a revisão).
+     */
+    public static function podeAprovarFerramentaria(Usuario $u, SolicitacaoServico $ss): bool
+    {
+        if ($ss->status !== 'pendente') {
+            return $u->pode('ferr_aprovar_projetos') || $u->pode('ferr_aprovar_ferramentaria');
+        }
+
+        return $ss->aguardaFerramentaria() ? $u->pode('ferr_aprovar_ferramentaria') : $u->pode('ferr_aprovar_projetos');
+    }
+
+    /** Tem um dos checks de gestor da Ferramentaria (vê todas as SS/OS da Ferramentaria). */
+    public static function ehGestorFerramentaria(Usuario $u): bool
+    {
+        return $u->pode('ferr_aprovar_projetos') || $u->pode('ferr_aprovar_ferramentaria');
     }
 
     /** Pode executar (apontar horas, materiais, checklist, concluir)? Com a OS: se atende a área dela ou está atribuído. */
@@ -230,6 +257,10 @@ final class AcessoOs
             }
             if ($almox) {
                 $w->orWhereIn($col('unidade'), $almox);
+            }
+            // Gestores de Projetos e da Ferramentaria (17/12/2026): todas as SS/OS da Ferramentaria (aprovam em 2 níveis).
+            if (self::ehGestorFerramentaria($u)) {
+                $w->orWhere($col('unidade'), 'ferramentaria');
             }
         });
     }
@@ -352,6 +383,13 @@ final class AcessoOs
         return self::daUnidadeDoUsuario(Ferramenta::withoutGlobalScope('unidade'))->validas()
             ->whereIn('unidade', [...RecursosChamado::unidadesDo('ferramenta'), 'ambos'])
             ->orderBy('h4_codigo')->get(['id', 'h4_codigo', 'h4_descri', 'unidade']);
+    }
+
+    /** Ferramentas/moldes ATIVOS do portal (Ferramentaria › Ferramentas / moldes) das unidades do usuário e de "Todas". */
+    public static function ferramentasMolde(): Collection
+    {
+        return self::daUnidadeDoUsuario(FerramentaMolde::withoutGlobalScopes())->ativas()
+            ->orderBy('codigo')->get(['id', 'codigo', 'descricao', 'unidade', 'ativo']);
     }
 
     /**

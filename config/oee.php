@@ -127,6 +127,15 @@ return [
         'inventario_ti' => 'Inventário de TI (equipamentos, licenças e linhas; consulta — os administradores da unidade cadastram)',
         'painel_ti' => 'Painel de TI para a TV (SS abertas, OS em andamento, indicadores e dispositivos IoT da Tecnologia)',
         'estoque' => 'Estoque de consumíveis (toner, cabos…; consulta e histórico — os administradores da unidade cadastram e movimentam)',
+        // Ferramentaria (pedido do usuário em 17/12/2026): consulta para os perfis da Ferramentaria; só o Administrador de
+        // Ferramentaria inclui e edita. As aprovações das SS da Ferramentaria exigem o PERFIL (Gestor de Projetos / Gestor da
+        // Ferramentaria): nem o "*" dos administradores, nem grupo, nem liberação direta aprovam sem ele.
+        'ferr_painel' => 'Ferramentaria › Painel TV (Kanban dos componentes por etapa)',
+        'ferr_ferramentas' => 'Ferramentaria › Ferramentas / moldes (consulta — o Administrador de Ferramentaria cadastra)',
+        'ferr_componentes' => 'Ferramentaria › Componentes (consulta — o Administrador de Ferramentaria cadastra)',
+        'ferr_etapas' => 'Ferramentaria › Etapas (consulta — o Administrador de Ferramentaria cadastra)',
+        'ferr_aprovar_projetos' => 'Ferramentaria: 1ª aprovação das SS (componentes, quantidade e prioridade) — só com o perfil Gestor de Projetos',
+        'ferr_aprovar_ferramentaria' => 'Ferramentaria: 2ª aprovação das SS (etapas de cada componente; gera a OS) — só com o perfil Gestor da Ferramentaria',
         // Segurança › controle de acessos (dados PESSOAIS: veja 'permissoes_restritas'). O Administrador de Tecnologia
         // sempre vê; os outros só com a permissão marcada num grupo ou direto no usuário.
         'seguranca_painel' => 'Segurança: painel de logins (entradas, usuários ativos, sem uso, páginas mais abertas)',
@@ -172,6 +181,9 @@ return [
         // Gestão da biblioteca (14/12/2026): só a Gestão de RH ("somente gestores de RH").
         'biblioteca_gerenciar' => 'gestao_rh',
         'aniversariantes_gerenciar' => 'gestao_rh',
+        // Aprovações das SS da Ferramentaria (17/12/2026): só com o check do perfil, mesmo sendo administrador.
+        'ferr_aprovar_projetos' => 'gestor_projetos',
+        'ferr_aprovar_ferramentaria' => 'gestor_ferramentaria',
     ],
 
     // Prioridades da solicitação de material (código => descrição), na ordem da lista. "nivel" pinta a prioridade na tela:
@@ -281,25 +293,41 @@ return [
         'solicitante_ferramentaria' => [
             'rotulo' => 'Solicitante de Ferramentaria',
             'area' => 'ferramentaria',
-            'descricao' => 'Abre solicitações de serviço (SS) para as áreas da Ferramentaria e acompanha as suas e as do seu centro de custo.',
+            'descricao' => 'Abre solicitações de serviço (SS) para a Ferramentaria e acompanha as suas e as do seu centro de custo.',
             'unidades' => [],
             'solicita' => ['ferramentaria'],
-            'permissoes' => ['os_solicitar'],
+            'permissoes' => ['os_solicitar', 'ferr_painel', 'ferr_ferramentas', 'ferr_componentes', 'ferr_etapas'],
         ],
         'mantenedor_ferramentaria' => [
             'rotulo' => 'Mantenedor de Ferramentaria',
             'area' => 'ferramentaria',
-            'descricao' => 'Vê, aprova e executa as SS/OS das áreas executantes dele e vê as máquinas da ferramentaria nos dashboards.',
+            'descricao' => 'Executa as OS da Ferramentaria e aponta horas. Não aprova SS (as aprovações são dos Gestores de Projetos e da Ferramentaria).',
             'unidades' => ['ferramentaria'],
-            'permissoes' => ['dashboard_maquina', 'timeline', 'producao_hora', 'solicitacoes_manutencao', 'os_aprovar', 'os_painel', 'os_material'],
+            'permissoes' => ['dashboard_maquina', 'timeline', 'producao_hora', 'solicitacoes_manutencao', 'os_aprovar', 'os_painel', 'os_material',
+                'ferr_painel', 'ferr_ferramentas', 'ferr_componentes', 'ferr_etapas'],
         ],
         'admin_ferramentaria' => [
             'rotulo' => 'Administrador de Ferramentaria',
             'area' => 'ferramentaria',
-            'descricao' => 'Vê e cadastra tudo da ferramentaria (abre e vê todas as SS/OS da Ferramentaria), exceto a Segurança.',
+            'descricao' => 'Cadastra tudo da Ferramentaria (ferramentas/moldes, componentes, etapas…) e vê todas as SS/OS dela, exceto a Segurança. Não aprova SS só por ser administrador.',
             'unidades' => ['ferramentaria'],
             'solicita' => ['ferramentaria'],
             'permissoes' => ['*'],
+        ],
+        // Aprovação das SS da Ferramentaria em 2 níveis (pedido do usuário em 17/12/2026): só quem tem o check aprova.
+        'gestor_projetos' => [
+            'rotulo' => 'Gestor de Projetos',
+            'area' => 'ferramentaria',
+            'descricao' => 'Faz a 1ª aprovação das SS da Ferramentaria: componentes, imagem, quantidade a fabricar e prioridade.',
+            'unidades' => ['ferramentaria'],
+            'permissoes' => ['os_solicitar', 'ferr_aprovar_projetos', 'ferr_painel', 'ferr_ferramentas', 'ferr_componentes', 'ferr_etapas'],
+        ],
+        'gestor_ferramentaria' => [
+            'rotulo' => 'Gestor da Ferramentaria',
+            'area' => 'ferramentaria',
+            'descricao' => 'Faz a 2ª aprovação das SS da Ferramentaria: marca as etapas de cada componente e gera a OS.',
+            'unidades' => ['ferramentaria'],
+            'permissoes' => ['os_solicitar', 'ferr_aprovar_ferramentaria', 'ferr_painel', 'ferr_ferramentas', 'ferr_componentes', 'ferr_etapas'],
         ],
         // ----- Portaria (fora das três áreas: as tabelas da Portaria não têm unidade) -----
         'portaria' => [

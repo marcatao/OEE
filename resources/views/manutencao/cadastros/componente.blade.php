@@ -3,11 +3,13 @@
 @section('titulo', $c->exists ? 'Componente '.$c->codigo : 'Novo componente')
 
 @section('conteudo')
+@php($ferr ??= false)
+@php($rota = $ferr ? 'ferramentaria.componentes' : 'os.cadastros.componentes')
 <section class="cartao">
-  <p class="trilha">Ordens de serviço › <a href="{{ route('os.cadastros.componentes') }}">Componentes</a></p>
+  <p class="trilha">{{ $ferr ? 'Ferramentaria' : 'Ordens de serviço' }} › <a href="{{ route($rota) }}">Componentes</a></p>
   <h1>{{ $c->exists ? $c->codigo.' — '.$c->descricao : 'Novo componente' }}</h1>
   @include('manutencao._erros')
-  <form method="post" class="formulario-vertical" action="{{ $c->exists ? route('os.cadastros.componentes.update', $c) : route('os.cadastros.componentes.store') }}">
+  <form method="post" class="formulario-vertical" action="{{ $c->exists ? route($rota.'.update', $c) : route($rota.'.store') }}">
     @csrf
     @if ($c->exists) @method('put') @endif
     <div class="campos">
@@ -29,7 +31,7 @@
     </fieldset>
     <div class="acoes">
       <button class="botao" type="submit">Salvar</button>
-      <a class="botao secundario" href="{{ route('os.cadastros.componentes') }}">Cancelar</a>
+      <a class="botao secundario" href="{{ route($rota) }}">Cancelar</a>
     </div>
   </form>
 </section>

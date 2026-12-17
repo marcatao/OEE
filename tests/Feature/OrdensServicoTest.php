@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CentroCusto;
+use App\Models\Ferramentaria\FerramentaMolde;
 use App\Models\InventarioTi\ItemTi;
 use App\Models\InventarioTi\TipoItemTi;
 use App\Models\Linha;
@@ -107,32 +108,32 @@ class OrdensServicoTest extends TestCase
 
     public function test_chamado_para_ferramenta_molde_so_na_ferramentaria(): void
     {
+        // 17/12/2026: a ferramenta/molde da SS é a do cadastro do portal (Ferramentaria › Ferramentas / moldes); a SH4 do
+        // Protheus só continua nas SS antigas.
         $ferr = AreaExecutante::create(['codigo' => 'MOL', 'nome' => 'Moldes', 'unidade' => 'ferramentaria']);
-        $daManut = \App\Models\Ferramenta::forceCreate(['h4_filial' => '', 'h4_codigo' => 'M123', 'h4_descri' => 'MOLDE TAMPA 28MM', 'unidade' => 'manutencao']);
-        $molde = \App\Models\Ferramenta::forceCreate(['h4_filial' => '', 'h4_codigo' => 'F900', 'h4_descri' => 'ESTAMPO', 'unidade' => 'ferramentaria']);
+        $sh4 = \App\Models\Ferramenta::forceCreate(['h4_filial' => '', 'h4_codigo' => 'F900', 'h4_descri' => 'ESTAMPO SH4', 'unidade' => 'ferramentaria']);
+        $molde = FerramentaMolde::create(['unidade' => 'ferramentaria', 'codigo' => 'MD-01', 'descricao' => 'ESTAMPO PORTAL']);
         $sol = $this->usuario(['solicitante_manutencao', 'solicitante_ferramentaria'], 'sol-molde@empresa.com');
-        $this->actingAs($sol)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Ferramenta / molde')->assertSee('F900')
-            ->assertDontSee('M123'); // ferramenta da Manutenção não abre chamado
+        $this->actingAs($sol)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Ferramenta / molde')->assertSee('MD-01')
+            ->assertDontSee('F900');
 
         $base = ['unidade' => 'ferramentaria', 'titulo' => 'Molde vazando', 'tipo' => 'corretiva', 'area_executante_id' => $ferr->id,
-            'prioridade' => 'alta', 'descricao' => 'Rebarba na cavidade 3', 'centro_custo' => '1001'];
-        $ss = $this->abrirSs($sol, $base + ['recurso' => 'ferramenta', 'maquina_id' => null, 'ferramenta_id' => $molde->id]);
-        $this->assertSame([null, $molde->id], [$ss->maquina_id, (int) $ss->ferramenta_id]);
-        $this->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('Ferramenta/molde')->assertSee('ESTAMPO');
+            'prioridade' => 'alta', 'descricao' => 'Rebarba na cavidade 3', 'centro_custo' => '1001', 'prazo_entrega' => now(config('oee.fuso_exibicao'))->addDays(5)->format('Y-m-d')];
+        $ss = $this->abrirSs($sol, $base + ['recurso' => 'ferramenta', 'maquina_id' => null, 'ferramenta_molde_id' => $molde->id]);
+        $this->assertSame([null, $molde->id, null], [$ss->maquina_id, (int) $ss->ferramenta_molde_id, $ss->ferramenta_id]);
+        $this->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()->assertSee('Ferramenta/molde')->assertSee('ESTAMPO PORTAL');
 
-        // Ferramenta sem escolher, na Manutenção ou de outra unidade: recusado.
-        $this->post('/oee/ordens-de-servico/solicitacoes', $base + ['recurso' => 'ferramenta'])->assertSessionHasErrors('ferramenta_id');
-        $this->post('/oee/ordens-de-servico/solicitacoes', ['unidade' => 'manutencao', 'area_executante_id' => $this->mecanica->id, 'recurso' => 'ferramenta', 'ferramenta_id' => $daManut->id] + $base)
+        // Sem escolher, a da SH4 numa SS nova ou na Manutenção: recusado.
+        $this->post('/oee/ordens-de-servico/solicitacoes', $base + ['recurso' => 'ferramenta'])->assertSessionHasErrors('ferramenta_molde_id');
+        $this->post('/oee/ordens-de-servico/solicitacoes', $base + ['ferramenta_id' => $sh4->id])->assertSessionHasErrors('ferramenta_id');
+        $this->post('/oee/ordens-de-servico/solicitacoes', ['unidade' => 'manutencao', 'area_executante_id' => $this->mecanica->id, 'recurso' => 'ferramenta', 'ferramenta_molde_id' => $molde->id] + $base)
             ->assertSessionHasErrors('recurso');
-        $this->post('/oee/ordens-de-servico/solicitacoes', ['unidade' => 'manutencao', 'area_executante_id' => $this->mecanica->id, 'ferramenta_id' => $daManut->id] + $base)
-            ->assertSessionHasErrors('ferramenta_id'); // app antigo, sem "recurso"
-        $this->post('/oee/ordens-de-servico/solicitacoes', $base + ['ferramenta_id' => $daManut->id])->assertSessionHasErrors('ferramenta_id');
 
-        // Aprovada: a OS leva a ferramenta.
-        $os = app(FluxoOrdemServico::class)->aprovar($ss->fresh(), $this->usuario(['admin_ferramentaria'], 'adm-molde@empresa.com'));
-        $this->assertSame($molde->id, (int) $os->ferramenta_id);
-        $this->actingAs($this->usuario(['admin_ferramentaria'], 'adm2-molde@empresa.com'))->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()
-            ->assertSee('Ferramenta/molde')->assertSee('F900');
+        // SS antiga com a SH4: continua com ela.
+        $antiga = SolicitacaoServico::create(['unidade' => 'ferramentaria', 'titulo' => 'Antiga', 'tipo' => 'corretiva', 'area_executante_id' => $ferr->id,
+            'solicitante_id' => $sol->id, 'ferramenta_id' => $sh4->id, 'centro_custo' => '1001', 'prioridade' => 'alta', 'descricao' => 'x']);
+        $this->assertSame('ferramenta', RecursosChamado::doChamado($antiga));
+        $this->get("/oee/ordens-de-servico/solicitacoes/{$antiga->id}")->assertOk()->assertSee('ESTAMPO SH4');
     }
 
     public function test_o_chamado_e_para_muda_com_a_unidade(): void
@@ -591,16 +592,19 @@ class OrdensServicoTest extends TestCase
 
         // Solicitante de Ferramentaria só abre para as áreas da Ferramentaria.
         $this->actingAs($solicitante)->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()->assertSee('Moldes')->assertDontSee('Mecânica');
-        $ss = $this->abrirSs($solicitante, ['area_executante_id' => $ferr->id, 'titulo' => 'Molde 12 com rebarba', 'maquina_id' => '', 'centro_custo' => '1001']);
+        $ss = $this->abrirSs($solicitante, ['area_executante_id' => $ferr->id, 'titulo' => 'Molde 12 com rebarba', 'maquina_id' => '', 'centro_custo' => '1001',
+            'recurso' => 'geral', 'prazo_entrega' => now(config('oee.fuso_exibicao'))->addDays(3)->format('Y-m-d')]);
         $this->assertSame('ferramentaria', $ss->unidade);
-        // Mantenedor de Ferramentaria vê; o de Produção não; o admin de Ferramentaria aprova.
+        // Mantenedor de Ferramentaria vê; o de Produção não. Aprovação em 2 níveis (17/12/2026): nem o administrador nem o
+        // mantenedor aprovam; o detalhe é testado em FerramentariaTest.
         $this->actingAs($mantenedor)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk();
         $this->actingAs($mantProd)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertNotFound();
-        $this->actingAs($admF)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertRedirect();
-        $this->assertSame('ferramentaria', OrdemServico::where('solicitacao_id', $ss->id)->value('unidade'));
+        $this->actingAs($admF)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertForbidden();
+        $this->actingAs($mantenedor)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar")->assertForbidden();
+        $this->assertFalse(OrdemServico::where('solicitacao_id', $ss->id)->exists());
         // Admin de Ferramentaria cadastra só na Ferramentaria e vê o painel dela.
         $this->assertSame(['ferramentaria'], $admF->unidadesParaCadastro());
-        $this->get('/oee/ordens-de-servico/painel')->assertOk()->assertSee('Painel — Ferramentaria');
+        $this->actingAs($admF)->get('/oee/ordens-de-servico/painel')->assertOk()->assertSee('Painel — Ferramentaria');
         $this->get('/oee/admin/maquinas')->assertOk();
     }
 

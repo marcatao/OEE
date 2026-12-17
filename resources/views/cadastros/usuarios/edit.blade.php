@@ -38,7 +38,8 @@
       @php($perfisMarcados = old('perfis', $usuario->perfisProprios()))
       @php($perfisDosGrupos = $usuario->perfisDosGrupos())
       <div class="perfis-areas">
-      @foreach (['manutencao' => 'Manutenção (produção)', 'tecnologia' => 'Tecnologia', 'ferramentaria' => 'Ferramentaria', 'portaria' => 'Portaria', 'faturamento' => 'Faturamento', 'rh' => 'Gestão de RH', 'webmaster' => 'Webmaster'] as $area => $tituloArea)
+      {{-- Ferramentaria na 2ª linha, ao lado de Webmaster (pedido do usuário em 17/12/2026). --}}
+      @foreach (['manutencao' => 'Manutenção (produção)', 'tecnologia' => 'Tecnologia', 'portaria' => 'Portaria', 'faturamento' => 'Faturamento', 'rh' => 'Gestão de RH', 'webmaster' => 'Webmaster', 'ferramentaria' => 'Ferramentaria'] as $area => $tituloArea)
         <fieldset class="perfis-area">
           <legend><span class="etiqueta unidade-{{ $area }}">{{ $tituloArea }}</span></legend>
           @foreach ($perfis as $valor => $perfil)

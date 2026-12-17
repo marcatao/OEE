@@ -93,7 +93,7 @@
           </span>
         </td>
         <td class="col-solicitante" data-rotulo="Solicitante">@include('partials.pessoa-cartao', ['usuario' => $ss->solicitante, 'id' => 'ss-sol-'.$ss->id])</td>
-        <td class="col-maquina" data-rotulo="Onde">@include('manutencao._recurso-nome', ['maquina' => $ss->maquina, 'ferramenta' => $ss->ferramenta, 'itemTi' => $ss->itemTi, 'ativoManutencao' => $ss->ativoManutencao, 'local' => $ss->local])</td>
+        <td class="col-maquina" data-rotulo="Onde">@include('manutencao._recurso-nome', ['maquina' => $ss->maquina, 'ferramenta' => $ss->ferramentaMolde ?? $ss->ferramenta, 'itemTi' => $ss->itemTi, 'ativoManutencao' => $ss->ativoManutencao, 'local' => $ss->local])</td>
         <td class="col-area" data-rotulo="Área executante"><span class="chamado-area">{{ $ss->areaExecutante?->nome }}</span>
           @if ($unidade === UnidadePadraoTela::TODAS && count($unidades) > 1)<small class="suave">{{ config('oee.unidades')[$ss->unidade] ?? $ss->unidade }}</small>@endif</td>
         <td class="col-emitida" data-rotulo="Aberta"><span title="@dataHora($ss->criado_em)">{{ UnidadePadraoTela::ha($ss->criado_em) }}</span></td>
