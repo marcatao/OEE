@@ -21,7 +21,9 @@ class FerramentaMolde extends Model
 
     protected $fillable = ['unidade', 'codigo', 'descricao', 'observacao', 'ativo'];
 
-    protected $attributes = ['ativo' => true, 'unidade' => 'ferramentaria'];
+    // "codigo" sempre presente (mesmo vazio, no cadastro novo): sem ele, $f->codigo cairia no método codigo() e o Laravel o
+    // trataria como relação (erro 500 em Ferramentas / moldes › Nova, 17/12/2026).
+    protected $attributes = ['ativo' => true, 'unidade' => 'ferramentaria', 'codigo' => null];
 
     protected function casts(): array
     {

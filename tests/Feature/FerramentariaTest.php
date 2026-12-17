@@ -148,6 +148,9 @@ class FerramentariaTest extends TestCase
         $this->post('/oee/ferramentaria/etapas', ['ordem' => 10, 'nome' => 'polimento', 'ativo' => 1])->assertForbidden();
 
         // Administrador de Ferramentaria cadastra (código em maiúsculas, único) e desativa.
+        $this->actingAs($this->admin)->get('/oee/ferramentaria/ferramentas/nova')->assertOk()->assertSee('Nova ferramenta/molde');
+        $this->get("/oee/ferramentaria/ferramentas/{$this->molde->id}/editar")->assertOk()->assertSee('MD-0142');
+        $this->get('/oee/ferramentaria/componentes/novo')->assertOk();
         $this->actingAs($this->admin)->post('/oee/ferramentaria/ferramentas', ['codigo' => 'md-0157', 'descricao' => 'Molde espelho', 'ativo' => 1])
             ->assertRedirect('/oee/ferramentaria/ferramentas');
         $this->assertSame('ferramentaria', FerramentaMolde::where('codigo', 'MD-0157')->value('unidade'));
