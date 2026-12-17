@@ -31,6 +31,16 @@ class PedidoLight extends Model
         return $q->whereNull('cancelado_em');
     }
 
+    /**
+     * Mudou depois do 1º pedido (troca de prato ou de observação, ou cancelado e pedido de novo)? `atualizado_em` é o
+     * último salvamento; `criado_em`, o 1º pedido do dia.
+     */
+    public function foiAlterado(): bool
+    {
+        return $this->criado_em !== null && $this->atualizado_em !== null
+            && $this->atualizado_em->getTimestamp() !== $this->criado_em->getTimestamp();
+    }
+
     public function usuario(): BelongsTo
     {
         return $this->belongsTo(Usuario::class);

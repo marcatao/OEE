@@ -350,6 +350,47 @@ class CardapioTest extends TestCase
         $this->actingAs($this->beto)->get('/oee/cardapio')->assertDontSee('bem passado');
     }
 
+    public function test_lista_mostra_a_data_completa_do_ultimo_salvamento_e_acompanha_troca_e_cancelamento(): void
+    {
+        $quinta = '2026-12-17';
+        // Seg 14/12 08:00 (local): Ana pede para quinta; Beto também.
+        $this->actingAs($this->ana)->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id, 'dia' => $quinta])->assertSessionHasNoErrors();
+        $this->actingAs($this->beto)->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id, 'dia' => $quinta])->assertSessionHasNoErrors();
+
+        $lista = fn () => $this->actingAs($this->autor)->get('/oee/cardapio?dia='.$quinta)->assertOk()->assertSee('Último salvamento')->getContent();
+        $html = $lista();
+        $this->assertSame(2, substr_count($html, '14/12/2026 08:00'));
+        $this->assertStringNotContainsString('Alterado', $html);
+
+        // Ter 15/12 10:15 (local): Ana troca o prato; a lista mostra a troca com a data completa e o 1º pedido.
+        Carbon::setTestNow(Carbon::parse('2026-12-15 13:15:00', 'UTC'));
+        $this->actingAs($this->ana)->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Filé de frango')->id, 'dia' => $quinta])->assertSessionHasNoErrors();
+        $html = $lista();
+        $this->assertStringContainsString('15/12/2026 10:15', $html);
+        $this->assertStringContainsString('Alterado · 1º pedido em 14/12/2026 08:00', $html);
+        $this->assertStringContainsString('Filé de frango', $html);
+
+        // Qua 16/12 09:00 (local): Beto cancela — sai da lista.
+        Carbon::setTestNow(Carbon::parse('2026-12-16 12:00:00', 'UTC'));
+        $this->actingAs($this->beto)->delete('/oee/cardapio/light', ['dia' => $quinta])->assertSessionHasNoErrors();
+        $html = $lista();
+        $this->assertStringNotContainsString('>Beto<', $html);
+        $this->assertStringContainsString('<strong>1</strong> pedido<', $html);
+
+        // Qui 17/12 08:29 (local): Beto pede de novo antes de fechar — volta com o novo horário.
+        Carbon::setTestNow(Carbon::parse('2026-12-17 11:29:00', 'UTC'));
+        $this->actingAs($this->beto)->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id, 'dia' => $quinta])->assertSessionHasNoErrors();
+        $html = $lista();
+        $this->assertStringContainsString('>Beto<', $html);
+        $this->assertStringContainsString('17/12/2026 08:29', $html);
+        $this->assertStringContainsString('<strong>2</strong> pedidos<', $html);
+
+        // Depois das 08:30 a lista fica como estava no último salvamento (não troca mais).
+        Carbon::setTestNow(Carbon::parse('2026-12-17 11:31:00', 'UTC'));
+        $this->actingAs($this->ana)->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id, 'dia' => $quinta])->assertSessionHasErrors('opcao_id');
+        $this->assertStringContainsString('15/12/2026 10:15', $lista());
+    }
+
     public function test_curtida_de_outra_pessoa_avisa_o_autor_ate_ele_abrir_a_postagem(): void
     {
         $p = Postagem::create(['AUTOR' => $this->autor->id, 'MENSAGEM' => '<p>Olá</p>', 'STATUS' => Postagem::PUBLICADA,

@@ -158,7 +158,7 @@
         </ul>
         <div class="rolagem" tabindex="0" role="region" aria-label="Pedidos de prato">
           <table class="tabela">
-            <thead><tr><th>Pessoa</th><th>Setor</th><th>Prato</th><th>Observação</th><th>Pedido às</th></tr></thead>
+            <thead><tr><th>Pessoa</th><th>Setor</th><th>Prato</th><th>Observação</th><th title="Data e hora do último salvamento do pedido (pedido ou troca)">Último salvamento</th></tr></thead>
             <tbody>
               @foreach ($pedidos as $p)
                 <tr>
@@ -166,7 +166,7 @@
                   <td>{{ $p->usuario?->departamento ?: ($p->usuario?->setor ?: '—') }}</td>
                   <td><strong>{{ $p->opcao?->nome }}</strong></td>
                   <td class="cardapio-quebra">{{ $p->observacao ?: '—' }}</td>
-                  <td>{{ $p->atualizado_em ? \Illuminate\Support\Carbon::parse($p->atualizado_em, 'UTC')->setTimezone(config('oee.fuso_exibicao'))->format('H:i') : '—' }}</td>
+                  <td class="cardapio-salvo">@dataHora($p->atualizado_em)@if ($p->foiAlterado())<small class="suave">Alterado · 1º pedido em @dataHora($p->criado_em)</small>@endif</td>
                 </tr>
               @endforeach
             </tbody>

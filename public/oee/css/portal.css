@@ -2539,6 +2539,8 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .cardapio-resumo li { padding:.35rem .8rem; border-radius:999px; background:var(--primaria-suave); color:var(--texto); font-size:.92rem; }
 .cardapio-resumo li:first-child { background:var(--primaria); color:var(--primaria-texto); }
 .cardapio-quebra { white-space:normal !important; min-width:10rem; }
+.cardapio-salvo { white-space:nowrap; }
+.cardapio-salvo small { display:block; font-size:.78rem; }
 .cardapio-opcoes { list-style:none; margin:1rem 0; padding:0; display:grid; gap:.4rem; }
 .cardapio-opcoes li { display:flex; justify-content:space-between; align-items:flex-start; gap:.5rem 1rem; flex-wrap:wrap; padding:.45rem .75rem; border:1px solid var(--borda); border-radius:10px; }
 .cardapio-opcoes li.inativa .cardapio-opcao-nome { color:var(--suave); }
