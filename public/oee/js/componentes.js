@@ -1201,6 +1201,23 @@
     var grupo = e.target.closest && e.target.closest('[data-grupo-marcar]');
     if (grupo && e.target.type === 'checkbox') textoMarcar(grupo);
   });
+  // <input type="checkbox" data-premium> (Cardápio, 17/12/2026): marcado = prato premium, só na sexta. Desliga os dias
+  // ([data-dias-opcao]) do mesmo formulário, troca o texto do prazo e, se o horário ainda é o padrão do outro tipo,
+  // põe o padrão deste (08:30 normal, 11:00 premium).
+  document.addEventListener('change', function (e) {
+    var premium = e.target;
+    if (!premium.matches || !premium.matches('input[data-premium]')) return;
+    var form = premium.form;
+    if (!form) return;
+    var dias = form.querySelector('[data-dias-opcao]');
+    if (dias) dias.disabled = premium.checked;
+    var hora = form.querySelector('[data-hora-limite]');
+    var de = premium.checked ? premium.dataset.horaPadrao : premium.dataset.horaPremium;
+    var para = premium.checked ? premium.dataset.horaPremium : premium.dataset.horaPadrao;
+    if (hora && (hora.value === '' || hora.value === de)) hora.value = para;
+    var texto = form.querySelector('[data-prazo-texto]');
+    if (texto) texto.textContent = premium.checked ? 'de quinta-feira (dia anterior)' : 'do próprio dia';
+  });
   // <details data-acordeao="grupo">: abrir um fecha os outros abertos do mesmo grupo (o atributo name="grupo" faz o
   // mesmo nos navegadores novos; isto cobre os antigos).
   document.addEventListener('toggle', function (e) {

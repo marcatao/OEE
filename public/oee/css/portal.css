@@ -2581,6 +2581,20 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .cardapio-gestao > summary { list-style:none; display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .9rem; cursor:pointer; }
 .cardapio-gestao > summary::-webkit-details-marker { display:none; }
 .cardapio-gestao > summary::before { content:""; width:.6rem; height:.6rem; border-right:2px solid var(--suave); border-bottom:2px solid var(--suave); transform:rotate(-45deg); transition:transform .15s; flex:0 0 auto; }
+.cardapio-prazo-pilula { padding:.05rem .55rem; border-radius:999px; font-size:.75rem; border:1px solid var(--primaria); color:var(--primaria); white-space:nowrap; }
+.cardapio-prazo-pilula.premium { border-color:var(--alerta); color:var(--alerta); font-weight:600; }
+.cardapio-prazo { display:grid; gap:.45rem; margin:0; padding:.6rem .75rem; border:1px solid var(--borda); border-radius:10px; min-width:0; flex:1 1 100%; }
+.cardapio-prazo legend { padding:0 .25rem; font-weight:600; font-size:.9rem; }
+.cardapio-prazo-premium { display:flex; gap:.45rem; align-items:flex-start; font-size:.9rem; cursor:pointer; }
+.cardapio-prazo-premium input { margin-top:.2rem; }
+.cardapio-prazo-hora { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; font-size:.9rem; font-weight:600; }
+.cardapio-prazo-hora input { min-height:2.2rem; border:1px solid var(--borda-campo); border-radius:8px; padding:.2rem .5rem; background:var(--cartao); color:var(--texto); font:inherit; }
+.cardapio-prazo-hora .suave { font-weight:400; }
+.cardapio-premium-aviso { display:none; flex-basis:100%; }
+.cardapio-checks-dias:disabled { opacity:.6; }
+.cardapio-checks-dias:disabled .cardapio-premium-aviso { display:block; }
+.cardapio-lembrete { margin:.75rem 0 0; padding:.6rem .85rem; border:1px solid var(--primaria); border-radius:10px; background:var(--primaria-suave); font-size:.92rem; }
+.cardapio-lembrete ul { margin:.3rem 0 0; padding-left:1.1rem; display:grid; gap:.15rem; }
 .cardapio-gestao[open] > summary::before { transform:rotate(45deg); }
 .cardapio-gestao > summary:focus-visible { outline:3px solid var(--primaria); outline-offset:4px; border-radius:6px; }
 .cardapio-gestao > summary h2 { margin:0; }

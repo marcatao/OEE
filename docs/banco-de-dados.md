@@ -379,6 +379,8 @@ erDiagram
         nvarchar(20) dias_semana
         datetime excluido_em
         bigint excluido_por_id FK
+        bit premium
+        nvarchar(5) hora_limite
     }
     cardapio_pedidos_light {
         bigint id PK
@@ -2655,7 +2657,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`cache_locks`](#cache_locks) | Infra | `key` | 3 | 0 |
 | [`calendario_dias`](#calendario_dias) | Sistema | `id` | 9 | 3 |
 | [`calendarios`](#calendarios) | Sistema | `id` | 11 | 2 |
-| [`cardapio_opcoes_light`](#cardapio_opcoes_light) | Sistema | `id` | 11 | 3 |
+| [`cardapio_opcoes_light`](#cardapio_opcoes_light) | Sistema | `id` | 13 | 3 |
 | [`cardapio_pedidos_light`](#cardapio_pedidos_light) | Sistema | `id` | 8 | 2 |
 | [`cardapios`](#cardapios) | Sistema | `id` | 13 | 2 |
 | [`centros_custo`](#centros_custo) | Protheus | `id` | 16 | 2 |
@@ -3465,6 +3467,8 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 |---|---|---|---|---|
 | `id` | `bigint` | não |  | PK (identity) |
 | `a1_filial` | `nvarchar(8)` | não | `''` |  |
+| `premium` | `bit` | não | `'0'` |  |
+| `hora_limite` | `nvarchar(5)` | sim |  |  |
 | `a1_cod` | `nvarchar(10)` | não | `''` |  |
 | `a1_loja` | `nvarchar(4)` | não | `''` |  |
 | `a1_nome` | `nvarchar(60)` | não | `''` |  |

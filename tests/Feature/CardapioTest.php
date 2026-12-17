@@ -406,6 +406,81 @@ class CardapioTest extends TestCase
         $this->assertStringContainsString('15/12/2026 10:15', $lista());
     }
 
+    public function test_prato_premium_so_na_sexta_e_pedido_ate_as_onze_de_quinta(): void
+    {
+        $sexta = '2026-12-18';
+        // Gestor cria o premium (os dias marcados não contam: premium = só sexta; horário vazio = padrão 11:00).
+        $this->actingAs($this->autor)->post('/oee/cardapio/opcoes', ['nome' => 'Prato Premium', 'premium' => '1', 'dias_enviados' => '1',
+            'dias' => [1, 2], 'hora_limite' => '11:00'])->assertSessionHasNoErrors();
+        $premium = $this->opcao('Prato Premium');
+        $this->assertTrue($premium->premium);
+        $this->assertNull($premium->hora_limite);
+        $this->assertSame([5], $premium->dias());
+        $this->assertSame('11:00', $premium->horaLimite());
+
+        // Seg 14/12 08:00 (local): pede para sexta; quinta não é servido.
+        $this->actingAs($this->ana)->post('/oee/cardapio/light', ['opcao_id' => $premium->id, 'dia' => $sexta])->assertSessionHasNoErrors();
+        $this->post('/oee/cardapio/light', ['opcao_id' => $premium->id, 'dia' => '2026-12-17'])->assertSessionHasErrors('opcao_id');
+        $html = $this->get('/oee/cardapio')->assertOk()->getContent();
+        $this->assertStringContainsString('Prazos para pedir', $html);
+        $this->assertStringContainsString('Premium — Prato Premium (só sexta-feira)</strong>: até as 11:00 de quinta-feira (dia anterior).', $html);
+        $this->assertStringContainsString('<strong>Opções normais</strong>: até as 08:30 do próprio dia.', $html);
+
+        // Qui 17/12 10:59: ainda troca (para Omelete e de volta).
+        Carbon::setTestNow(Carbon::parse('2026-12-17 13:59:00', 'UTC'));
+        $this->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id, 'dia' => $sexta])->assertSessionHasNoErrors();
+        $this->post('/oee/cardapio/light', ['opcao_id' => $premium->id, 'dia' => $sexta])->assertSessionHasNoErrors();
+
+        // Qui 17/12 11:01: o premium fechou — não pede, não troca, não cancela; as normais de sexta continuam abertas.
+        Carbon::setTestNow(Carbon::parse('2026-12-17 14:01:00', 'UTC'));
+        $this->actingAs($this->beto)->post('/oee/cardapio/light', ['opcao_id' => $premium->id, 'dia' => $sexta])
+            ->assertSessionHasErrors(['opcao_id' => '"Prato Premium" amanhã podia ser pedido, trocado ou cancelado até as 11:00 de hoje.']);
+        $this->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id, 'dia' => $sexta])->assertSessionHasNoErrors();
+        $this->actingAs($this->ana)->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Omelete')->id, 'dia' => $sexta])
+            ->assertSessionHasErrors('opcao_id');
+        $this->delete('/oee/cardapio/light', ['dia' => $sexta])->assertSessionHasErrors('opcao_id');
+        $this->assertSame((int) $premium->id, (int) PedidoLight::where('dia', $sexta)->where('usuario_id', $this->ana->id)->value('opcao_id'));
+        $this->assertNull(PedidoLight::where('dia', $sexta)->where('usuario_id', $this->ana->id)->value('cancelado_em'));
+
+        // Na tela: o premium aparece encerrado para quem não pediu; quem pediu vê que não dá mais para trocar.
+        $this->actingAs($this->beto)->get('/oee/cardapio')->assertSee('encerrado (11:00 de hoje)');
+        $this->actingAs($this->ana)->get('/oee/cardapio')->assertSee('Não dá mais para trocar nem cancelar');
+    }
+
+    public function test_gestor_muda_o_horario_de_cada_opcao_e_o_padrao_continua_08_30(): void
+    {
+        $omelete = $this->opcao('Omelete');
+        $this->actingAs($this->autor)->patch('/oee/cardapio/opcoes/'.$omelete->id.'/dias', ['prazo_enviado' => '1', 'dias' => [1, 2, 3, 4, 5, 6, 7],
+            'hora_limite' => '10:00'])->assertSessionHasNoErrors();
+        $this->assertSame('10:00', $omelete->fresh()->hora_limite);
+        $this->patch('/oee/cardapio/opcoes/'.$omelete->id.'/dias', ['prazo_enviado' => '1', 'dias' => [1], 'hora_limite' => '25:00'])
+            ->assertSessionHasErrors('hora_limite');
+        $this->assertSame('10:00', $omelete->fresh()->hora_limite);
+
+        // Seg 09:00 (local): Omelete (até 10:00) aceita; Filé de frango segue o padrão 08:30.
+        Carbon::setTestNow(Carbon::parse('2026-12-14 12:00:00', 'UTC'));
+        $this->actingAs($this->ana)->post('/oee/cardapio/light', ['opcao_id' => $this->opcao('Filé de frango')->id])
+            ->assertSessionHasErrors(['opcao_id' => 'Os pedidos de prato de hoje fecharam às 08:30.']);
+        $this->post('/oee/cardapio/light', ['opcao_id' => $omelete->id])->assertSessionHasNoErrors();
+        $html = $this->get('/oee/cardapio')->getContent();
+        $this->assertStringContainsString('<strong>Omelete</strong>: até as 10:00 do próprio dia.', $html);
+        $this->assertStringContainsString('<strong>Omelete de frios, Filé de frango</strong>: até as 08:30 do próprio dia.', $html);
+
+        // Voltar ao padrão grava vazio (segue o 08:30); virar premium guarda os dias marcados.
+        $this->actingAs($this->autor)->patch('/oee/cardapio/opcoes/'.$omelete->id.'/dias', ['prazo_enviado' => '1', 'dias' => [2, 4], 'hora_limite' => '08:30'])
+            ->assertSessionHasNoErrors();
+        $this->assertNull($omelete->fresh()->hora_limite);
+        $this->assertSame([2, 4], $omelete->fresh()->dias());
+        $this->patch('/oee/cardapio/opcoes/'.$omelete->id.'/dias', ['prazo_enviado' => '1', 'premium' => '1', 'hora_limite' => '15:00'])
+            ->assertSessionHasNoErrors();
+        $omelete->refresh();
+        $this->assertTrue($omelete->premium);
+        $this->assertSame([5], $omelete->dias());
+        $this->assertSame([2, 4], $omelete->diasMarcados());
+        $this->assertSame('15:00', $omelete->horaLimite());
+        $this->assertSame('2026-12-17 15:00', app(CardapioSemanal::class)->prazoDaOpcao($omelete, '2026-12-18')->format('Y-m-d H:i'));
+    }
+
     public function test_curtida_de_outra_pessoa_avisa_o_autor_ate_ele_abrir_a_postagem(): void
     {
         $p = Postagem::create(['AUTOR' => $this->autor->id, 'MENSAGEM' => '<p>Olá</p>', 'STATUS' => Postagem::PUBLICADA,

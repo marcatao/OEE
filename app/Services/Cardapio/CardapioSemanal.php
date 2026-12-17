@@ -127,20 +127,72 @@ class CardapioSemanal
     }
 
     /**
-     * Pedidos do dia ainda abertos? Cada dia fecha às `LIGHT_ATE` (local) do PRÓPRIO dia: hoje até as 08:30, os dias
-     * seguintes ficam abertos até a manhã deles; dia que já passou = fechado (14/12/2026, pedido do usuário).
+     * Pedidos do dia ainda abertos? Com opções servidas no dia: alguma delas ainda no prazo (`opcaoAberta`). Sem opção:
+     * o padrão, `LIGHT_ATE` do PRÓPRIO dia; dia que já passou = fechado (14/12/2026, pedido do usuário).
      */
     public function prazoAberto(?string $dia = null): bool
     {
         $dia ??= $this->hoje();
-        $hoje = $this->hoje();
-        if ($dia !== $hoje) {
-            return $dia > $hoje;
+        $opcoes = $this->opcoesDoDia($dia);
+        if ($opcoes->isNotEmpty()) {
+            return $opcoes->contains(fn (OpcaoLight $o) => $this->opcaoAberta($o, $dia));
         }
-        [$h, $m] = array_map('intval', explode(':', $this->horaLimite().':0'));
-        $agora = $this->agoraLocal();
 
-        return $agora->lessThan($agora->copy()->setTime($h, $m));
+        return $dia >= $this->hoje() && $this->agoraLocal()->lessThan($this->momentoLocal($dia, 0, $this->horaLimite()));
+    }
+
+    /**
+     * Até quando a opção pode ser pedida, trocada ou cancelada para o dia (local; 17/12/2026): normal = horário dela
+     * (padrão 08:30) do PRÓPRIO dia; premium = horário dela (padrão 11:00) do DIA ANTERIOR (quinta, para a sexta).
+     */
+    public function prazoDaOpcao(OpcaoLight $opcao, string $dia): Carbon
+    {
+        return $this->momentoLocal($dia, $opcao->diasAntes(), $opcao->horaLimite());
+    }
+
+    /** A opção ainda pode ser pedida para o dia? Dia que já passou nunca; senão, até o prazo dela. */
+    public function opcaoAberta(OpcaoLight $opcao, string $dia): bool
+    {
+        return $dia >= $this->hoje() && $this->agoraLocal()->lessThan($this->prazoDaOpcao($opcao, $dia));
+    }
+
+    /** "08:30 de hoje" ou "08:30 de qui 17/12". */
+    public function textoMomento(Carbon $momento): string
+    {
+        return $momento->toDateString() === $this->hoje() ? $momento->format('H:i').' de hoje'
+            : $momento->format('H:i').' de '.self::DIAS_CURTOS[$momento->dayOfWeekIso].' '.$momento->format('d/m');
+    }
+
+    /** Prazo visto de um dia: "08:30" (hoje), "08:30 do dia" (no próprio dia) ou "11:00 de qui 17/12" (na véspera). */
+    public function textoPrazoDoDia(Carbon $prazo, string $dia): string
+    {
+        if ($prazo->toDateString() !== $dia) {
+            return $this->textoMomento($prazo);
+        }
+
+        return $prazo->format('H:i').($dia === $this->hoje() ? '' : ' do dia');
+    }
+
+    /**
+     * Lembrete dos prazos para quem pede (as opções ativas; 17/12/2026): as normais agrupadas pelo horário e cada
+     * premium com o dela.
+     *
+     * @return list<array{titulo: string, texto: string}>
+     */
+    public function lembretes(): array
+    {
+        $ativas = $this->opcoesAtivas();
+        $linhas = [];
+        $normais = $ativas->reject(fn (OpcaoLight $o) => $o->premium)->groupBy(fn (OpcaoLight $o) => $o->horaLimite())->sortKeys();
+        foreach ($normais as $hora => $opcoes) {
+            $titulo = $normais->count() === 1 ? 'Opções normais' : $opcoes->pluck('nome')->implode(', ');
+            $linhas[] = ['titulo' => $titulo, 'texto' => 'até as '.$hora.' do próprio dia.'];
+        }
+        foreach ($ativas->filter(fn (OpcaoLight $o) => $o->premium) as $o) {
+            $linhas[] = ['titulo' => 'Premium — '.$o->nome.' (só sexta-feira)', 'texto' => 'até as '.$o->horaLimite().' de quinta-feira (dia anterior).'];
+        }
+
+        return $linhas;
     }
 
     /**
@@ -160,11 +212,22 @@ class CardapioSemanal
 
         return array_map(function (string $dia) use ($pedidos, $hoje, $ativas) {
             $data = Carbon::createFromFormat('Y-m-d', $dia, config('oee.fuso_exibicao', 'America/Sao_Paulo'))->startOfDay();
+            $opcoes = $ativas->filter(fn (OpcaoLight $o) => $o->valeNoDia($data->dayOfWeekIso))->values();
+            $abertas = $opcoes->filter(fn (OpcaoLight $o) => $this->opcaoAberta($o, $dia))->values();
+            $pedido = $pedidos->get($dia);
+            // Pedido feito só muda (troca/cancela) enquanto a opção dele está no prazo.
+            $podeAlterar = ! $pedido || ($pedido->opcao && $this->opcaoAberta($pedido->opcao, $dia));
+            $ultimoPrazo = $abertas->map(fn (OpcaoLight $o) => $this->prazoDaOpcao($o, $dia))->sort()->last();
 
             return [
-                'dia' => $dia, 'data' => $data, 'hoje' => $dia === $hoje, 'aberto' => $this->prazoAberto($dia),
-                'pedido' => $pedidos->get($dia),
-                'opcoes' => $ativas->filter(fn (OpcaoLight $o) => $o->valeNoDia($data->dayOfWeekIso))->values(),
+                'dia' => $dia, 'data' => $data, 'hoje' => $dia === $hoje,
+                'aberto' => $podeAlterar && $abertas->isNotEmpty(),
+                'pode_cancelar' => $pedido !== null && $podeAlterar,
+                'ate' => $ultimoPrazo ? $this->textoPrazoDoDia($ultimoPrazo, $dia) : null,
+                'pedido' => $pedido,
+                'opcoes' => $opcoes,
+                'abertas' => $abertas,
+                'prazos' => $opcoes->mapWithKeys(fn (OpcaoLight $o) => [$o->id => $this->prazoDaOpcao($o, $dia)])->all(),
             ];
         }, $dias);
     }
@@ -227,6 +290,14 @@ class CardapioSemanal
             throw ValidationException::withMessages(['opcao_id' => '"'.$opcao->nome.'" não é servido '.self::DIAS_ARTIGO[$iso]
                 .'. Escolha uma das opções '.$this->rotuloDia($dia).'.']);
         }
+        if (! $this->opcaoAberta($opcao, $dia)) {
+            throw ValidationException::withMessages(['opcao_id' => $this->mensagemFechada($opcao, $dia)]);
+        }
+        $atual = PedidoLight::query()->validos()->with('opcao')->where('dia', $dia)->where('usuario_id', $u->id)->first();
+        if ($atual?->opcao && (int) $atual->opcao_id !== (int) $opcao->id && ! $this->opcaoAberta($atual->opcao, $dia)) {
+            throw ValidationException::withMessages(['opcao_id' => 'O seu pedido de "'.$atual->opcao->nome.'" '.$this->rotuloDia($dia)
+                .' não pode mais ser trocado: o prazo terminou às '.$this->textoMomento($this->prazoDaOpcao($atual->opcao, $dia)).'.']);
+        }
         $observacao = trim((string) $observacao);
         if (mb_strlen($observacao) > self::OBSERVACAO_MAX) {
             throw ValidationException::withMessages(['observacao' => 'A observação passa de '.self::OBSERVACAO_MAX.' caracteres.']);
@@ -244,9 +315,15 @@ class CardapioSemanal
     public function cancelar(Usuario $u, ?string $dia = null): void
     {
         $dia = $this->exigirPrazo($dia);
-        $pedido = PedidoLight::query()->validos()->where('dia', $dia)->where('usuario_id', $u->id)->first();
+        $pedido = PedidoLight::query()->validos()->with('opcao')->where('dia', $dia)->where('usuario_id', $u->id)->first();
         if (! $pedido) {
+            if (! $this->prazoAberto($dia)) {
+                throw ValidationException::withMessages(['opcao_id' => $this->mensagemDiaFechado($dia)]);
+            }
             throw ValidationException::withMessages(['pedido' => 'Você não tem pedido de prato '.$this->rotuloDia($dia).'.']);
+        }
+        if ($pedido->opcao && ! $this->opcaoAberta($pedido->opcao, $dia)) {
+            throw ValidationException::withMessages(['opcao_id' => $this->mensagemFechada($pedido->opcao, $dia)]);
         }
         $pedido->fill(['cancelado_em' => now()])->save();
     }
@@ -331,14 +408,16 @@ class CardapioSemanal
      *
      * @param  list<int>|null  $dias
      */
-    public function criarOpcao(Usuario $u, string $nome, ?array $dias = null): OpcaoLight
+    public function criarOpcao(Usuario $u, string $nome, ?array $dias = null, bool $premium = false, ?string $hora = null): OpcaoLight
     {
         $this->exigir($this->podeGerenciar($u));
         $nome = Str::limit(trim(preg_replace('/\s+/u', ' ', $nome) ?? ''), 100, '');
         if ($nome === '') {
             throw ValidationException::withMessages(['nome' => 'Informe o nome da opção.']);
         }
-        $dias = $dias === null ? OpcaoLight::TODOS_OS_DIAS : $this->conferirDias($dias);
+        $hora = $this->conferirHora($hora, $premium);
+        // Premium = só sexta (os dias não contam); normal precisa de ao menos um dia.
+        $dias = $premium ? [OpcaoLight::DIA_PREMIUM] : ($dias === null ? OpcaoLight::TODOS_OS_DIAS : $this->conferirDias($dias));
         $existente = OpcaoLight::query()->naoExcluidas()->get()->first(fn ($o) => Str::lower($o->nome) === Str::lower($nome));
         if ($existente) {
             throw ValidationException::withMessages(['nome' => 'Já existe a opção "'.$existente->nome.'"'
@@ -346,7 +425,7 @@ class CardapioSemanal
         }
 
         return OpcaoLight::create(['nome' => $nome, 'ativo' => true, 'ordem' => (int) OpcaoLight::query()->max('ordem') + 1,
-            'dias_semana' => OpcaoLight::textoDosDias($dias)]);
+            'dias_semana' => $premium ? null : OpcaoLight::textoDosDias($dias), 'premium' => $premium, 'hora_limite' => $hora]);
     }
 
     /**
@@ -357,11 +436,42 @@ class CardapioSemanal
      */
     public function definirDias(Usuario $u, OpcaoLight $opcao, array $dias): OpcaoLight
     {
+        return $this->atualizarOpcao($u, $opcao, $dias, (bool) $opcao->premium, $opcao->hora_limite);
+    }
+
+    /**
+     * Dias, premium e horário limite da opção (17/12/2026). Premium = só sexta, pedido até o horário de quinta (os dias
+     * marcados ficam guardados para quando deixar de ser premium). Horário vazio ou igual ao padrão = o padrão (08:30
+     * normal, 11:00 premium). Os pedidos já feitos continuam valendo.
+     *
+     * @param  array<mixed>  $dias
+     */
+    public function atualizarOpcao(Usuario $u, OpcaoLight $opcao, array $dias, bool $premium, ?string $hora): OpcaoLight
+    {
         $this->exigir($this->podeGerenciar($u));
         $this->exigirNaoExcluida($opcao);
-        $opcao->fill(['dias_semana' => OpcaoLight::textoDosDias($this->conferirDias($dias))])->save();
+        $hora = $this->conferirHora($hora, $premium);
+        $dadosDias = $premium ? [] : ['dias_semana' => OpcaoLight::textoDosDias($this->conferirDias($dias))];
+        $opcao->fill($dadosDias + ['premium' => $premium, 'hora_limite' => $hora])->save();
 
         return $opcao;
+    }
+
+    /** HH:MM válido ou vazio; igual ao padrão do tipo (08:30 normal, 11:00 premium) é gravado vazio = segue o padrão. */
+    private function conferirHora(?string $hora, bool $premium): ?string
+    {
+        $hora = trim((string) $hora);
+        if ($hora === '') {
+            return null;
+        }
+        if (preg_match('/^(\d{1,2}):(\d{2})(:\d{2})?$/', $hora, $m)) {
+            $hora = sprintf('%02d:%02d', (int) $m[1], (int) $m[2]);
+        }
+        if (! preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $hora)) {
+            throw ValidationException::withMessages(['hora_limite' => 'Informe o horário no formato HH:MM (ex.: 08:30).']);
+        }
+
+        return $hora === ($premium ? OpcaoLight::HORA_PREMIUM : OpcaoLight::HORA_PADRAO) ? null : $hora;
     }
 
     public function alternarOpcao(Usuario $u, OpcaoLight $opcao): OpcaoLight
@@ -413,20 +523,50 @@ class CardapioSemanal
         return now()->setTimezone(config('oee.fuso_exibicao', 'America/Sao_Paulo'));
     }
 
-    /** Confere o dia (semana atual, ainda aberto) e devolve AAAA-MM-DD. */
+    /**
+     * Confere o dia (semana atual, nunca um dia que já passou) e devolve AAAA-MM-DD. O prazo de cada opção é conferido
+     * no pedir/cancelar (`opcaoAberta`): premium fecha na véspera, as normais no próprio dia.
+     */
     private function exigirPrazo(?string $dia): string
     {
         $dia = $dia ?? $this->hoje();
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $dia) || ! in_array($dia, $this->diasDaSemana(), true)) {
             throw ValidationException::withMessages(['dia' => 'Escolha um dia desta semana.']);
         }
-        if (! $this->prazoAberto($dia)) {
-            throw ValidationException::withMessages(['opcao_id' => $dia === $this->hoje()
-                ? 'Os pedidos de prato de hoje fecharam às '.$this->horaLimite().'.'
-                : 'Os pedidos de prato '.$this->rotuloDia($dia).' já fecharam.']);
+        if ($dia < $this->hoje()) {
+            throw ValidationException::withMessages(['opcao_id' => $this->mensagemDiaFechado($dia)]);
         }
 
         return $dia;
+    }
+
+    private function mensagemDiaFechado(string $dia): string
+    {
+        return $dia === $this->hoje() ? 'Os pedidos de prato de hoje fecharam às '.$this->horaLimite().'.'
+            : 'Os pedidos de prato '.$this->rotuloDia($dia).' já fecharam.';
+    }
+
+    /** "Os pedidos de prato de hoje fecharam às 08:30." | '"Premium" de sex 18/12 podia ser pedido até as 11:00 de qui 17/12.' */
+    private function mensagemFechada(OpcaoLight $opcao, string $dia): string
+    {
+        if ($dia < $this->hoje()) {
+            return $this->mensagemDiaFechado($dia);
+        }
+        $prazo = $this->prazoDaOpcao($opcao, $dia);
+        if (! $opcao->premium && $dia === $this->hoje()) {
+            return 'Os pedidos de prato de hoje fecharam às '.$prazo->format('H:i').'.';
+        }
+
+        return '"'.$opcao->nome.'" '.$this->rotuloDia($dia).' podia ser pedido, trocado ou cancelado até as '.$this->textoMomento($prazo).'.';
+    }
+
+    /** O dia (AAAA-MM-DD local) menos `diasAntes`, no horário HH:MM, no fuso local. */
+    private function momentoLocal(string $dia, int $diasAntes, string $hora): Carbon
+    {
+        [$h, $m] = array_map('intval', explode(':', $hora.':0'));
+
+        return Carbon::createFromFormat('Y-m-d', $dia, config('oee.fuso_exibicao', 'America/Sao_Paulo'))
+            ->startOfDay()->subDays($diasAntes)->setTime($h, $m);
     }
 
     private function exigir(bool $pode): void

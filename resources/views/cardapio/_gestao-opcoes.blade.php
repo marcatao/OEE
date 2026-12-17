@@ -47,7 +47,7 @@
       @php($diasDaOpcao = $o->dias())
       <li id="opcao-{{ $o->id }}" @class(['inativa' => ! $o->ativo])>
         <details class="cardapio-opcao" name="cardapio-opcao" data-acordeao="cardapio-opcao" data-manter-aberto="opcao-{{ $o->id }}"
-                 @if ($errors->has('dias') && (int) old('opcao_dias') === (int) $o->id) open @endif>
+                 @if ($errors->hasAny(['dias', 'hora_limite']) && (int) old('opcao_dias') === (int) $o->id) open @endif>
           <summary>
             <span class="cardapio-opcao-nome">{{ $o->nome }} @unless ($o->ativo)<span class="etiqueta">Desativada</span>@endunless</span>
             <span class="cardapio-opcao-dias" aria-label="Dias: {{ $cs::textoDias($diasDaOpcao) }}">
@@ -55,12 +55,14 @@
                 <span @class(['cardapio-chip-dia', 'marcado' => in_array($iso, $diasDaOpcao, true)]) aria-hidden="true">{{ $curto }}</span>
               @endforeach
             </span>
+            <span @class(['cardapio-prazo-pilula', 'premium' => $o->premium])>{{ $o->premium ? 'Premium · sexta, até '.$o->horaLimite().' de quinta' : 'até '.$o->horaLimite().' do dia' }}</span>
           </summary>
           <form method="post" action="{{ route('cardapio.opcoes.dias', $o) }}" class="cardapio-opcao-form">
             @csrf @method('PATCH')
             <input type="hidden" name="opcao_dias" value="{{ $o->id }}">
-            @include('cardapio._checks-dias', ['legenda' => 'Dias em que "'.$o->nome.'" é servido', 'marcados' => $diasDaOpcao])
-            <button class="botao pequeno" type="submit">Salvar dias</button>
+            @include('cardapio._checks-dias', ['legenda' => 'Dias em que "'.$o->nome.'" é servido', 'marcados' => $o->diasMarcados(), 'desligado' => $o->premium])
+            @include('cardapio._prazo-opcao', ['opcao' => $o])
+            <button class="botao pequeno" type="submit">Salvar</button>
           </form>
         </details>
         <div class="cardapio-opcao-acoes">
@@ -89,6 +91,7 @@
     </div>
     @include('cardapio._checks-dias', ['legenda' => 'Servida em',
       'marcados' => old('opcao_dias') || ! old('dias_enviados') ? \App\Models\Cardapio\OpcaoLight::TODOS_OS_DIAS : array_map('intval', (array) old('dias', []))])
+    @include('cardapio._prazo-opcao', ['opcao' => null])
   </form>
 </details>
 </section>

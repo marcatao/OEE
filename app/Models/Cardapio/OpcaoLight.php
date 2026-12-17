@@ -19,13 +19,21 @@ class OpcaoLight extends Model
 
     protected $table = 'cardapio_opcoes_light';
 
-    protected $fillable = ['nome', 'ativo', 'ordem', 'dias_semana', 'excluido_em', 'excluido_por_id'];
+    /** Horário padrão para pedir (local): opção normal = no próprio dia; premium = no dia anterior (quinta). */
+    public const HORA_PADRAO = '08:30';
 
-    protected $attributes = ['ativo' => true, 'ordem' => 0];
+    public const HORA_PREMIUM = '11:00';
+
+    /** Prato premium: só na sexta-feira (ISO 5), pedido no dia anterior. */
+    public const DIA_PREMIUM = 5;
+
+    protected $fillable = ['nome', 'ativo', 'ordem', 'dias_semana', 'excluido_em', 'excluido_por_id', 'premium', 'hora_limite'];
+
+    protected $attributes = ['ativo' => true, 'ordem' => 0, 'premium' => false];
 
     protected function casts(): array
     {
-        return ['ativo' => 'boolean', 'ordem' => 'integer', 'excluido_em' => 'datetime', 'excluido_por_id' => 'integer'];
+        return ['ativo' => 'boolean', 'ordem' => 'integer', 'excluido_em' => 'datetime', 'excluido_por_id' => 'integer', 'premium' => 'boolean'];
     }
 
     /** Ativas e não excluídas: as que podem ser pedidas (falta só conferir o dia). */
@@ -44,8 +52,34 @@ class OpcaoLight extends Model
         return $q->orderBy('ordem')->orderBy('nome');
     }
 
-    /** @return list<int> dias ISO marcados (vazio no banco = todos) */
+    /** Horário até quando a opção pode ser pedida (HH:MM local): o do gestor ou o padrão (08:30 normal, 11:00 premium). */
+    public function horaLimite(): string
+    {
+        $hora = (string) $this->hora_limite;
+
+        return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $hora) ? $hora : ($this->premium ? self::HORA_PREMIUM : self::HORA_PADRAO);
+    }
+
+    /** Quantos dias antes da refeição o pedido fecha: premium = 1 (quinta para a sexta), normal = 0 (o próprio dia). */
+    public function diasAntes(): int
+    {
+        return $this->premium ? 1 : 0;
+    }
+
+    /** "até 08:30 do próprio dia" | "até 11:00 de quinta-feira (dia anterior)". */
+    public function textoPrazo(): string
+    {
+        return 'até '.$this->horaLimite().($this->premium ? ' de quinta-feira (dia anterior)' : ' do próprio dia');
+    }
+
+    /** @return list<int> dias ISO marcados (vazio no banco = todos; premium = só a sexta) */
     public function dias(): array
+    {
+        return $this->premium ? [self::DIA_PREMIUM] : $this->diasMarcados();
+    }
+
+    /** Dias marcados pelo gestor (guardados também na premium, para quando ela deixar de ser). @return list<int> */
+    public function diasMarcados(): array
     {
         $dias = array_values(array_unique(array_filter(
             array_map('intval', explode(',', (string) $this->dias_semana)),

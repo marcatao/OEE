@@ -29,6 +29,7 @@ class CardapioController extends Controller
             'atual' => $atual,
             'semana' => $this->cardapio->diasVisiveis($this->cardapio->semana($u)),
             'horaLimite' => $this->cardapio->horaLimite(),
+            'lembretes' => $this->cardapio->lembretes(),
             'gerencia' => $gerencia,
         ];
         if ($gerencia) {
@@ -96,23 +97,28 @@ class CardapioController extends Controller
 
     public function criarOpcao(Request $request): RedirectResponse
     {
-        $dados = $request->validate(['nome' => ['required', 'string', 'max:100'], 'dias' => ['nullable', 'array'], 'dias.*' => ['integer']],
-            ['nome.required' => 'Informe o nome da opção.']);
+        $dados = $request->validate(['nome' => ['required', 'string', 'max:100'], 'dias' => ['nullable', 'array'], 'dias.*' => ['integer'],
+            'hora_limite' => ['nullable', 'string', 'max:8']], ['nome.required' => 'Informe o nome da opção.']);
         // Formulário da tela sempre manda os dias (o campo `dias_enviados` diz que veio); sem ele (chamadas antigas) = todos.
         $dias = $request->boolean('dias_enviados') ? array_values($dados['dias'] ?? []) : null;
-        $opcao = $this->cardapio->criarOpcao($request->user(), $dados['nome'], $dias);
+        $opcao = $this->cardapio->criarOpcao($request->user(), $dados['nome'], $dias, $request->boolean('premium'), $dados['hora_limite'] ?? null);
 
         return redirect()->to(route('cardapio.index').'#opcoes-light')
-            ->with('ok', 'Opção "'.$opcao->nome.'" disponível ('.mb_strtolower(CardapioSemanal::textoDias($opcao->dias())).').');
+            ->with('ok', 'Opção "'.$opcao->nome.'" disponível ('.mb_strtolower(CardapioSemanal::textoDias($opcao->dias())).', '.$opcao->textoPrazo().').');
     }
 
+    /** Dias e, vindo do formulário da tela (`prazo_enviado`), premium e horário limite da opção. */
     public function diasOpcao(Request $request, OpcaoLight $opcao): RedirectResponse
     {
-        $dados = $request->validate(['dias' => ['nullable', 'array'], 'dias.*' => ['integer']]);
-        $opcao = $this->cardapio->definirDias($request->user(), $opcao, array_values($dados['dias'] ?? []));
+        $dados = $request->validate(['dias' => ['nullable', 'array'], 'dias.*' => ['integer'], 'hora_limite' => ['nullable', 'string', 'max:8']]);
+        $dias = array_values($dados['dias'] ?? []);
+        $opcao = $request->boolean('prazo_enviado')
+            ? $this->cardapio->atualizarOpcao($request->user(), $opcao, $dias, $request->boolean('premium'), $dados['hora_limite'] ?? null)
+            : $this->cardapio->definirDias($request->user(), $opcao, $dias);
 
         return redirect()->to(route('cardapio.index').'#opcao-'.$opcao->id)
-            ->with('ok', 'Opção "'.$opcao->nome.'": '.mb_strtolower(CardapioSemanal::textoDias($opcao->dias())).'.');
+            ->with('ok', 'Opção "'.$opcao->nome.'"'.($opcao->premium ? ' (premium)' : '').': '.mb_strtolower(CardapioSemanal::textoDias($opcao->dias()))
+                .', pedido '.$opcao->textoPrazo().'.');
     }
 
     public function excluirOpcao(Request $request, OpcaoLight $opcao): RedirectResponse

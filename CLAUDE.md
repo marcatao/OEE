@@ -892,7 +892,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`[data-marcar-todos]`); salvar volta ao mesmo lugar da página com as opções abertas (`[data-manter-posicao]` +
   `details[data-manter-aberto]`, componentes.js 13). Lista de pedidos: coluna "Último salvamento" = `atualizado_em`
   com data e hora completas (+ "Alterado · 1º pedido em …" = `criado_em`, `PedidoLight::foiAlterado`); cancelado sai
-  da lista. UM pedido por pessoa e dia LOCAL em
+  da lista. **Prazo por opção** (pedido do usuário em 17/12/2026, "deixe mais simples"): cada opção tem SÓ o horário
+  limite (`hora_limite`, vazio = padrão `OpcaoLight::HORA_PADRAO` 08:30 do próprio dia) e a marca **Premium**
+  (`premium`: servido SÓ na sexta, `dias()` = [5], pedido até `HORA_PREMIUM` 11:00 de QUINTA, sempre na semana atual;
+  os dias marcados ficam guardados em `diasMarcados`). Regra única `CardapioSemanal::prazoDaOpcao|opcaoAberta`:
+  pedir, trocar e cancelar só no prazo da opção (trocar exige o prazo da atual E da nova); o servidor recusa.
+  Gestão: "Prazo para pedir" em cada opção (`cardapio._prazo-opcao`, `[data-premium]` desliga os dias,
+  componentes.js 13); quem pede vê o lembrete "Prazos para pedir" (`lembretes()`) e cada opção do dia com o prazo
+  (encerrada = desabilitada). App: só as opções de hoje ainda no prazo. UM pedido por pessoa e dia LOCAL em
   `cardapio_pedidos_light` (`dia` texto AAAA-MM-DD; trocar/cancelar = `cancelado_em`) para QUALQUER dia da semana
   atual (segunda a domingo, `CardapioSemanal::semana`/`diasDaSemana`; a tela mostra os dias com opção, campo `dia` no
   pedir/cancelar do portal e da API — sem = hoje) e CADA DIA fecha às 08:30 do PRÓPRIO dia (`prazoAberto($dia)`: dia

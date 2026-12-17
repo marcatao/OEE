@@ -64,8 +64,18 @@
 
   <section class="cartao cardapio-light" id="pratos" aria-labelledby="light-titulo">
     <h2 id="light-titulo">Opções de prato</h2>
-    <p class="suave">Escolha o seu prato para qualquer dia da semana. Cada dia fecha às <strong>{{ $horaLimite }}</strong>
-      do próprio dia (hoje até as {{ $horaLimite }}, amanhã até as {{ $horaLimite }} de amanhã…). Até lá dá para trocar ou cancelar.</p>
+    <p class="suave">Escolha o seu prato para qualquer dia da semana. Até o prazo do prato escolhido dá para trocar ou cancelar.</p>
+    {{-- Lembrete dos prazos (17/12/2026): pelo horário de cada opção definido pelo gestor do cardápio. --}}
+    @if (! empty($lembretes))
+      <div class="cardapio-lembrete" role="note">
+        <strong>Prazos para pedir</strong>
+        <ul>
+          @foreach ($lembretes as $l)
+            <li><strong>{{ $l['titulo'] }}</strong>: {{ $l['texto'] }}</li>
+          @endforeach
+        </ul>
+      </div>
+    @endif
 
     {{-- Só os dias com alguma opção servida (ou com pedido seu): cada opção vale nos dias marcados pelo gestor. --}}
     @if (empty($semana))
@@ -78,13 +88,14 @@
           $p = $d['pedido'];
           $nomeDia = \App\Services\Cardapio\CardapioSemanal::DIAS_NOMES[$d['data']->dayOfWeekIso];
           $doDia = old('dia') === $d['dia'];
+          $cardapio = app(\App\Services\Cardapio\CardapioSemanal::class);
         @endphp
         <li id="pedido-{{ $d['dia'] }}" @class(['cardapio-dia-pedido', 'hoje' => $d['hoje'], 'fechado' => ! $d['aberto'], 'com-pedido' => $p])>
           <div class="cardapio-dia-cabeca">
             <strong>{{ $nomeDia }}</strong>
             <span class="suave">{{ $d['data']->format('d/m') }}</span>
             @if ($d['hoje'])<span class="etiqueta">Hoje</span>@endif
-            <small class="cardapio-dia-situacao">{{ $d['aberto'] ? 'Aberto até '.$horaLimite.($d['hoje'] ? '' : ' do dia') : 'Fechado' }}</small>
+            <small class="cardapio-dia-situacao">{{ $d['aberto'] && $d['ate'] ? 'Aberto até '.$d['ate'] : 'Fechado' }}</small>
           </div>
 
           <div class="cardapio-dia-corpo">
@@ -93,14 +104,15 @@
                 @include('layouts.partials.icone', ['nome' => 'check'])
                 <span>Seu prato: <strong>{{ $p->opcao?->nome }}</strong>@if ($p->observacao) — {{ $p->observacao }}@endif</span>
               </p>
+              @if (! $d['pode_cancelar'] && $p->opcao)
+                <p class="suave cardapio-sem-pedido">Não dá mais para trocar nem cancelar: o prazo terminou às
+                  {{ $cardapio->textoPrazoDoDia($cardapio->prazoDaOpcao($p->opcao, $d['dia']), $d['dia']) }}.</p>
+              @endif
             @elseif (! $d['aberto'])
               <p class="suave cardapio-sem-pedido">Sem pedido.</p>
             @endif
 
-            @if ($d['aberto'] && $d['opcoes']->isEmpty())
-              <p class="suave cardapio-sem-pedido">Nenhuma opção servida neste dia.</p>
-            @endif
-            @if ($d['aberto'] && $d['opcoes']->isNotEmpty())
+            @if ($d['aberto'])
               <div class="cardapio-dia-acoes">
                 <form method="post" action="{{ route('cardapio.light.pedir') }}" class="cardapio-pedido">
                   @csrf
@@ -109,7 +121,12 @@
                     <select name="opcao_id" required data-rotulo="Prato de {{ $nomeDia }}">
                       <option value="">Escolha…</option>
                       @foreach ($d['opcoes'] as $o)
-                        <option value="{{ $o->id }}" @selected((int) ($doDia ? old('opcao_id') : ($p?->opcao_id ?? 0)) === (int) $o->id)>{{ $o->nome }}</option>
+                        @php
+                          $aberta = $d['abertas']->contains('id', $o->id);
+                          $prazoTexto = $cardapio->textoPrazoDoDia($d['prazos'][$o->id], $d['dia']);
+                        @endphp
+                        <option value="{{ $o->id }}" @disabled(! $aberta)
+                                @selected($aberta && (int) ($doDia ? old('opcao_id') : ($p?->opcao_id ?? 0)) === (int) $o->id)>{{ $o->nome }}{{ $o->premium ? ' (premium)' : '' }} — {{ $aberta ? 'até '.$prazoTexto : 'encerrado ('.$prazoTexto.')' }}</option>
                       @endforeach
                     </select>
                   </label>
@@ -119,7 +136,7 @@
                   </label>
                   <button class="botao" type="submit">{{ $p ? 'Trocar' : 'Pedir' }}</button>
                 </form>
-                @if ($p)
+                @if ($p && $d['pode_cancelar'])
                   <form method="post" action="{{ route('cardapio.light.cancelar') }}" data-confirmar-envio="Cancelar o seu prato de {{ $nomeDia }} ({{ $d['data']->format('d/m') }})?">
                     @csrf @method('DELETE')
                     <input type="hidden" name="dia" value="{{ $d['dia'] }}">
@@ -127,6 +144,14 @@
                   </form>
                 @endif
               </div>
+            @elseif ($p && $d['pode_cancelar'])
+              {{-- O pedido ainda está no prazo, mas não há outra opção aberta para trocar: só cancelar. --}}
+              <p class="suave cardapio-sem-pedido">{{ $d['opcoes']->isEmpty() ? 'Nenhuma opção servida neste dia.' : 'Nenhuma outra opção no prazo para trocar.' }}</p>
+              <form method="post" action="{{ route('cardapio.light.cancelar') }}" data-confirmar-envio="Cancelar o seu prato de {{ $nomeDia }} ({{ $d['data']->format('d/m') }})?">
+                @csrf @method('DELETE')
+                <input type="hidden" name="dia" value="{{ $d['dia'] }}">
+                <button class="botao secundario" type="submit">Cancelar</button>
+              </form>
             @endif
           </div>
         </li>
