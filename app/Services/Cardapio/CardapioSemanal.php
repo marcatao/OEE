@@ -175,7 +175,7 @@ class CardapioSemanal
 
     /**
      * Lembrete dos prazos para quem pede (as opções ativas; 17/12/2026): as normais agrupadas pelo horário e cada
-     * premium com o dela.
+     * premium com o dela (títulos "Opção Light" e "Premium", 17/12/2026).
      *
      * @return list<array{titulo: string, texto: string}>
      */
@@ -185,11 +185,13 @@ class CardapioSemanal
         $linhas = [];
         $normais = $ativas->reject(fn (OpcaoLight $o) => $o->premium)->groupBy(fn (OpcaoLight $o) => $o->horaLimite())->sortKeys();
         foreach ($normais as $hora => $opcoes) {
-            $titulo = $normais->count() === 1 ? 'Opções normais' : $opcoes->pluck('nome')->implode(', ');
+            $titulo = $normais->count() === 1 ? 'Opção Light' : $opcoes->pluck('nome')->implode(', ');
             $linhas[] = ['titulo' => $titulo, 'texto' => 'até as '.$hora.' do próprio dia.'];
         }
         foreach ($ativas->filter(fn (OpcaoLight $o) => $o->premium) as $o) {
-            $linhas[] = ['titulo' => 'Premium — '.$o->nome.' (só sexta-feira)', 'texto' => 'até as '.$o->horaLimite().' de quinta-feira (dia anterior).'];
+            // Título curto (pedido do usuário em 17/12/2026): "Premium"; o nome só entra se for outro (a regra de sexta continua no texto).
+            $titulo = mb_strtolower(trim($o->nome)) === 'premium' ? 'Premium' : 'Premium — '.$o->nome;
+            $linhas[] = ['titulo' => $titulo, 'texto' => 'até as '.$o->horaLimite().' de quinta-feira (dia anterior).'];
         }
 
         return $linhas;

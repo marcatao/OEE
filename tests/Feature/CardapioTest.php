@@ -423,8 +423,8 @@ class CardapioTest extends TestCase
         $this->post('/oee/cardapio/light', ['opcao_id' => $premium->id, 'dia' => '2026-12-17'])->assertSessionHasErrors('opcao_id');
         $html = $this->get('/oee/cardapio')->assertOk()->getContent();
         $this->assertStringContainsString('Prazos para pedir', $html);
-        $this->assertStringContainsString('Premium — Prato Premium (só sexta-feira)</strong>: até as 11:00 de quinta-feira (dia anterior).', $html);
-        $this->assertStringContainsString('<strong>Opções normais</strong>: até as 08:30 do próprio dia.', $html);
+        $this->assertStringContainsString('Premium — Prato Premium</strong>: até as 11:00 de quinta-feira (dia anterior).', $html);
+        $this->assertStringContainsString('<strong>Opção Light</strong>: até as 08:30 do próprio dia.', $html);
 
         // Qui 17/12 10:59: ainda troca (para Omelete e de volta).
         Carbon::setTestNow(Carbon::parse('2026-12-17 13:59:00', 'UTC'));
