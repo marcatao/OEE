@@ -52,6 +52,19 @@ class RelatorioManutencaoController extends Controller
 
         $linhas = $consulta->get();
 
+        // "Exportar PDF" (pedido do usuário em 17/12/2026): página pronta para imprimir (A4 deitado) com o cabeçalho da
+        // Alumbra, a data de geração, os filtros usados, os cards e a tabela — o navegador salva em PDF (sem pacote novo).
+        if ($request->input('formato') === 'pdf') {
+            return view('manutencao.relatorios.horas-pdf', [
+                'linhas' => $linhas, 'de' => $de, 'ate' => $ate,
+                'filtrosTexto' => $this->filtrosTexto($filtros),
+                'totalNormais' => (int) $linhas->sum('minutos_normais'),
+                'totalExtras' => (int) $linhas->sum('minutos_extras'),
+                'gerado' => CarbonImmutable::now($fuso),
+                'unidades' => AcessoOs::unidadesHabilitadas($request->user()),
+            ]);
+        }
+
         return view('manutencao.relatorios.horas', [
             'linhas' => $linhas,
             'de' => $de, 'ate' => $ate, 'filtros' => $filtros,
@@ -63,6 +76,25 @@ class RelatorioManutencaoController extends Controller
             'unidades' => AcessoOs::unidadesHabilitadas($request->user()),
             'areas' => AcessoOs::areas(),
             'aproveitamento' => $this->relatorio->aproveitamento($request->user(), $de->startOfDay(), $ate->addDay()->startOfDay(), $filtros),
+        ]);
+    }
+
+    /**
+     * Filtros do relatório de horas em texto (para o PDF): só os escolhidos, pelo nome.
+     *
+     * @return array<string, string>
+     */
+    private function filtrosTexto(array $f): array
+    {
+        $nome = fn ($lista, $id, callable $texto) => ($item = collect($lista)->first(fn ($x) => (int) $x->id === (int) $id)) ? $texto($item) : (string) $id;
+
+        return array_filter([
+            'Unidade' => $f['unidade'] ? (config('oee.unidades')[$f['unidade']] ?? $f['unidade']) : 'Todas as minhas',
+            'Área executante' => $f['area'] ? $nome(AcessoOs::areas(), $f['area'], fn ($a) => $a->nome) : 'Todas',
+            'Tipo' => $f['tipo'] ? SolicitacaoServico::TIPOS[$f['tipo']] : 'Todos',
+            'Mantenedor' => $f['mantenedor'] ? $nome(AcessoOs::mantenedores(), $f['mantenedor'], fn ($m) => $m->nome) : 'Todos',
+            'Máquina' => $f['maquina'] ? $nome(AcessoOs::maquinasParaChamado(), $f['maquina'], fn ($m) => $m->codigo.' — '.$m->nome) : 'Todas',
+            'Centro de custo' => $f['centro_custo'] ?: 'Todos',
         ]);
     }
 

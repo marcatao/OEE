@@ -17,7 +17,7 @@
       <label>Máquina (opcional)
         <select name="maquina_id" data-busca="Buscar máquina pelo nome ou código…">
           <option value="">— nenhuma —</option>
-          @foreach ($maquinas as $m)<option value="{{ $m->id }}" @selected((int) old('maquina_id', $c->maquina_id) === $m->id)>{{ $m->nome }} ({{ $m->codigo }})</option>@endforeach
+          @foreach ($maquinas as $m)<option value="{{ $m->id }}" @selected((int) old('maquina_id', $c->maquina_id) === $m->id)>{{ $m->nome }} ({{ $m->codigo }}) {{ $m->ativo ? '(ativa)' : '(inativa)' }}</option>@endforeach
         </select>
         <small>A máquina de que este componente faz parte (da mesma unidade).</small></label>
       <label class="largo">Observação <input name="observacao" maxlength="500" value="{{ old('observacao', $c->observacao) }}"></label>

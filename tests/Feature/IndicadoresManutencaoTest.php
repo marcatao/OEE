@@ -168,6 +168,40 @@ class IndicadoresManutencaoTest extends TestCase
             ->assertSee('<option value="edificacao" selected>Edificação da máquina</option>', false);
         $this->get('/oee/ordens-de-servico/indicadores?de=2026-09-01&ate=2026-09-30')->assertOk()->assertSee('01/09/2026 a 30/09/2026');
 
+        // 17/12/2026: % das horas do setor (período 240 de 270), mês anterior ao do "Até" (setembro: 90 de 90 = 100%) e a
+        // parte no ano anterior (2025 sem horas = sem %).
+        $this->assertEqualsWithDelta(240 / 270, $inj['pct'], 0.0001);
+        $this->assertSame(90, $inj['mes_anterior']);
+        $this->assertEqualsWithDelta(1.0, $inj['mes_anterior_pct'], 0.0001);
+        $this->assertNull($inj['ano_anterior_pct']);
+        $this->assertSame(['set/2026', 2025], [$dados['mes_anterior'], $dados['ano_anterior']]);
+
+        // "Retirar aprendizes" (17/12/2026): aprendiz = mantenedor da área SENAI. Ele apontou 50 min numa OS da Elétrica
+        // feita só por ele.
+        $senai = AreaExecutante::create(['codigo' => 'SEN', 'nome' => 'SENAI', 'unidade' => 'manutencao']);
+        $aprendiz = Mantenedor::create(['nome' => 'Aprendiz', 'unidade' => 'manutencao'] + $this->jornadaGravada());
+        $aprendiz->definirAreas([$eletrica->id, $senai->id]);
+        $soDele = $os($mmi, 'Feita pelo aprendiz', '2026-10-21 08:00', null);
+        $ap($soDele, $aprendiz, '2026-10-21 09:00', 50);
+        $periodo = [CarbonImmutable::parse('2026-10-01', config('oee.fuso_exibicao')), CarbonImmutable::parse('2026-10-31', config('oee.fuso_exibicao'))];
+        $com = app(IndicadoresManutencao::class)->dados($adm->fresh(), 'manutencao', ...$periodo, setorPor: 'linha');
+        $sem = app(IndicadoresManutencao::class)->dados($adm->fresh(), 'manutencao', ...$periodo, setorPor: 'linha',
+            opcoes: ['setor_aprendizes' => true, 'tempo_aprendizes' => true, 'dist_aprendizes' => true]);
+        $this->assertSame(80, $com['setores']->firstWhere('nome', 'Montagem')['minutos']);
+        $this->assertSame(30, $sem['setores']->firstWhere('nome', 'Montagem')['minutos']);
+        $eleCom = $com['distribuicao']->first(fn ($d) => (int) $d['area']->id === (int) $eletrica->id);
+        $eleSem = $sem['distribuicao']->first(fn ($d) => (int) $d['area']->id === (int) $eletrica->id);
+        $this->assertSame([2, 4, 260], [$eleCom['colaboradores'], $eleCom['os'], $eleCom['horas_homem']]);
+        $this->assertSame([1, 3, 210], [$eleSem['colaboradores'], $eleSem['os'], $eleSem['horas_homem']]);
+        // O card da área dos aprendizes fica com os próprios dados.
+        $this->assertSame(1, $sem['distribuicao']->first(fn ($d) => (int) $d['area']->id === (int) $senai->id)['colaboradores']);
+        // Só máquina parada nas horas por setor.
+        $soDele->forceFill(['maquina_parada' => false])->saveQuietly();
+        $parada = app(IndicadoresManutencao::class)->dados($adm->fresh(), 'manutencao', ...$periodo, setorPor: 'linha', opcoes: ['setor_parada' => true]);
+        $this->assertSame(30, $parada['setores']->firstWhere('nome', 'Montagem')['minutos']);
+        $this->get('/oee/ordens-de-servico/indicadores?setor_aprendizes=1&aprendizes=1&dist_aprendizes=0&setor_parada=1')->assertOk()
+            ->assertSee('Retirar aprendizes')->assertSee('Horas (%) set/2026')->assertSee('Média 2025')->assertSee('ind-neon', false);
+
         // Sem a permissão: proibido.
         $sol->definirPerfis(['solicitante_manutencao']);
         $this->actingAs($sol->fresh())->get('/oee/ordens-de-servico/indicadores')->assertForbidden();

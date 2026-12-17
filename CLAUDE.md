@@ -497,6 +497,16 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   "Serviço geral"; chave `maquina:id`, `item_ti:id`, `ativo:id`, `ferramenta:id`, `local:id`, `geral`). Tempos por
   área: caixa "Só máquina parada" (`?parada=1`, filtra só a consulta dos tempos; o Painel não muda) e "Média | Soma"
   (`?tempo=soma`: soma mensal e do ano, sem a meta e sem dentro/fora).
+  **Pedido de 17/12/2026** (prévia aprovada): cards do resumo e da distribuição "neon/vidro" (`.ind-neon`, cores SÓ nas
+  variáveis `--neon-*` dos dois temas; ícone e cor por área na distribuição); cada seção com os checks à direita da
+  descrição (`.ind-sec-cab`), independentes na URL: horas por setor `?setor_parada=1` e `?setor_aprendizes=1`, tempos
+  `?parada=1`, `?aprendizes=1` e Média|Soma, distribuição `dist_aprendizes` (MARCADO por padrão; `=0` desmarca).
+  **Aprendizes** = mantenedores que atendem uma área executante com `IndicadoresManutencao::AREA_APRENDIZES` ("SENAI")
+  no nome (`aprendizes()`); "Retirar" = os apontamentos deles não contam (tempos: `PainelManutencao::linhasDeTempo(...,
+  $semMantenedores)`, o Painel não muda); na distribuição saem dos cards das OUTRAS áreas os aprendizes (colaboradores),
+  as horas deles e as OS emitidas que só eles apontaram — o card da área deles fica com os próprios dados. Setor: números
+  numa linha — "Horas (%)" (parte do setor no total do período), "Horas (%) <mês anterior ao do Até>" e "Média <ano
+  anterior>" (parte do setor nas horas do ano anterior); `anterior`/`media` antigos continuam calculados.
 - **Listas de OS e SS em painel** (pedido do usuário em 04/12/2026): sem rolagem lateral (`.tabela-chamados`,
   `table-layout:fixed`; em tela estreita cada linha vira cartão com `data-rotulo`), colunas Nº (OS + SS) · Título ·
   Solicitante (foto + setor, `partials.pessoa-cartao` = botão com cartão `popover` de detalhes; mantenedores em
@@ -1049,7 +1059,17 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   situações pela regra única `App\Services\Manutencao\SituacaoPreventiva` (feita, atrasada, programada = gerada antes e
   não começou, em aberto). **Apontar horas** (portal e "Minhas OS" do app): "Apontar como" e filtros pela regra única
   `App\Services\Manutencao\FilaApontamento` (quem aprova OS aponta pelos mantenedores das mesmas áreas; "lançado por" =
-  quem está logado). **Horas por setor**: impressão (`.relatorio-setores` no `@media print`) e planilha
+  quem está logado); desde 17/12/2026, ao entrar pelo menu (endereço sem nada) a tela abre antes o card "Apontar horas"
+  (`dialog#ap-escolha`: jornada, "Hoje: X apontadas", opções com foto; confirmar = `?mantenedor=`, a tela filtrada) e o
+  apontamento em andamento é o painel `.ap-rodando` (selo, OS, início, cronômetro hh:mm:ss no navegador, descrição com
+  exemplo, "Concluir a OS também" ao lado). **Relatório de horas › Exportar PDF** (17/12/2026): `?formato=pdf` = página
+  `manutencao.relatorios.horas-pdf` (A4 deitado, `@page rel-pdf`, cabeçalho Alumbra, data de geração, filtros, cards e
+  tabela; abre a impressão para "Salvar como PDF", sem pacote novo). **Tela da OS** (17/12/2026): box "Componentes" fora
+  da Tecnologia; no Equipamento o rótulo é "Máquina", "Ativo" ou "Ferramenta/molde" pelo que veio da SS (OS ou, se
+  faltar, a SS) e "Inventário de TI" na Tecnologia (`_maquina` com `semEtiqueta`). **Nova SS**: o Tipo acompanha o "O
+  chamado é para" (`data-tipo-automatico`: geral → Serviço geral; máquina/item de TI → Corretiva; só na criação e só
+  quando a escolha muda). **Cadastro de componentes**: máquinas = `AcessoOs::maquinasParaChamado` (regra da SS) com
+  "(ativa)"/"(inativa)" no nome. **Horas por setor**: impressão (`.relatorio-setores` no `@media print`) e planilha
   `App\Support\PlanilhaXlsx` (.xlsx pelo ZipArchive, sem pacote novo). **Tecnologia › Estoque** (permissão `estoque`,
   só com o perfil `admin_tecnologia`): consumíveis em `estoque_produtos` (TemUnidade, padrão Tecnologia) e histórico em
   `estoque_movimentacoes` (entrada, ajuste, saída por OS, devolução; saldo depois, OS, usuário) — a quantidade só muda

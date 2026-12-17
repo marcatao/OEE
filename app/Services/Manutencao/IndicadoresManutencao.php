@@ -37,6 +37,17 @@ final class IndicadoresManutencao
     /** Padrão da tela (pedido do usuário em 09/12/2026: a maioria das máquinas não tem linha). */
     public const SETOR_PADRAO = 'centro_custo';
 
+    /**
+     * Área dos APRENDIZES (pedido do usuário em 17/12/2026, "Retirar aprendizes"): aprendiz = mantenedor que atende uma
+     * área executante com este texto no nome. "Retirar aprendizes" ignora os apontamentos deles.
+     */
+    public const AREA_APRENDIZES = 'SENAI';
+
+    /** Opções das seções (17/12/2026): checks "Só máquina parada" e "Retirar aprendizes" de cada uma. */
+    public const OPCOES_PADRAO = ['setor_parada' => false, 'setor_aprendizes' => false, 'tempo_aprendizes' => false, 'dist_aprendizes' => false];
+
+    private const MESES = [1 => 'jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
     private DiasUteis $calendarios;
 
     public function __construct(private PainelManutencao $painel, private Feriados $feriados, DiasUteis $calendarios)
@@ -46,8 +57,11 @@ final class IndicadoresManutencao
 
     /** @return array<string, mixed> */
     /** @param bool $soParada tempos de atendimento e reparo só das OS com máquina parada (15/12/2026) */
-    public function dados(Usuario $u, string $unidade, CarbonImmutable $deLocal, CarbonImmutable $ateLocal, string $setorPor = self::SETOR_PADRAO, bool $soParada = false): array
+    public function dados(Usuario $u, string $unidade, CarbonImmutable $deLocal, CarbonImmutable $ateLocal, string $setorPor = self::SETOR_PADRAO, bool $soParada = false, array $opcoes = []): array
     {
+        $opcoes += self::OPCOES_PADRAO;
+        $aprendizes = self::aprendizes();
+        $ehAprendiz = fn ($a) => in_array((int) $a->mantenedor_id, $aprendizes['mantenedores'], true);
         $deLocal = $deLocal->startOfDay();
         $ateLocal = $ateLocal->startOfDay();
         $os = fn (): Builder => AcessoOs::filtrar(OrdemServico::query(), $u)
@@ -55,7 +69,8 @@ final class IndicadoresManutencao
         [$antDe, $antAte] = self::periodoAnterior($deLocal, $ateLocal);
 
         // Apontamentos fechados de 12 meses antes do período até o fim dele (setores, médias e horas): uma consulta só.
-        $janelaDe = $deLocal->startOfMonth()->subMonths(12);
+        // Desde 17/12/2026 também o ano anterior inteiro (média do setor em %).
+        $janelaDe = $deLocal->startOfMonth()->subMonths(12)->min(CarbonImmutable::create($ateLocal->year - 1, 1, 1, 0, 0, 0, $deLocal->getTimezone()));
         $aps = ApontamentoHoras::whereNotNull('fim')
             ->where('inicio', '>=', $janelaDe->utc())->where('inicio', '<', $ateLocal->addDay()->utc())
             ->whereIn('ordem_servico_id', $os()->select('ordens_servico.id'))
@@ -77,21 +92,32 @@ final class IndicadoresManutencao
             ->with(['local' => fn ($q) => $q->with(['edificacao' => fn ($e) => $e->with(['planta' => fn ($p) => $p->withoutGlobalScopes()])])])
             // "Onde" (15/12/2026): item de TI, ativo e ferramenta/molde da OS sem máquina.
             ->with(['itemTi' => fn ($q) => $q->with(['tipo', 'responsavel']), 'ativoManutencao', 'ferramenta'])
-            ->get(['id', 'titulo', 'descricao', 'solucao', 'maquina_id', 'local_id', 'item_ti_id', 'ativo_manutencao_id', 'ferramenta_id', 'centro_custo', 'area_executante_id', 'unidade'])->keyBy('id');
+            ->get(['id', 'titulo', 'descricao', 'solucao', 'maquina_id', 'local_id', 'item_ti_id', 'ativo_manutencao_id', 'ferramenta_id', 'centro_custo', 'area_executante_id', 'unidade', 'maquina_parada'])->keyBy('id');
 
         // Tempos (regra do Painel): OS concluídas no ano do "Até"; com "Só máquina parada", só as OS com máquina parada.
         $ano = $ateLocal->year;
         $anoDe = CarbonImmutable::create($ano, 1, 1, 0, 0, 0, $fuso);
         [$linhasTempo] = $this->painel->linhasDeTempo($os()->whereIn('status', ['concluida', 'encerrada'])
             ->where('concluida_em', '>=', $anoDe->utc())->where('concluida_em', '<', $anoDe->addYear()->utc())
-            ->when($soParada, fn ($q) => $q->where('maquina_parada', true)));
+            ->when($soParada, fn ($q) => $q->where('maquina_parada', true)), $opcoes['tempo_aprendizes'] ? $aprendizes['mantenedores'] : []);
+
+        // Horas por setor (17/12/2026): "Só máquina parada" e "Retirar aprendizes" só nesta seção.
+        $apsSetor = $aps->filter(fn ($a) => (! $opcoes['setor_parada'] || ($ordens[(int) $a->ordem_servico_id] ?? null)?->maquina_parada)
+            && (! $opcoes['setor_aprendizes'] || ! $ehAprendiz($a)));
+        $mesAnt = $ateLocal->startOfMonth()->subMonth();
+        $anoAnt = $ateLocal->year - 1;
         $linhasPeriodo = $linhasTempo->filter(fn ($l) => $l['mes'] >= $deLocal->format('Y-m') && $l['mes'] <= $ateLocal->format('Y-m'));
 
         return [
             'resumo' => $this->resumo($os, $deLocal, $ateLocal, $doPeriodo, $ehMaquina, $linhasPeriodo),
-            'setores' => $this->setores($aps, $doPeriodo, $noPeriodo($aps, $antDe, $antAte), $ordens, $setorPor, $deLocal),
+            'setores' => $this->setores($apsSetor, $noPeriodo($apsSetor, $deLocal, $ateLocal), $noPeriodo($apsSetor, $antDe, $antAte), $ordens, $setorPor, $deLocal,
+                $noPeriodo($apsSetor, $mesAnt, $mesAnt->endOfMonth()->startOfDay()),
+                $noPeriodo($apsSetor, CarbonImmutable::create($anoAnt, 1, 1, 0, 0, 0, $fuso), CarbonImmutable::create($anoAnt, 12, 31, 0, 0, 0, $fuso))),
+            'mes_anterior' => self::MESES[$mesAnt->month].'/'.$mesAnt->year,
+            'ano_anterior' => $anoAnt,
             'tempos' => $this->temposPorArea($linhasTempo, $deLocal, $ateLocal),
-            'distribuicao' => $this->distribuicao($os, $unidade, $u, $deLocal, $ateLocal, $doPeriodo, $ordens, $ehMaquina),
+            'distribuicao' => $this->distribuicao($os, $unidade, $u, $deLocal, $ateLocal, $doPeriodo, $ordens, $ehMaquina, $opcoes['dist_aprendizes'] ? $aprendizes : null),
+            'area_aprendizes' => $aprendizes['areas'] !== [],
             'ano' => $ano,
             'anterior' => [$antDe, $antAte],
         ];
@@ -168,14 +194,24 @@ final class IndicadoresManutencao
         };
     }
 
-    private function setores(Collection $aps, Collection $atual, Collection $anterior, Collection $ordens, string $por, CarbonImmutable $de): Collection
+    /**
+     * @param  Collection  $mesAnterior  apontamentos do mês anterior ao do "Até" (17/12/2026: "Horas (%) <mês>")
+     * @param  Collection  $anoAnterior  apontamentos do ano anterior inteiro (17/12/2026: média em %)
+     */
+    private function setores(Collection $aps, Collection $atual, Collection $anterior, Collection $ordens, string $por, CarbonImmutable $de, ?Collection $mesAnterior = null, ?Collection $anoAnterior = null): Collection
     {
+        $mesAnterior ??= collect();
+        $anoAnterior ??= collect();
+        $totalAtual = (int) $atual->sum('min');
+        $totalMes = (int) $mesAnterior->sum('min');
+        $totalAno = (int) $anoAnterior->sum('min');
+        $parte = fn (int $min, int $total) => $total > 0 ? $min / $total : null;
         $ccs = $por === 'centro_custo' ? CentroCusto::withoutGlobalScopes()->get(['ctt_custo', 'ctt_desc01'])
             ->mapWithKeys(fn ($c) => [trim((string) $c->ctt_custo) => trim((string) $c->ctt_desc01)])->all() : [];
         $setor = fn ($a) => $this->setorDa($ordens[(int) $a->ordem_servico_id] ?? null, $por, $ccs);
         // Média mensal: os 12 meses antes do período, contando só os meses em que já houve apontamento (sistema novo
         // não puxa a média para baixo).
-        $antes = $aps->filter(fn ($a) => $a->dia_local < $de->startOfMonth()->format('Y-m-d'));
+        $antes = $aps->filter(fn ($a) => $a->dia_local < $de->startOfMonth()->format('Y-m-d') && $a->dia_local >= $de->startOfMonth()->subMonths(12)->format('Y-m-d'));
         $mesesComDados = max(1, $antes->map(fn ($a) => substr($a->dia_local, 0, 7))->unique()->count());
 
         // Título de cada setor: por centro de custo, só a descrição ("TORNEARIA"); o código fica só na chave do grupo.
@@ -188,8 +224,9 @@ final class IndicadoresManutencao
             }
         }
 
-        return $atual->groupBy($setor)->map(function (Collection $g, string $nome) use ($anterior, $antes, $setor, $mesesComDados, $ordens, $titulos) {
+        return $atual->groupBy($setor)->map(function (Collection $g, string $nome) use ($anterior, $antes, $setor, $mesesComDados, $ordens, $titulos, $mesAnterior, $anoAnterior, $totalAtual, $totalMes, $totalAno, $parte) {
             $total = (int) $g->sum('min');
+            $doMes = (int) $mesAnterior->filter(fn ($a) => $setor($a) === $nome)->sum('min');
             // "Onde" (15/12/2026): máquinas, itens de TI, ativos, ferramentas/moldes e serviço geral (pelo local; sem
             // local = "Serviço geral") juntos, para mostrar o que mais consome horas no setor.
             $porMaquina = $g->groupBy(fn ($a) => self::onde($ordens[(int) $a->ordem_servico_id] ?? null)['chave'])
@@ -218,6 +255,11 @@ final class IndicadoresManutencao
                 'minutos' => $total,
                 'anterior' => (int) $anterior->filter(fn ($a) => $setor($a) === $nome)->sum('min'),
                 'media' => (int) round($antes->filter(fn ($a) => $setor($a) === $nome)->sum('min') / $mesesComDados),
+                // 17/12/2026: % das horas do setor sobre o total de todos os setores (período, mês anterior e ano anterior).
+                'pct' => $parte($total, $totalAtual),
+                'mes_anterior' => $doMes,
+                'mes_anterior_pct' => $parte($doMes, $totalMes),
+                'ano_anterior_pct' => $parte((int) $anoAnterior->filter(fn ($a) => $setor($a) === $nome)->sum('min'), $totalAno),
                 'maquinas' => $porMaquina,
                 // Lista simples de TODAS as OS do setor no período, da que tem mais horas para a que tem menos (a tela
                 // filtra por máquina no navegador; pedido do usuário em 09/12/2026).
@@ -269,6 +311,20 @@ final class IndicadoresManutencao
         }
 
         return ['chave' => 'geral', 'tipo' => 'Serviço geral', 'codigo' => 'Serviço geral', 'descricao' => null, 'rotulo' => 'Serviço geral'];
+    }
+
+    /**
+     * Aprendizes (17/12/2026): as áreas executantes com AREA_APRENDIZES no nome e os mantenedores que atendem alguma delas.
+     *
+     * @return array{areas: list<int>, mantenedores: list<int>}
+     */
+    public static function aprendizes(): array
+    {
+        $areas = AreaExecutante::withoutGlobalScopes()->where('nome', 'like', '%'.self::AREA_APRENDIZES.'%')->pluck('id')->map(fn ($i) => (int) $i)->all();
+        $mantenedores = $areas === [] ? [] : DB::table('os_mantenedor_areas')->whereIn('area_executante_id', $areas)
+            ->distinct()->pluck('mantenedor_id')->map(fn ($i) => (int) $i)->all();
+
+        return ['areas' => $areas, 'mantenedores' => array_values(array_unique($mantenedores))];
     }
 
     private function temposPorArea(Collection $linhas, CarbonImmutable $de, CarbonImmutable $ate): Collection
@@ -370,13 +426,29 @@ final class IndicadoresManutencao
         return $n;
     }
 
-    private function distribuicao(callable $os, string $unidade, Usuario $u, CarbonImmutable $de, CarbonImmutable $ate, Collection $aps, Collection $ordens, callable $ehMaquina): Collection
+    /**
+     * @param  ?array{areas: list<int>, mantenedores: list<int>}  $semAprendizes  "Retirar aprendizes" (17/12/2026): nos cards
+     *                                                                            das OUTRAS áreas saem os aprendizes (colaboradores), as horas deles e as OS emitidas que só eles
+     *                                                                            apontaram; a área dos aprendizes fica com os próprios dados
+     */
+    private function distribuicao(callable $os, string $unidade, Usuario $u, CarbonImmutable $de, CarbonImmutable $ate, Collection $aps, Collection $ordens, callable $ehMaquina, ?array $semAprendizes = null): Collection
     {
+        $aprendizes = $semAprendizes['mantenedores'] ?? [];
+        $areasAprendizes = $semAprendizes['areas'] ?? [];
+        $ehAprendiz = fn ($a) => in_array((int) $a->mantenedor_id, $aprendizes, true);
+        // OS feitas SÓ por aprendizes (todos os apontamentos da OS são deles).
+        $soAprendizes = $aprendizes === [] ? collect() : ApontamentoHoras::query()
+            ->whereIn('ordem_servico_id', $os()->where('ordens_servico.criado_em', '>=', $de->utc())->where('ordens_servico.criado_em', '<', $ate->addDay()->utc())->select('ordens_servico.id'))
+            ->get(['ordem_servico_id', 'mantenedor_id'])->groupBy(fn ($a) => (int) $a->ordem_servico_id)
+            ->filter(fn (Collection $g) => $g->every($ehAprendiz))->keys()->map(fn ($i) => (int) $i)->all();
         $hoje = CarbonImmutable::now(HorasManutencao::fuso())->startOfDay();
         $fimDias = $ate->min($hoje)->max($de);
         $unidades = $unidade === UnidadePadraoTela::TODAS ? AcessoOs::unidadesHabilitadas($u) : [$unidade];
         $areas = AreaExecutante::withoutGlobalScopes()->where('ativo', true)->whereIn('unidade', [...$unidades, 'ambos'])->orderBy('nome')->get();
         $emitidas = $os()->where('ordens_servico.criado_em', '>=', $de->utc())->where('ordens_servico.criado_em', '<', $ate->addDay()->utc())
+            ->selectRaw('area_executante_id, count(*) as total')->groupBy('area_executante_id')->pluck('total', 'area_executante_id')
+            ->mapWithKeys(fn ($t, $k) => [(int) $k => (int) $t]);
+        $emitidasSoAprendizes = $soAprendizes === [] ? collect() : $os()->whereIntegerInRaw('ordens_servico.id', $soAprendizes)
             ->selectRaw('area_executante_id, count(*) as total')->groupBy('area_executante_id')->pluck('total', 'area_executante_id')
             ->mapWithKeys(fn ($t, $k) => [(int) $k => (int) $t]);
         // Colaboradores = mantenedores ATIVOS de hora homem que atendem a área (com o calendário e a jornada de cada um).
@@ -388,12 +460,17 @@ final class IndicadoresManutencao
         $colab = $pares->groupBy(fn ($p) => (int) $p->area)->map(fn ($g) => $g->map(fn ($p) => $mantenedores[(int) $p->mantenedor] ?? null)->filter()->values());
         $porArea = $aps->groupBy(fn ($a) => (int) ($ordens[(int) $a->ordem_servico_id]?->area_executante_id ?? 0));
 
-        return $areas->map(function ($area) use ($de, $fimDias, $emitidas, $colab, $porArea, $ehMaquina) {
+        return $areas->map(function ($area) use ($de, $fimDias, $emitidas, $colab, $porArea, $ehMaquina, $aprendizes, $areasAprendizes, $ehAprendiz, $emitidasSoAprendizes) {
             $osN = $emitidas[(int) $area->id] ?? 0;
             $colaboradores = $colab[(int) $area->id] ?? collect();
+            $horas = $porArea[(int) $area->id] ?? collect();
+            if ($aprendizes !== [] && ! in_array((int) $area->id, $areasAprendizes, true)) {
+                $osN -= $emitidasSoAprendizes[(int) $area->id] ?? 0;
+                $colaboradores = $colaboradores->reject(fn ($m) => in_array((int) $m->id, $aprendizes, true))->values();
+                $horas = $horas->reject($ehAprendiz);
+            }
             $c = $colaboradores->count();
             $dias = $this->diasUteisDosColaboradores($colaboradores, $de, $fimDias);
-            $horas = $porArea[(int) $area->id] ?? collect();
 
             return [
                 'area' => $area,

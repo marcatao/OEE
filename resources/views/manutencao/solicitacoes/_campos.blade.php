@@ -168,7 +168,9 @@
         </div>
         <script type="application/json" id="ss-sugestoes-dados">@json($sugestoes)</script>
         <label>Tipo
-          <select name="tipo" required>
+          {{-- Nova SS (17/12/2026): o Tipo acompanha o "O chamado é para" (Serviço geral → Serviço geral; Máquina ou item
+               de TI → Corretiva); a pessoa pode trocar depois. Na edição não muda sozinho. --}}
+          <select name="tipo" id="ss-tipo" required @unless ($ss->exists) data-tipo-automatico='@json(['geral' => 'servico_geral', 'maquina' => 'corretiva', 'item_ti' => 'corretiva'])' @endunless>
             @foreach (SolicitacaoServico::TIPOS as $valor => $rotulo)<option value="{{ $valor }}" @selected(old('tipo', $ss->tipo) === $valor)>{{ $rotulo }}</option>@endforeach
           </select>
         </label>
@@ -263,9 +265,14 @@
       recurso.disabled = !un;
       recurso.options[0].textContent = un ? 'Escolha…' : 'Escolha primeiro a unidade';
     }
+    var tipoSs = document.getElementById('ss-tipo'), recursoAnterior = recurso.value;
+    var tipoPorRecurso = tipoSs && tipoSs.dataset.tipoAutomatico ? JSON.parse(tipoSs.dataset.tipoAutomatico) : null;
     function aplicarRecurso(inicio) {
       var un = unidade.value;
       opcoesDaUnidade(un, inicio);
+      // Nova SS: Tipo pela escolha (só quando a escolha MUDA; a pessoa pode trocar o Tipo depois).
+      if (tipoPorRecurso && !inicio && recurso.value !== recursoAnterior && tipoPorRecurso[recurso.value]) { tipoSs.value = tipoPorRecurso[recurso.value]; }
+      recursoAnterior = recurso.value;
       var nFerr = filtrarFerramentas(un, inicio), nItens = filtrarItens(un, inicio), nAtivos = filtrarAtivos(un, inicio);
       var escolhido = recurso.value;
       recursoInfo.textContent = !un ? 'Escolha primeiro a unidade.' : (escolhido ? '' : 'Obrigatório: os campos de baixo mudam conforme a escolha.');

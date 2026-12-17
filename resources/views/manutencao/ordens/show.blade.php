@@ -210,7 +210,17 @@
       <div class="os-ficha-bloco">
         <h3>Equipamento</h3>
         <dl>
-          <dt>{{ $os->ferramenta_id ? 'Ferramenta/molde' : ($os->item_ti_id ? 'Item de TI' : ($os->ativo_manutencao_id ? 'Ativo' : 'Máquina')) }}</dt><dd>@include('manutencao._maquina', ['maquina' => $os->maquina, 'ferramenta' => $os->ferramenta, 'itemTi' => $os->itemTi, 'ativoManutencao' => $os->ativoManutencao])</dd>
+          {{-- 17/12/2026: o que foi escolhido na SS (máquina, ativo, ferramenta/molde; na OS ou, se faltar, na SS), com o
+               rótulo do caso; na Tecnologia o rótulo é "Inventário de TI" e mostra o item. --}}
+          @php($eqMaquina = $os->maquina ?? $os->solicitacao?->maquina)
+          @php($eqAtivo = $eqMaquina ? null : ($os->ativoManutencao ?? $os->solicitacao?->ativoManutencao))
+          @php($eqFerramenta = $eqMaquina || $eqAtivo ? null : ($os->ferramenta ?? $os->solicitacao?->ferramenta))
+          @php($eqItemTi = $os->itemTi ?? $os->solicitacao?->itemTi)
+          @php($eqTecnologia = $os->unidade === 'tecnologia')
+          @php($eqRotulo = $eqTecnologia ? 'Inventário de TI' : ($eqFerramenta ? 'Ferramenta/molde' : ($eqAtivo ? 'Ativo' : ($eqItemTi ? 'Inventário de TI' : 'Máquina'))))
+          <dt>{{ $eqRotulo }}</dt><dd>@include('manutencao._maquina', $eqTecnologia
+            ? ['maquina' => null, 'itemTi' => $eqItemTi, 'semEtiqueta' => true]
+            : ['maquina' => $eqMaquina, 'ferramenta' => $eqFerramenta, 'itemTi' => $eqItemTi, 'ativoManutencao' => $eqAtivo, 'semEtiqueta' => true])</dd>
           @if ($os->local)
             <dt>Local</dt><dd>@include('manutencao._local', ['local' => $os->local])</dd>
           @endif
@@ -409,7 +419,10 @@
   </div>
 </details>
 
+{{-- Componentes: fora da Tecnologia (pedido do usuário em 17/12/2026). --}}
+@unless ($os->unidade === 'tecnologia')
 @include('manutencao.ordens._componentes')
+@endunless
 
 {{-- OS aberta: os pedidos/SC e o formulário. OS fechada: só se houver pedido ou SC, com produto e valor do concluído.
      Fora da tela por enquanto (pedido do usuário em 04/12/2026): só volta com config('oee.os_compras_protheus'). --}}

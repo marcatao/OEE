@@ -6,6 +6,7 @@ use App\Models\CentroCusto;
 use App\Models\Linha;
 use App\Models\Manutencao\ApontamentoHoras;
 use App\Models\Manutencao\AreaExecutante;
+use App\Models\Manutencao\AtivoManutencao;
 use App\Models\Manutencao\ComponenteManutencao;
 use App\Models\Manutencao\ComponenteOs;
 use App\Models\Manutencao\Mantenedor;
@@ -112,6 +113,11 @@ class ComponentesOrdemServicoTest extends TestCase
         $this->assertSame([(int) $this->injetora->id, 'manutencao'], [(int) $c->maquina_id, $c->unidade]);
         $this->post('/oee/ordens-de-servico/cadastros/componentes', $base)->assertSessionHasErrors('codigo'); // código único
         $this->get('/oee/ordens-de-servico/cadastros/componentes')->assertSee('RED-01')->assertSee('Injetora 01');
+        // Campo Máquina (17/12/2026): as da abertura de SS, ativas e inativas liberadas, com a situação no nome.
+        (new Maquina)->forceFill(['codigo' => 'INJ-09', 'nome' => 'Injetora 09', 'ativo' => false, 'r_e_c_n_o_' => 9, 'liberado_ss' => true, 'unidade' => 'manutencao'])->saveQuietly();
+        AcessoOs::limparCache();
+        $this->get('/oee/ordens-de-servico/cadastros/componentes/novo')->assertOk()
+            ->assertSee('Injetora 01 (INJ-01) (ativa)')->assertSee('Injetora 09 (INJ-09) (inativa)');
         // Unidade só a que o administrador tem: Tecnologia recusada para o administrador de produção.
         $this->post('/oee/ordens-de-servico/cadastros/componentes', ['codigo' => 'X-1', 'unidade' => 'tecnologia'] + $base)->assertSessionHasErrors('unidade');
         // Desativar não exclui.
@@ -122,6 +128,25 @@ class ComponentesOrdemServicoTest extends TestCase
         $this->componente('TI-01', 'tecnologia');
         $this->get('/oee/ordens-de-servico/cadastros/componentes?situacao=inativos')->assertSee('RED-01')->assertDontSee('TI-01');
         $this->actingAs($this->joao)->get('/oee/ordens-de-servico/cadastros/componentes')->assertForbidden();
+    }
+
+    public function test_box_equipamento_e_componentes_por_unidade(): void
+    {
+        // Pedido do usuário em 17/12/2026: rótulo do equipamento conforme a SS e sem "Componentes" na Tecnologia.
+        $os = $this->os();
+        $this->actingAs($this->adm)->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()
+            ->assertSee('<dt>Máquina</dt>', false)->assertSee('id="componentes"', false);
+        $ativo = AtivoManutencao::create(['codigo' => 'AC-01', 'descricao' => 'Ar-condicionado', 'unidade' => 'manutencao']);
+        $os->forceFill(['maquina_id' => null, 'ativo_manutencao_id' => $ativo->id])->saveQuietly();
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('<dt>Ativo</dt>', false)->assertSee('AC-01');
+
+        $ti = AreaExecutante::create(['codigo' => 'TI', 'nome' => 'Suporte', 'unidade' => 'tecnologia']);
+        $adminTi = $this->usuario(['admin_tecnologia'], 'ti@empresa.com');
+        $osTi = OrdemServico::withoutGlobalScopes()->create(['unidade' => 'tecnologia', 'tipo' => 'corretiva', 'titulo' => 'Notebook', 'area_executante_id' => $ti->id,
+            'prioridade' => 'baixa', 'descricao' => 'Não liga', 'status' => 'aberta']);
+        AcessoOs::limparCache();
+        $this->actingAs($adminTi)->get("/oee/ordens-de-servico/ordens/{$osTi->id}")->assertOk()
+            ->assertSee('<dt>Inventário de TI</dt>', false)->assertDontSee('id="componentes"', false);
     }
 
     public function test_box_de_componentes_horas_e_conclusao(): void

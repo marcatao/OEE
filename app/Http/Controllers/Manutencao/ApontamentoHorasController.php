@@ -41,8 +41,13 @@ class ApontamentoHorasController extends Controller
         // Para outro mantenedor, "Iniciar" só nas OS em que o usuário pode lançar por ele (a mesma regra da tela da OS).
         $podeIniciar = $ordens->mapWithKeys(fn ($os) => [$os->id => ! $outro || AcessoOs::podeAprovar($u, $os)]);
         $cabecalho = $mantenedor ? FilaApontamento::cabecalho($mantenedor) : null;
+        // Card "Apontar horas" (pedido do usuário em 17/12/2026): ao entrar pelo menu (sem nada no endereço) a tela abre
+        // antes a escolha de quem aponta, com a jornada e as horas de hoje de cada opção. Confirmar = a tela filtrada.
+        $escolha = $mantenedor && $request->query() === []
+            ? $opcoes->map(fn ($m) => ['mantenedor' => $m, 'eu' => $eu && (int) $m->id === (int) $eu->id] + FilaApontamento::cabecalho($m))->values()
+            : null;
 
-        return view('manutencao.apontamentos.minhas', compact('mantenedor', 'rodando', 'ordens', 'opcoes', 'outro', 'filtros', 'podeIniciar', 'cabecalho', 'eu'));
+        return view('manutencao.apontamentos.minhas', compact('mantenedor', 'rodando', 'ordens', 'opcoes', 'outro', 'filtros', 'podeIniciar', 'cabecalho', 'eu', 'escolha'));
     }
 
     public function iniciar(Request $request, int $ordem): RedirectResponse

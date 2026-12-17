@@ -1128,6 +1128,13 @@ class OrdensServicoTest extends TestCase
             $this->get($url)->assertOk();
         }
         $this->get('/oee/ordens-de-servico/relatorios/horas?formato=csv')->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+        // Exportar PDF (17/12/2026): página para imprimir com o cabeçalho, a data de geração, os filtros e os cards.
+        $this->get('/oee/ordens-de-servico/relatorios/horas')->assertSee('Exportar PDF');
+        $this->get('/oee/ordens-de-servico/relatorios/horas?formato=pdf&tipo=corretiva')->assertOk()
+            ->assertSee('Apontamentos de horas da manutenção')->assertSee('Gerado em')->assertSee('Tipo: Corretiva')->assertSee('Hora extra')->assertSee('rel-pdf-tabela', false);
+        // Nova SS (17/12/2026): o Tipo acompanha o "O chamado é para" (Serviço geral → Serviço geral; máquina/TI → Corretiva).
+        $this->get('/oee/ordens-de-servico/solicitacoes/nova')->assertOk()
+            ->assertSee('data-tipo-automatico=\'{"geral":"servico_geral","maquina":"corretiva","item_ti":"corretiva"}\'', false);
         // Mantenedor vem do cadastro de usuários (nome, foto, e-mail) e atende várias áreas.
         $maria = $this->usuario(['mantenedor_producao'], 'maria@empresa.com');
         $this->actingAs($admin)->post('/oee/ordens-de-servico/cadastros/mantenedores', ['unidade' => 'manutencao', 'jornada_inicio' => '06:00',

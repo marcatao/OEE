@@ -10,7 +10,11 @@
   <p class="trilha">Ordens de serviço › Relatórios</p>
   <div class="titulo-com-acao">
     <h1>Apontamentos de horas</h1>
-    <a class="botao secundario" href="{{ route('os.relatorios.horas', request()->query() + ['formato' => 'csv']) }}">Exportar para Excel (planilha geral)</a>
+    {{-- Exportar PDF abaixo do Excel (pedido do usuário em 17/12/2026). --}}
+    <div class="rel-exportar">
+      <a class="botao secundario" href="{{ route('os.relatorios.horas', ['formato' => 'csv'] + request()->query()) }}">Exportar para Excel (planilha geral)</a>
+      <a class="botao secundario" href="{{ route('os.relatorios.horas', ['formato' => 'pdf'] + request()->query()) }}" target="_blank" rel="noopener">@include('layouts.partials.icone', ['nome' => 'imprimir']) Exportar PDF</a>
+    </div>
   </div>
   <p class="suave">Hora normal = dentro da jornada do mantenedor; o resto é hora extra. <strong>Décimo</strong> = total em horas decimais (1h30 = 1,50).</p>
   <form method="get" class="filtros">

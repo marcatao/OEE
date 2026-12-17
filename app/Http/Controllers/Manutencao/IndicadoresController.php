@@ -40,6 +40,14 @@ class IndicadoresController extends Controller
         // Tempos de atendimento e reparo (15/12/2026): "Só máquina parada" e "Média | Soma".
         $soParada = $request->boolean('parada');
         $tempo = $request->query('tempo') === 'soma' ? 'soma' : 'media';
+        // Checks das seções (17/12/2026): "Só máquina parada" e "Retirar aprendizes" (área SENAI) de cada seção. Na
+        // distribuição o "Retirar aprendizes" vem MARCADO (dist_aprendizes=0 desmarca).
+        $opcoes = [
+            'setor_parada' => $request->boolean('setor_parada'),
+            'setor_aprendizes' => $request->boolean('setor_aprendizes'),
+            'tempo_aprendizes' => $request->boolean('aprendizes'),
+            'dist_aprendizes' => $request->query('dist_aprendizes') !== '0',
+        ];
 
         return view('manutencao.indicadores', [
             'unidades' => $unidades,
@@ -50,8 +58,9 @@ class IndicadoresController extends Controller
             'setor' => $setor,
             'soParada' => $soParada,
             'tempo' => $tempo,
+            'opcoes' => $opcoes,
             'mesAtual' => $de->equalTo($hoje->startOfMonth()) && $ate->equalTo($hoje),
-        ] + $indicadores->dados($u, $unidade, $de, $ate, $setor, $soParada));
+        ] + $indicadores->dados($u, $unidade, $de, $ate, $setor, $soParada, $opcoes));
     }
 
     public function salvarPadrao(Request $request): RedirectResponse

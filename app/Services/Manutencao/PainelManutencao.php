@@ -154,9 +154,10 @@ final class PainelManutencao
      * Também devolve uma linha por OS + MANTENEDOR que apontou horas nela: atendimento = abertura → 1º apontamento DELE;
      * reparo = 1º apontamento dele → conclusão da OS; minutos = horas apontadas por ele (normais + extras); metas da área.
      *
+     * @param  list<int>  $semMantenedores  apontamentos desses mantenedores não contam (Indicadores, "Retirar aprendizes", 17/12/2026)
      * @return array{0: Collection<int, array{area_id: int, mes: string, atendimento: float, reparo: ?float, meta_atendimento: ?int, meta_reparo: ?int}>, 1: Collection<int, array<string, mixed>>}
      */
-    public function linhasDeTempo($consulta): array
+    public function linhasDeTempo($consulta, array $semMantenedores = []): array
     {
         $ordens = $consulta->with(['solicitacao:id,criado_em', 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes()])
             ->get(['id', 'solicitacao_id', 'area_executante_id', 'criado_em', 'concluida_em']);
@@ -165,6 +166,7 @@ final class PainelManutencao
         }
         // Por OS e mantenedor (o 1º da OS = o menor deles). Sem parâmetros: período longo passa de 2100 OS.
         $porMantenedor = ApontamentoHoras::whereIntegerInRaw('ordem_servico_id', $ordens->pluck('id')->map(fn ($id) => (int) $id)->all())
+            ->when($semMantenedores !== [], fn ($q) => $q->where(fn ($w) => $w->whereNull('mantenedor_id')->orWhereIntegerNotInRaw('mantenedor_id', $semMantenedores)))
             ->groupBy('ordem_servico_id', 'mantenedor_id')
             ->selectRaw('ordem_servico_id, mantenedor_id, MIN(inicio) as primeiro, SUM(COALESCE(minutos_normais, 0) + COALESCE(minutos_extras, 0)) as minutos')
             ->get()->groupBy(fn ($a) => (int) $a->ordem_servico_id);

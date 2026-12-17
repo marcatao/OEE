@@ -51,9 +51,17 @@ class ComponenteManutencaoController extends Controller
     {
         $c = $componente ? ComponenteManutencao::findOrFail($componente) : new ComponenteManutencao(['ativo' => true]);
 
+        // Máquinas (pedido do usuário em 17/12/2026): as mesmas da abertura de SS, ativas e inativas liberadas, com a situação
+        // no nome; a máquina que o componente já tem fica na lista mesmo fora dessa regra.
+        $maquinas = AcessoOs::maquinasParaChamado();
+        if ($c->maquina_id && ! $maquinas->contains(fn ($m) => (int) $m->id === (int) $c->maquina_id)
+            && ($atual = Maquina::withoutGlobalScopes()->find((int) $c->maquina_id, ['id', 'codigo', 'nome', 'centro_custo', 'unidade', 'ativo']))) {
+            $maquinas->push($atual);
+        }
+
         return view('manutencao.cadastros.componente', [
             'c' => $c,
-            'maquinas' => AcessoOs::maquinas(),
+            'maquinas' => $maquinas,
             // OS (que o usuário pode ver) em que o componente entrou, as mais recentes primeiro.
             'usos' => $c->exists ? ComponenteOs::validos()->where('componente_id', $c->id)
                 ->whereIn('ordem_servico_id', AcessoOs::filtrar(OrdemServico::query(), $request->user())->select('ordens_servico.id'))

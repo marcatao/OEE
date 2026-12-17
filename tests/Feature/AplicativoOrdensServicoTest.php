@@ -131,6 +131,10 @@ class AplicativoOrdensServicoTest extends TestCase
         // Portal: João (mantenedor, aprova OS) vê Pedro (mesma área) no "Apontar como"; Zeca (outra área) não.
         $pagina = $this->actingAs($this->joao)->get('/oee/ordens-de-servico/minhas');
         $pagina->assertOk()->assertSee('Apontar como:')->assertSee('Eu (Joao)');
+        // Card "Apontar horas" (17/12/2026): ao entrar pelo menu, a escolha de quem aponta com jornada e horas de hoje.
+        $pagina->assertSee('id="ap-escolha"', false)->assertSee('Confirmar apontamento')->assertSee('Usuário atual • Apontamento pessoal')
+            ->assertSee('Mantenedor • Apontar por ele')->assertSee('apontadas');
+        $this->get('/oee/ordens-de-servico/minhas?mantenedor=')->assertOk()->assertDontSee('id="ap-escolha"', false);
         $this->assertSame(['João', 'Pedro'], $pagina->viewData('opcoes')->pluck('nome')->all());
         $ids = fn ($r) => $r->viewData('ordens')->pluck('id')->map(fn ($i) => (int) $i)->sort()->values()->all();
         // Padrão (comportamento antigo): as dele + as sem responsável.
@@ -145,6 +149,12 @@ class AplicativoOrdensServicoTest extends TestCase
         $this->assertSame([$semNinguem->id], $ids($this->get('/oee/ordens-de-servico/minhas?responsavel=sem')));
         $this->assertSame([$pedroEJoao->id], $ids($this->get('/oee/ordens-de-servico/minhas?situacoes[]=em_execucao')));
         $this->assertSame([$semNinguem->id, $soJoao->id], $ids($this->get('/oee/ordens-de-servico/minhas?de=2026-12-06&ate=2026-12-08')));
+        // Apontamento em andamento (17/12/2026): faixa com o selo, a OS, o início e o cronômetro; descrição e "Concluir a OS também".
+        $rodando = ApontamentoHoras::create(['ordem_servico_id' => $soJoao->id, 'mantenedor_id' => $this->mJoao->id, 'inicio' => now()->subMinutes(75)]);
+        $this->get('/oee/ordens-de-servico/minhas?mantenedor=')->assertOk()->assertSee('Em andamento')->assertSee($soJoao->numeroFormatado())
+            ->assertSee('data-cronometro-desde="'.$rodando->inicio->getTimestamp().'"', false)->assertSee('Descrição do serviço prestado')
+            ->assertSee('Concluir a OS também')->assertSee('Encerrar apontamento');
+        $rodando->delete();
         // Mantenedor de fora das opções na URL: volta para o próprio usuário.
         $this->assertSame('João', $this->get('/oee/ordens-de-servico/minhas?mantenedor='.$mOutraArea->id)->viewData('mantenedor')->nome);
 
