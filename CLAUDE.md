@@ -886,7 +886,10 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   checks seg–dom, ao menos um; pausar = Desativar). A pessoa só vê e só pede (servidor confere, `CardapioSemanal::
   pedir`) a opção nos dias marcados; dia sem opção nem pedido não aparece (`diasVisiveis`); pedido já feito vale mesmo
   com o dia desmarcado depois; app = `opcoesDoDia()` de hoje. Datas especiais (Natal, feriado) ficam de fora. Cardápios
-  anteriores = um por semana (o envio mais recente). UM pedido por pessoa e dia LOCAL em
+  anteriores = até 3, um por semana (o envio mais recente). Gestão (`cardapio._gestao-opcoes`, só quem gerencia) LOGO
+  ABAIXO da imagem: resumo "O que os solicitantes veem em cada dia" + opções com "Marcar todos | Desmarcar todos"
+  (`[data-marcar-todos]`); salvar volta ao mesmo lugar da página com as opções abertas (`[data-manter-posicao]` +
+  `details[data-manter-aberto]`, componentes.js 13). UM pedido por pessoa e dia LOCAL em
   `cardapio_pedidos_light` (`dia` texto AAAA-MM-DD; trocar/cancelar = `cancelado_em`) para QUALQUER dia da semana
   atual (segunda a domingo, `CardapioSemanal::semana`/`diasDaSemana`; a tela mostra os dias com opção, campo `dia` no
   pedir/cancelar do portal e da API — sem = hoje) e CADA DIA fecha às 08:30 do PRÓPRIO dia (`prazoAberto($dia)`: dia

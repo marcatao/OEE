@@ -37,10 +37,11 @@ class CardapioController extends Controller
             $dados += [
                 'dia' => $dia, 'pedidos' => $pedidos, 'resumo' => $this->cardapio->resumo($pedidos),
                 'todasOpcoes' => $this->cardapio->opcoesParaGerenciar(),
-                // Um por semana (o envio mais recente dela), sem a semana do cardápio atual.
+                'semanaGestao' => $this->cardapio->semana(), // o que os solicitantes veem em cada dia
+                // Até 3, um por semana (o envio mais recente dela), sem a semana do cardápio atual.
                 'anteriores' => Cardapio::query()->with('postadoPor')->orderByDesc('id')->limit(40)->get()
                     ->reject(fn (Cardapio $c) => $atual && $c->inicio()->isSameDay($atual->inicio()))
-                    ->unique(fn (Cardapio $c) => $c->inicio()->toDateString())->take(8)->values(),
+                    ->unique(fn (Cardapio $c) => $c->inicio()->toDateString())->take(3)->values(),
                 'semanaPadrao' => now()->setTimezone(config('oee.fuso_exibicao'))->startOfWeek(Carbon::MONDAY)->toDateString(),
             ];
         }

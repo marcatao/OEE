@@ -293,14 +293,44 @@ class CardapioTest extends TestCase
         $this->assertSame(2, OpcaoLight::where('nome', 'Omelete')->count());
     }
 
-    public function test_cardapios_anteriores_um_por_semana(): void
+    public function test_cardapios_anteriores_no_maximo_tres_um_por_semana(): void
     {
-        foreach (['2026-12-07', '2026-12-07', '2026-12-14'] as $i => $semana) {
+        foreach (['2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07', '2026-12-07', '2026-12-14'] as $i => $semana) {
             Cardapio::create(['semana_inicio' => $semana, 'semana_fim' => $semana, 'arquivo' => "cardapio/{$i}.jpg", 'tipo' => 'image/jpeg',
                 'observacao' => "envio-{$i}"]);
         }
         $html = $this->actingAs($this->autor)->get('/oee/cardapio')->assertOk()->getContent();
         $this->assertSame(1, substr_count($html, 'Cardápio da semana de 07/12'), 'só o envio mais recente da semana anterior');
+        $this->assertStringContainsString('Cardápio da semana de 30/11', $html);
+        $this->assertStringContainsString('Cardápio da semana de 23/11', $html);
+        $this->assertStringNotContainsString('Cardápio da semana de 16/11', $html); // no máximo 3
+    }
+
+    public function test_gestao_das_opcoes_logo_abaixo_do_cardapio_com_resumo_de_cada_dia_so_para_quem_gerencia(): void
+    {
+        $this->actingAs($this->autor)->patch('/oee/cardapio/opcoes/'.$this->opcao('Omelete')->id.'/dias', ['dias' => [1]]);
+        $this->patch('/oee/cardapio/opcoes/'.$this->opcao('Omelete de frios')->id.'/dias', ['dias' => [1, 2]]);
+        $this->patch('/oee/cardapio/opcoes/'.$this->opcao('Filé de frango')->id.'/dias', ['dias' => [2]]);
+        $this->patch('/oee/cardapio/opcoes/'.$this->opcao('Filé de frango')->id); // desativada: não aparece no resumo
+
+        $html = $this->get('/oee/cardapio')->assertOk()->getContent();
+        $gestao = strpos($html, 'id="opcoes-light"');
+        $this->assertNotFalse($gestao);
+        $this->assertLessThan(strpos($html, 'id="pratos"'), $gestao, 'gestão logo abaixo da imagem, antes dos pedidos');
+        $this->assertGreaterThan(strpos($html, 'cardapio-semana'), $gestao);
+        $this->assertStringContainsString('O que os solicitantes veem em cada dia', $html);
+        $inicio = strpos($html, 'cardapio-resumo-dias');
+        $resumo = substr($html, $inicio, strpos($html, '<h3 class="cardapio-subtitulo">Opções</h3>') - $inicio);
+        $this->assertSame(1, substr_count($resumo, '<li>Omelete</li>'));
+        $this->assertSame(2, substr_count($resumo, '<li>Omelete de frios</li>'));
+        $this->assertSame(0, substr_count($resumo, '<li>Filé de frango</li>'));
+        $this->assertSame(5, substr_count($html, 'Nenhuma opção: o dia não aparece.'));
+        $this->assertStringContainsString('data-marcar-todos', $html);
+        $this->assertStringContainsString('data-manter-posicao', $html);
+
+        // Quem só pede não vê a gestão.
+        $this->actingAs($this->ana)->get('/oee/cardapio')->assertOk()->assertDontSee('id="opcoes-light"', false)
+            ->assertDontSee('O que os solicitantes veem em cada dia')->assertDontSee('Cardápios anteriores');
     }
 
     public function test_lista_e_aviso_dos_pedidos_para_quem_postou_o_cardapio(): void

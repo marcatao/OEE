@@ -1145,3 +1145,60 @@
   window.addEventListener('load', todas);
   window.addEventListener('beforeprint', todas);
 })();
+
+/*
+ * 13) Manter a posição da página ao salvar e "Marcar todos | Desmarcar todos" (Cardápio, 17/12/2026).
+ *   - Formulário dentro de [data-manter-posicao]: ao enviar guarda a rolagem e os <details data-manter-aberto="chave">
+ *     abertos (sessionStorage, só esta aba); na volta para o MESMO endereço (até 60 s depois) reabre esses quadros e
+ *     rola até onde estava, em vez de ir para o topo ou para a âncora do redirecionamento.
+ *   - <button data-marcar-todos> dentro de um [data-grupo-marcar]: marca todos os checks do grupo (ou desmarca, se
+ *     todos já estão marcados); o texto do botão acompanha.
+ */
+(function () {
+  var CHAVE = 'oee-manter-posicao';
+
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (e.defaultPrevented || !form.closest || !form.closest('[data-manter-posicao]')) return;
+    var abertos = [];
+    document.querySelectorAll('details[data-manter-aberto][open]').forEach(function (d) { abertos.push(d.dataset.manterAberto); });
+    try {
+      sessionStorage.setItem(CHAVE, JSON.stringify({ caminho: location.pathname, y: window.scrollY, abertos: abertos, t: Date.now() }));
+    } catch (erro) { /* sem sessionStorage: segue como antes */ }
+  });
+
+  function restaurar() {
+    var dados = null;
+    try { dados = JSON.parse(sessionStorage.getItem(CHAVE) || 'null'); sessionStorage.removeItem(CHAVE); } catch (erro) { return; }
+    if (!dados || dados.caminho !== location.pathname || Date.now() - dados.t > 60000) return;
+    (dados.abertos || []).forEach(function (chave) {
+      var d = document.querySelector('details[data-manter-aberto="' + String(chave).replace(/"/g, '') + '"]');
+      if (d) d.open = true;
+    });
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    window.scrollTo(0, dados.y || 0);
+  }
+  if (document.readyState === 'complete') restaurar(); else window.addEventListener('load', restaurar);
+
+  function textoMarcar(grupo) {
+    var botao = grupo.querySelector('[data-marcar-todos]');
+    var checks = grupo.querySelectorAll('input[type="checkbox"]');
+    if (!botao || !checks.length) return;
+    var todos = Array.prototype.every.call(checks, function (c) { return c.checked; });
+    botao.textContent = todos ? 'Desmarcar todos' : 'Marcar todos';
+  }
+  document.addEventListener('click', function (e) {
+    var botao = e.target.closest && e.target.closest('[data-marcar-todos]');
+    if (!botao) return;
+    var grupo = botao.closest('[data-grupo-marcar]');
+    if (!grupo) return;
+    var checks = grupo.querySelectorAll('input[type="checkbox"]');
+    var marcar = !Array.prototype.every.call(checks, function (c) { return c.checked; });
+    checks.forEach(function (c) { c.checked = marcar; c.dispatchEvent(new Event('change', { bubbles: true })); });
+    textoMarcar(grupo);
+  });
+  document.addEventListener('change', function (e) {
+    var grupo = e.target.closest && e.target.closest('[data-grupo-marcar]');
+    if (grupo && e.target.type === 'checkbox') textoMarcar(grupo);
+  });
+})();

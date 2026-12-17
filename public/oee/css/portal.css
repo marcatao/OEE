@@ -2561,6 +2561,16 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .cardapio-nova-opcao { display:grid; gap:.6rem; padding:.75rem; border:1px dashed var(--borda-campo); border-radius:10px; }
 .cardapio-nova-opcao-linha { display:flex; flex-wrap:wrap; gap:.5rem; }
 .cardapio-nova-opcao-linha input { flex:1 1 14rem; }
+.cardapio-opcoes { margin:.5rem 0 1rem; }
+.cardapio-resumo-dias { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); gap:.5rem; }
+.cardapio-resumo-dias > li { padding:.5rem .65rem; border:1px solid var(--borda); border-radius:10px; background:var(--cartao); min-width:0; }
+.cardapio-resumo-dias > li.hoje { border-color:var(--primaria); box-shadow:inset 0 3px 0 var(--primaria); }
+.cardapio-resumo-dias > li.passado, .cardapio-resumo-dias > li.vazio { background:var(--fundo); }
+.cardapio-resumo-dia-cabeca { display:flex; flex-wrap:wrap; align-items:baseline; gap:.15rem .4rem; margin-bottom:.3rem; }
+.cardapio-resumo-dias ul { margin:0; padding-left:1rem; font-size:.88rem; }
+.cardapio-resumo-dias p { margin:0; font-size:.85rem; }
+.cardapio-checks-dias .cardapio-marcar-todos { margin-left:.25rem; }
+#opcoes-light h2 .etiqueta { vertical-align:middle; margin-left:.35rem; font-size:.75rem; color:var(--primaria); }
 .cardapio-subtitulo { margin:1.5rem 0 .5rem; font-size:1rem; }
 .cardapio-anteriores { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(9rem, 1fr)); gap:.75rem; }
 .cardapio-anteriores li { display:grid; gap:.3rem; font-size:.85rem; }
