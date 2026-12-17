@@ -279,8 +279,12 @@ class CardapioSemanal
         return PedidoLight::query()->with('opcao')->where('dia', $dia ?? $this->hoje())->where('usuario_id', $u->id)->first();
     }
 
-    /** Faz (ou troca) o pedido do dia (padrão hoje; qualquer dia da semana atual que ainda não fechou). */
-    public function pedir(Usuario $u, int $opcaoId, ?string $observacao = null, ?string $dia = null): PedidoLight
+    /**
+     * Faz (ou troca) o pedido do dia (padrão hoje; qualquer dia da semana atual que ainda não fechou). `$horaRefeicao`
+     * = horário da refeição (HH:MM local); o portal EXIGE (`$exigirHora`), o app ainda não envia: sem ele, o pedido fica
+     * com o horário que já tinha.
+     */
+    public function pedir(Usuario $u, int $opcaoId, ?string $observacao = null, ?string $dia = null, ?string $horaRefeicao = null, bool $exigirHora = false): PedidoLight
     {
         $dia = $this->exigirPrazo($dia);
         $opcao = OpcaoLight::query()->ativas()->whereKey($opcaoId)->first();
@@ -304,11 +308,22 @@ class CardapioSemanal
         if (mb_strlen($observacao) > self::OBSERVACAO_MAX) {
             throw ValidationException::withMessages(['observacao' => 'A observação passa de '.self::OBSERVACAO_MAX.' caracteres.']);
         }
+        $horaRefeicao = trim((string) $horaRefeicao);
+        if ($horaRefeicao === '' && $exigirHora) {
+            throw ValidationException::withMessages(['hora_refeicao' => 'Informe o horário da refeição.']);
+        }
+        if ($horaRefeicao !== '' && ! preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $horaRefeicao = substr($horaRefeicao, 0, 5))) {
+            throw ValidationException::withMessages(['hora_refeicao' => 'Informe o horário da refeição no formato HH:MM.']);
+        }
 
-        return DB::transaction(function () use ($u, $opcao, $observacao, $dia) {
+        return DB::transaction(function () use ($u, $opcao, $observacao, $dia, $horaRefeicao) {
             $pedido = PedidoLight::query()->where('dia', $dia)->where('usuario_id', $u->id)->lockForUpdate()->first()
                 ?? new PedidoLight(['dia' => $dia, 'usuario_id' => $u->id]);
-            $pedido->fill(['opcao_id' => (int) $opcao->id, 'observacao' => $observacao !== '' ? $observacao : null, 'cancelado_em' => null])->save();
+            $pedido->fill(['opcao_id' => (int) $opcao->id, 'observacao' => $observacao !== '' ? $observacao : null, 'cancelado_em' => null]);
+            if ($horaRefeicao !== '') {
+                $pedido->hora_refeicao = $horaRefeicao;
+            }
+            $pedido->save();
 
             return $pedido->load('opcao');
         });

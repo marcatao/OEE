@@ -166,7 +166,7 @@ class InicioAplicativo
                 'prazo_aberto' => $this->cardapio->prazoAberto(),
                 'ate' => $this->cardapio->horaLimite(),
                 'pedido' => $valido ? ['opcao_id' => (int) $pedido->opcao_id, 'nome' => (string) $pedido->opcao?->nome,
-                    'observacao' => $pedido->observacao] : null,
+                    'observacao' => $pedido->observacao, 'hora_refeicao' => $pedido->hora_refeicao] : null,
                 'opcoes' => $this->cardapio->opcoesDoDia()->filter(fn ($o) => $this->cardapio->opcaoAberta($o, $this->cardapio->hoje()))->values()->map(fn ($o) => ['id' => (int) $o->id, 'nome' => (string) $o->nome])->values()->all(),
             ],
         ];

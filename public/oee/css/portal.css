@@ -2518,6 +2518,8 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .cardapio-meu-pedido span { color:var(--texto); }
 .cardapio-pedido { display:flex; flex-wrap:wrap; gap:.75rem 1rem; align-items:flex-end; margin-top:1rem; }
 .cardapio-pedido label { flex:1 1 14rem; }
+.cardapio-pedido label.cardapio-hora-refeicao { flex:0 1 10rem; }
+.cardapio-hora-col { white-space:nowrap; font-weight:600; }
 .cardapio-pedido + form { margin-top:.75rem; }
 .cardapio-dias { list-style:none; margin:1rem 0 0; padding:0; display:grid; gap:.6rem; }
 .cardapio-dia-pedido { display:grid; grid-template-columns:9rem 1fr; gap:.5rem 1rem; align-items:start; padding:.75rem 1rem; border:1px solid var(--borda); border-radius:12px; background:var(--cartao); }
@@ -2590,6 +2592,11 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .cardapio-prazo-hora { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; font-size:.9rem; font-weight:600; }
 .cardapio-prazo-hora input { min-height:2.2rem; border:1px solid var(--borda-campo); border-radius:8px; padding:.2rem .5rem; background:var(--cartao); color:var(--texto); font:inherit; }
 .cardapio-prazo-hora .suave { font-weight:400; }
+.cardapio-prazo-detalhe summary { cursor:pointer; font-size:.9rem; padding:.15rem 0; }
+.cardapio-prazo-detalhe summary strong { color:var(--texto); }
+.cardapio-prazo-alterar { color:var(--primaria); font-weight:600; }
+.cardapio-prazo-detalhe[open] .cardapio-prazo-alterar, .cardapio-prazo-detalhe[open] summary [data-prazo-texto] { display:none; }
+.cardapio-prazo-detalhe .cardapio-prazo-hora { margin-top:.45rem; }
 .cardapio-premium-aviso { display:none; flex-basis:100%; }
 .cardapio-checks-dias:disabled { opacity:.6; }
 .cardapio-checks-dias:disabled .cardapio-premium-aviso { display:block; }

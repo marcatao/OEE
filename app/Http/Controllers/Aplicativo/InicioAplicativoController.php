@@ -53,8 +53,10 @@ class InicioAplicativoController extends Controller
     public function pedirLight(Request $request, CardapioSemanal $cardapio): JsonResponse
     {
         $dados = $request->validate(['opcao_id' => ['required', 'integer'], 'observacao' => ['nullable', 'string', 'max:500'],
-            'dia' => ['nullable', 'string', 'max:10']]); // dia AAAA-MM-DD da semana atual (sem = hoje, apps antigos)
-        $cardapio->pedir($request->user(), (int) $dados['opcao_id'], $dados['observacao'] ?? null, $dados['dia'] ?? null);
+            'dia' => ['nullable', 'string', 'max:10'], // dia AAAA-MM-DD da semana atual (sem = hoje, apps antigos)
+            'hora_refeicao' => ['nullable', 'string', 'max:8']]); // HH:MM; o app ainda não envia (sem = mantém o do pedido)
+        $cardapio->pedir($request->user(), (int) $dados['opcao_id'], $dados['observacao'] ?? null, $dados['dia'] ?? null,
+            $dados['hora_refeicao'] ?? null);
 
         return response()->json(['cardapio' => $this->inicio->cardapio($request->user())]);
     }

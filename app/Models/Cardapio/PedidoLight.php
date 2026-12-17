@@ -19,7 +19,7 @@ class PedidoLight extends Model
 
     protected $table = 'cardapio_pedidos_light';
 
-    protected $fillable = ['dia', 'usuario_id', 'opcao_id', 'observacao', 'cancelado_em'];
+    protected $fillable = ['dia', 'usuario_id', 'opcao_id', 'observacao', 'hora_refeicao', 'cancelado_em'];
 
     protected function casts(): array
     {

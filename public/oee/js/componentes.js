@@ -1215,8 +1215,19 @@
     var de = premium.checked ? premium.dataset.horaPadrao : premium.dataset.horaPremium;
     var para = premium.checked ? premium.dataset.horaPremium : premium.dataset.horaPadrao;
     if (hora && (hora.value === '' || hora.value === de)) hora.value = para;
-    var texto = form.querySelector('[data-prazo-texto]');
-    if (texto) texto.textContent = premium.checked ? 'de quinta-feira (dia anterior)' : 'do próprio dia';
+    form.querySelectorAll('[data-prazo-texto]').forEach(function (texto) {
+      texto.textContent = premium.checked ? 'de quinta-feira (dia anterior)' : 'do próprio dia';
+    });
+    resumoPrazo(form);
+  });
+  // O horário fica num <details> recolhido: o resumo ([data-prazo-resumo]) mostra o horário escolhido.
+  function resumoPrazo(form) {
+    var hora = form.querySelector('[data-hora-limite]');
+    var resumo = form.querySelector('[data-prazo-resumo]');
+    if (hora && resumo) resumo.textContent = hora.value || '—';
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target.matches && e.target.matches('input[data-hora-limite]') && e.target.form) resumoPrazo(e.target.form);
   });
   // <details data-acordeao="grupo">: abrir um fecha os outros abertos do mesmo grupo (o atributo name="grupo" faz o
   // mesmo nos navegadores novos; isto cobre os antigos).

@@ -78,8 +78,10 @@ class CardapioController extends Controller
             'opcao_id' => ['required', 'integer'],
             'observacao' => ['nullable', 'string', 'max:'.CardapioSemanal::OBSERVACAO_MAX],
             'dia' => ['nullable', 'string', 'max:10'],
-        ], ['opcao_id.required' => 'Escolha o prato.']);
-        $pedido = $this->cardapio->pedir($request->user(), (int) $dados['opcao_id'], $dados['observacao'] ?? null, $dados['dia'] ?? null);
+            'hora_refeicao' => ['required', 'string', 'max:8'],
+        ], ['opcao_id.required' => 'Escolha o prato.', 'hora_refeicao.required' => 'Informe o horário da refeição.']);
+        $pedido = $this->cardapio->pedir($request->user(), (int) $dados['opcao_id'], $dados['observacao'] ?? null,
+            $dados['dia'] ?? null, $dados['hora_refeicao'], exigirHora: true);
 
         return redirect()->to(route('cardapio.index').'#pedido-'.$pedido->dia)
             ->with('ok', 'Pedido de prato '.$this->cardapio->rotuloDia($pedido->dia).' registrado: '.$pedido->opcao?->nome.'.');

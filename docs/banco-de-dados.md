@@ -391,6 +391,7 @@ erDiagram
         datetime cancelado_em
         datetime criado_em
         datetime atualizado_em
+        nvarchar(5) hora_refeicao
     }
     cardapios {
         bigint id PK
@@ -2729,7 +2730,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`calendario_dias`](#calendario_dias) | Sistema | `id` | 9 | 3 |
 | [`calendarios`](#calendarios) | Sistema | `id` | 11 | 2 |
 | [`cardapio_opcoes_light`](#cardapio_opcoes_light) | Sistema | `id` | 13 | 3 |
-| [`cardapio_pedidos_light`](#cardapio_pedidos_light) | Sistema | `id` | 8 | 2 |
+| [`cardapio_pedidos_light`](#cardapio_pedidos_light) | Sistema | `id` | 9 | 2 |
 | [`cardapios`](#cardapios) | Sistema | `id` | 13 | 2 |
 | [`centros_custo`](#centros_custo) | Protheus | `id` | 16 | 2 |
 | [`clientes`](#clientes) | Protheus | `id` | 22 | 0 |
@@ -3484,6 +3485,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `cancelado_em` | `datetime` | sim |  |  |
 | `criado_em` | `datetime` | sim |  |  |
 | `atualizado_em` | `datetime` | sim |  |  |
+| `hora_refeicao` | `nvarchar(5)` | sim |  |  |
 
 **Índices:** `cardapio_pedidos_light_dia_usuario_id_unique` único (dia, usuario_id)
 

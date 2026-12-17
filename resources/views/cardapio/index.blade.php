@@ -102,7 +102,7 @@
             @if ($p)
               <p class="cardapio-meu-pedido" role="status">
                 @include('layouts.partials.icone', ['nome' => 'check'])
-                <span>Seu prato: <strong>{{ $p->opcao?->nome }}</strong>@if ($p->observacao) — {{ $p->observacao }}@endif</span>
+                <span>Seu prato: <strong>{{ $p->opcao?->nome }}</strong>@if ($p->hora_refeicao) às <strong>{{ $p->hora_refeicao }}</strong>@endif @if ($p->observacao) — {{ $p->observacao }}@endif</span>
               </p>
               @if (! $d['pode_cancelar'] && $p->opcao)
                 <p class="suave cardapio-sem-pedido">Não dá mais para trocar nem cancelar: o prazo terminou às
@@ -133,6 +133,10 @@
                   <label>Observação (opcional)
                     <input type="text" name="observacao" maxlength="{{ \App\Services\Cardapio\CardapioSemanal::OBSERVACAO_MAX }}"
                            value="{{ $doDia ? old('observacao') : ($p?->observacao ?? '') }}" placeholder="Ex.: sem cebola">
+                  </label>
+                  <label class="cardapio-hora-refeicao">Horário da refeição
+                    <input type="time" name="hora_refeicao" required data-rotulo="Horário da refeição de {{ $nomeDia }}"
+                           value="{{ $doDia ? old('hora_refeicao') : ($p?->hora_refeicao ?? '') }}">
                   </label>
                   <button class="botao" type="submit">{{ $p ? 'Trocar' : 'Pedir' }}</button>
                 </form>
@@ -183,7 +187,7 @@
         </ul>
         <div class="rolagem" tabindex="0" role="region" aria-label="Pedidos de prato">
           <table class="tabela">
-            <thead><tr><th>Pessoa</th><th>Setor</th><th>Prato</th><th>Observação</th><th title="Data e hora do último salvamento do pedido (pedido ou troca)">Último salvamento</th></tr></thead>
+            <thead><tr><th>Pessoa</th><th>Setor</th><th>Prato</th><th>Observação</th><th>Horário da refeição</th><th title="Data e hora do último salvamento do pedido (pedido ou troca)">Último salvamento</th></tr></thead>
             <tbody>
               @foreach ($pedidos as $p)
                 <tr>
@@ -191,6 +195,7 @@
                   <td>{{ $p->usuario?->departamento ?: ($p->usuario?->setor ?: '—') }}</td>
                   <td><strong>{{ $p->opcao?->nome }}</strong></td>
                   <td class="cardapio-quebra">{{ $p->observacao ?: '—' }}</td>
+                  <td class="cardapio-hora-col">{{ $p->hora_refeicao ?: '—' }}</td>
                   <td class="cardapio-salvo">@dataHora($p->atualizado_em)@if ($p->foiAlterado())<small class="suave">Alterado · 1º pedido em @dataHora($p->criado_em)</small>@endif</td>
                 </tr>
               @endforeach
