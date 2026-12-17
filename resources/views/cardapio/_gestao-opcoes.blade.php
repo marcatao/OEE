@@ -26,7 +26,7 @@
         <div class="cardapio-resumo-dia-cabeca">
           <strong>{{ $cs::DIAS_NOMES[$d['data']->dayOfWeekIso] }}</strong>
           <span class="suave">{{ $d['data']->format('d/m') }}</span>
-          @if ($d['hoje'])<span class="etiqueta">Hoje</span>@endif
+          @if ($d['hoje'])<span class="etiqueta cardapio-resumo-hoje">Hoje</span>@endif
         </div>
         @if ($d['opcoes']->isEmpty())
           <p class="suave">Nenhuma opção: o dia não aparece.</p>
