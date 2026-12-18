@@ -90,7 +90,7 @@ class SincronizacaoProtheusTest extends TestCase
         $this->assertSame(['1001', '1002'], CentroCusto::orderBy('ctt_custo')->pluck('ctt_custo')->all());
         $this->assertSame('USINAGEM', rtrim(CentroCusto::where('ctt_custo', '1001')->value('ctt_desc01')));
 
-        $this->assertSame(['centros_custo', 'maquinas', 'produtos', 'estruturas', 'ferramentas', 'roteiros', 'ordens_producao', 'empenhos_op', 'faltas_produto', 'movimentos_producao', 'clientes', 'pedidos_venda', 'notas_fiscais_op'],
+        $this->assertSame(['centros_custo', 'maquinas', 'produtos', 'grupos_produto', 'estruturas', 'ferramentas', 'roteiros', 'ordens_producao', 'empenhos_op', 'faltas_produto', 'movimentos_producao', 'clientes', 'pedidos_venda', 'notas_fiscais_op'],
             Sincronizacao::orderBy('id')->pluck('chave')->all());
         $s = Sincronizacao::where('chave', 'centros_custo')->sole();
         $this->assertSame(['centros_custo', 'manual', 'sucesso', 3, 2, 0, 1, $admin->id],

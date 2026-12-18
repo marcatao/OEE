@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **176** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **177** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -660,6 +660,8 @@ erDiagram
         nchar(1) d_e_l_e_t_
         int r_e_c_n_o_ UK
         datetime sincronizado_em
+        nvarchar(10) c5_cliente
+        nvarchar(4) c5_lojacli
     }
     ferr_componente_etapas {
         bigint id PK
@@ -779,6 +781,14 @@ erDiagram
         datetime entra_sincronizado_em
         nvarchar(max) perfis
         datetime desativado_pelo_entra_em
+    }
+    grupos_produto {
+        bigint id PK
+        nvarchar(8) bm_filial
+        nvarchar(10) bm_grupo
+        nvarchar(60) bm_desc
+        int r_e_c_n_o_ UK
+        datetime sincronizado_em
     }
     integra_comentarios {
         int id_comentario PK
@@ -1880,6 +1890,7 @@ erDiagram
         float(53) b1_peso
         nchar(1) b1_import
         nchar(1) b1_origem
+        nvarchar(10) b1_tipobn
     }
     registros_login {
         bigint id PK
@@ -2846,7 +2857,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`estoque_produtos`](#estoque_produtos) | Sistema | `id` | 13 | 2 |
 | [`estruturas_produto`](#estruturas_produto) | Protheus | `id` | 15 | 0 |
 | [`failed_jobs`](#failed_jobs) | Infra | `id` | 7 | 0 |
-| [`faltas_produto`](#faltas_produto) | Protheus | `id` | 20 | 0 |
+| [`faltas_produto`](#faltas_produto) | Protheus | `id` | 22 | 0 |
 | [`ferr_componente_etapas`](#ferr_componente_etapas) | Sistema | `id` | 6 | 3 |
 | [`ferr_componentes`](#ferr_componentes) | Sistema | `id` | 19 | 8 |
 | [`ferr_etapas`](#ferr_etapas) | Sistema | `id` | 9 | 2 |
@@ -2857,6 +2868,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`grupo_permissoes`](#grupo_permissoes) | Sistema | `grupo_id, permissao` | 2 | 1 |
 | [`grupo_usuario`](#grupo_usuario) | Sistema | `grupo_id, usuario_id` | 2 | 2 |
 | [`grupos`](#grupos) | Sistema | `id` | 12 | 2 |
+| [`grupos_produto`](#grupos_produto) | Protheus | `id` | 6 | 0 |
 | [`integra_comentarios`](#integra_comentarios) | Sistema | `id_comentario` | 4 | 1 |
 | [`integra_de_para_grupos`](#integra_de_para_grupos) | Sistema | `id` | 9 | 3 |
 | [`integra_eventos`](#integra_eventos) | Sistema | `id` | 9 | 1 |
@@ -2933,7 +2945,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`portaria_nota_visitas`](#portaria_nota_visitas) | Sistema | `id` | 4 | 0 |
 | [`portaria_notas_em_maos`](#portaria_notas_em_maos) | Sistema | `nota_id` | 3 | 1 |
 | [`produtos`](#produtos) | Sistema | `id` | 8 | 2 |
-| [`produtos_protheus`](#produtos_protheus) | Protheus | `id` | 15 | 0 |
+| [`produtos_protheus`](#produtos_protheus) | Protheus | `id` | 16 | 0 |
 | [`registros_login`](#registros_login) | Sistema | `id` | 8 | 1 |
 | [`regras_etapa_pedido`](#regras_etapa_pedido) | Sistema | `id` | 11 | 2 |
 | [`rh_aniversariantes`](#rh_aniversariantes) | Sistema | `id` | 12 | 4 |
@@ -4008,6 +4020,8 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `d_e_l_e_t_` | `nchar(1)` | não | `' '` |  |
 | `r_e_c_n_o_` | `int` | não |  |  |
 | `sincronizado_em` | `datetime` | sim |  |  |
+| `c5_cliente` | `nvarchar(10)` | sim |  |  |
+| `c5_lojacli` | `nvarchar(4)` | sim |  |  |
 
 **Índices:** `faltas_produto_r_e_c_n_o__unique` único (r_e_c_n_o_) · `faltas_produto_zb5_produt_index` (zb5_produt) · `faltas_produto_zb5_status_solicitado_em_index` (zb5_status, solicitado_em) · `faltas_produto_atendido_em_index` (atendido_em)
 
@@ -4197,6 +4211,21 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `desativado_pelo_entra_em` | `datetime` | sim |  |  |
 
 **Índices:** `grupos_nome_unique` único (nome) · `grupos_entra_id_index` (entra_id)
+
+### grupos_produto
+
+**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SBM010]` (procedure `dbo.sp_sincronizar_grupos_produto`) · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `bm_filial` | `nvarchar(8)` | não | `''` |  |
+| `bm_grupo` | `nvarchar(10)` | não | `''` |  |
+| `bm_desc` | `nvarchar(60)` | não | `''` |  |
+| `r_e_c_n_o_` | `int` | não |  |  |
+| `sincronizado_em` | `datetime` | sim |  |  |
+
+**Índices:** `grupos_produto_r_e_c_n_o__unique` único (r_e_c_n_o_) · `grupos_produto_bm_grupo_index` (bm_grupo)
 
 ### integra_comentarios
 
@@ -5886,6 +5915,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `b1_peso` | `float(53)` | sim |  |  |
 | `b1_import` | `nchar(1)` | sim |  |  |
 | `b1_origem` | `nchar(1)` | sim |  |  |
+| `b1_tipobn` | `nvarchar(10)` | sim |  |  |
 
 **Índices:** `produtos_protheus_b1_filial_b1_cod_unique` único (b1_filial, b1_cod) · `produtos_protheus_b1_cod_index` (b1_cod)
 

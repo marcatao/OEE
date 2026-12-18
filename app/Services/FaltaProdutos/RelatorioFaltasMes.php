@@ -15,13 +15,15 @@ use Illuminate\Support\Str;
  * Relatório gerencial (comercial) da falta de produtos de UM mês — pedido do usuário em 18/12/2026; abre ao clicar no
  * gráfico "Faltantes × atendidas" da tela Falta de produtos (sem item no menu, mesma permissão `falta_produtos`).
  *
- * Mês = mês LOCAL da solicitação (solicitado_em), só os meses que têm faltas. Uma linha por PRODUTO com tipo e grupo
- * da SB1, importado (B1_IMPORT = S ou B1_ORIGEM estrangeira) ou nacional, faltas, quantidades, pedidos e valores e o
+ * Mês = mês LOCAL da solicitação (solicitado_em), só os meses que têm faltas. Uma linha por PRODUTO com tipo (produto
+ * BN = B1_TIPOBN) e grupo (código + nome da SBM, cópia grupos_produto) da SB1, importado (B1_IMPORT = S ou B1_ORIGEM estrangeira) ou nacional, faltas, quantidades, pedidos e valores e o
  * tempo de entrega (solicitação → atendimento, das faltas atendidas).
  *
  * Valores: ZB5_VLPED é o valor TOTAL do pedido, então soma UMA vez por pedido (filial + número, o maior valor visto)
  * em cada agrupamento (produto, tipo, grupo, cliente e no total); por isso a soma das linhas pode passar do total. O
  * "valor do item" vem dos pedidos de venda copiados no portal (C6_VALOR do produto no pedido), quando o pedido está lá.
+ * Cliente da falta = C5_CLIENTE + C5_LOJACLI do pedido (faltas_produto.c5_cliente, pela procedure das faltas; senão o do
+ * pedido de venda copiado) com o NOME do cadastro "clientes" (SA1).
  *
  * Filtros por coluna (COLUNAS): texto = contém, lista = igual, número = "10", ">10", "<5", "10-20" (tempos em horas).
  * O navegador filtra na hora (public/oee/js/relatorio-faltas.js) e a planilha .xlsx usa os MESMOS filtros (aplicar()).
@@ -103,8 +105,11 @@ final class RelatorioFaltasMes
         $pedidos = $this->pedidosDeVenda($faltas);
         $chavePedido = fn (FaltaProduto $f) => trim((string) $f->zb5_pedido) !== ''
             ? trim((string) $f->zb5_filial).'|'.trim((string) $f->zb5_pedido) : null;
+        $grupos = $this->nomesDosGrupos($produtos);
+        $nomeCliente = $this->clientesDasFaltas($faltas, $pedidos, $chavePedido);
+        $clienteDe = fn (FaltaProduto $f) => $nomeCliente[$f->id] ?? null;
 
-        $linhas = $faltas->groupBy(fn (FaltaProduto $f) => $f->produto())->map(function (Collection $grupo, string $codigo) use ($produtos, $pedidos, $chavePedido) {
+        $linhas = $faltas->groupBy(fn (FaltaProduto $f) => $f->produto())->map(function (Collection $grupo, string $codigo) use ($produtos, $pedidos, $chavePedido, $grupos, $clienteDe) {
             /** @var ProdutoProtheus|null $p */
             $p = $produtos[$codigo] ?? null;
             $validas = $grupo->reject(fn (FaltaProduto $f) => $f->status() === 'D');
@@ -113,22 +118,17 @@ final class RelatorioFaltasMes
             $atendida = (float) $validas->sum('zb5_qtdate');
             $chaves = $grupo->map($chavePedido)->filter()->unique();
             $valorItens = 0.0;
-            $clientes = [];
             foreach ($chaves as $chave) {
-                $pv = $pedidos[$chave] ?? null;
-                if ($pv) {
-                    $valorItens += (float) ($pv['itens'][$codigo] ?? 0);
-                    if ($pv['cliente'] !== '') {
-                        $clientes[$pv['cliente']] = true;
-                    }
-                }
+                $valorItens += (float) ($pedidos[$chave]['itens'][$codigo] ?? 0);
             }
+            $clientes = $grupo->map($clienteDe)->filter()->unique()->sort()->values();
+            $codGrupo = trim((string) $p?->b1_grupo);
 
             return [
                 'codigo' => $codigo,
                 'descricao' => $p?->descricao() ?? '',
-                'tipo' => trim((string) $p?->b1_tipo),
-                'grupo' => trim((string) $p?->b1_grupo),
+                'tipo' => self::tipo($p),
+                'grupo' => $codGrupo === '' ? '' : $codGrupo.(isset($grupos[$codGrupo]) ? ' – '.$grupos[$codGrupo] : ''),
                 'importado' => self::origem($p),
                 'faltas' => $grupo->count(),
                 'abertas' => $grupo->filter(fn (FaltaProduto $f) => $f->emAberto())->count(),
@@ -142,7 +142,7 @@ final class RelatorioFaltasMes
                 'valor_itens' => $valorItens,
                 'tempo_medio' => $tempos->isEmpty() ? null : $tempos->avg(),
                 'tempo_maximo' => $tempos->max(),
-                'clientes' => implode(', ', array_keys($clientes)),
+                'clientes' => $clientes->implode(', '),
                 // Valor de cada pedido (filial|número => ZB5_VLPED, o maior): o navegador soma cada pedido uma vez no total.
                 'valores_pedidos' => $grupo->filter($chavePedido)->groupBy($chavePedido)->map(fn (Collection $g) => (float) $g->max('zb5_vlped'))->all(),
                 '_faltas' => $grupo,
@@ -195,7 +195,7 @@ final class RelatorioFaltasMes
             'por_grupo' => $agrupar(fn ($l) => $l['grupo'] !== '' ? $l['grupo'] : '—', 10),
             'por_origem' => collect($agrupar(fn ($l) => $l['importado']))
                 ->map(fn ($o) => ['rotulo' => self::ORIGENS[$o['nome']] ?? $o['nome']] + $o)->all(),
-            'clientes' => $this->clientes($todas, $pedidos, $chavePedido),
+            'clientes' => $this->clientes($todas, $clienteDe, $chavePedido),
             'opcoes' => [
                 'tipo' => collect($linhas)->pluck('tipo')->filter()->unique()->sort()->values()->all(),
                 'grupo' => collect($linhas)->pluck('grupo')->filter()->unique()->sort()->values()->all(),
@@ -203,6 +203,85 @@ final class RelatorioFaltasMes
             ],
             'tem_origem' => Schema::hasColumn('produtos_protheus', 'b1_import'),
         ];
+    }
+
+    /** Tipo do produto (B1_TIPO); produto BN mostra o B1_TIPOBN, quando preenchido. */
+    public static function tipo(?ProdutoProtheus $p): string
+    {
+        $tipo = trim((string) $p?->b1_tipo);
+        $tipoBn = trim((string) $p?->getAttribute('b1_tipobn'));
+
+        return strtoupper($tipo) === 'BN' && $tipoBn !== '' ? $tipoBn : $tipo;
+    }
+
+    /**
+     * Nome de cada grupo (SBM, cópia grupos_produto): o da filial do produto, senão o compartilhado, senão qualquer um.
+     *
+     * @param  iterable<ProdutoProtheus>  $produtos
+     * @return array<string, string> código => nome
+     */
+    private function nomesDosGrupos(iterable $produtos): array
+    {
+        if (! Schema::hasTable('grupos_produto')) {
+            return [];
+        }
+        $codigos = collect($produtos)->map(fn ($p) => trim((string) $p?->b1_grupo))->filter()->unique()->values();
+        $r = [];
+        foreach ($codigos->chunk(1000) as $bloco) {
+            DB::table('grupos_produto')->whereIn('bm_grupo', $bloco->all())->where('bm_desc', '<>', '')
+                ->orderByRaw("CASE WHEN bm_filial = '' THEN 0 ELSE 1 END")->orderBy('id')
+                ->get(['bm_grupo', 'bm_desc'])
+                ->each(function ($g) use (&$r) {
+                    $r[trim((string) $g->bm_grupo)] ??= trim((string) $g->bm_desc);
+                });
+        }
+
+        return $r;
+    }
+
+    /**
+     * Cliente de cada falta (id => nome): C5_CLIENTE + C5_LOJACLI gravados na falta (procedure das faltas) ou os do
+     * pedido de venda copiado; nome do cadastro "clientes" (razão social; sem cadastro, o nome do pedido ou o código).
+     *
+     * @return array<int, string>
+     */
+    private function clientesDasFaltas(Collection $faltas, array $pedidos, callable $chavePedido): array
+    {
+        $codigos = [];
+        foreach ($faltas as $f) {
+            $cod = trim((string) $f->getAttribute('c5_cliente'));
+            $loja = trim((string) $f->getAttribute('c5_lojacli'));
+            $pv = $pedidos[$chavePedido($f) ?? ''] ?? null;
+            if ($cod === '' && $pv) {
+                [$cod, $loja] = [$pv['cliente_cod'], $pv['cliente_loja']];
+            }
+            if ($cod !== '') {
+                $codigos[$f->id] = [$cod, $loja, $pv['cliente'] ?? ''];
+            }
+        }
+        $cadastro = [];
+        if ($codigos && Schema::hasTable('clientes')) {
+            $unicos = collect($codigos)->pluck(0)->unique()->values();
+            foreach ($unicos->chunk(1000) as $bloco) {
+                DB::table('clientes')->whereIn('a1_cod', $bloco->all())
+                    ->orderByRaw("CASE WHEN a1_filial = '' THEN 0 ELSE 1 END")->orderBy('id')
+                    ->get(['a1_cod', 'a1_loja', 'a1_nome', 'a1_nreduz'])
+                    ->each(function ($c) use (&$cadastro) {
+                        $nome = trim((string) $c->a1_nome) ?: trim((string) $c->a1_nreduz);
+                        if ($nome !== '') {
+                            $cadastro[trim((string) $c->a1_cod).'|'.trim((string) $c->a1_loja)] ??= $nome;
+                            $cadastro[trim((string) $c->a1_cod).'|*'] ??= $nome;
+                        }
+                    });
+            }
+        }
+
+        return collect($codigos)->map(function (array $c) use ($cadastro) {
+            [$cod, $loja, $doPedido] = $c;
+
+            return $cadastro[$cod.'|'.$loja] ?? $cadastro[$cod.'|*']
+                ?? ($doPedido !== '' && $doPedido !== $cod ? $doPedido : 'Cliente '.$cod.($loja !== '' ? '/'.$loja : ''));
+        })->all();
     }
 
     /** importado | nacional | sem (sem as colunas preenchidas: antes da próxima sincronização dos produtos). */
@@ -295,7 +374,7 @@ final class RelatorioFaltasMes
      * Pedidos de venda copiados no portal (só os que existem lá): cliente e valor de cada produto no pedido.
      * Chave = filial|número da falta; o pedido de outra filial com o mesmo número só vale se não houver o da filial.
      *
-     * @return array<string, array{cliente: string, itens: array<string, float>}>
+     * @return array<string, array{cliente: string, cliente_cod: string, cliente_loja: string, itens: array<string, float>}>
      */
     private function pedidosDeVenda(Collection $faltas): array
     {
@@ -324,9 +403,10 @@ final class RelatorioFaltasMes
                 continue; // mesmo número em filiais diferentes e nenhuma é a da falta: não dá para saber qual é.
             }
             $primeira = $doPedido->first();
-            $cliente = trim((string) $primeira->cliente_nome) ?: trim((string) $primeira->c5_cliente);
             $r[$chave] = [
-                'cliente' => $cliente,
+                'cliente' => trim((string) $primeira->cliente_nome),
+                'cliente_cod' => trim((string) $primeira->c5_cliente),
+                'cliente_loja' => trim((string) $primeira->c5_lojacli),
                 'itens' => $doPedido->groupBy(fn ($l) => rtrim((string) $l->c6_produto))->map(fn ($g) => (float) $g->sum('c6_valor'))->all(),
             ];
         }
@@ -334,14 +414,14 @@ final class RelatorioFaltasMes
         return $r;
     }
 
-    /** Clientes mais afetados (pelos pedidos de venda do portal): valor dos pedidos (uma vez cada), faltas e produtos. */
-    private function clientes(Collection $faltas, array $pedidos, callable $chavePedido): array
+    /** Clientes mais afetados: valor dos pedidos (uma vez cada), faltas e produtos. */
+    private function clientes(Collection $faltas, callable $clienteDe, callable $chavePedido): array
     {
-        return $faltas->filter(fn (FaltaProduto $f) => isset($pedidos[$chavePedido($f) ?? '']))
-            ->groupBy(fn (FaltaProduto $f) => $pedidos[$chavePedido($f)]['cliente'] ?: '—')
+        return $faltas->filter($clienteDe)
+            ->groupBy($clienteDe)
             ->map(fn (Collection $fs, $nome) => [
                 'nome' => (string) $nome,
-                'pedidos' => $fs->map($chavePedido)->unique()->count(),
+                'pedidos' => $fs->map($chavePedido)->filter()->unique()->count(),
                 'faltas' => $fs->count(),
                 'produtos' => $fs->map->produto()->unique()->count(),
                 'valor' => self::somaPorPedido($fs, $chavePedido),

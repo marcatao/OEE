@@ -13,13 +13,13 @@ class ImportadorProdutos extends ImportadorEspelho
 
     /**
      * Campos lidos: os de CAMPOS e, se a tabela de origem tiver, B1_QB (quantidade base da estrutura) e B1_PESO (peso
-     * unitário, kg: o PU do apontamento de perdas), B1_IMPORT e B1_ORIGEM (importado ou nacional: relatório mensal da
-     * falta de produtos).
+     * unitário, kg: o PU do apontamento de perdas), B1_IMPORT e B1_ORIGEM (importado ou nacional) e
+     * B1_TIPOBN (tipo do produto BN) — relatório mensal da falta de produtos.
      */
     public function campos(): array
     {
         $tabela = (string) config('protheus.sincronizacoes.produtos.tabela_origem', 'SB1');
-        $extras = array_filter(['B1_QB', 'B1_PESO', 'B1_IMPORT', 'B1_ORIGEM'],
+        $extras = array_filter(['B1_QB', 'B1_PESO', 'B1_IMPORT', 'B1_ORIGEM', 'B1_TIPOBN'],
             fn ($c) => rescue(fn () => Schema::connection('protheus')->hasColumn($tabela, $c), false, report: false));
 
         return [...self::CAMPOS, ...$extras];
@@ -58,6 +58,7 @@ class ImportadorProdutos extends ImportadorEspelho
             'b1_peso' => isset($l['B1_PESO']) && (float) $l['B1_PESO'] > 0 ? (float) $l['B1_PESO'] : null,
             'b1_import' => array_key_exists('B1_IMPORT', $l) ? (self::texto($l, 'B1_IMPORT', 1) ?: null) : null,
             'b1_origem' => array_key_exists('B1_ORIGEM', $l) ? (self::texto($l, 'B1_ORIGEM', 1) ?: null) : null,
+            'b1_tipobn' => array_key_exists('B1_TIPOBN', $l) ? (self::texto($l, 'B1_TIPOBN', 10) ?: null) : null,
             'b1_msblql' => ($l['B1_MSBLQL'] ?? '') === '1' ? '1' : '2',
             'd_e_l_e_t_' => self::excluida($l),
             'r_e_c_n_o_' => isset($l['R_E_C_N_O_']) ? (int) $l['R_E_C_N_O_'] : null,

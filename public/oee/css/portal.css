@@ -1690,12 +1690,18 @@ a.kpi:hover { border-color:var(--primaria); transform:translateY(-1px); }
 .frel-kpi.destaque strong { color:var(--frel-destaque); font-size:1.8rem; }
 .frel-medidor { display:block; height:.45rem; border-radius:999px; background:var(--trilha-medidor); overflow:hidden; margin-top:.25rem; }
 .frel-medidor b { display:block; height:100%; background:var(--primaria); border-radius:999px; }
-.frel-paineis { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap:1rem; align-items:start; }
-.frel-painel { margin:0; }
+.frel-paineis { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:1rem; align-items:stretch; }
+@media (max-width: 900px) { .frel-paineis { grid-template-columns:minmax(0, 1fr); } }
+.frel-paineis > .cartao, .frel-paineis > .cartao + .cartao { margin:0; }
+.frel-painel { margin:0; display:flex; flex-direction:column; }
 .frel-painel h2 { margin:0 0 .6rem; font-size:1.05rem; }
 .frel-barras { list-style:none; margin:0; padding:0; display:grid; gap:.55rem; }
-.frel-barras li { display:grid; grid-template-columns:minmax(5rem, 32%) 1fr auto; gap:.15rem .6rem; align-items:center; font-size:.88rem; }
-.frel-barras li small { grid-column:1 / -1; color:var(--suave); font-size:.76rem; }
+.frel-barras li { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:.2rem .75rem; align-items:baseline; font-size:.88rem; }
+.frel-barras li .frel-rotulo { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.frel-barras li .frel-trilha { grid-column:1 / -1; order:2; }
+.frel-barras li small { grid-column:1 / -1; order:3; color:var(--suave); font-size:.76rem; }
+.frel-grupo { max-width:16rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.frel-grupo span { color:var(--suave); }
 .frel-rotulo { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .frel-trilha { height:.75rem; border-radius:999px; background:var(--trilha-medidor); overflow:hidden; }
 .frel-trilha i { display:block; height:100%; border-radius:999px; background:var(--primaria); min-width:2px; }

@@ -47,6 +47,18 @@ return [
             'via' => 'php',
         ],
         // Estrutura de produto (lista de materiais).
+        // Grupos de produto: cópia da SBM010 do servidor vinculado ALUMBRAPRD, SÓ pela procedure (MERGE pelo R_E_C_N_O_,
+        // apaga os excluídos). Nome do grupo no relatório mensal da falta de produtos (18/12/2026).
+        'grupos_produto' => [
+            'descricao' => 'Grupos de produto',
+            'tabela_origem' => 'SBM', // a procedure lê a SBM010 do ALUMBRAPRD
+            'tabela_destino' => 'grupos_produto',
+            'importador' => null,
+            'modo' => 'espelho',
+            'via' => 'procedure',
+            'procedure' => 'dbo.sp_sincronizar_grupos_produto',
+            'origem_procedure' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SBM010]',
+        ],
         'estruturas' => [
             'descricao' => 'Estruturas de produto',
             'tabela_origem' => env('PROTHEUS_TABELA_SG1') ?: 'SG1',

@@ -278,6 +278,34 @@ class FaltaProdutosTest extends TestCase
         $this->assertSame(['PA002'], collect($filtrado['linhas'])->pluck('codigo')->all());
     }
 
+    public function test_relatorio_tipo_bn_nome_do_grupo_e_cliente_pelo_cadastro(): void
+    {
+        $this->prepararRelatorio();
+        ProdutoProtheus::create(['b1_filial' => '', 'b1_cod' => 'BN001', 'b1_desc' => 'Beneficiado', 'b1_tipo' => 'BN',
+            'b1_tipobn' => 'MOLD', 'b1_grupo' => 'LUM', 'b1_um' => 'UN', 'b1_msblql' => '2', 'd_e_l_e_t_' => ' ']);
+        DB::table('grupos_produto')->insert(['bm_filial' => '', 'bm_grupo' => 'LUM', 'bm_desc' => 'LUMINARIAS', 'r_e_c_n_o_' => 1]);
+        DB::table('clientes')->insert(['a1_filial' => '', 'a1_cod' => '45552', 'a1_loja' => '01', 'a1_nome' => 'LOJAS EXEMPLO LTDA',
+            'r_e_c_n_o_' => 1]);
+        // Falta com o cliente gravado pela procedure (C5_CLIENTE do pedido), sem o pedido de venda copiado.
+        FaltaProduto::create(['zb5_filial' => '01', 'zb5_doc' => '0000000100', 'zb5_produt' => 'BN001', 'zb5_status' => 'P',
+            'zb5_qtdsol' => 1, 'zb5_qtdate' => 0, 'zb5_pedido' => '77777', 'zb5_vlped' => 500, 'zb5_solici' => 'VENDAS',
+            'c5_cliente' => '45552', 'c5_lojacli' => '01',
+            'solicitado_em' => Carbon::parse('2026-11-06 12:00', 'UTC'), 'd_e_l_e_t_' => ' ', 'r_e_c_n_o_' => 100]);
+
+        $dados = app(RelatorioFaltasMes::class)->montar('2026-11');
+        $linhas = collect($dados['linhas'])->keyBy('codigo');
+        $this->assertSame('MOLD', $linhas['BN001']['tipo']);
+        $this->assertSame('PA', $linhas['PA002']['tipo']);
+        $this->assertSame('LUM – LUMINARIAS', $linhas['BN001']['grupo']);
+        $this->assertSame('REA', $linhas['PA002']['grupo']);           // sem cadastro na SBM: só o código
+        $this->assertSame('LOJAS EXEMPLO LTDA', $linhas['BN001']['clientes']);
+        $this->assertContains('LOJAS EXEMPLO LTDA', collect($dados['clientes'])->pluck('nome')->all());
+        $this->assertContains('MOLD', $dados['opcoes']['tipo']);
+
+        $this->actingAs($this->admin())->get('/oee/producao/falta-de-produtos/relatorio?mes=2026-11')
+            ->assertOk()->assertSee('LUMINARIAS')->assertSee('LOJAS EXEMPLO LTDA')->assertSee('MOLD');
+    }
+
     public function test_tela_do_relatorio_meses_link_do_grafico_excel_e_permissao(): void
     {
         $this->prepararRelatorio();

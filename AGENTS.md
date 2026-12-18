@@ -248,11 +248,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   **Relatório gerencial do mês** (pedido do usuário em 18/12/2026; "zb6" do pedido = a ZB5): clicar num mês do gráfico
   "Faltantes × atendidas" (ou no mês da tabela dele) abre `falta-produtos.relatorio` (`?mes=AAAA-MM`, FORA do menu, mesma
   permissão `falta_produtos`); regra única `App\Services\FaltaProdutos\RelatorioFaltasMes`: só os meses com faltas (mês
-  LOCAL do `solicitado_em`), uma linha por PRODUTO (tipo e grupo da SB1 — grupo só pelo código, a SBM não é copiada —,
+  LOCAL do `solicitado_em`), uma linha por PRODUTO (tipo da SB1 — produto BN mostra o `b1_tipobn` = B1_TIPOBN —, grupo =
+  código + nome da SBM: cópia NOVA `grupos_produto` pela procedure `dbo.sp_sincronizar_grupos_produto` (item `grupos_produto`),
   origem importado = `b1_import` S ou `b1_origem` 1/2/6/7, nacional, ou "sem informação" antes da sincronização ler as
   colunas novas; faltas, em aberto, quantidades, % atendido, pedidos, valor dos pedidos = ZB5_VLPED uma vez por pedido
   em CADA agrupamento, valor do item = `c6_valor` dos `pedidos_venda` copiados, entrega média/maior = solicitação →
-  atendimento, clientes pelos pedidos de venda), cartões, resumos (importado × nacional, tipo, 10 grupos, 10 clientes),
+  atendimento, CLIENTE = `faltas_produto.c5_cliente|c5_lojacli` (a procedure das faltas lê o C5_CLIENTE da SC5010 pelo
+  ZB5_FILIAL + ZB5_PEDIDO num UPDATE à parte que NÃO mexe no `sincronizado_em` — gatilho do Teams) ou o do pedido de
+  venda copiado, com o NOME do cadastro `clientes` (SA1)), quadros do resumo em grade 2×2 de mesma altura, cartões, resumos (importado × nacional, tipo, 10 grupos, 10 clientes),
   filtro em CADA coluna no navegador (`public/oee/js/relatorio-faltas.js`: texto contém, lista igual, número "10" ">10"
   "<5" "10-20", tempo em horas, % 0–100; o total do rodapé soma cada pedido uma vez pelo `data-valores-pedidos`) e
   "Exportar para Excel" (`?formato=xlsx&c[coluna]=…`, `PlanilhaXlsx` com as abas Produtos e Resumo, os MESMOS filtros por

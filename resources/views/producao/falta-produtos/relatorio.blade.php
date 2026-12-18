@@ -114,8 +114,9 @@
       <ul class="frel-barras">
         @php($m = $maxValor($por_grupo))
         @foreach ($por_grupo as $g)
+          @php([$gCod, $gNome] = array_pad(explode(' – ', $g['nome'], 2), 2, ''))
           <li>
-            <span class="frel-rotulo"><code>{{ $g['nome'] }}</code></span>
+            <span class="frel-rotulo" title="{{ $g['nome'] }}"><code>{{ $gCod }}</code> {{ $gNome }}</span>
             <span class="frel-trilha"><i style="width:{{ round($g['valor'] / $m * 100) }}%"></i></span>
             <strong>{{ $moeda($g['valor']) }}</strong>
             <small>{{ $pl($g['produtos'], 'produto', 'produtos') }} · {{ $pl($g['faltas'], 'falta', 'faltas') }} · {{ $pl($g['pedidos'], 'pedido', 'pedidos') }} · entrega {{ $tempo($g['tempo_medio']) }}</small>
@@ -139,7 +140,7 @@
           @endforeach
         </ul>
       @else
-        <p class="suave"><small>Nenhum pedido das faltas está entre os pedidos de venda copiados no portal (só os mais recentes são copiados).</small></p>
+        <p class="suave"><small>Sem cliente nas faltas do mês: o cliente vem do pedido (SC5) pela sincronização das faltas e o nome do cadastro de clientes (SA1).</small></p>
       @endif
     </section>
   </div>
@@ -196,7 +197,8 @@
               <td><code>{{ $l['codigo'] }}</code></td>
               <td class="frel-desc">{{ $l['descricao'] ?: '—' }}</td>
               <td>{{ $l['tipo'] ?: '—' }}</td>
-              <td>{{ $l['grupo'] ?: '—' }}</td>
+              @php([$gCod, $gNome] = array_pad(explode(' – ', $l['grupo'], 2), 2, ''))
+              <td class="frel-grupo" title="{{ $l['grupo'] }}">@if ($gCod !== '')<code>{{ $gCod }}</code>@if ($gNome !== '') <span>{{ $gNome }}</span>@endif @else — @endif</td>
               <td data-valor="{{ $l['importado'] }}"><span class="frel-origem {{ $l['importado'] }}">{{ $origens[$l['importado']] }}</span></td>
               <td class="num">{{ $l['faltas'] }}</td>
               <td class="num">{{ $l['abertas'] ?: '—' }}</td>
@@ -241,7 +243,7 @@
       e em cada resumo (um pedido com vários produtos em falta aparece em cada produto, mas conta uma vez no total).
       <strong>Valor do item</strong> = valor do produto no pedido, dos pedidos de venda copiados no portal. <strong>Entrega</strong> = da solicitação ao
       atendimento, só das faltas atendidas. <strong>Origem</strong>: importado = B1_IMPORT “S” ou origem estrangeira (B1_ORIGEM 1, 2, 6 ou 7).
-      O grupo aparece pelo código da SB1.</small></p>
+      <strong>Tipo</strong>: o da SB1; produto BN mostra o B1_TIPOBN. <strong>Grupo</strong>: código da SB1 + nome da SBM. <strong>Clientes</strong>: do pedido (SC5) com o nome do cadastro de clientes (SA1).</small></p>
   </section>
 </div>
 <script src="{{ asset('oee/js/relatorio-faltas.js') }}?v={{ @filemtime(public_path('oee/js/relatorio-faltas.js')) }}" defer></script>
