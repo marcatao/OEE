@@ -623,9 +623,35 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (env `OEE_OS_COMPRAS_PROTHEUS`, padrão false) esconde o box e recusa `os.pedidos-compra.da-ordem` (404); tabelas,
   pedidos já gerados e a solicitação de material continuam.
 - **Menu sem "Administração"** (pedido do usuário em 04/12/2026): Máquinas, Plantas e linhas e Calendários aparecem em
-  Produção E em Ordens de serviço (para os administradores, `ehAdmin()`; a seção aberta nessas telas é Ordens de
-  serviço); **Dispositivos IoT e Centros de custo** ficam na Segurança e as rotas `admin.iot.*`/`admin.centros-custo.*`
+  Produção E nos blocos de chamados (desde 18/12/2026: Máquinas e Plantas no bloco Manutenção, Calendários em Ordens de
+  serviço e nos blocos de unidade; ver "Menu de chamados por unidade"); **Dispositivos IoT e Centros de custo** ficam na Segurança e as rotas `admin.iot.*`/`admin.centros-custo.*`
   são `perfil:admin_tecnologia` (o cadastro da máquina só mostra o link do IoT para quem tem `podeSeguranca()`).
+- **Menu de chamados por unidade + escalonamento** (pedido do usuário em 18/12/2026, prévia aprovada): ordem do menu =
+  Dashboards, Produção, Ordens de serviço, **Manutenção**, Ferramentaria, Tecnologia, Compras, Faturamento, Portaria,
+  Recursos humanos, Webmaster, Segurança (blocos que não mudaram em `layouts.partials.menu.*`). Os quatro blocos de
+  chamados = regra ÚNICA `App\Support\MenuOrdensServico` (`BLOCOS`/`ITENS`; mesmas rotas e permissões de antes, nada
+  duplicado): nos blocos de unidade o link leva `?unidade=` (a tela abre filtrada; `partials.unidade-do-menu` mostra o
+  filtro nas telas sem abas) e só aparece com a unidade habilitada nos perfis; cadastros do bloco = administrador DAQUELA
+  unidade. `ModuloAtual::unidadeMenu()` (rota de chamados com `?unidade=` de uma unidade) abre o bloco e destaca o item
+  certo (`menu-link` com `params`). "Meus equipamentos" (Tecnologia) para TODO usuário logado. Tela nova de chamados:
+  acrescente em `MenuOrdensServico` e aceite `?unidade=`.
+  **Perfis** `gestor_manutencao` (Gestor de Manutenção) e `diretor_industrial` (Diretor Industrial), bloco Manutenção do
+  cadastro: veem as SS/OS da Manutenção (`AcessoOs::ehGestaoManutencao` no `filtrar`), painel, indicadores e tempo real.
+  **Escalonamento** = regra ÚNICA `App\Services\Manutencao\EscalonamentoManutencao` (comando `os:escalonar`, a cada
+  minuto): só unidade Manutenção e área com meta; ATENDIMENTO = SS sem 1º apontamento (pendente ou OS aberta sem
+  apontamento) da abertura da SS; REPARO = OS aberta com apontamento e não concluída, do 1º apontamento (as contas do
+  Painel). Passou a meta = aviso ao gestor; passado `os_areas_executantes.escalar_diretor_atendimento_min|reparo_min`
+  DEPOIS desse aviso (vazio = não escala) = diretor. Tabelas `os_escalonamentos` (chave única por chamado + tipo + nível,
+  `resolvido_em` quando atendida/concluída/cancelada; resolvido não volta) e `os_escalonamento_cientes`; aviso e "Ciente"
+  no histórico da SS/OS. Web: quadro fixo `layouts.partials.escalonamentos` (+ `public/oee/js/escalonamento.js`, rotas
+  `os.escalonamentos|.ciente`) e o sino; app 0.31.0+: `GET /api/app/escalonamentos`, `POST …/{id}/ciente`, `/eu`
+  `alerta_escalonamento`; o `ServicoAlertas` toca até "Ciente" (botão na notificação) ou a lista vir vazia.
+  **Apontamentos em tempo real** (`os.tempo-real`, permissão `os_tempo_real`; `TempoRealController` + regra
+  `ApontamentosTempoReal`, telas `manutencao.tempo-real.*`, CSS `.tr-*`, JS `tempo-real.js`): sem período = só quem está
+  apontando agora; com período = também os finalizados; atualiza a cada 30 s (`?parcial=1`).
+  **Apontar horas**: o card "Apontar como" é janela NÃO modal (X e Esc; não trava o menu) e não abre com apontamento
+  rodando; a fila aceita `unidade`. **Concluir OS**: só bloqueia apontamento RODANDO de outra pessoa (e componentes);
+  mantenedor vinculado sem apontamento = aviso informativo (`FluxoOrdemServico::avisosConcluir`).
 - **Indicadores da manutenção** (Ordens de serviço › Indicadores, permissão `os_indicadores` — administradores pelo
   `*`, demais por grupo/direto; pedido do usuário em 04/12/2026, a partir da apresentação da reunião setorial):
   `IndicadoresController` + regra única `App\Services\Manutencao\IndicadoresManutencao`, tela `manutencao.indicadores`

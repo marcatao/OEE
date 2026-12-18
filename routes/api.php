@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Aplicativo\ApiAplicativoController;
 use App\Http\Controllers\Aplicativo\ConsumoMateriaisAplicativoController;
+use App\Http\Controllers\Aplicativo\EscalonamentoAplicativoController;
 use App\Http\Controllers\Aplicativo\InicioAplicativoController;
 use App\Http\Controllers\Aplicativo\MaquinasAplicativoController;
 use App\Http\Controllers\Aplicativo\OrdensServicoAplicativoController as OsApp;
@@ -39,6 +40,13 @@ Route::prefix('app')->name('api.app.')->group(function () {
             Route::get('cardapio/imagem', [InicioAplicativoController::class, 'imagemCardapio'])->name('cardapio.imagem');
             Route::post('cardapio/light', [InicioAplicativoController::class, 'pedirLight'])->name('cardapio.light');
             Route::post('cardapio/light/cancelar', [InicioAplicativoController::class, 'cancelarLight'])->name('cardapio.light.cancelar');
+        });
+
+        // Escalonamento da Manutenção (app 0.31.0+): alerta que toca para o Gestor de Manutenção e o Diretor Industrial
+        // até "Ciente" ou o chamado ser atendido/concluído (App\Services\Manutencao\EscalonamentoManutencao).
+        Route::middleware('perfil:gestor_manutencao,diretor_industrial')->group(function () {
+            Route::get('escalonamentos', [EscalonamentoAplicativoController::class, 'index'])->name('escalonamentos');
+            Route::post('escalonamentos/{escalonamento}/ciente', [EscalonamentoAplicativoController::class, 'ciente'])->whereNumber('escalonamento')->name('escalonamentos.ciente');
         });
 
         // Função "Máquinas": só quem tem o perfil OPERADOR no login (e a permissão de apontamento real).

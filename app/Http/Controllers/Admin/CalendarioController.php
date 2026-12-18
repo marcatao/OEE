@@ -7,6 +7,7 @@ use App\Models\Calendario;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Maquina;
 use App\Services\Calendario\DiasUteis;
+use App\Support\AcessoOs;
 use App\Support\Unidades;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -22,13 +23,17 @@ use Illuminate\View\View;
  */
 class CalendarioController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $calendarios = Calendario::withCount(['maquinas'])->orderByDesc('ano')->orderBy('nome')->get();
+        // Unidade (18/12/2026): o bloco de cada unidade no menu abre só os calendários dela (e os de "Todas").
+        [, $unidadeMenu] = AcessoOs::filtroUnidade($request->user(), $request->query('unidade'));
+        $calendarios = Calendario::withCount(['maquinas'])->when($unidadeMenu !== '', fn ($q) => $q->whereIn('unidade', [$unidadeMenu, 'ambos']))
+            ->orderByDesc('ano')->orderBy('nome')->get();
         $usoMantenedores = Mantenedor::whereNotNull('calendario_id')->selectRaw('calendario_id, count(*) as qtd')
             ->groupBy('calendario_id')->pluck('qtd', 'calendario_id');
 
         return view('admin.calendarios.index', [
+            'unidadeMenu' => $unidadeMenu,
             'calendarios' => $calendarios,
             'usoMantenedores' => $usoMantenedores,
             'novo' => new Calendario(['ano' => (int) now(config('oee.fuso_exibicao'))->format('Y'), 'ativo' => true]),

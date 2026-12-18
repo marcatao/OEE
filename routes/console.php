@@ -18,6 +18,7 @@ use App\Services\ImportadorUsuariosEntra;
 use App\Services\InfoBanco;
 use App\Services\LimpezaEstrutura;
 use App\Services\Manutencao\AtivosQueSaoLocais;
+use App\Services\Manutencao\EscalonamentoManutencao;
 use App\Services\Manutencao\GeradorPreventivas;
 use App\Services\Manutencao\LimpezaChamadosUnidade;
 use App\Services\Manutencao\SsAutomatica;
@@ -233,6 +234,14 @@ Artisan::command('ss:conferir-automaticas', function (SsAutomatica $ss) {
     }
 })->purpose('Abre a SS automática das paradas em aberto com legenda "Abre SS" que ficaram sem chamado');
 Schedule::command('ss:conferir-automaticas')->everyFiveMinutes()->withoutOverlapping()->runInBackground();
+
+// Escalonamento da Manutenção (18/12/2026): SS sem atendimento / OS sem conclusão além da meta da área avisam o Gestor
+// de Manutenção e, passado o "Escalar diretor" depois desse aviso, o Diretor Industrial (App\Services\Manutencao\EscalonamentoManutencao).
+Artisan::command('os:escalonar', function (EscalonamentoManutencao $escalonamento) {
+    $r = $escalonamento->conferir();
+    $this->info("Escalonamento: {$r['avisados']} aviso(s) novo(s), {$r['resolvidos']} encerrado(s).");
+})->purpose('Avisa o Gestor de Manutenção e o Diretor Industrial das SS sem atendimento e das OS sem conclusão além da meta');
+Schedule::command('os:escalonar')->everyMinute()->withoutOverlapping(10)->runInBackground();
 
 // Só o apontamento mais recente de cada máquina fica em aberto (ajuste manual × IoT): encerra os anteriores.
 Artisan::command('apontamentos:conferir-abertos', function () {

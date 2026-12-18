@@ -1,10 +1,13 @@
 {{-- Link do menu lateral. Parâmetros: rota, rotulo, icone, ativo (padrão de nome de rota para destacar) e, opcional,
-     favoritavel (padrão true): a estrela ao lado leva a tela para "Meus favoritos" (16/12/2026, FavoritosMenu). --}}
-@php($ehAtivo = request()->routeIs($ativo ?? $rota))
+     favoritavel (padrão true): a estrela ao lado leva a tela para "Meus favoritos" (16/12/2026, FavoritosMenu).
+     params (18/12/2026, opcional): parâmetros do endereço — nos blocos de unidade ['unidade' => …]; o item fica
+     destacado só no bloco da unidade da tela aberta (ModuloAtual::unidadeMenu). --}}
+@php($params = $params ?? [])
+@php($ehAtivo = request()->routeIs($ativo ?? $rota) && (($params['unidade'] ?? null) === \App\Support\ModuloAtual::unidadeMenu()))
 @if ($favoritavel ?? true)
   @php($favorito = in_array($rota, app(\App\Services\Menu\FavoritosMenu::class)->rotas(auth()->user()), true))
   <div class="menu-link" data-rota="{{ $rota }}">
-    <a href="{{ route($rota) }}" title="{{ $rotulo }}" @class(['ativo' => $ehAtivo]) @if ($ehAtivo) aria-current="page" @endif>
+    <a href="{{ route($rota, $params) }}" title="{{ $rotulo }}" @class(['ativo' => $ehAtivo]) @if ($ehAtivo) aria-current="page" @endif>
       @include('layouts.partials.icone', ['nome' => $icone])<span class="menu-rotulo">{{ $rotulo }}</span>
     </a>
     <button type="button" class="menu-favoritar" data-favoritar="{{ $rota }}" aria-pressed="{{ $favorito ? 'true' : 'false' }}"
@@ -14,7 +17,7 @@
     </button>
   </div>
 @else
-  <a href="{{ route($rota) }}" title="{{ $rotulo }}" @class(['ativo' => $ehAtivo]) @if ($ehAtivo) aria-current="page" @endif>
+  <a href="{{ route($rota, $params) }}" title="{{ $rotulo }}" @class(['ativo' => $ehAtivo]) @if ($ehAtivo) aria-current="page" @endif>
     @include('layouts.partials.icone', ['nome' => $icone])<span class="menu-rotulo">{{ $rotulo }}</span>
   </a>
 @endif

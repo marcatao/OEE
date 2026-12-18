@@ -100,7 +100,8 @@ class AdminTest extends TestCase
         }
         $this->assertStringContainsString(e(config('oee.grhnet_url')), $html);
         // Nenhuma seção que exige perfil.
-        foreach (['dashboards', 'producao', 'faturamento', 'portaria', 'ordens-servico', 'webmaster', 'tecnologia', 'seguranca'] as $bloco) {
+        // Tecnologia aparece para todos (só "Meus equipamentos", 18/12/2026): conferido em MenuEscalonamentoTempoRealTest.
+        foreach (['dashboards', 'producao', 'faturamento', 'portaria', 'ordens-servico', 'manutencao', 'ferramentaria', 'webmaster', 'seguranca'] as $bloco) {
             $this->assertStringNotContainsString('data-bloco="'.$bloco.'"', $html, $bloco);
         }
         $this->assertStringNotContainsString('href="'.route('calculadora').'"', $html);

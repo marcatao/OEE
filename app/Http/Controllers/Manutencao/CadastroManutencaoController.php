@@ -59,12 +59,19 @@ class CadastroManutencaoController extends Controller
             'ativo' => ['required', 'boolean'],
             'meta_atendimento' => ['nullable', 'string', 'max:8'],
             'meta_reparo' => ['nullable', 'string', 'max:8'],
+            'escalar_diretor_atendimento' => ['nullable', 'string', 'max:8'],
+            'escalar_diretor_reparo' => ['nullable', 'string', 'max:8'],
         ], ['codigo.unique' => 'Já existe uma área com esse código.', 'codigo.required' => 'Informe o código.', 'nome.required' => 'Informe o nome.']);
         // Metas em horas:minutos (ex.: 01:30) gravadas em minutos; vazio = sem meta.
-        foreach (['meta_atendimento' => 'atendimento', 'meta_reparo' => 'reparo'] as $campo => $nome) {
+        // Escalar diretor (18/12/2026): minutos depois do aviso ao Gestor de Manutenção; só nas áreas da Manutenção (ou "Todas").
+        foreach (['meta_atendimento' => 'Meta de atendimento', 'meta_reparo' => 'Meta de reparo',
+            'escalar_diretor_atendimento' => 'Escalar diretor — atendimento', 'escalar_diretor_reparo' => 'Escalar diretor — reparo'] as $campo => $nome) {
             $min = AreaExecutante::minutosDe($dados[$campo] ?? null);
+            if (str_starts_with($campo, 'escalar') && ! in_array($dados['unidade'], ['manutencao', 'ambos'], true)) {
+                $min = null;
+            }
             if ($min === false) {
-                throw ValidationException::withMessages([$campo => "Meta de {$nome}: use horas:minutos, ex.: 01:30."]);
+                throw ValidationException::withMessages([$campo => "{$nome}: use horas:minutos, ex.: 01:30."]);
             }
             $dados[$campo.'_min'] = $min;
             unset($dados[$campo]);
@@ -268,10 +275,15 @@ class CadastroManutencaoController extends Controller
     }
 
     // ---------- Sugestões de descrição ----------
-    public function sugestoes(): View
+    public function sugestoes(Request $request): View
     {
+        // Unidade (18/12/2026): o bloco de cada unidade no menu abre só as sugestões dela (e as de "Todas").
+        [, $unidadeMenu] = $this->filtroUnidade($request);
+
         return view('manutencao.cadastros.sugestoes', [
-            'sugestoes' => SugestaoDescricao::with(['maquina', 'local'])->orderByDesc('ativo')->orderBy('texto')->get(),
+            'unidadeMenu' => $unidadeMenu,
+            'sugestoes' => SugestaoDescricao::with(['maquina', 'local'])->when($unidadeMenu !== '', fn ($q) => $q->whereIn('unidade', [$unidadeMenu, 'ambos']))
+                ->orderByDesc('ativo')->orderBy('texto')->get(),
             'nova' => new SugestaoDescricao(['ativo' => true]),
             // Máquina e local opcionais (10/12/2026): a tela mostra só os da unidade escolhida em cada linha.
             'maquinas' => AcessoOs::maquinasParaChamado(),

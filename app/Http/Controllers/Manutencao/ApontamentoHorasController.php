@@ -69,7 +69,8 @@ class ApontamentoHorasController extends Controller
         $cabecalho = $mantenedor ? FilaApontamento::cabecalho($mantenedor) : null;
         // Card "Apontar horas" (pedido do usuário em 17/12/2026): ao entrar pelo menu (sem nada no endereço) a tela abre
         // antes a escolha de quem aponta, com a jornada e as horas de hoje de cada opção. Confirmar = a tela filtrada.
-        $escolha = $mantenedor && $request->query() === []
+        // 18/12/2026: só a unidade do menu no endereço ainda abre o card; quem já tem apontamento RODANDO não vê o card.
+        $escolha = $mantenedor && ! $rodando && array_diff(array_keys($request->query()), ['unidade']) === []
             ? $opcoes->map(fn ($m) => ['mantenedor' => $m, 'eu' => $eu && (int) $m->id === (int) $eu->id] + FilaApontamento::cabecalho($m))->values()
             : null;
 

@@ -108,6 +108,8 @@ class ApiAplicativoController extends Controller
                     'ordens_servico' => $usuario->temPerfil(...OrdensServicoAplicativo::perfisComOs()),
                     'alerta_ss' => SolicitantesUnidade::unidadesMantenedorAtivo($usuario) !== [] && AcessoOs::podeAprovar($usuario),
                     'so_solicitante' => OrdensServicoAplicativo::soSolicitante($usuario),
+                    // app 0.31.0+: alerta de escalonamento (Gestor de Manutenção e Diretor Industrial).
+                    'alerta_escalonamento' => AcessoOs::ehGestaoManutencao($usuario),
                     'aprovar_os' => $usuario->pode('os_aprovar'),
                     'solicitar_os' => $usuario->pode('os_solicitar'),
                 ],

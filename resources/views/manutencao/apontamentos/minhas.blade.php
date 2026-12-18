@@ -98,9 +98,13 @@
 
 @if ($escolha)
   {{-- Card "Apontar horas" (17/12/2026): abre ao entrar pelo menu; confirmar abre esta tela filtrada para quem foi
-       escolhido (as OS dele e as sem responsável). --}}
+       escolhido (as OS dele e as sem responsável). 18/12/2026: NÃO trava o menu (janela não modal: dá para navegar
+       para outras páginas), tem X e Esc para fechar e não abre para quem já tem apontamento rodando. --}}
   <dialog class="dialogo ap-escolha" id="ap-escolha" aria-labelledby="ap-escolha-titulo">
+    <button type="button" class="ap-escolha-fechar" data-ap-fechar aria-label="Fechar (Esc)" title="Fechar (Esc)">&times;</button>
     <form method="get" action="{{ route('os.minhas') }}">
+      <input type="hidden" name="escolhido" value="1">
+      @if ($filtros['unidade'])<input type="hidden" name="unidade" value="{{ $filtros['unidade'] }}">@endif
       <h2 id="ap-escolha-titulo">Apontar horas</h2>
       @php($primeira = $escolha->first())
       <div class="ap-escolha-pessoa">
@@ -128,9 +132,14 @@
   <script>
     (function () {
       var d = document.getElementById('ap-escolha');
-      if (!d || !d.showModal) return;
-      d.showModal();
-      // Esc ou fechar: a tela continua como a pessoa logada (o mesmo que confirmar com ela).
+      if (!d || !d.show) return;
+      // Não modal (18/12/2026): o menu e o resto da página continuam clicáveis. X ou Esc: a tela continua como a
+      // pessoa logada (o mesmo que confirmar com ela).
+      d.show();
+      var confirmar = d.querySelector('.ap-escolha-confirmar');
+      if (confirmar) confirmar.focus();
+      d.querySelector('[data-ap-fechar]').addEventListener('click', function () { d.close(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && d.open) d.close(); });
       d.querySelectorAll('input[name="mantenedor"]').forEach(function (r) {
         r.addEventListener('change', function () {
           d.querySelector('[data-ap-nome]').textContent = r.dataset.nomeExibir;
@@ -157,6 +166,7 @@
   {{-- Filtros (valem para o mantenedor escolhido acima; ficam na URL). --}}
   <form method="get" class="filtros ap-filtros">
     @if ($como)<input type="hidden" name="mantenedor" value="{{ $como }}">@endif
+    @if ($filtros['unidade'])<input type="hidden" name="unidade" value="{{ $filtros['unidade'] }}">@endif
     <label>Emitida de <input type="date" name="de" value="{{ $filtros['de'] }}"></label>
     <label>até <input type="date" name="ate" value="{{ $filtros['ate'] }}"></label>
     <fieldset class="ap-chips">

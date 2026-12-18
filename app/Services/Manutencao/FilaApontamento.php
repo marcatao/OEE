@@ -7,6 +7,7 @@ use App\Models\Manutencao\Mantenedor;
 use App\Models\Usuario;
 use App\Support\AcessoOs;
 use App\Support\JornadaSemanal;
+use App\Support\Unidades;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -91,6 +92,8 @@ final class FilaApontamento
             'ate' => $data($entrada['ate'] ?? null),
             'situacoes' => $situacoes,
             'responsavel' => array_key_exists($responsavel, self::RESPONSAVEL) ? $responsavel : 'todas',
+            // Unidade (18/12/2026): o menu de cada unidade (Manutenção, Ferramentaria, Tecnologia) abre a tela já filtrada.
+            'unidade' => in_array($entrada['unidade'] ?? null, Unidades::areas(), true) ? (string) $entrada['unidade'] : null,
         ];
     }
 
@@ -111,6 +114,9 @@ final class FilaApontamento
             'compartilhadas' => $consulta->where($temEle)->where($temOutro),
             default => $m ? $consulta->where(fn ($q) => $q->where($temEle)->orWhere($semNinguem)) : $consulta,
         };
+        if ($f['unidade'] ?? null) {
+            $consulta->where('ordens_servico.unidade', $f['unidade']);
+        }
         $fuso = config('oee.fuso_exibicao');
         if ($f['de']) {
             $consulta->where('ordens_servico.criado_em', '>=', CarbonImmutable::parse($f['de'], $fuso)->startOfDay()->utc());

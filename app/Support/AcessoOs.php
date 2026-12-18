@@ -150,6 +150,12 @@ final class AcessoOs
         return $u->pode('ferr_aprovar_projetos') || $u->pode('ferr_aprovar_ferramentaria');
     }
 
+    /** Gestor de Manutenção ou Diretor Industrial (escalonamento; vê todas as SS/OS da Manutenção). */
+    public static function ehGestaoManutencao(Usuario $u): bool
+    {
+        return $u->temPerfil('gestor_manutencao', 'diretor_industrial');
+    }
+
     /** Pode executar (apontar horas, materiais, checklist, concluir)? Com a OS: se atende a área dela ou está atribuído. */
     public static function podeExecutar(Usuario $u, ?object $registro = null): bool
     {
@@ -261,6 +267,10 @@ final class AcessoOs
             // Gestores de Projetos e da Ferramentaria (17/12/2026): todas as SS/OS da Ferramentaria (aprovam em 2 níveis).
             if (self::ehGestorFerramentaria($u)) {
                 $w->orWhere($col('unidade'), 'ferramentaria');
+            }
+            // Gestor de Manutenção e Diretor Industrial (18/12/2026): todas da Manutenção (abrem o que o alerta mostra).
+            if (self::ehGestaoManutencao($u)) {
+                $w->orWhere($col('unidade'), 'manutencao');
             }
         });
     }

@@ -13,6 +13,7 @@
       <a class="botao" href="{{ route('os.materiais-solicitacao.create') }}">@include('layouts.partials.icone', ['nome' => 'mais']) Nova solicitação de material</a>
     @endif
   </div>
+  @include('partials.unidade-do-menu', ['rota' => 'os.materiais-solicitacao.index'])
   <p class="suave">O mantenedor pede o material à administração da área; o administrador analisa item a item (aprova a quantidade ou
     reprova). Depois o item aprovado vira requisição ao almoxarifado ou solicitação de compra.</p>
 

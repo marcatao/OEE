@@ -8,6 +8,7 @@
 <section class="cartao">
   <p class="trilha">Administração</p>
   <h1>Plantas e linhas</h1>
+  @include('partials.unidade-do-menu', ['rota' => 'admin.estrutura'])
   <p class="suave">Organização da fábrica: cada máquina fica numa linha, cada linha numa edificação e cada edificação numa planta.</p>
   @if ($errors->any())<p class="aviso erro" role="alert">{{ $errors->first() }}</p>@endif
 

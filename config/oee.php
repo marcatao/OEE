@@ -81,6 +81,7 @@ return [
         'os_material' => 'Ordens de serviço: solicitação de material (mantenedores pedem; o administrador da área aprova item a item)',
         'os_painel' => 'Ordens de serviço: painel da área (chamados, OS por mantenedor, mensagens sem resposta)',
         'os_indicadores' => 'Ordens de serviço: indicadores da manutenção (horas por setor, tempos de atendimento e reparo, distribuição por área)',
+        'os_tempo_real' => 'Ordens de serviço: apontamentos em tempo real (quem está apontando agora e os apontamentos do período)',
         'os_solicitar' => 'Ordens de serviço: abrir solicitações de serviço (SS) e acompanhar as suas',
         'os_aprovar' => 'Ordens de serviço: analisar SS (aprovar/rejeitar), distribuir e editar OS',
         'solicitacoes_manutencao' => 'Ordens de serviço: executar OS (apontar horas, materiais, checklist e concluir)',
@@ -273,6 +274,22 @@ return [
             'unidades' => ['manutencao'],
             'solicita' => ['manutencao'],
             'permissoes' => ['*'],
+        ],
+        // Escalonamento (pedido do usuário em 18/12/2026): recebem os alertas de SS sem atendimento e de OS sem conclusão
+        // além da meta da área (App\Services\Manutencao\EscalonamentoManutencao) e veem as SS/OS da Manutenção.
+        'gestor_manutencao' => [
+            'rotulo' => 'Gestor de Manutenção',
+            'area' => 'manutencao',
+            'descricao' => 'Recebe o alerta (portal e aplicativo) das SS sem atendimento e das OS sem conclusão além da meta da área; vê as SS/OS da Manutenção, o painel, os indicadores e os apontamentos em tempo real.',
+            'unidades' => ['manutencao'],
+            'permissoes' => ['os_solicitar', 'os_painel', 'os_indicadores', 'os_tempo_real'],
+        ],
+        'diretor_industrial' => [
+            'rotulo' => 'Diretor Industrial',
+            'area' => 'manutencao',
+            'descricao' => 'Recebe o alerta quando a SS/OS continua sem atendimento ou sem conclusão depois do aviso ao Gestor de Manutenção (tempo "Escalar diretor" da área); vê as SS/OS da Manutenção, o painel, os indicadores e os apontamentos em tempo real.',
+            'unidades' => ['manutencao'],
+            'permissoes' => ['os_solicitar', 'os_painel', 'os_indicadores', 'os_tempo_real'],
         ],
         // ----- Área Tecnologia -----
         'solicitante_tecnologia' => [

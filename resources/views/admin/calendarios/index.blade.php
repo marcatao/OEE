@@ -6,6 +6,7 @@
 <section class="cartao">
   <p class="trilha">Administração</p>
   <h1>Calendários</h1>
+  @include('partials.unidade-do-menu', ['rota' => 'admin.calendarios.index'])
   <p class="suave">Calendários anuais de dias úteis. Cada unidade vê só os seus e pode ter vários (por turno, por setor…). Um calendário
     novo já vem com os feriados nacionais, do Estado de São Paulo e de São Bernardo do Campo; os dias úteis da semana (padrão: segunda a sexta; pode ser outra escala, ex.: terça a sábado) e o resto você
     ajusta clicando no dia (feriado, ponte, folga, compensação ou dia útil extra). Máquinas e mantenedores escolhem o calendário deles.</p>

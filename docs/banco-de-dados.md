@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **186** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **188** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1266,6 +1266,8 @@ erDiagram
         bigint atualizado_por_id FK
         int meta_atendimento_min
         int meta_reparo_min
+        int escalar_diretor_atendimento_min
+        int escalar_diretor_reparo_min
     }
     os_assinaturas {
         bigint id PK
@@ -1318,6 +1320,27 @@ erDiagram
         bigint criado_por_id FK
         datetime atualizado_em
         bigint atualizado_por_id FK
+    }
+    os_escalonamento_cientes {
+        bigint id PK
+        bigint escalonamento_id FK
+        bigint usuario_id FK
+        nvarchar(10) origem
+        datetime ciente_em
+    }
+    os_escalonamentos {
+        bigint id PK
+        nvarchar(12) tipo
+        nvarchar(10) nivel
+        bigint solicitacao_id FK
+        bigint ordem_servico_id FK
+        bigint area_executante_id
+        nvarchar(60) chave UK
+        datetime contagem_desde
+        int limite_min
+        datetime avisado_em
+        datetime resolvido_em
+        nvarchar(120) motivo_resolvido
     }
     os_estoque_itens {
         bigint id PK
@@ -2802,6 +2825,10 @@ erDiagram
     os_planos_itens |o--o{ os_checklist : "plano_item_id"
     usuarios |o--o{ os_checklist : "respondido_por_id"
     maquinas |o--o{ os_componentes : "maquina_id"
+    os_escalonamentos ||--o{ os_escalonamento_cientes : "escalonamento_id"
+    usuarios ||--o{ os_escalonamento_cientes : "usuario_id"
+    solicitacoes_servico |o--o{ os_escalonamentos : "solicitacao_id"
+    ordens_servico |o--o{ os_escalonamentos : "ordem_servico_id"
     ordens_servico ||--o{ os_estoque_itens : "ordem_servico_id"
     estoque_produtos ||--o{ os_estoque_itens : "produto_id"
     estoque_movimentacoes |o--o{ os_estoque_itens : "movimento_saida_id"
@@ -3074,11 +3101,13 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`ordens_producao`](#ordens_producao) | Protheus | `id` | 30 | 0 |
 | [`ordens_servico`](#ordens_servico) | Sistema | `id` | 42 | 17 |
 | [`os_apontamentos_horas`](#os_apontamentos_horas) | Sistema | `id` | 14 | 6 |
-| [`os_areas_executantes`](#os_areas_executantes) | Sistema | `id` | 11 | 2 |
+| [`os_areas_executantes`](#os_areas_executantes) | Sistema | `id` | 13 | 2 |
 | [`os_assinaturas`](#os_assinaturas) | Sistema | `id` | 8 | 3 |
 | [`os_ativos`](#os_ativos) | Sistema | `id` | 16 | 3 |
 | [`os_checklist`](#os_checklist) | Sistema | `id` | 9 | 3 |
 | [`os_componentes`](#os_componentes) | Sistema | `id` | 11 | 3 |
+| [`os_escalonamento_cientes`](#os_escalonamento_cientes) | Sistema | `id` | 5 | 2 |
+| [`os_escalonamentos`](#os_escalonamentos) | Sistema | `id` | 12 | 2 |
 | [`os_estoque_itens`](#os_estoque_itens) | Sistema | `id` | 14 | 7 |
 | [`os_ferramentas`](#os_ferramentas) | Sistema | `id` | 14 | 3 |
 | [`os_ferramentas_atributos`](#os_ferramentas_atributos) | Sistema | `id` | 9 | 3 |
@@ -5135,6 +5164,8 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 | `meta_atendimento_min` | `int` | sim |  |  |
 | `meta_reparo_min` | `int` | sim |  |  |
+| `escalar_diretor_atendimento_min` | `int` | sim |  |  |
+| `escalar_diretor_reparo_min` | `int` | sim |  |  |
 
 **Índices:** `os_areas_executantes_codigo_unique` único (codigo) · `os_areas_executantes_unidade_index` (unidade)
 
@@ -5221,6 +5252,41 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 **Índices:** `os_componentes_codigo_unique` único (codigo) · `os_componentes_maquina_id_index` (maquina_id) · `os_componentes_unidade_index` (unidade)
+
+### os_escalonamento_cientes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `escalonamento_id` | `bigint` | não |  | FK → `os_escalonamentos.id` |
+| `usuario_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `origem` | `nvarchar(10)` | não |  |  |
+| `ciente_em` | `datetime` | não |  |  |
+
+**Índices:** `os_escalonamento_cientes_escalonamento_id_usuario_id_unique` único (escalonamento_id, usuario_id)
+
+### os_escalonamentos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `tipo` | `nvarchar(12)` | não |  |  |
+| `nivel` | `nvarchar(10)` | não |  |  |
+| `solicitacao_id` | `bigint` | sim |  | FK → `solicitacoes_servico.id` |
+| `ordem_servico_id` | `bigint` | sim |  | FK → `ordens_servico.id` |
+| `area_executante_id` | `bigint` | sim |  |  |
+| `chave` | `nvarchar(60)` | não |  |  |
+| `contagem_desde` | `datetime` | sim |  |  |
+| `limite_min` | `int` | sim |  |  |
+| `avisado_em` | `datetime` | não |  |  |
+| `resolvido_em` | `datetime` | sim |  |  |
+| `motivo_resolvido` | `nvarchar(120)` | sim |  |  |
+
+**Índices:** `os_escalonamentos_chave_unique` único (chave) · `os_escalonamentos_nivel_resolvido_em_index` (nivel, resolvido_em)
 
 ### os_estoque_itens
 
@@ -7180,7 +7246,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `usuario_perfis_usuario_id_perfil_unique` único (usuario_id, perfil)
 
-**Regras (CHECK, só no SQL Server):** `ck_usuario_perfis_perfil`: `perfil IN ('operador', 'admin_producao', 'admin_tecnologia', 'mantenedor_producao', 'mantenedor_tecnologia', 'solicitante_manutencao', 'solicitante_tecnologia', 'solicitante_ferramentaria', 'mantenedor_ferramentaria', 'admin_ferramentaria', 'portaria', 'faturamento', 'gestao_rh', 'webmaster', 'gestor_projetos', 'gestor_ferramentaria', 'rh_integra', 'rh_cardapio', 'rh_biblioteca', 'rh_aniversariantes', 'wm_contato', 'wm_trabalhe')`
+**Regras (CHECK, só no SQL Server):** `ck_usuario_perfis_perfil`: `perfil IN ('operador', 'admin_producao', 'admin_tecnologia', 'mantenedor_producao', 'mantenedor_tecnologia', 'solicitante_manutencao', 'solicitante_tecnologia', 'solicitante_ferramentaria', 'mantenedor_ferramentaria', 'admin_ferramentaria', 'portaria', 'faturamento', 'gestao_rh', 'webmaster', 'gestor_projetos', 'gestor_ferramentaria', 'rh_integra', 'rh_cardapio', 'rh_biblioteca', 'rh_aniversariantes', 'wm_contato', 'wm_trabalhe', 'gestor_manutencao', 'diretor_industrial')`
 
 ### usuario_permissoes
 

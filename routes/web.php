@@ -56,6 +56,7 @@ use App\Http\Controllers\Manutencao\AtivoManutencaoController;
 use App\Http\Controllers\Manutencao\CadastroManutencaoController;
 use App\Http\Controllers\Manutencao\ComponenteManutencaoController;
 use App\Http\Controllers\Manutencao\ComponenteOsController;
+use App\Http\Controllers\Manutencao\EscalonamentoController;
 use App\Http\Controllers\Manutencao\EstoqueOsController;
 use App\Http\Controllers\Manutencao\IndicadoresController;
 use App\Http\Controllers\Manutencao\InteracaoController;
@@ -68,6 +69,7 @@ use App\Http\Controllers\Manutencao\PlanoPreventivaController;
 use App\Http\Controllers\Manutencao\RelatorioManutencaoController;
 use App\Http\Controllers\Manutencao\SolicitacaoController;
 use App\Http\Controllers\Manutencao\SolicitacaoMaterialController;
+use App\Http\Controllers\Manutencao\TempoRealController;
 use App\Http\Controllers\MaoDeObraController;
 use App\Http\Controllers\NotificacaoController;
 use App\Http\Controllers\OperadorController;
@@ -500,6 +502,14 @@ Route::middleware('auth')->group(function () {
             Route::get('indicadores', [IndicadoresController::class, 'index'])->name('indicadores');
             Route::post('indicadores/unidade-padrao', [IndicadoresController::class, 'salvarPadrao'])->name('indicadores.padrao');
         });
+        // Escalonamento da Manutenção (18/12/2026): alerta fixo do Gestor de Manutenção e do Diretor Industrial + "Ciente".
+        Route::middleware('perfil:gestor_manutencao,diretor_industrial')->group(function () {
+            Route::get('escalonamentos', [EscalonamentoController::class, 'index'])->name('escalonamentos');
+            Route::post('escalonamentos/{escalonamento}/ciente', [EscalonamentoController::class, 'ciente'])->whereNumber('escalonamento')->name('escalonamentos.ciente');
+        });
+        // Apontamentos em tempo real (18/12/2026): quem está apontando agora e os apontamentos do período.
+        Route::get('apontamentos-em-tempo-real', [TempoRealController::class, 'index'])->middleware('permissao:os_tempo_real')->name('tempo-real');
+        Route::post('apontamentos-em-tempo-real/unidade-padrao', [TempoRealController::class, 'salvarPadrao'])->middleware('permissao:os_tempo_real')->name('tempo-real.padrao');
         Route::middleware('permissao:os_painel')->group(function () {
             Route::get('painel', [PainelController::class, 'index'])->name('painel');
             Route::post('painel/area-padrao', [PainelController::class, 'salvarPadrao'])->name('painel.padrao');

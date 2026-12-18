@@ -197,8 +197,10 @@ class OrdemServicoController extends Controller
             'checklist' => $os->checklist()->with('respondidoPor')->orderBy('ordem')->orderBy('id')->get(),
             'historico' => $historico,
             'acoes' => FluxoOrdemServico::acoesPossiveis($os),
-            // O que impede concluir (apontamento aberto, mantenedor sem apontamento): aviso junto do botão.
+            // O que impede concluir (apontamento RODANDO de outra pessoa, componentes): aviso junto do botão; mantenedor
+            // vinculado sem apontamento é só informativo (18/12/2026).
             'impedimentosConcluir' => $os->estaAberta() ? $this->fluxo->impedimentosConcluir($os) : [],
+            'avisosConcluir' => $os->estaAberta() ? $this->fluxo->avisosConcluir($os) : [],
             'mantenedores' => AcessoOs::mantenedoresDaArea($os),
             'meuMantenedor' => AcessoOs::mantenedorDo($u),
             'podeAprovar' => AcessoOs::podeAprovar($u, $os),

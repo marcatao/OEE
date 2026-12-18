@@ -268,7 +268,7 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 pendenciasOs = if (resumo?.soSolicitante == true) 0 else (resumo?.alerta?.size ?: 0) + (resumo?.avaliacoes ?: 0),
-                itensAlerta = if (u.alertaSs) itensAlerta else null,
+                itensAlerta = if (u.alertaSs || u.alertaEscalonamento) itensAlerta else null,
                 cartaoAtualizacao = atualizacao?.takeIf { it.info.temNova }?.let { e ->
                     { br.com.alumbra.oee.atualizacao.CartaoAtualizacao(e, ::atualizarApp) }
                 },
@@ -428,7 +428,8 @@ class MainActivity : ComponentActivity() {
      */
     private fun ligarAlertas() {
         val u = sessao.usuario ?: return
-        if (!u.alertaSs) return // só tocam as SS para quem tem cadastro de mantenedor ativo (da unidade da SS)
+        // Tocam as SS (cadastro de mantenedor ativo, da unidade da SS) e, 0.31.0+, o escalonamento (Gestor/Diretor).
+        if (!u.alertaSs && !u.alertaEscalonamento) return
         val ajustes = getSharedPreferences("ajustes", MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             pedirNotificacoes.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -635,7 +636,7 @@ class MainActivity : ComponentActivity() {
         itensAlerta = br.com.alumbra.oee.alertas.ConferenciaAlertas.itens(this)
         // Religa o serviço de alertas a cada abertura (o sistema pode tê-lo matado).
         val u = sessao.usuario
-        if (sessao.token != null && u != null && u.alertaSs) runCatching { ServicoAlertas.iniciar(this) }
+        if (sessao.token != null && u != null && (u.alertaSs || u.alertaEscalonamento)) runCatching { ServicoAlertas.iniciar(this) }
         tentativaRede++
         relogio++
     }

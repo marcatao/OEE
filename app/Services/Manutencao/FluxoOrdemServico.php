@@ -157,19 +157,29 @@ final class FluxoOrdemServico
                 $faltas[] = ($ap->mantenedor?->nomeExibicao() ?? 'Um mantenedor').' ainda está com o apontamento aberto: ele precisa encerrar antes.';
             }
         }
-        $comApontamento = $apontamentos->pluck('mantenedor_id')->map(fn ($i) => (int) $i)->all();
-        $todos = $os->mantenedores()->pluck('os_mantenedores.id')->map(fn ($i) => (int) $i)->push((int) $os->responsavel_id)
-            ->filter()->unique();
-        // "Sem apontamento" só conta com dois ou mais mantenedores na OS (com um só, ele conclui como antes).
-        $ids = $todos->count() < 2 ? collect()
-            : $todos->reject(fn ($i) => in_array($i, $comApontamento, true) || $i === (int) $mantenedorQueEncerra);
-        foreach (Mantenedor::withoutGlobalScopes()->whereIn('id', $ids->values()->all())->get() as $m) {
-            $faltas[] = $m->nomeExibicao().' está na OS sem apontamento: remova-o da OS ou peça para ele apontar as horas.';
-        }
+        // Mantenedor vinculado SEM apontamento não impede mais (pedido do usuário em 18/12/2026): só o apontamento RODANDO
+        // de outra pessoa bloqueia; o "sem apontamento" virou aviso informativo (avisosConcluir).
         // OS com componentes (04/12/2026): só conclui com todos em 100% ou cancelados.
         array_push($faltas, ...ComponentesOrdemServico::impedimentos($os));
 
         return $faltas;
+    }
+
+    /**
+     * Avisos INFORMATIVOS junto do botão Concluir (não impedem; 18/12/2026): mantenedores vinculados à OS que não
+     * apontaram horas. @return list<string>
+     */
+    public function avisosConcluir(OrdemServico $os, ?int $mantenedorQueEncerra = null): array
+    {
+        $comApontamento = $os->apontamentos()->pluck('mantenedor_id')->map(fn ($i) => (int) $i)->all();
+        $ids = $os->mantenedores()->pluck('os_mantenedores.id')->map(fn ($i) => (int) $i)->push((int) $os->responsavel_id)
+            ->filter()->unique()->reject(fn ($i) => in_array($i, $comApontamento, true) || $i === (int) $mantenedorQueEncerra);
+        if ($ids->isEmpty() || $comApontamento === []) {
+            return []; // ninguém apontou ainda (ou todos apontaram): nada a avisar
+        }
+
+        return Mantenedor::withoutGlobalScopes()->whereIn('id', $ids->values()->all())->get()
+            ->map(fn ($m) => $m->nomeExibicao().' está vinculado a esta OS e não apontou horas. A conclusão segue mesmo assim.')->all();
     }
 
     /** Lança o erro de "não pode concluir" (mesma regra do botão Concluir, do cronômetro e do app). */

@@ -44,6 +44,7 @@ class ServicoAlertas : Service() {
     private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var laco: Job? = null
     private var toque: Job? = null
+    private var toqueEscalonamento: Job? = null
     private lateinit var sessao: Sessao
     private lateinit var alarme: Alarme
     private var travaCpu: PowerManager.WakeLock? = null
@@ -59,6 +60,15 @@ class ServicoAlertas : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACAO_CIENTE) {
+            // "Ciente" na notificação do escalonamento: grava no portal e o aviso para de tocar para esta pessoa.
+            val id = intent.getIntExtra(EXTRA_ID, 0)
+            escopo.launch {
+                val restantes = runCatching { RepositorioEscalonamento { sessao.token }.ciente(id) }.getOrNull()
+                if (restantes != null) atualizarEscalonamento(restantes)
+            }
+            return START_STICKY
+        }
         if (intent?.action == ACAO_SILENCIAR) {
             silenciadoAte = System.currentTimeMillis() + 180_000
             pararToque()
@@ -106,12 +116,16 @@ class ServicoAlertas : Service() {
             var aviso = false
             var titulo: String? = null
             var texto: String? = null
+            if (!usuario.alertaSs && !usuario.alertaEscalonamento) {
+                parar()
+                return
+            }
+            // Escalonamento (0.31.0+): independe do app estar na frente e do "Silenciar" das SS; toca até "Ciente".
+            if (usuario.alertaEscalonamento) {
+                runCatching { RepositorioEscalonamento { sessao.token }.pendentes() }.getOrNull()?.let { atualizarEscalonamento(it) }
+            }
             try {
-                if (!usuario.alertaSs) {
-                    parar()
-                    return
-                }
-                run {
+                if (usuario.alertaSs) {
                     val pendentes = os.alerta() // sem as que ele recusou e sem as já assumidas
                     if (pendentes.isNotEmpty()) {
                         val parada = pendentes.filter { it.maquinaParada }
@@ -179,6 +193,62 @@ class ServicoAlertas : Service() {
     private fun pararToque() {
         toque?.cancel()
         toque = null
+    }
+
+    /**
+     * Escalonamento: com aviso em aberto, mostra a notificação (com "Ciente") e toca em laço; a cada toque confere no
+     * portal e para quando a lista vem vazia (Ciente, SS atendida ou OS concluída). Lista vazia: tira o aviso.
+     */
+    private fun atualizarEscalonamento(lista: List<EscalonamentoApp>) {
+        if (lista.isEmpty()) {
+            toqueEscalonamento?.cancel()
+            toqueEscalonamento = null
+            getSystemService(NotificationManager::class.java).cancel(ID_ESCALONAMENTO)
+            return
+        }
+        mostrarEscalonamento(lista)
+        if (toqueEscalonamento?.isActive == true) return
+        val repositorio = RepositorioEscalonamento { sessao.token }
+        toqueEscalonamento = escopo.launch {
+            while (isActive) {
+                val atuais = runCatching { repositorio.pendentes() }.getOrNull()
+                if (atuais != null && atuais.isEmpty()) {
+                    getSystemService(NotificationManager::class.java).cancel(ID_ESCALONAMENTO)
+                    break
+                }
+                if (atuais != null) mostrarEscalonamento(atuais)
+                alarme.urgente()
+                delay(4_000)
+            }
+            toqueEscalonamento = null
+        }
+    }
+
+    private fun mostrarEscalonamento(lista: List<EscalonamentoApp>) {
+        val primeiro = lista.first()
+        val abrir = PendingIntent.getActivity(
+            this, 3, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val ciente = PendingIntent.getService(
+            this, 4, Intent(this, ServicoAlertas::class.java).setAction(ACAO_CIENTE).putExtra(EXTRA_ID, primeiro.id),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val texto = "${primeiro.limite} · ${primeiro.texto}" + if (lista.size > 1) "\n+ ${lista.size - 1} outro(s) aviso(s)" else ""
+        val n = NotificationCompat.Builder(this, CANAL_URGENTE)
+            .setSmallIcon(R.drawable.ic_maquina)
+            .setContentTitle(primeiro.titulo)
+            .setContentText(texto)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setColor(ContextCompat.getColor(this, R.color.icone_fundo))
+            .setContentIntent(abrir)
+            .addAction(0, "Ciente", ciente)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(ID_ESCALONAMENTO, n)
     }
 
     private fun mostrarAlerta(titulo: String, texto: String, urgente: Boolean) {
@@ -254,6 +324,9 @@ class ServicoAlertas : Service() {
         private const val CANAL_AVISO = "nova_ss"
         private const val ACAO_SILENCIAR = "br.com.alumbra.oee.SILENCIAR"
         private const val ACAO_TESTE = "br.com.alumbra.oee.TESTE"
+        private const val ACAO_CIENTE = "br.com.alumbra.oee.CIENTE_ESCALONAMENTO"
+        private const val EXTRA_ID = "escalonamento_id"
+        private const val ID_ESCALONAMENTO = 12
 
         /** O app está na frente? (ele mesmo toca; o serviço só consulta) */
         @Volatile var appNaFrente = false

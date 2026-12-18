@@ -8,6 +8,7 @@
 <section class="cartao">
   <p class="trilha">Ordens de serviço</p>
   <h1>Materiais (almoxarifado e compras)</h1>
+  @include('partials.unidade-do-menu', ['rota' => 'os.materiais.index'])
   <p class="suave">Requisições dos mantenedores. Tem em estoque: <em>Disponível</em>. Não tem: <em>Em compra</em> (informe a solicitação de
     compra), depois <em>Recebido</em> e <em>Entregue à manutenção</em>.</p>
   @include('manutencao._erros')

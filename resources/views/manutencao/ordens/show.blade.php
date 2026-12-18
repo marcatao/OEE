@@ -180,9 +180,13 @@
               @endforeach
             </div>
             @if (isset($acoesVisiveis['concluir']) && $impedimentosConcluir)
-              {{-- Com mais de um mantenedor: nenhum apontamento aberto e todos com apontamento (senão, remova quem não apontou). --}}
+              {{-- Só bloqueia: apontamento RODANDO de outra pessoa na OS e componentes pendentes (18/12/2026). --}}
               <div class="aviso alerta" role="status"><strong>Para concluir:</strong>
                 <ul>@foreach ($impedimentosConcluir as $falta)<li>{{ $falta }}</li>@endforeach</ul></div>
+            @endif
+            @if (isset($acoesVisiveis['concluir']) && ($avisosConcluir ?? []))
+              <div class="aviso info" role="status">
+                <ul>@foreach ($avisosConcluir as $aviso)<li>{{ $aviso }}</li>@endforeach</ul></div>
             @endif
             @if ($secundarias->isNotEmpty())
               <div class="os-acoes-linha os-acoes-secundarias">

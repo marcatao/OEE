@@ -10,9 +10,9 @@ namespace App\Support;
 final class MenusPermissoes
 {
     /** Menus na ordem do menu lateral. */
-    public const MENUS = ['integra' => 'Integra', 'dashboards' => 'Dashboards', 'producao' => 'Produção', 'faturamento' => 'Faturamento',
-        'compras' => 'Compras', 'portaria' => 'Portaria', 'ordens-servico' => 'Ordens de serviço', 'tecnologia' => 'Tecnologia', 'seguranca' => 'Segurança',
-        'recursos-humanos' => 'Recursos humanos', 'ferramentaria' => 'Ferramentaria'];
+    public const MENUS = ['integra' => 'Integra', 'dashboards' => 'Dashboards', 'producao' => 'Produção', 'ordens-servico' => 'Ordens de serviço',
+        'ferramentaria' => 'Ferramentaria', 'tecnologia' => 'Tecnologia', 'compras' => 'Compras', 'faturamento' => 'Faturamento',
+        'portaria' => 'Portaria', 'recursos-humanos' => 'Recursos humanos', 'seguranca' => 'Segurança'];
 
     public static function menuDa(string $chave): string
     {

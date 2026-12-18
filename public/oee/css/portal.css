@@ -4415,3 +4415,69 @@ body.tv-ferr { font-size:max(11px, .72vw); }
 .pca-vinculo { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin:0; }
 .pca-vinculo select { min-width:min(100%, 20rem); }
 .pca-situacao { display:block; margin-top:.3rem; }
+/* ===== Escalonamento da Manutenção (18/12/2026): quadro fixo do Gestor de Manutenção e do Diretor Industrial ===== */
+.escal-quadro { position:sticky; top:0; z-index:40; margin:0 0 1rem; }
+.escal-lista { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.5rem; }
+.escal-item { display:flex; align-items:flex-start; gap:.75rem; padding:.75rem 1rem; border:1px solid var(--alerta); border-left-width:6px;
+  background:var(--alerta-suave); color:var(--texto); border-radius:10px; box-shadow:var(--sombra-forte); }
+.escal-item.escal-diretor { border-color:var(--erro); background:var(--erro-suave); }
+.escal-icone { flex:none; width:2rem; height:2rem; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;
+  font-weight:700; background:var(--alerta); color:var(--cartao); }
+.escal-diretor .escal-icone { background:var(--erro); }
+.escal-texto { flex:1; min-width:0; }
+.escal-texto small { display:block; color:var(--suave); margin-top:.15rem; }
+.escal-limite { color:var(--suave); font-size:.9em; }
+.escal-acoes { display:flex; gap:.5rem; flex-wrap:wrap; }
+@media (max-width:640px) { .escal-item { flex-wrap:wrap; } .escal-acoes { width:100%; } }
+@media print { .escal-quadro { display:none; } }
+
+/* Card "Apontar como" sem travar a página (18/12/2026): janela NÃO modal, fixa no alto, com X e Esc. */
+.ap-escolha[open] { position:fixed; top:4.5rem; left:50%; transform:translateX(-50%); margin:0; z-index:60; max-height:calc(100vh - 6rem); overflow:auto; }
+.ap-escolha-fechar { position:absolute; top:.6rem; right:.7rem; border:0; background:transparent; color:var(--suave); font-size:1.6rem; line-height:1; cursor:pointer; padding:.2rem .4rem; border-radius:6px; }
+.ap-escolha-fechar:hover, .ap-escolha-fechar:focus-visible { color:var(--texto); background:var(--primaria-suave); }
+
+/* Card "Apontar como" sem travar a página (18/12/2026): janela NÃO modal, fixa no alto, com X e Esc. */
+.ap-escolha[open] { position:fixed; top:4.5rem; left:50%; transform:translateX(-50%); margin:0; z-index:60; max-height:calc(100vh - 6rem); overflow:auto; }
+.ap-escolha-fechar { position:absolute; top:.6rem; right:.7rem; border:0; background:transparent; color:var(--suave); font-size:1.6rem; line-height:1; cursor:pointer; padding:.2rem .4rem; border-radius:6px; }
+.ap-escolha-fechar:hover, .ap-escolha-fechar:focus-visible { color:var(--texto); background:var(--primaria-suave); }
+
+/* ===== Apontamentos em tempo real (18/12/2026, prévia aprovada): só as variáveis do tema ===== */
+.tr-topo { display:flex; justify-content:space-between; align-items:flex-end; gap:1rem; flex-wrap:wrap; margin-bottom:1rem; }
+.tr-modulo { margin:0; font-size:.85rem; color:var(--suave); }
+.tr-titulo { display:flex; align-items:center; gap:.8rem; flex-wrap:wrap; }
+.tr-titulo h1 { margin:0; }
+.tr-topo-dir { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; }
+.tr-abas small { font-weight:400; opacity:.85; }
+.tr-ao-vivo { display:inline-flex; align-items:center; gap:.4rem; background:var(--primaria-suave); color:var(--primaria); border:1px solid var(--primaria);
+  border-radius:999px; padding:.15rem .7rem; font-size:.8rem; font-weight:600; }
+.tr-ponto { display:inline-block; width:.55rem; height:.55rem; border-radius:50%; background:var(--primaria); animation:tr-pulsa 1.6s infinite; vertical-align:middle; }
+@keyframes tr-pulsa { 0% { box-shadow:0 0 0 0 var(--primaria); } 70% { box-shadow:0 0 0 .45rem transparent; } 100% { box-shadow:0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .tr-ponto { animation:none; } }
+.tr-filtros { display:grid; grid-template-columns:1.3fr 1.5fr 1.2fr 1.2fr auto auto; gap:.8rem; align-items:end; margin-bottom:1rem; }
+.tr-filtros label { display:flex; flex-direction:column; gap:.3rem; font-size:.85rem; color:var(--suave); }
+.tr-filtros input, .tr-filtros select { width:100%; }
+.tr-limpar { border-color:transparent; }
+@media (max-width:900px) { .tr-filtros { grid-template-columns:1fr 1fr; } }
+.tr-cards { display:grid; grid-template-columns:repeat(4, 1fr); gap:1rem; margin-bottom:1rem; }
+@media (max-width:900px) { .tr-cards { grid-template-columns:1fr 1fr; } }
+.tr-card small { display:block; color:var(--suave); margin-bottom:.4rem; }
+.tr-card strong { font-size:1.25rem; display:flex; align-items:center; gap:.5rem; }
+.tr-tabela-cartao h2 { margin:0; }
+.tr-tabela th { text-transform:uppercase; font-size:.72rem; letter-spacing:.05em; color:var(--suave); }
+.tr-tabela td { vertical-align:middle; }
+.tr-pessoa { display:flex; align-items:center; gap:.6rem; }
+.tr-pessoa small { display:block; color:var(--suave); font-size:.78rem; }
+.tr-hora { margin-right:.6rem; }
+.tr-cron { display:inline-flex; align-items:center; gap:.35rem; background:var(--primaria); color:var(--primaria-texto); border-radius:6px; padding:.2rem .5rem;
+  font-family:Consolas, "Cascadia Mono", monospace; font-weight:700; font-variant-numeric:tabular-nums; }
+.tr-cron .tr-ponto { background:var(--primaria-texto); animation:none; }
+.tr-cron-fim { background:var(--fundo); color:var(--suave); border:1px solid var(--borda-forte); font-weight:600; }
+.tr-os { display:inline-block; border:1px solid var(--primaria); color:var(--primaria); background:var(--primaria-suave); border-radius:6px;
+  font-size:.75rem; padding:0 .45rem; text-decoration:none; margin-bottom:.2rem; font-weight:600; }
+.tr-desc { font-size:.82rem; text-transform:uppercase; }
+.tr-area { display:inline-block; border:1px solid currentColor; border-radius:999px; font-size:.75rem; padding:.1rem .6rem; font-weight:600; }
+.tr-area-tecnologia { color:var(--primaria); background:var(--primaria-suave); }
+.tr-area-manutencao, .tr-area-ambos { color:var(--prev-aberto); background:var(--prev-aberto-suave); }
+.tr-area-ferramentaria { color:var(--ferramentaria); background:var(--ferramentaria-suave); }
+.tr-rodape { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; margin-top:.8rem; }
+.unidade-menu { display:inline-flex; gap:.6rem; align-items:center; flex-wrap:wrap; background:var(--primaria-suave); border-radius:999px; padding:.2rem .8rem; font-size:.85rem; margin:.2rem 0 .8rem; }

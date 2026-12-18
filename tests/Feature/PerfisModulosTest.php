@@ -70,11 +70,12 @@ class PerfisModulosTest extends TestCase
         foreach (['mantenedor_tecnologia', 'admin_producao', 'admin_ferramentaria'] as $perfil) {
             $u = $this->usuario([$perfil], "{$perfil}@empresa.com");
             $this->assertFalse($u->pode('inventario_ti'), $perfil);
-            $this->actingAs($u)->get('/oee/perfil')->assertOk()->assertDontSee('data-bloco="tecnologia"', false);
+            // Bloco Tecnologia para todos desde 18/12/2026 ("Meus equipamentos"), mas sem o inventário.
+            $this->actingAs($u)->get('/oee/perfil')->assertOk()->assertDontSee('href="'.route('inventario-ti.index').'"', false);
         }
         $adminTi = $this->usuario(['admin_tecnologia'], 'ti@empresa.com');
         $this->assertTrue($adminTi->pode('inventario_ti'));
-        $this->actingAs($adminTi)->get('/oee/perfil')->assertSee('data-bloco="tecnologia"', false);
+        $this->actingAs($adminTi)->get('/oee/perfil')->assertSee('data-bloco="tecnologia"', false)->assertSee('href="'.route('inventario-ti.index').'"', false);
     }
 
     public function test_perfil_faturamento_no_cadastro_do_usuario(): void

@@ -28,8 +28,11 @@ class MaterialController extends Controller
     public function index(Request $request): View
     {
         $status = (string) $request->input('status', 'pendentes');
+        // Unidade (18/12/2026): o bloco de cada unidade no menu abre a lista só com as OS dela.
+        [, $unidadeMenu] = AcessoOs::filtroUnidade($request->user(), $request->query('unidade'));
         $consulta = MaterialOs::query()
-            ->whereIn('ordem_servico_id', AcessoOs::filtrar(OrdemServico::query(), $request->user())->select('id'))
+            ->whereIn('ordem_servico_id', AcessoOs::filtrar(OrdemServico::query(), $request->user())
+                ->when($unidadeMenu !== '', fn ($q) => $q->where('ordens_servico.unidade', $unidadeMenu))->select('ordens_servico.id'))
             ->with(['ordemServico.maquina' => fn ($q) => $q->withoutGlobalScopes(), 'criadoPor']);
         if ($status === 'pendentes') {
             $consulta->whereIn('status', self::PENDENTES);
@@ -40,6 +43,7 @@ class MaterialController extends Controller
         return view('manutencao.materiais.index', [
             'materiais' => $consulta->orderBy('id')->paginate(50)->withQueryString(),
             'status' => $status,
+            'unidadeMenu' => $unidadeMenu,
         ]);
     }
 

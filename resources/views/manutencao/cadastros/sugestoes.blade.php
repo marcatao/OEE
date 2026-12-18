@@ -24,6 +24,7 @@
 <section class="cartao">
   <p class="trilha">Ordens de serviço › Cadastros</p>
   <h1>Sugestões de descrição</h1>
+  @include('partials.unidade-do-menu', ['rota' => 'os.cadastros.sugestoes'])
   <p class="suave">Textos prontos que aparecem como botões no título ao abrir uma solicitação de serviço (ex.: "Vazamento de óleo",
     "Motor não liga"), só depois de escolher a unidade e só os daquela unidade (e de "Todas"). Sem máquina e sem local, a
     sugestão é geral da unidade; com máquina ou local, ela aparece primeiro quando essa máquina ou esse local é escolhido.</p>

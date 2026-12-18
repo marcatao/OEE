@@ -259,7 +259,7 @@ class InventarioTiTest extends TestCase
         $mantenedor = $this->usuario(['mantenedor_tecnologia'], 'mant@empresa.com');
         $this->actingAs($mantenedor)->get('/oee/tecnologia/inventario')->assertForbidden();
         $this->get("/oee/tecnologia/inventario/{$item->id}")->assertForbidden();
-        $this->get('/oee/perfil')->assertOk()->assertDontSee('data-bloco="tecnologia"', false);
+        $this->get('/oee/perfil')->assertOk()->assertDontSee('href="'.route('inventario-ti.index').'"', false); // o bloco Tecnologia existe (Meus equipamentos, 18/12/2026), sem o inventário
 
         $adminProducao = $this->usuario(['admin_producao'], 'admprod@empresa.com');
         $this->actingAs($adminProducao)->get('/oee/tecnologia/inventario')->assertForbidden();

@@ -594,11 +594,10 @@ class AplicativoOrdensServicoTest extends TestCase
         $inativo = Mantenedor::create(['nome' => 'Inativo', 'ativo' => false] + $this->jornadaGravada());
         $this->api($this->joao, 'POST', "ordens/{$os->id}/mantenedores", ['mantenedor_id' => $inativo->id])->assertStatus(422);
 
-        // Dois mantenedores e ninguém apontou: não conclui; o Pedro tira o João (sem apontamento) e conclui.
+        // Dois mantenedores e ninguém apontou: mantenedor sem apontamento não impede mais (18/12/2026); o Pedro ainda
+        // pode tirar o João (sem apontamento) e conclui.
         $this->api($this->pedro, 'GET', "ordens/{$os->id}")->assertOk()->assertJsonPath('mantenedores.0.pode_remover', true)
-            ->assertJsonCount(2, 'impedimentos_concluir');
-        $this->api($this->pedro, 'POST', "ordens/{$os->id}/acao", ['acao' => 'concluir'])->assertStatus(422)
-            ->assertJsonPath('message', fn ($m) => str_contains($m, 'sem apontamento'));
+            ->assertJsonCount(0, 'impedimentos_concluir');
         $this->api($this->pedro, 'POST', "ordens/{$os->id}/mantenedores/remover", ['mantenedor_id' => $this->mJoao->id])->assertOk()
             ->assertJsonCount(1, 'mantenedores')->assertJsonPath('mantenedores.0.nome', 'Pedro')->assertJsonPath('responsavel', 'Pedro');
         $this->assertTrue(HistoricoOs::where('ordem_servico_id', $os->id)->where('observacao', 'like', '%Joao removido por Pedro (aplicativo)%')->exists());

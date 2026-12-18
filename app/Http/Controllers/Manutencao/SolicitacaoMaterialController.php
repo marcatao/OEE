@@ -46,8 +46,14 @@ class SolicitacaoMaterialController extends Controller
         if ($request->boolean('minhas')) {
             $consulta->where('solicitante_id', $u->id);
         }
+        // Unidade (18/12/2026): o bloco de cada unidade no menu abre a lista só com as solicitações dela.
+        [, $unidadeMenu] = AcessoOs::filtroUnidade($u, $request->query('unidade'));
+        if ($unidadeMenu !== '') {
+            $consulta->where('unidade', $unidadeMenu);
+        }
 
         return view('manutencao.materiais-solicitacao.index', [
+            'unidadeMenu' => $unidadeMenu,
             'solicitacoes' => $consulta->orderByDesc('id')->paginate(30)->withQueryString(),
             'status' => $status,
             'totais' => $this->visiveis($u)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),

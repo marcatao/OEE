@@ -116,243 +116,18 @@
           </div>
         @endif
 
-        @if ($u->pode('faturamento_pedidos') || $u->pode('faturamento_etapas'))
-          <div class="menu-bloco" data-bloco="faturamento" @if (\App\Support\ModuloAtual::eh('faturamento')) data-modulo-atual @endif>
-            @include('layouts.partials.menu-secao', ['titulo' => 'Faturamento'])
-            <div class="menu-itens">
-              @if ($u->pode('faturamento_pedidos'))
-                @include('layouts.partials.menu-link', ['rota' => 'faturamento.pedidos.index', 'rotulo' => 'Pedidos de venda', 'icone' => 'caminhao', 'ativo' => 'faturamento.pedidos.*'])
-              @endif
-              @if ($u->pode('faturamento_etapas'))
-                @include('layouts.partials.menu-link', ['rota' => 'faturamento.etapas.index', 'rotulo' => 'Etapas dos pedidos', 'icone' => 'engrenagem', 'ativo' => 'faturamento.etapas.*'])
-              @endif
-            </div>
-          </div>
-        @endif
-
-        {{-- Compras (18/12/2026): por enquanto só o Administrador de Tecnologia (compras_pedidos exige o perfil). --}}
-        @if ($u->pode('compras_pedidos'))
-          <div class="menu-bloco" data-bloco="compras" @if (\App\Support\ModuloAtual::eh('compras')) data-modulo-atual @endif>
-            @include('layouts.partials.menu-secao', ['titulo' => 'Compras'])
-            <div class="menu-itens">
-              @include('layouts.partials.menu-link', ['rota' => 'compras.pedidos.index', 'rotulo' => 'Pedidos de compra', 'icone' => 'caixa', 'ativo' => 'compras.pedidos.*'])
-              @include('layouts.partials.menu-link', ['rota' => 'compras.centro-custo', 'rotulo' => 'Visão por centro de custo', 'icone' => 'barras'])
-              @include('layouts.partials.menu-link', ['rota' => 'compras.aprovadores', 'rotulo' => 'Aprovadores', 'icone' => 'usuarios'])
-            </div>
-          </div>
-        @endif
-
-        {{-- Portaria: o perfil Portaria só registra entrada e saída; os relatórios são liberados por grupo. --}}
-        @php($portariaTelas = ['portaria_visitas', 'portaria_frotas', 'portaria_gestores', 'portaria_notas', 'portaria_visitas_relatorio', 'portaria_frotas_relatorio', 'portaria_gestores_relatorio', 'portaria_notas_relatorio'])
-        @if (collect($portariaTelas)->contains(fn ($p) => $u->pode($p)))
-          <div class="menu-bloco" data-bloco="portaria" @if (\App\Support\ModuloAtual::eh('portaria')) data-modulo-atual @endif>
-            @include('layouts.partials.menu-secao', ['titulo' => 'Portaria'])
-            <div class="menu-itens">
-              @if ($u->pode('portaria_visitas'))
-                @include('layouts.partials.menu-link', ['rota' => 'portaria.visitas', 'rotulo' => 'Visitas', 'icone' => 'usuarios', 'ativo' => 'portaria.visitas*'])
-              @endif
-              @if ($u->pode('portaria_frotas'))
-                @include('layouts.partials.menu-link', ['rota' => 'portaria.frotas', 'rotulo' => 'Frotas', 'icone' => 'caminhao', 'ativo' => 'portaria.frotas*'])
-              @endif
-              @if ($u->pode('portaria_gestores'))
-                @include('layouts.partials.menu-link', ['rota' => 'portaria.gestores', 'rotulo' => 'Gestores', 'icone' => 'perfil', 'ativo' => 'portaria.gestores*'])
-              @endif
-              @if ($u->pode('portaria_notas'))
-                @include('layouts.partials.menu-link', ['rota' => 'portaria.notas', 'rotulo' => 'Notas fiscais', 'icone' => 'caixa', 'ativo' => 'portaria.notas*'])
-              @endif
-              @if ($u->pode('portaria_remover'))
-                @include('layouts.partials.menu-link', ['rota' => 'portaria.fornecedores', 'rotulo' => 'Fornecedores das notas', 'icone' => 'maleta', 'ativo' => 'portaria.fornecedores*'])
-              @endif
-              @if ($u->pode('portaria_visitas_relatorio'))
-                @include('layouts.partials.menu-link', ['rota' => 'portaria.relatorios.visitas', 'rotulo' => 'Visitas - Relatório', 'icone' => 'relatorio'])
-              @endif
-              @if ($u->pode('portaria_frotas_relatorio'))
-                @include('layouts.partials.menu-link', ['rota' => 'portaria.relatorios.frotas', 'rotulo' => 'Frotas - Relatório', 'icone' => 'relatorio'])
-              @endif
-              @if ($u->pode('portaria_gestores_relatorio'))
-                @include('layouts.partials.menu-link', ['rota' => 'portaria.relatorios.gestores', 'rotulo' => 'Gestores - Relatório', 'icone' => 'relatorio'])
-              @endif
-              @if ($u->pode('portaria_notas_relatorio'))
-                @include('layouts.partials.menu-link', ['rota' => 'portaria.relatorios.notas', 'rotulo' => 'Notas fiscais - Relatório', 'icone' => 'relatorio'])
-              @endif
-            </div>
-          </div>
-        @endif
-
-        @if ($u->pode('os_painel') || $u->pode('os_indicadores') || $u->pode('os_material') || $u->pode('os_solicitar') || $u->pode('os_aprovar') || $u->pode('solicitacoes_manutencao') || $u->pode('os_almoxarifado') || $u->pode('os_preventivas') || $u->pode('os_relatorios') || $u->ehAdmin())
-          <div class="menu-bloco" data-bloco="ordens-servico" @if (\App\Support\ModuloAtual::eh('ordens-servico')) data-modulo-atual @endif>
-            @include('layouts.partials.menu-secao', ['titulo' => 'Ordens de serviço'])
-            <div class="menu-itens">
-              @if ($u->pode('os_painel'))
-                @include('layouts.partials.menu-link', ['rota' => 'os.painel', 'rotulo' => 'Painel', 'icone' => 'dashboard'])
-              @endif
-              @if ($u->pode('os_indicadores'))
-                @include('layouts.partials.menu-link', ['rota' => 'os.indicadores', 'rotulo' => 'Indicadores', 'icone' => 'relatorio'])
-              @endif
-              @if ($u->pode('os_solicitar') || $u->pode('os_aprovar') || $u->pode('solicitacoes_manutencao') || $u->pode('os_almoxarifado'))
-                @include('layouts.partials.menu-link', ['rota' => 'os.solicitacoes.index', 'rotulo' => 'Solicitações (SS)', 'icone' => 'solicitacao', 'ativo' => 'os.solicitacoes.*'])
-                @include('layouts.partials.menu-link', ['rota' => 'os.ordens.index', 'rotulo' => 'Ordens de serviço', 'icone' => 'ferramenta', 'ativo' => 'os.ordens.*'])
-              @endif
-              @if ($u->pode('solicitacoes_manutencao') || $u->pode('os_aprovar'))
-                @include('layouts.partials.menu-link', ['rota' => 'os.minhas', 'rotulo' => 'Apontar horas', 'icone' => 'cronometro'])
-              @endif
-              @if ($u->pode('os_material'))
-                @include('layouts.partials.menu-link', ['rota' => 'os.materiais-solicitacao.index', 'rotulo' => 'Solicitação de material', 'icone' => 'caixa', 'ativo' => 'os.materiais-solicitacao.*'])
-              @endif
-              @if ($u->pode('os_almoxarifado') || $u->pode('solicitacoes_manutencao') || $u->pode('os_aprovar'))
-                @include('layouts.partials.menu-link', ['rota' => 'os.materiais.index', 'rotulo' => 'Materiais', 'icone' => 'caixa', 'ativo' => 'os.materiais.*'])
-              @endif
-              @if ($u->pode('os_preventivas'))
-                @include('layouts.partials.menu-link', ['rota' => 'os.preventivas.index', 'rotulo' => 'Preventivas (PAMP)', 'icone' => 'calendario', 'ativo' => 'os.preventivas.*'])
-              @endif
-              @if ($u->pode('os_relatorios'))
-                @include('layouts.partials.menu-link', ['rota' => 'os.relatorios.horas', 'rotulo' => 'Relatório de horas', 'icone' => 'relatorio'])
-                @include('layouts.partials.menu-link', ['rota' => 'os.relatorios.setores', 'rotulo' => 'Horas por setor', 'icone' => 'relatorio'])
-              @endif
-              @if ($u->ehAdmin())
-                @include('layouts.partials.menu-link', ['rota' => 'os.cadastros.areas', 'rotulo' => 'Áreas executantes', 'icone' => 'estrutura'])
-                @include('layouts.partials.menu-link', ['rota' => 'os.cadastros.mantenedores', 'rotulo' => 'Mantenedores', 'icone' => 'usuarios', 'ativo' => 'os.cadastros.mantenedores*'])
-                @include('layouts.partials.menu-link', ['rota' => 'os.cadastros.ferramentas', 'rotulo' => 'Equipamentos', 'icone' => 'caixa', 'ativo' => 'os.cadastros.ferramentas*'])
-                @include('layouts.partials.menu-link', ['rota' => 'os.cadastros.ativos', 'rotulo' => 'Ativos', 'icone' => 'estrutura', 'ativo' => 'os.cadastros.ativos*'])
-                @include('layouts.partials.menu-link', ['rota' => 'os.cadastros.locais', 'rotulo' => 'Locais', 'icone' => 'estrutura', 'ativo' => 'os.cadastros.locais*'])
-                @include('layouts.partials.menu-link', ['rota' => 'os.cadastros.componentes', 'rotulo' => 'Componentes', 'icone' => 'estrutura', 'ativo' => 'os.cadastros.componentes*'])
-                @include('layouts.partials.menu-link', ['rota' => 'os.cadastros.sugestoes', 'rotulo' => 'Sugestões de descrição', 'icone' => 'legenda'])
-                {{-- Vindos de Administração (04/12/2026); também aparecem em Produção. --}}
-                @include('layouts.partials.menu-link', ['rota' => 'admin.maquinas.index', 'rotulo' => 'Máquinas', 'icone' => 'maquina', 'ativo' => 'admin.maquinas.*'])
-                @include('layouts.partials.menu-link', ['rota' => 'admin.estrutura', 'rotulo' => 'Plantas e linhas', 'icone' => 'estrutura', 'ativo' => 'admin.estrutura*'])
-                @include('layouts.partials.menu-link', ['rota' => 'admin.calendarios.index', 'rotulo' => 'Calendários', 'icone' => 'calendario', 'ativo' => 'admin.calendarios.*'])
-              @endif
-            </div>
-          </div>
-        @endif
-
-        {{-- Webmaster (14/12/2026): partes do site público editadas pelo portal, um item por página do site. --}}
-        @if ($u->pode('webmaster_contato') || $u->pode('webmaster_trabalhe'))
-          <div class="menu-bloco" data-bloco="webmaster" @if (\App\Support\ModuloAtual::eh('webmaster')) data-modulo-atual @endif>
-            @include('layouts.partials.menu-secao', ['titulo' => 'Webmaster'])
-            <div class="menu-itens">
-              @if ($u->pode('webmaster_contato'))
-                @include('layouts.partials.menu-link', ['rota' => 'webmaster.contato.mensagens', 'rotulo' => 'Contato', 'icone' => 'mensagem', 'ativo' => 'webmaster.contato.*'])
-              @endif
-              @if ($u->pode('webmaster_trabalhe'))
-                @include('layouts.partials.menu-link', ['rota' => 'webmaster.trabalhe.curriculos', 'rotulo' => 'Trabalhe conosco', 'icone' => 'maleta', 'ativo' => 'webmaster.trabalhe.*'])
-              @endif
-            </div>
-          </div>
-        @endif
-
-        {{-- Aba Tecnologia: só o Administrador de Tecnologia (pedido do usuário em 03/12/2026). Quem recebeu equipamento
-             abre "Meus equipamentos" pelo Meu perfil, pelo aviso de termo no topo e pelo sino. --}}
-        {{-- O Painel de TI (TV, 11/12/2026) também aparece para quem o recebeu por grupo ou direto e enxerga a Tecnologia. --}}
-        @php($verPainelTi = \App\Services\Tecnologia\PainelTi::podeVer($u))
-        @if ($u->ehAdminTecnologia() || $verPainelTi)
-          @php($temMeusEquipamentos = $u->ehAdminTecnologia() && rescue(fn () => \App\Services\InventarioTi\TermosResponsabilidade::temEquipamentos($u), false, false))
-          <div class="menu-bloco" data-bloco="tecnologia" @if (\App\Support\ModuloAtual::eh('tecnologia')) data-modulo-atual @endif>
-            @include('layouts.partials.menu-secao', ['titulo' => 'Tecnologia'])
-            <div class="menu-itens">
-              @if ($verPainelTi)
-                @include('layouts.partials.menu-link', ['rota' => 'painel-ti', 'rotulo' => 'Painel de TI (TV)', 'icone' => 'painel', 'ativo' => ['painel-ti']])
-              @endif
-              @if ($u->pode('inventario_ti'))
-                @include('layouts.partials.menu-link', ['rota' => 'inventario-ti.index', 'rotulo' => 'Inventário de TI', 'icone' => 'caixa', 'ativo' => ['inventario-ti.index', 'inventario-ti.show', 'inventario-ti.create', 'inventario-ti.edit', 'inventario-ti.tipos', 'inventario-ti.descricoes']])
-              @endif
-              @if ($u->pode('estoque'))
-                @include('layouts.partials.menu-link', ['rota' => 'estoque.index', 'rotulo' => 'Estoque', 'icone' => 'movimento', 'ativo' => ['estoque.*']])
-              @endif
-              @if ($temMeusEquipamentos)
-                @include('layouts.partials.menu-link', ['rota' => 'inventario-ti.meus', 'rotulo' => 'Meus equipamentos', 'icone' => 'celular', 'ativo' => ['inventario-ti.meus', 'inventario-ti.termos.*']])
-              @endif
-            </div>
-          </div>
-        @endif
-
-        {{-- Segurança (04/12/2026): Dispositivos IoT e Centros de custo saíram de Administração e ficam aqui, só para o
-             Administrador de Tecnologia. --}}
-        @if ($u->podeSeguranca() || $u->podeControleAcessos())
-          <div class="menu-bloco" data-bloco="seguranca" @if (\App\Support\ModuloAtual::eh('seguranca')) data-modulo-atual @endif>
-            @include('layouts.partials.menu-secao', ['titulo' => 'Segurança'])
-            <div class="menu-itens">
-              @if ($u->podeSeguranca())
-                @include('layouts.partials.menu-link', ['rota' => 'cadastros.usuarios.index', 'rotulo' => 'Usuários', 'icone' => 'usuarios', 'ativo' => 'cadastros.usuarios.*'])
-                @include('layouts.partials.menu-link', ['rota' => 'cadastros.grupos.index', 'rotulo' => 'Grupos', 'icone' => 'grupos', 'ativo' => 'cadastros.grupos.*'])
-                @include('layouts.partials.menu-link', ['rota' => 'admin.entra', 'rotulo' => 'Sincronização Entra ID', 'icone' => 'atualizar', 'ativo' => 'admin.entra*'])
-              @endif
-              {{-- Controle de acessos: liberável por grupo ou direto no usuário (permissões restritas). --}}
-              @if ($u->pode('seguranca_auditoria'))
-                @include('layouts.partials.menu-link', ['rota' => 'cadastros.auditoria', 'rotulo' => 'Auditoria de acessos', 'icone' => 'escudo', 'ativo' => 'cadastros.auditoria*'])
-              @endif
-              @if ($u->pode('seguranca_painel'))
-                @include('layouts.partials.menu-link', ['rota' => 'cadastros.painel-acessos', 'rotulo' => 'Painel de logins', 'icone' => 'barras'])
-              @endif
-              @if ($u->pode('seguranca_historico'))
-                @include('layouts.partials.menu-link', ['rota' => 'cadastros.acessos', 'rotulo' => 'Histórico de logins', 'icone' => 'historico'])
-              @endif
-              @if ($u->pode('seguranca_paginas'))
-                @include('layouts.partials.menu-link', ['rota' => 'cadastros.acessos-paginas', 'rotulo' => 'Acesso às páginas', 'icone' => 'relatorio'])
-              @endif
-              @if ($u->pode('seguranca_sessoes'))
-                @include('layouts.partials.menu-link', ['rota' => 'cadastros.sessoes', 'rotulo' => 'Sessões ativas', 'icone' => 'sinal', 'ativo' => 'cadastros.sessoes*'])
-              @endif
-              @if ($u->podeSeguranca())
-                @include('layouts.partials.menu-link', ['rota' => 'admin.iot.index', 'rotulo' => 'Dispositivos IoT', 'icone' => 'iot', 'ativo' => 'admin.iot.*'])
-                @include('layouts.partials.menu-link', ['rota' => 'admin.centros-custo.index', 'rotulo' => 'Centros de custo', 'icone' => 'centro_custo', 'ativo' => 'admin.centros-custo.*'])
-                @include('layouts.partials.menu-link', ['rota' => 'admin.banco', 'rotulo' => 'Banco de dados', 'icone' => 'banco'])
-                @include('layouts.partials.menu-link', ['rota' => 'admin.aplicativo', 'rotulo' => 'Aplicativo', 'icone' => 'celular'])
-                @include('layouts.partials.menu-link', ['rota' => 'admin.teams', 'rotulo' => 'Parâmetros do Teams', 'icone' => 'mensagem', 'ativo' => 'admin.teams*'])
-                @include('layouts.partials.menu-link', ['rota' => 'admin.smtp', 'rotulo' => 'SMTP (e-mail)', 'icone' => 'envelope', 'ativo' => 'admin.smtp*'])
-                @include('layouts.partials.menu-link', ['rota' => 'admin.portaria.importar', 'rotulo' => 'Importar Portaria', 'icone' => 'atualizar', 'ativo' => 'admin.portaria.*'])
-                @include('layouts.partials.menu-link', ['rota' => 'admin.integra.importar', 'rotulo' => 'Importar Integra', 'icone' => 'atualizar', 'ativo' => 'admin.integra.*'])
-                @include('layouts.partials.menu-link', ['rota' => 'admin.biblioteca.importar', 'rotulo' => 'Importar Biblioteca', 'icone' => 'atualizar', 'ativo' => 'admin.biblioteca.*'])
-              @endif
-            </div>
-          </div>
-        @endif
-
-        {{-- Recursos humanos (16/12/2026, pedido do usuário): Aniversariantes, Cardápio, Biblioteca, GRHNET e Igualdade salarial
-             agrupados no ÚLTIMO bloco do menu; cada item com a mesma permissão de antes (GRHNET para todos com menu). --}}
-        <div class="menu-bloco" data-bloco="recursos-humanos" @if (\App\Support\ModuloAtual::eh('recursos-humanos')) data-modulo-atual @endif>
-          @include('layouts.partials.menu-secao', ['titulo' => 'Recursos humanos'])
-          <div class="menu-itens">
-            @if ($u->pode('aniversariantes'))
-              @include('layouts.partials.menu-link', ['rota' => 'aniversariantes.index', 'rotulo' => 'Aniversariantes', 'icone' => 'bolo', 'ativo' => 'aniversariantes.*'])
-            @endif
-            @if ($u->pode('cardapio'))
-              @include('layouts.partials.menu-link', ['rota' => 'cardapio.index', 'rotulo' => 'Cardápio', 'icone' => 'cardapio', 'ativo' => 'cardapio.*'])
-            @endif
-            @if ($u->pode('biblioteca'))
-              @include('layouts.partials.menu-link', ['rota' => 'biblioteca.index', 'rotulo' => 'Biblioteca', 'icone' => 'livro', 'ativo' => 'biblioteca.*'])
-            @endif
-            {{-- GRHNET (15/12/2026): portal externo de ponto e salário do colaborador, em nova aba. --}}
-            <a href="{{ config('oee.grhnet_url') }}" target="_blank" rel="noopener noreferrer" title="GRHNET — ponto e salário (abre em nova aba)">
-              @include('layouts.partials.icone', ['nome' => 'relogio'])<span class="menu-rotulo">GRHNET</span>
-            </a>
-            @if ($u->pode('igualdade_salarial'))
-              @include('layouts.partials.menu-link', ['rota' => 'igualdade-salarial', 'rotulo' => 'Igualdade salarial', 'icone' => 'balanca', 'ativo' => 'igualdade-salarial'])
-            @endif
-          </div>
-        </div>
-
-        {{-- Ferramentaria (17/12/2026, pedido do usuário): abaixo de Recursos humanos, para os perfis da Ferramentaria
-             (permissão + a unidade Ferramentaria nos perfis: App\Support\AcessoFerramentaria). --}}
-        @if (\App\Support\AcessoFerramentaria::habilitada($u) && ($u->pode('ferr_painel') || $u->pode('ferr_ferramentas') || $u->pode('ferr_componentes') || $u->pode('ferr_etapas')))
-        <div class="menu-bloco" data-bloco="ferramentaria" @if (\App\Support\ModuloAtual::eh('ferramentaria')) data-modulo-atual @endif>
-          @include('layouts.partials.menu-secao', ['titulo' => 'Ferramentaria'])
-          <div class="menu-itens">
-            @if ($u->pode('ferr_painel'))
-              @include('layouts.partials.menu-link', ['rota' => 'ferramentaria.painel', 'rotulo' => 'Painel TV - Ferramentaria', 'icone' => 'painel', 'ativo' => 'ferramentaria.painel'])
-            @endif
-            @if ($u->pode('ferr_ferramentas'))
-              @include('layouts.partials.menu-link', ['rota' => 'ferramentaria.ferramentas', 'rotulo' => 'Ferramentas / moldes', 'icone' => 'ferramenta', 'ativo' => 'ferramentaria.ferramentas*'])
-            @endif
-            @if ($u->pode('ferr_componentes'))
-              @include('layouts.partials.menu-link', ['rota' => 'ferramentaria.componentes', 'rotulo' => 'Componentes', 'icone' => 'engrenagem', 'ativo' => 'ferramentaria.componentes*'])
-            @endif
-            @if ($u->pode('ferr_etapas'))
-              @include('layouts.partials.menu-link', ['rota' => 'ferramentaria.etapas', 'rotulo' => 'Etapas', 'icone' => 'roteiro', 'ativo' => 'ferramentaria.etapas*'])
-            @endif
-          </div>
-        </div>
-        @endif
+        {{-- Ordem do menu (pedido do usuário em 18/12/2026): Dashboards, Produção, Ordens de serviço, Manutenção,
+             Ferramentaria, Tecnologia, Compras, Faturamento, Portaria, Recursos humanos, Webmaster e Segurança. Os quatro
+             blocos de chamados seguem a regra única App\Support\MenuOrdensServico; os outros ficam como eram. --}}
+        @foreach (['ordens-servico', 'manutencao', 'ferramentaria', 'tecnologia'] as $bloco)
+          @include('layouts.partials.menu.bloco-os', ['bloco' => $bloco])
+        @endforeach
+        @include('layouts.partials.menu.compras')
+        @include('layouts.partials.menu.faturamento')
+        @include('layouts.partials.menu.portaria')
+        @include('layouts.partials.menu.recursos-humanos')
+        @include('layouts.partials.menu.webmaster')
+        @include('layouts.partials.menu.seguranca')
       </nav>
       <script>
         // Seções do menu (pedido do usuário em 30/11/2026): na página inicial todas fechadas; nas outras telas só a
@@ -443,6 +218,9 @@
         @include('layouts.partials.usuario')
       </header>
       <main>
+        @if (\App\Support\AcessoOs::ehGestaoManutencao($u))
+          @include('layouts.partials.escalonamentos')
+        @endif
         @include('layouts.partials.avisos')
         {{-- Sem perfil não há a aba Tecnologia: o link de "Meus equipamentos" continua aqui, como antes do menu. --}}
         @if (! $u->temAcesso() && ! request()->routeIs('inventario-ti.*') && rescue(fn () => \App\Services\InventarioTi\TermosResponsabilidade::temEquipamentos($u), false, false))

@@ -14,6 +14,7 @@ use App\Services\Cardapio\CardapioSemanal;
 use App\Services\Integra\HtmlPostagem;
 use App\Services\Integra\MuralIntegra;
 use App\Services\InventarioTi\TermosResponsabilidade;
+use App\Services\Manutencao\EscalonamentoManutencao;
 use App\Services\Sugestoes\SugestoesMelhorias;
 use App\Support\AcessoOs;
 use Carbon\CarbonInterface;
@@ -53,6 +54,15 @@ class NotificacoesUsuario
     public function para(Usuario $u): array
     {
         $itens = [];
+
+        // Escalonamento da Manutenção (18/12/2026): Gestor de Manutenção e Diretor Industrial, até o "Ciente" (no quadro
+        // fixo do topo das páginas, layouts.partials.escalonamentos) ou o chamado ser atendido/concluído.
+        if (AcessoOs::ehGestaoManutencao($u)) {
+            foreach ($this->fonte(fn () => app(EscalonamentoManutencao::class)->alertasPara($u)) as $a) {
+                $itens[] = $this->item('escal-'.$a['id'], 'escalonamento', $a['titulo'], $a['limite'].' · '.$a['texto'],
+                    (string) $a['url'], null, true);
+            }
+        }
 
         // SS esperando quem atende: a MESMA regra do alerta do app (só quem tem cadastro de mantenedor ativo, só as SS da
         // unidade desse cadastro; 15/12/2026).

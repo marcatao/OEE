@@ -19,28 +19,49 @@ final class ModuloAtual
         // Compras (18/12/2026): por enquanto só o Administrador de Tecnologia.
         'compras' => ['Compras', ['compras.*']],
         'portaria' => ['Portaria', ['portaria.*']],
-        'ordens-servico' => ['Ordens de Serviço', ['os.*', 'admin.maquinas.*', 'admin.estrutura*', 'admin.calendarios.*']],
+        'ordens-servico' => ['Ordens de Serviço', self::ROTAS_DE_CHAMADOS],
+        // Manutenção (18/12/2026): as telas de Ordens de serviço abertas pelo bloco Manutenção (?unidade=manutencao).
+        'manutencao' => ['Manutenção', []],
         'webmaster' => ['Webmaster', ['webmaster.*']],
         'tecnologia' => ['Tecnologia', ['inventario-ti.*', 'estoque.*', 'painel-ti']],
         'seguranca' => ['Segurança', ['cadastros.*', 'admin.banco*', 'admin.aplicativo*', 'admin.teams*', 'admin.smtp*', 'admin.entra*', 'admin.portaria.*',
             'admin.integra.*', 'admin.biblioteca.*', 'admin.iot.*', 'admin.centros-custo.*']],
-        // Recursos humanos (16/12/2026, pedido do usuário): Aniversariantes, Cardápio, Biblioteca, GRHNET e Igualdade salarial; o ÚLTIMO bloco do menu.
+        // Recursos humanos (16/12/2026, pedido do usuário): Aniversariantes, Cardápio, Biblioteca, GRHNET e Igualdade salarial.
         'recursos-humanos' => ['Recursos Humanos', ['aniversariantes.*', 'cardapio.*', 'biblioteca.*', 'igualdade-salarial']],
-        // Ferramentaria (17/12/2026): abaixo de Recursos humanos.
         'ferramentaria' => ['Ferramentaria', ['ferramentaria.*']],
     ];
+
+    /** Telas de chamados que também aparecem nos blocos de unidade do menu (App\Support\MenuOrdensServico). */
+    public const ROTAS_DE_CHAMADOS = ['os.*', 'admin.maquinas.*', 'admin.estrutura*', 'admin.calendarios.*'];
+
+    /** Unidade do endereço => bloco do menu (18/12/2026). */
+    public const BLOCO_DA_UNIDADE = ['manutencao' => 'manutencao', 'ferramentaria' => 'ferramentaria', 'tecnologia' => 'tecnologia'];
+
+    /**
+     * Unidade do bloco do menu da tela aberta: tela de chamados com `?unidade=` de uma unidade (aberta pelo bloco
+     * Manutenção, Ferramentaria ou Tecnologia, ou pela aba da unidade na tela). Null = bloco Ordens de serviço.
+     */
+    public static function unidadeMenu(): ?string
+    {
+        $un = request()->query('unidade');
+
+        return is_string($un) && isset(self::BLOCO_DA_UNIDADE[$un]) && request()->routeIs(self::ROTAS_DE_CHAMADOS) ? $un : null;
+    }
 
     /** A página aberta é deste módulo (chave do bloco do menu)? */
     public static function eh(string $chave): bool
     {
-        return request()->routeIs(self::MODULOS[$chave][1] ?? []);
+        return self::chave() === $chave;
     }
 
     /** Chave do módulo da página aberta, ou null (Meu perfil, avisos...). */
     public static function chave(): ?string
     {
+        if ($un = self::unidadeMenu()) {
+            return self::BLOCO_DA_UNIDADE[$un];
+        }
         foreach (self::MODULOS as $chave => [, $padroes]) {
-            if (request()->routeIs($padroes)) {
+            if ($padroes !== [] && request()->routeIs($padroes)) {
                 return $chave;
             }
         }

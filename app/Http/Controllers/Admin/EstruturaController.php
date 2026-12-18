@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Edificacao;
 use App\Models\Linha;
 use App\Models\Planta;
+use App\Support\AcessoOs;
 use App\Support\Unidades;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,10 +29,14 @@ class EstruturaController extends Controller
         '*.max' => 'Texto muito longo.',
     ];
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        // Unidade (18/12/2026): o bloco Manutenção do menu abre só as plantas dela (e as de "Todas").
+        [, $unidadeMenu] = AcessoOs::filtroUnidade($request->user(), $request->query('unidade'));
+
         return view('admin.estrutura', [
-            'plantas' => Planta::with([
+            'unidadeMenu' => $unidadeMenu,
+            'plantas' => Planta::when($unidadeMenu !== '', fn ($q) => $q->whereIn('unidade', [$unidadeMenu, 'ambos']))->with([
                 'edificacoes' => fn ($q) => $q->orderBy('nome'),
                 'linhas' => fn ($q) => $q->withCount('maquinas')->orderBy('nome'),
             ])->orderBy('nome')->get(),

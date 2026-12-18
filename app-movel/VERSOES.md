@@ -1,5 +1,11 @@
 # Versões do aplicativo
 
+## 0.31.0 (build 51)
+
+- NOVO — **Escalonamento da Manutenção**: o Gestor de Manutenção recebe um alerta quando uma SS fica sem atendimento
+  ou uma OS fica sem conclusão além da meta da área, e o Diretor Industrial depois do tempo de "Escalar diretor". O
+  alerta toca com o app aberto ou fechado até tocar em **Ciente** (na notificação) ou o chamado ser atendido/concluído.
+
 ## 0.30.0 (build 50)
 
 - MUDANÇA — **Alerta de SS só para mantenedor cadastrado e ativo**: o alerta (com o app aberto ou fechado) toca só para
