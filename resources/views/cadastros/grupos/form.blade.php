@@ -40,8 +40,8 @@
       @php($perfisMarcados = old('perfis', $grupo->perfisDoGrupo()))
       <div class="grade-opcoes largas">
       @foreach ($perfis as $valor => $perfil)
-        {{-- Perfil antigo (legado): só aparece para quem ainda o tem marcado, para poder desmarcar. --}}
-        @continue(! empty($perfil['legado']) && ! in_array($valor, $perfisMarcados, true))
+        {{-- Perfil antigo (legado): nunca aparece (pedido do usuário em 18/12/2026); salvar o grupo tira a marca antiga. --}}
+        @continue(! empty($perfil['legado']))
         <label class="opcao"><input type="checkbox" name="perfis[]" value="{{ $valor }}" @checked(in_array($valor, $perfisMarcados, true))>
           <span><strong>{{ $perfil['rotulo'] }}</strong>@if ($valor === 'admin_tecnologia') <small class="erro">dá acesso à Segurança</small>@endif<small>{{ $perfil['descricao'] }}</small></span></label>
       @endforeach

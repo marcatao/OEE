@@ -185,12 +185,12 @@ class CardapioTest extends TestCase
         // O "*" dos administradores de área não publica no Integra (restrita).
         $this->assertFalse($this->usuario('admprod', ['admin_producao'])->pode('integra_publicar'));
 
-        // O perfil antigo só aparece no cadastro de quem ainda o tem (para desmarcar); os novos aparecem para todos.
+        // O perfil antigo nunca aparece no cadastro (18/12/2026), nem para quem ainda o tem; os novos aparecem para todos.
         $ti = $this->usuario('ti', ['admin_tecnologia']);
         $antigo = $this->usuario('antigo', ['gestao_rh']);
         $this->actingAs($ti)->get(route('cadastros.usuarios.edit', $this->beto))->assertOk()
             ->assertSee('Controle do Cardápio')->assertSee('Gestão do Integra')->assertDontSee('Gestão de RH (antigo)');
-        $this->get(route('cadastros.usuarios.edit', $antigo))->assertOk()->assertSee('Gestão de RH (antigo)');
+        $this->get(route('cadastros.usuarios.edit', $antigo))->assertOk()->assertDontSee('Gestão de RH (antigo)');
 
         // Comando: sem --confirmar só lista; com ele dá os quatro perfis novos e mantém o antigo.
         $this->artisan('perfis:separar-gestao-rh')->assertSuccessful();
