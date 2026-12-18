@@ -40,7 +40,7 @@ class WebmasterTest extends TestCase
         parent::setUp();
         Storage::fake('local');
         RateLimiter::clear('site-contato');
-        $this->webmaster = $this->usuario('web', ['webmaster']);
+        $this->webmaster = $this->usuario('web', ['wm_contato', 'wm_trabalhe']);
         SiteDinamico::esquecer();
     }
 
@@ -425,6 +425,36 @@ class WebmasterTest extends TestCase
         // Menu do Webmaster.
         $this->actingAs($this->webmaster)->get('/oee/integra')->assertSee('Webmaster')->assertSee(route('webmaster.trabalhe.curriculos'), false);
         $this->actingAs($adminProducao)->get('/oee/integra')->assertDontSee(route('webmaster.contato.mensagens'), false);
+    }
+
+    public function test_perfis_separados_por_tela_contato_e_trabalhe_conosco(): void
+    {
+        $contato = $this->usuario('so-contato', ['wm_contato']);
+        $this->actingAs($contato)->get(route('webmaster.contato.mensagens'))->assertOk();
+        $this->actingAs($contato)->get(route('webmaster.trabalhe.curriculos'))->assertForbidden();
+        $this->actingAs($contato)->get('/oee/integra')->assertSee(route('webmaster.contato.mensagens'), false)
+            ->assertDontSee(route('webmaster.trabalhe.curriculos'), false);
+
+        $trabalhe = $this->usuario('so-trabalhe', ['wm_trabalhe']);
+        $this->actingAs($trabalhe)->get(route('webmaster.trabalhe.curriculos'))->assertOk();
+        $this->actingAs($trabalhe)->get(route('webmaster.contato.mensagens'))->assertForbidden();
+
+        $nenhum = $this->usuario('nenhum', ['operador']);
+        $this->actingAs($nenhum)->get(route('webmaster.contato.mensagens'))->assertForbidden();
+        $this->actingAs($nenhum)->get(route('webmaster.trabalhe.curriculos'))->assertForbidden();
+    }
+
+    public function test_perfil_antigo_continua_e_o_cadastro_ja_mostra_os_dois_novos_marcados(): void
+    {
+        $antigo = $this->usuario('antigo', ['webmaster']);
+        $this->actingAs($antigo)->get(route('webmaster.contato.mensagens'))->assertOk();
+        $this->actingAs($antigo)->get(route('webmaster.trabalhe.curriculos'))->assertOk();
+
+        $ti = $this->usuario('ti', ['admin_tecnologia']);
+        $this->actingAs($ti)->get(route('cadastros.usuarios.edit', $antigo))->assertOk()
+            ->assertDontSee('Webmaster (antigo)')
+            ->assertSee('name="perfis[]" value="wm_contato" checked', false)
+            ->assertSee('name="perfis[]" value="wm_trabalhe" checked', false);
     }
 
     // ---------------------------------------------------------------- SMTP

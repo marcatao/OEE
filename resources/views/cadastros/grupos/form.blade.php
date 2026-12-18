@@ -37,7 +37,7 @@
       <legend>Perfis que o grupo dá</legend>
       <p class="suave">Quem está no grupo recebe estes perfis (além dos marcados no próprio usuário). Ex.: gp_portaria → Portaria.
         Sem perfil marcado, o grupo só soma páginas a quem já tem perfil.</p>
-      @php($perfisMarcados = old('perfis', $grupo->perfisDoGrupo()))
+      @php($perfisMarcados = old('perfis', \App\Support\PerfisLegados::expandir($grupo->perfisDoGrupo())))
       <div class="grade-opcoes largas">
       @foreach ($perfis as $valor => $perfil)
         {{-- Perfil antigo (legado): nunca aparece (pedido do usuário em 18/12/2026); salvar o grupo tira a marca antiga. --}}

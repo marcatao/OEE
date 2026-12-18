@@ -1165,8 +1165,8 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   da galeria (o texto com a lista fica só para a busca/leitor de tela).
 - **Webmaster** (pedido do usuário em 14/12/2026; seção "Webmaster" do menu, um item por PÁGINA do site — começou por
   Contato e Trabalhe conosco; rotas `webmaster.*`, controladores `App\Http\Controllers\Webmaster`, telas
-  `resources/views/webmaster`, CSS `.wm-*`): perfil **`webmaster`** (área própria no cadastro do usuário; CHECK refeito)
-  com `webmaster_contato` e `webmaster_trabalhe`, RESTRITAS (contatos e currículos = dados pessoais; o `*` dos
+  `resources/views/webmaster`, CSS `.wm-*`): área **Webmaster** no cadastro do usuário com UM PERFIL POR TELA (pedido do usuário em 18/12/2026; uma, as duas ou nenhuma; CHECK refeito): **Contato** `wm_contato`
+  (`webmaster_contato`) e **Trabalhe conosco** `wm_trabalhe` (`webmaster_trabalhe`); o antigo `webmaster` é `legado` com `substituido_por` (ainda dá as duas; o cadastro do usuário/grupo já abre com os dois novos marcados, `App\Support\PerfisLegados::expandir`, e salvar troca). Permissões RESTRITAS (contatos e currículos = dados pessoais; o `*` dos
   administradores de área não cobre). **O que vem do banco entra no site ao servir** (os HTML das páginas não guardam
   assuntos nem vagas): `App\Services\Site\SiteDinamico` muda o HTML
   (`SiteController::html`; cache `CHAVE` 5 min, `esquecer()` a cada mudança; erro = página original) — JSON

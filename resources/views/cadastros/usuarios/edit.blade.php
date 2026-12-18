@@ -47,8 +47,8 @@
         o usuário enxerga as máquinas, plantas, mantenedores e solicitações das unidades dos perfis dele, e os cadastros marcados como
         <strong>Todas</strong>. Para dar acesso a mais de uma unidade, marque perfis em cada uma. Só quem é <strong>Solicitante</strong>
         (ou administrador) de uma área abre solicitações de serviço (SS) para ela.</p>
-      @php($perfisMarcados = old('perfis', $usuario->perfisProprios()))
-      @php($perfisDosGrupos = $usuario->perfisDosGrupos())
+      @php($perfisMarcados = old('perfis', \App\Support\PerfisLegados::expandir($usuario->perfisProprios())))
+      @php($perfisDosGrupos = \App\Support\PerfisLegados::expandir($usuario->perfisDosGrupos()))
       <div class="perfis-areas">
       {{-- Ferramentaria na 2ª linha, ao lado de Webmaster (pedido do usuário em 17/12/2026). --}}
       @foreach (['manutencao' => 'Manutenção (produção)', 'tecnologia' => 'Tecnologia', 'portaria' => 'Portaria', 'faturamento' => 'Faturamento', 'rh' => 'Gestão de RH', 'webmaster' => 'Webmaster', 'ferramentaria' => 'Ferramentaria'] as $area => $tituloArea)

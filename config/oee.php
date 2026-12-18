@@ -392,11 +392,32 @@ return [
             'unidades' => [],
             'permissoes' => [],
         ],
-        // ----- Webmaster (fora das três áreas: o site público não tem unidade; pedido do usuário em 14/12/2026) -----
-        'webmaster' => [
-            'rotulo' => 'Webmaster',
+        // ----- Webmaster (fora das três áreas: o site público não tem unidade; pedido do usuário em 14/12/2026) —
+        // separado por tela em 18/12/2026 (pedido do usuário): Contato e Trabalhe conosco são opções próprias; a pessoa
+        // pode ter uma, as duas ou nenhuma. -----
+        'wm_contato' => [
+            'rotulo' => 'Contato',
             'area' => 'webmaster',
-            'descricao' => 'Edita o site público pelo portal: assuntos do formulário de contato e quem recebe cada um, mensagens recebidas, oportunidades do Trabalhe conosco e currículos.',
+            'descricao' => 'Webmaster › Contato: assuntos do formulário de contato do site, quem recebe cada um e as mensagens recebidas.',
+            'unidades' => [],
+            'permissoes' => ['webmaster_contato'],
+        ],
+        'wm_trabalhe' => [
+            'rotulo' => 'Trabalhe conosco',
+            'area' => 'webmaster',
+            'descricao' => 'Webmaster › Trabalhe conosco: oportunidades publicadas no site e currículos recebidos.',
+            'unidades' => [],
+            'permissoes' => ['webmaster_trabalhe'],
+        ],
+        // Perfil ANTIGO (14/12/2026), substituído pelos dois acima: continua dando as duas telas a quem ainda o tem, mas
+        // não aparece no cadastro; ao abrir o cadastro do usuário (ou do grupo) os dois novos já vêm marcados no lugar
+        // dele (`substituido_por`, `App\Support\PerfisLegados`), então salvar troca o antigo pelos novos sem perder acesso.
+        'webmaster' => [
+            'rotulo' => 'Webmaster (antigo)',
+            'area' => 'webmaster',
+            'legado' => true,
+            'substituido_por' => ['wm_contato', 'wm_trabalhe'],
+            'descricao' => 'Substituído por Contato e Trabalhe conosco.',
             'unidades' => [],
             'permissoes' => ['webmaster_contato', 'webmaster_trabalhe'],
         ],
