@@ -2799,7 +2799,7 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .teams-gt-filtros label { display:flex; flex-direction:column; gap:.25rem; font-size:.8rem; color:var(--suave); }
 .teams-gt-filtros input[type=search] { width:min(22rem, 70vw); }
 .teams-gt { border:1px solid var(--borda); border-radius:12px; }
-.teams-gt-linha { display:grid; grid-template-columns:minmax(14rem, 2.2fr) minmax(11rem, 1.3fr) minmax(11rem, 1.3fr) 7.5rem 10rem; gap:.75rem; align-items:center; padding:.7rem .9rem; margin:0; }
+.teams-gt-linha { display:grid; grid-template-columns:minmax(15rem, 2fr) minmax(14rem, 1.35fr) minmax(12rem, 1.15fr) 7rem 9.5rem; gap:.75rem 1rem; align-items:center; padding:.6rem .9rem; margin:0; }
 .teams-gt-linha[hidden] { display:none; }
 .teams-gt-solicitante { grid-column:span 2; display:flex; flex-direction:column; align-items:flex-start; gap:.25rem; }
 .teams-gt-linha + .teams-gt-linha { border-top:1px solid var(--borda); }
@@ -2807,11 +2807,52 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .teams-gt-info { display:flex; flex-direction:column; gap:.15rem; min-width:0; }
 .teams-gt-info strong { font-size:.92rem; }
 .teams-gt-info small { font-size:.78rem; line-height:1.35; }
-.teams-gt .escolha { position:relative; }
-.teams-gt .escolha > summary { padding:.45rem .6rem; min-height:2.5rem; }
-.teams-gt .escolha-titulo:empty { display:none; }
-.teams-gt .escolha-resumo { max-height:3.3em; overflow:hidden; }
-.teams-gt .escolha[open] .escolha-painel { position:absolute; z-index:25; left:0; top:calc(100% + .25rem); min-width:max(100%, 20rem); background:var(--cartao); border:1px solid var(--borda-campo); border-radius:10px; box-shadow:var(--sombra-forte); }
+/* Destinos dos gatilhos (18/12/2026): botão compacto na linha + quadro com a lista inteira (admin._teams-destinos). */
+.teams-gt-nome { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .5rem; }
+.teams-dest-botao { display:flex; align-items:center; gap:.6rem; width:100%; min-height:2.6rem; padding:.35rem .6rem; text-align:left; background:var(--cartao); color:var(--texto); border:1px solid var(--borda-campo); border-radius:10px; cursor:pointer; font:inherit; }
+.teams-dest-botao:hover { border-color:var(--primaria); }
+.teams-dest-botao:focus-visible { outline:2px solid var(--primaria); outline-offset:2px; }
+.teams-dest-avatares { display:flex; flex:none; }
+.teams-dest-avatares:empty { display:none; }
+.teams-dest-avatares .teams-dest-avatar { width:1.6rem; height:1.6rem; font-size:.62rem; }
+.teams-dest-avatares .teams-dest-avatar + .teams-dest-avatar { margin-left:-.5rem; }
+.teams-dest-avatar { display:inline-flex; align-items:center; justify-content:center; flex:none; width:1.8rem; height:1.8rem; border-radius:50%; background:var(--primaria-suave); color:var(--primaria); border:2px solid var(--cartao); font-size:.68rem; font-weight:700; letter-spacing:.02em; }
+.teams-dest-mais { background:var(--fundo); color:var(--suave); }
+.teams-dest-resumo { display:flex; flex-direction:column; min-width:0; flex:1; line-height:1.25; }
+.teams-dest-resumo strong { font-size:.86rem; white-space:nowrap; }
+.teams-dest-resumo small { font-size:.74rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.teams-dest-seta { flex:none; color:var(--suave); display:inline-flex; }
+.teams-dest-seta svg { width:1rem; height:1rem; }
+.teams-dest-dialogo { width:min(34rem, calc(100vw - 2rem)); max-height:min(40rem, calc(100vh - 2rem)); padding:0; border:1px solid var(--borda); border-radius:14px; background:var(--cartao); color:var(--texto); box-shadow:var(--sombra-forte); }
+.teams-dest-dialogo[open] { display:flex; flex-direction:column; }
+.teams-dest-dialogo::backdrop { background:var(--fundo-escurecido); }
+.teams-dest-topo { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; padding:1rem 1.1rem .6rem; }
+.teams-dest-topo small { font-size:.76rem; }
+.teams-dest-topo h3 { margin:.1rem 0 0; font-size:1.05rem; }
+.teams-dest-fechar { background:none; border:0; color:var(--suave); font-size:1.5rem; line-height:1; cursor:pointer; padding:.1rem .35rem; border-radius:8px; }
+.teams-dest-fechar:hover, .teams-dest-fechar:focus-visible { color:var(--texto); background:var(--fundo); }
+.teams-dest-ferramentas { display:flex; flex-wrap:wrap; gap:.5rem; padding:0 1.1rem .6rem; }
+.teams-dest-ferramentas input[type=search] { flex:1 1 12rem; min-width:0; }
+.teams-dest-filtro { display:inline-flex; border:1px solid var(--borda-campo); border-radius:999px; overflow:hidden; }
+.teams-dest-filtro button { background:none; border:0; padding:.35rem .8rem; font:inherit; font-size:.82rem; color:var(--suave); cursor:pointer; }
+.teams-dest-filtro button span { margin-left:.2rem; font-weight:700; }
+.teams-dest-filtro button[aria-pressed="true"] { background:var(--primaria); color:var(--primaria-texto); }
+.teams-dest-filtro button:focus-visible { outline:2px solid var(--primaria); outline-offset:-2px; }
+.teams-dest-lista { flex:1; min-height:8rem; overflow-y:auto; border-top:1px solid var(--borda); border-bottom:1px solid var(--borda); padding:.35rem .5rem; }
+.teams-dest-item { display:flex; align-items:center; gap:.65rem; padding:.45rem .6rem; border-radius:8px; cursor:pointer; }
+.teams-dest-item[hidden] { display:none; }
+.teams-dest-item:hover { background:var(--fundo); }
+.teams-dest-item input { width:1.05rem; height:1.05rem; accent-color:var(--primaria); flex:none; }
+.teams-dest-item:has(input:checked) { background:var(--primaria-suave); }
+.teams-dest-item .teams-dest-avatar { border-color:transparent; }
+.teams-dest-item:has(input:checked) .teams-dest-avatar { background:var(--cartao); }
+.teams-dest-item-texto { display:flex; flex-direction:column; min-width:0; line-height:1.3; }
+.teams-dest-item-texto strong { font-size:.88rem; }
+.teams-dest-item-texto small { font-size:.76rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.teams-dest-vazio, .teams-dest-sem { padding:.8rem 1.1rem; margin:0; }
+.teams-dest-rodape { display:flex; align-items:center; gap:.5rem; padding:.7rem 1.1rem; }
+.teams-dest-rodape [data-teams-dest-contagem] { margin-right:auto; font-size:.82rem; }
+.teams-dest-rodape .botao.pequeno { width:auto; }
 .teams-gt .botao { width:100%; }
 .teams-gt .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
 .teams-gt-vazio { padding:.9rem; margin:0; }

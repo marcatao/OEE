@@ -190,7 +190,7 @@ class TeamsBotTest extends TestCase
     {
         $admin = Usuario::create(['entra_oid' => 'oid-admin', 'nome' => 'Admin TI', 'email' => 'ti@empresa.com']);
         $admin->definirPerfis(['admin_tecnologia']);
-        $this->actingAs($admin->fresh())->get(route('admin.teams'))->assertOk()->assertSee('Serviços do bot')->assertSee('Avaliação da OS')->assertSee('Bot · Avaliação da OS')
+        $this->actingAs($admin->fresh())->get(route('admin.teams'))->assertOk()->assertSee('Serviços do bot')->assertSee('Avaliação da OS')->assertSee('Bot · Avaliação da OS')->assertSee('Usuários que recebem')->assertSee('data-teams-dest-dialogo', false)
             ->assertSee('/oee/api/teams/bot');
         $r = $this->get(route('admin.teams.bot.pacote'))->assertOk();
         $zip = new \ZipArchive;
@@ -199,7 +199,9 @@ class TeamsBotTest extends TestCase
         $this->assertSame(self::APP, $manifesto['bots'][0]['botId']);
         $this->assertSame(self::APP, $manifesto['webApplicationInfo']['id']);
         $this->assertSame('Bot Intranet Alumbra', $manifesto['name']['short']);
-        $this->assertNotFalse($zip->getFromName('color.png'));
+        $this->assertSame([192, 192], array_slice(getimagesizefromstring($zip->getFromName('color.png')), 0, 2));
+        $this->assertSame([32, 32], array_slice(getimagesizefromstring($zip->getFromName('outline.png')), 0, 2));
+        $this->assertSame('1.0.2', $manifesto['version']);
         $zip->close();
     }
 }

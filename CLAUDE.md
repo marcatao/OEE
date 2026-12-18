@@ -167,7 +167,11 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   serviço (`BotTeams::SERVICOS`, cada um implementa `ServicoBotTeams`: nome, descrição, interação, quem recebe, gatilhos,
   verbos, `responder`, indicadores de 30 dias via `BotTeams::panorama`); o clique vai ao serviço dono do verbo; gatilhos
   do bot com a etiqueta "Bot · serviço" e o filtro "Usam o bot"; remetente `BotTeams::NOME`. Serviço novo = classe +
-  entrada em `SERVICOS`. Teste `TeamsBotTest` (chave só de teste em `tests/fixtures`).
+  entrada em `SERVICOS`. A seção começa RECOLHIDA (abre por `#bot-intranet`). Ícones do app = o "A" da Alumbra em PNG
+  (`resources/teams-bot/color.png` 192×192 e `outline.png` 32×32 transparente; trocou? suba `PacoteBotTeams::VERSAO` e
+  carregue o pacote no Centro de administração do Teams). Destinos dos gatilhos (usuários e grupos) = botão compacto
+  (iniciais + "N usuários") que abre o quadro `admin._teams-destinos` (busca, Selecionados | Todos, marcados no topo,
+  Cancelar desfaz, Salvar envia o form). Teste `TeamsBotTest` (chave só de teste em `tests/fixtures`).
 - Todo cadastro tem **unidade** (`manutencao` | `tecnologia` | `ferramentaria` | `ambos` = "Todas", trait
   `App\Models\Concerns\TemUnidade`): escopo global mostra ao usuário logado só as unidades dele + "ambos" (quem tem
   perfis das três unidades vê tudo; sem usuário logado, sem filtro). No formulário use `@include('partials.campo-unidade')` e

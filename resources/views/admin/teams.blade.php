@@ -58,11 +58,14 @@
 
 {{-- Bot Intranet Alumbra (18/12/2026, decisão do usuário: UM bot para todos os serviços da Intranet no Teams). Cada serviço
      vem de BotTeams::SERVICOS; os gatilhos que ele usa ganham a etiqueta "Bot" na lista de Gatilhos. --}}
-<section class="cartao teams-bot" id="bot-intranet">
-  <div class="teams-bot-cabecalho">
+{{-- Começa RECOLHIDO (pedido do usuário em 18/12/2026), como os outros grupos; abre pelo endereço (#bot-intranet). --}}
+<details class="cartao teams-grupo teams-bot" id="bot-intranet" data-teams-grupo>
+  <summary class="teams-grupo-titulo">
     <h2>{{ $bot['nome'] }}</h2>
     @if ($bot['configurado'])<span class="etiqueta situacao-online">Configurado</span>@else<span class="etiqueta situacao-inativo">Desligado</span>@endif
-  </div>
+    <span class="suave">{{ count($bot['servicos']) }} {{ count($bot['servicos']) === 1 ? 'serviço' : 'serviços' }} ·
+      {{ collect($bot['servicos'])->where('situacao', 'ativo')->count() }} em uso</span>
+  </summary>
   <p class="suave teams-bot-explica">Um só bot no Teams para todos os serviços da Intranet: cada serviço manda cartões com botões e
     grava no portal o que a pessoa responder. Bot desligado ou com falha = os gatilhos seguem mandando a mensagem com links,
     pela conta remetente.</p>
@@ -130,7 +133,7 @@
       <p><a class="botao pequeno secundario" href="{{ route('admin.teams.bot.pacote') }}">Baixar pacote do app do Teams (.zip)</a></p>
     @endif
   </details>
-</section>
+</details>
 
 {{-- Enviar mensagem, Últimos avisos e Mensagens enviadas começam RECOLHIDOS (pedido do usuário em 16/12/2026); abrem
      pelo endereço (#enviar, paginação) e o Enviar abre sozinho com erro do envio. --}}
@@ -224,8 +227,8 @@
             data-teams-gt data-busca-texto="{{ $textoBusca }}" data-ativo="{{ $g->ativo ? 1 : 0 }}" data-bot="{{ $servicoBot ? 1 : 0 }}">
         @csrf @method('put')
         <div class="teams-gt-info" role="cell">
-          <strong>{{ $info['nome'] }}</strong>
-          @if ($servicoBot)<a class="etiqueta teams-etq-bot" href="#bot-intranet" title="Com o bot configurado, este gatilho manda pelo {{ $bot['nome'] }} (serviço {{ $servicoBot }})">Bot · {{ $servicoBot }}</a>@endif
+          <span class="teams-gt-nome"><strong>{{ $info['nome'] }}</strong>
+          @if ($servicoBot)<a class="etiqueta teams-etq-bot" href="#bot-intranet" title="Com o bot configurado, este gatilho manda pelo {{ $bot['nome'] }} (serviço {{ $servicoBot }})">Bot · {{ $servicoBot }}</a>@endif</span>
           <small class="suave">{{ $info['descricao'] }}</small>
           @if ($g->ativo && $g->ativado_em)
             <small class="suave">Ligado em @dataHora($g->ativado_em)@if ($g->verificado_em) · verificado @dataHora($g->verificado_em)@endif</small>
@@ -239,16 +242,18 @@
         </div>
         @else
         <div role="cell" data-rotulo="Usuários">
-          @include('partials.escolha-multipla', [
-            'nome' => 'usuarios[]', 'titulo' => '', 'vazio' => 'Nenhum usuário',
+          @include('admin._teams-destinos', [
+            'id' => 'gatilho-'.$g->id.'-usuarios', 'gatilho' => $info['nome'], 'titulo' => 'Usuários que recebem',
+            'nome' => 'usuarios[]', 'singular' => 'usuário', 'plural' => 'usuários', 'vazio' => 'Nenhum usuário',
             'busca' => 'Buscar por nome ou e-mail…', 'semItens' => 'Nenhum usuário ativo entrou pelo Office 365 ainda.',
             'itens' => $usuarios->map(fn ($us) => ['valor' => $us->id, 'nome' => $us->nome, 'detalhe' => $us->email,
                 'marcado' => in_array((int) $us->id, $usuariosMarcados, true)])->all(),
           ])
         </div>
         <div role="cell" data-rotulo="Grupos do Teams">
-          @include('partials.escolha-multipla', [
-            'nome' => 'grupos[]', 'titulo' => '', 'vazio' => 'Nenhum grupo',
+          @include('admin._teams-destinos', [
+            'id' => 'gatilho-'.$g->id.'-grupos', 'gatilho' => $info['nome'], 'titulo' => 'Grupos do Teams que recebem',
+            'nome' => 'grupos[]', 'singular' => 'grupo', 'plural' => 'grupos', 'vazio' => 'Nenhum grupo',
             'busca' => 'Buscar equipe, canal ou chat…',
             'semItens' => $conectada ? 'A conta remetente não participa de equipes nem chats em grupo.' : 'Conecte a conta remetente para escolher grupos do Teams.',
             'itens' => collect($gruposLista)->map(fn ($nome, $ref) => ['valor' => $ref, 'nome' => $nome,
@@ -438,6 +443,64 @@
     if (busca) { busca.addEventListener('input', filtrar); situacao.addEventListener('change', filtrar); }
     document.querySelectorAll('.teams-chave input').forEach(function (c) {
       c.addEventListener('change', function () { c.closest('.teams-chave').querySelector('.teams-chave-texto').textContent = c.checked ? 'Ligado' : 'Desligado'; });
+    });
+  })();
+</script>
+<script>
+  // Destinos dos gatilhos (18/12/2026): o botão compacto abre o quadro com a lista inteira; Cancelar/Esc desfaz o que foi
+  // mexido, Salvar envia o formulário do gatilho. Marcados ficam no topo (reordena só ao abrir, para a lista não pular).
+  (function () {
+    function semAcento(s) { return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+    document.querySelectorAll('[data-teams-dest]').forEach(function (raiz) {
+      var dlg = raiz.querySelector('[data-teams-dest-dialogo]'), abrir = raiz.querySelector('[data-teams-dest-abrir]');
+      var lista = raiz.querySelector('[data-teams-dest-lista]'), busca = raiz.querySelector('[data-teams-dest-busca]');
+      var vazio = raiz.querySelector('[data-teams-dest-vazio]'), contagem = raiz.querySelector('[data-teams-dest-contagem]');
+      var botoes = Array.prototype.slice.call(raiz.querySelectorAll('[data-teams-dest-filtro]'));
+      var itens = Array.prototype.slice.call(raiz.querySelectorAll('[data-teams-dest-item]'));
+      var filtro = 'todos', guardado = [];
+      function caixa(i) { return i.querySelector('input'); }
+      function marcados() { return itens.filter(function (i) { return caixa(i).checked; }); }
+      function nome(i) { return i.querySelector('strong').textContent.trim(); }
+      function resumo() {
+        var m = marcados(), n = m.length, d = raiz.dataset;
+        raiz.querySelector('[data-teams-dest-total]').textContent = n ? n + ' ' + (n === 1 ? d.singular : d.plural) : d.vazio;
+        raiz.querySelector('[data-teams-dest-nomes]').textContent = n
+          ? m.slice(0, 3).map(function (i) { return nome(i).split(' ')[0]; }).join(', ') + (n > 3 ? '…' : '') : 'Clique para escolher';
+        var av = raiz.querySelector('[data-teams-dest-avatares]');
+        av.innerHTML = '';
+        m.slice(0, 3).forEach(function (i) { av.appendChild(i.querySelector('.teams-dest-avatar').cloneNode(true)); });
+        if (n > 3) { var mais = document.createElement('span'); mais.className = 'teams-dest-avatar teams-dest-mais'; mais.textContent = '+' + (n - 3); av.appendChild(mais); }
+        var cont = raiz.querySelector('[data-teams-dest-n]'); if (cont) { cont.textContent = n; }
+        if (contagem) { contagem.textContent = n + ' de ' + itens.length + ' ' + (n === 1 ? 'selecionado' : 'selecionados'); }
+      }
+      function mostrar() {
+        var termo = semAcento(busca ? busca.value.trim() : ''), vistos = 0;
+        itens.forEach(function (i) {
+          var ok = termo ? semAcento(i.dataset.texto).indexOf(termo) >= 0 : (filtro === 'todos' || caixa(i).checked);
+          i.hidden = !ok; if (ok) { vistos++; }
+        });
+        if (vazio) { vazio.hidden = vistos > 0; vazio.textContent = termo ? 'Ninguém com essa busca.' : 'Nenhum selecionado ainda: veja "Todos".'; }
+        botoes.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.teamsDestFiltro === filtro && !termo ? 'true' : 'false'); });
+      }
+      function ordenar() {
+        itens.slice().sort(function (a, b) { return (caixa(b).checked - caixa(a).checked) || nome(a).localeCompare(nome(b), 'pt-BR'); })
+          .forEach(function (i) { lista.insertBefore(i, vazio); });
+      }
+      function cancelar() { itens.forEach(function (i, k) { caixa(i).checked = guardado[k]; }); resumo(); dlg.close(); abrir.focus(); }
+      abrir.addEventListener('click', function () {
+        guardado = itens.map(function (i) { return caixa(i).checked; });
+        filtro = marcados().length ? 'marcados' : 'todos';
+        if (busca) { busca.value = ''; }
+        if (lista) { ordenar(); mostrar(); lista.scrollTop = 0; }
+        resumo(); dlg.showModal(); if (busca) { busca.focus(); }
+      });
+      raiz.querySelectorAll('[data-teams-dest-cancelar]').forEach(function (b) { b.addEventListener('click', cancelar); });
+      dlg.addEventListener('cancel', function (e) { e.preventDefault(); cancelar(); });
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) { cancelar(); } });
+      itens.forEach(function (i) { caixa(i).addEventListener('change', resumo); });
+      if (busca) { busca.addEventListener('input', mostrar); }
+      botoes.forEach(function (b) { b.addEventListener('click', function () { filtro = b.dataset.teamsDestFiltro; if (busca) { busca.value = ''; } mostrar(); }); });
+      resumo();
     });
   })();
 </script>

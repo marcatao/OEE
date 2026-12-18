@@ -14,7 +14,7 @@ use ZipArchive;
 class PacoteBotTeams
 {
     /** Mudou o pacote (nome, ícone...)? Suba a versão: o Centro de administração do Teams só aceita versão maior. */
-    public const VERSAO = '1.0.1';
+    public const VERSAO = '1.0.2';
 
     /** Nome do app no Teams (pedido do usuário em 18/12/2026; até 30 caracteres). */
     public const NOME = BotTeams::NOME;
@@ -59,32 +59,25 @@ class PacoteBotTeams
             throw new RuntimeException('Não foi possível montar o pacote.');
         }
         $zip->addFromString('manifest.json', json_encode($this->manifesto(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-        $zip->addFromString('color.png', $this->icone(192, false));
-        $zip->addFromString('outline.png', $this->icone(32, true));
+        $zip->addFromString('color.png', $this->icone('color.png'));
+        $zip->addFromString('outline.png', $this->icone('outline.png'));
         $zip->close();
 
         return $arquivo;
     }
 
-    /** Ícone simples: "OEE" em branco sobre o verde da Alumbra (color, 192 px) ou branco sobre transparente (outline, 32 px). */
-    private function icone(int $lado, bool $contorno): string
+    /**
+     * Ícones do app (pedido do usuário em 18/12/2026): o "A" da Alumbra (public/oee/img/alumbra-icone.svg) convertido em
+     * PNG — color.png 192×192 (fundo verde inteiro, o Teams arredonda) e outline.png 32×32 (só o "A" branco, fundo
+     * transparente), como o Teams exige. Trocou a arte? Gere os dois de novo e suba a VERSAO.
+     */
+    private function icone(string $nome): string
     {
-        $pequeno = imagecreatetruecolor(32, 32);
-        imagesavealpha($pequeno, true);
-        imagealphablending($pequeno, false);
-        imagefill($pequeno, 0, 0, $contorno ? imagecolorallocatealpha($pequeno, 0, 0, 0, 127) : imagecolorallocate($pequeno, 0, 122, 73));
-        imagealphablending($pequeno, true);
-        $branco = imagecolorallocate($pequeno, 255, 255, 255);
-        imagestring($pequeno, 2, 7, 9, 'OEE', $branco);
+        $caminho = resource_path('teams-bot/'.$nome);
+        if (! is_file($caminho)) {
+            throw new RuntimeException("Ícone do app não encontrado: resources/teams-bot/{$nome}.");
+        }
 
-        $img = imagecreatetruecolor($lado, $lado);
-        imagesavealpha($img, true);
-        imagealphablending($img, false);
-        imagefill($img, 0, 0, imagecolorallocatealpha($img, 0, 0, 0, 127));
-        imagecopyresampled($img, $pequeno, 0, 0, 0, 0, $lado, $lado, 32, 32);
-        ob_start();
-        imagepng($img);
-
-        return (string) ob_get_clean();
+        return (string) file_get_contents($caminho);
     }
 }
