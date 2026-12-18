@@ -176,6 +176,18 @@ return [
             'procedure' => 'dbo.sp_sincronizar_pedidos_compra',
             'origem_procedure' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC7010] + [SCR010]',
         ],
+        // Notas de entrada com pedido (SD1 + F1_PREFIXO/F1_DUPL da SF1) e títulos a pagar das notas (SE2, E2_ORIGEM
+        // MATA100/MATA103): valor da nota e valor pago dos pedidos (Compras › Visão por centro de custo). SÓ pela procedure.
+        'notas_pedidos_compra' => [
+            'descricao' => 'Notas e títulos dos pedidos de compra',
+            'tabela_origem' => 'SD1', // a procedure lê SD1010 + SF1010 + SE2010 do ALUMBRAPRD
+            'tabela_destino' => 'notas_entrada_compra',
+            'importador' => null,
+            'modo' => 'espelho',
+            'via' => 'procedure',
+            'procedure' => 'dbo.sp_sincronizar_notas_pedidos_compra',
+            'origem_procedure' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SD1010] + [SF1010] + [SE2010]',
+        ],
         // Pedidos de venda: SC5 (cabeçalho, com o status C5_XSTEX e as datas de cada status) + SC6 (itens) + nome do
         // cliente (SA1) numa tabela só, uma linha por item (Faturamento; status do SC5 desde 16/12/2026).
         // SÓ pela procedure (MERGE pelo R_E_C_N_O_, lendo o servidor vinculado ALUMBRAPRD): o portal NUNCA acessa o

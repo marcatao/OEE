@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **182** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **184** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1053,6 +1053,30 @@ erDiagram
         int r_e_c_n_o_ UK
         datetime sincronizado_em
         float(53) custo_medio
+    }
+    notas_entrada_compra {
+        bigint id PK
+        nvarchar(8) d1_filial
+        nvarchar(12) d1_doc
+        nvarchar(3) d1_serie
+        nvarchar(10) d1_fornece
+        nvarchar(4) d1_loja
+        nvarchar(4) d1_item
+        nvarchar(30) d1_cod
+        nvarchar(10) d1_pedido
+        nvarchar(4) d1_itempc
+        float(53) d1_quant
+        float(53) d1_vunit
+        float(53) d1_total
+        float(53) d1_valipi
+        nchar(8) d1_emissao
+        nchar(8) d1_dtdigit
+        nvarchar(3) f1_prefixo
+        nvarchar(12) f1_dupl
+        datetime s_t_a_m_p_
+        datetime i_n_s_d_t_
+        int r_e_c_n_o_ UK
+        datetime sincronizado_em
     }
     notas_fiscais_op {
         bigint id PK
@@ -2507,6 +2531,27 @@ erDiagram
         datetime atualizado_em
         bigint atualizado_por_id FK
     }
+    titulos_pagar_compra {
+        bigint id PK
+        nvarchar(8) e2_filial
+        nvarchar(3) e2_prefixo
+        nvarchar(12) e2_num
+        nvarchar(3) e2_parcela
+        nvarchar(3) e2_tipo
+        nvarchar(10) e2_fornece
+        nvarchar(4) e2_loja
+        nchar(8) e2_emissao
+        nchar(8) e2_vencrea
+        nchar(8) e2_baixa
+        float(53) e2_valor
+        float(53) e2_saldo
+        nvarchar(40) e2_hist
+        nvarchar(10) e2_origem
+        datetime s_t_a_m_p_
+        datetime i_n_s_d_t_
+        int r_e_c_n_o_ UK
+        datetime sincronizado_em
+    }
     tokens_aplicativo {
         bigint id PK
         bigint usuario_id FK
@@ -2996,6 +3041,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`metas_producao_horas`](#metas_producao_horas) | Sistema | `id` | 10 | 2 |
 | [`motivos_parada`](#motivos_parada) | Sistema | `id` | 10 | 2 |
 | [`movimentos_producao`](#movimentos_producao) | Protheus | `id` | 20 | 0 |
+| [`notas_entrada_compra`](#notas_entrada_compra) | Protheus | `id` | 22 | 0 |
 | [`notas_fiscais_op`](#notas_fiscais_op) | Protheus | `id` | 20 | 0 |
 | [`notificacoes_dispensadas`](#notificacoes_dispensadas) | Sistema | `id` | 5 | 1 |
 | [`operadores`](#operadores) | Sistema | `id` | 18 | 4 |
@@ -3091,6 +3137,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`ti_termos`](#ti_termos) | Sistema | `id` | 16 | 4 |
 | [`ti_tipos`](#ti_tipos) | Sistema | `id` | 9 | 2 |
 | [`tipos_operacao_pedido`](#tipos_operacao_pedido) | Sistema | `id` | 8 | 2 |
+| [`titulos_pagar_compra`](#titulos_pagar_compra) | Sistema | `id` | 19 | 0 |
 | [`tokens_aplicativo`](#tokens_aplicativo) | Sistema | `id` | 8 | 1 |
 | [`turnos`](#turnos) | Sistema | `id` | 9 | 2 |
 | [`usuario_documentos`](#usuario_documentos) | Sistema | `id` | 10 | 3 |
@@ -4769,6 +4816,37 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `custo_medio` | `float(53)` | sim |  |  |
 
 **Índices:** `movimentos_producao_r_e_c_n_o__unique` único (r_e_c_n_o_) · `movimentos_producao_op_numero_d3_filial_index` (op_numero, d3_filial) · `movimentos_producao_d3_emissao_index` (d3_emissao)
+
+### notas_entrada_compra
+
+**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SD1010] + [SF1010] + [SE2010]` (procedure `dbo.sp_sincronizar_notas_pedidos_compra`) · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `d1_filial` | `nvarchar(8)` | não | `''` |  |
+| `d1_doc` | `nvarchar(12)` | não | `''` |  |
+| `d1_serie` | `nvarchar(3)` | não | `''` |  |
+| `d1_fornece` | `nvarchar(10)` | não | `''` |  |
+| `d1_loja` | `nvarchar(4)` | não | `''` |  |
+| `d1_item` | `nvarchar(4)` | não | `''` |  |
+| `d1_cod` | `nvarchar(30)` | não | `''` |  |
+| `d1_pedido` | `nvarchar(10)` | não | `''` |  |
+| `d1_itempc` | `nvarchar(4)` | não | `''` |  |
+| `d1_quant` | `float(53)` | não | `'0'` |  |
+| `d1_vunit` | `float(53)` | não | `'0'` |  |
+| `d1_total` | `float(53)` | não | `'0'` |  |
+| `d1_valipi` | `float(53)` | não | `'0'` |  |
+| `d1_emissao` | `nchar(8)` | não | `''` |  |
+| `d1_dtdigit` | `nchar(8)` | não | `''` |  |
+| `f1_prefixo` | `nvarchar(3)` | não | `''` |  |
+| `f1_dupl` | `nvarchar(12)` | não | `''` |  |
+| `s_t_a_m_p_` | `datetime` | sim |  |  |
+| `i_n_s_d_t_` | `datetime` | sim |  |  |
+| `r_e_c_n_o_` | `int` | não |  |  |
+| `sincronizado_em` | `datetime` | sim |  |  |
+
+**Índices:** `notas_entrada_compra_r_e_c_n_o__unique` único (r_e_c_n_o_) · `notas_entrada_compra_d1_pedido_d1_filial_index` (d1_pedido, d1_filial) · `notas_entrada_compra_f1_dupl_d1_fornece_d1_loja_index` (f1_dupl, d1_fornece, d1_loja)
 
 ### notas_fiscais_op
 
@@ -6931,6 +7009,34 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 **Índices:** `tipos_operacao_pedido_codigo_unique` único (codigo)
+
+### titulos_pagar_compra
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `e2_filial` | `nvarchar(8)` | não | `''` |  |
+| `e2_prefixo` | `nvarchar(3)` | não | `''` |  |
+| `e2_num` | `nvarchar(12)` | não | `''` |  |
+| `e2_parcela` | `nvarchar(3)` | não | `''` |  |
+| `e2_tipo` | `nvarchar(3)` | não | `''` |  |
+| `e2_fornece` | `nvarchar(10)` | não | `''` |  |
+| `e2_loja` | `nvarchar(4)` | não | `''` |  |
+| `e2_emissao` | `nchar(8)` | não | `''` |  |
+| `e2_vencrea` | `nchar(8)` | não | `''` |  |
+| `e2_baixa` | `nchar(8)` | não | `''` |  |
+| `e2_valor` | `float(53)` | não | `'0'` |  |
+| `e2_saldo` | `float(53)` | não | `'0'` |  |
+| `e2_hist` | `nvarchar(40)` | não | `''` |  |
+| `e2_origem` | `nvarchar(10)` | não | `''` |  |
+| `s_t_a_m_p_` | `datetime` | sim |  |  |
+| `i_n_s_d_t_` | `datetime` | sim |  |  |
+| `r_e_c_n_o_` | `int` | não |  |  |
+| `sincronizado_em` | `datetime` | sim |  |  |
+
+**Índices:** `titulos_pagar_compra_r_e_c_n_o__unique` único (r_e_c_n_o_) · `titulos_pagar_compra_e2_num_e2_fornece_e2_loja_index` (e2_num, e2_fornece, e2_loja)
 
 ### tokens_aplicativo
 

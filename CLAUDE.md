@@ -342,7 +342,15 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (`mapa`, `doItem`, `itensParaEditar`, `salvar`: em branco = desativa, nunca apaga); partial `compras._apelidos`
   (etiquetas + "✎" que abre o `<dialog>` com um campo por produto do pedido; rota `compras.apelidos.salvar`, mesma
   permissão, volta para a tela de origem) na lista de pedidos, na página do pedido (topo + cada item) e na Visão por
-  centro de custo; a busca da lista procura também no apelido. Testes: `PedidosCompraProtheusTest`.
+  centro de custo; a busca da lista procura também no apelido. **Visão por CC refeita** (pedido do usuário em 18/12/2026):
+  cada quadro na largura inteira e "Pedidos do mês" PRIMEIRO (depois Resumo, Mês a mês, Principais fornecedores, Por
+  apelido); cada pedido em duas linhas (Valor · NF lançada · Pago; embaixo Solicitante = `comprador_nome`, itens, CC
+  destino, "Aprovado por" = SCR CR_STATUS 03, botões "Ver observação" = C7_OBS e "Ver títulos" em `<dialog>`). Notas e
+  títulos = cópias NOVAS pela procedure `dbo.sp_sincronizar_notas_pedidos_compra` (item `notas_pedidos_compra`, depois dos
+  pedidos; só o que mudou como as outras): `notas_entrada_compra` = SD1010 com D1_PEDIDO + F1_PREFIXO/F1_DUPL da SF1010,
+  `titulos_pagar_compra` = SE2010 com E2_ORIGEM MATA100/MATA103. Regra única `App\Services\Compras\NotasTitulosPedidos`:
+  NF = D1_TOTAL + D1_VALIPI da mesma filial; títulos pela nota (prefixo, número, fornecedor, loja); pago = E2_VALOR −
+  E2_SALDO; nota com vários pedidos = parte do pedido no valor da nota. Testes: `PedidosCompraProtheusTest`.
 - `estruturas_produto` (SG1) e `roteiros_operacao` (SG2) são cópias (só consulta). `ferramentas` (SH4) é **mista**:
   campos `h4_*` vêm do Protheus a cada sincronização; `h4_qtdcavativas` (nasce = `h4_qtdcav`, nunca maior, editável
   pelos administradores), `unidade` e `disponivel` (nasce true; filtro Disponíveis/Indisponíveis na lista) são do portal

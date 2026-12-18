@@ -4354,3 +4354,17 @@ body.tv-ferr { font-size:max(11px, .72vw); }
 .pc-apelido-editar { font:inherit; font-size:.8rem; color:var(--primaria); background:none; border:1px dashed var(--borda-campo); border-radius:999px; padding:.05rem .5rem; cursor:pointer; }
 .pc-apelido-editar:hover, .pc-apelido-editar:focus-visible { border-style:solid; border-color:var(--primaria); }
 .pcc-sub { margin:1rem 0 .25rem; font-size:1rem; }
+
+/* Compras › Visão por centro de custo: pedido em duas linhas (dados + detalhe com solicitante, itens, CC destino,
+   aprovado por e os botões de observação e títulos). */
+.pcc-pedidos tbody.pcc-pedido + tbody.pcc-pedido tr:first-child td { border-top:2px solid var(--borda-forte); }
+.pcc-pedidos tr.pcc-detalhe td { padding-top:.1rem; background:var(--fundo); }
+.pcc-info { display:grid; grid-template-columns:minmax(10rem, 1fr) minmax(16rem, 3fr) minmax(12rem, 1.5fr) minmax(12rem, 1.5fr); gap:.5rem 1.25rem; margin:.25rem 0 .5rem; }
+.pcc-info dt { font-size:.78rem; color:var(--suave); font-weight:600; }
+.pcc-info dd { margin:0; }
+.pcc-item { display:block; }
+.pcc-botoes { display:flex; flex-wrap:wrap; gap:.5rem; }
+.pcc-dialogo-largo { width:min(60rem, 94vw); }
+.pcc-obs { white-space:pre-wrap; margin:.5rem 0; }
+@media (max-width: 900px) { .pcc-info { grid-template-columns:1fr 1fr; } }
+@media (max-width: 560px) { .pcc-info { grid-template-columns:1fr; } }

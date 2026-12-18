@@ -205,6 +205,55 @@ class PedidosCompraProtheusTest extends TestCase
         $this->get('/oee/compras/centro-de-custo?cc=1001&mes=2026-12&lado=origem')->assertOk()->assertSee('000026');
     }
 
+    public function test_visao_por_centro_de_custo_mostra_nf_pago_titulos_observacao_e_aprovador(): void
+    {
+        DB::table('centros_custo')->insert([
+            ['ctt_filial' => '', 'ctt_custo' => '3003', 'ctt_desc01' => 'TECNOLOGIA', 'd_e_l_e_t_' => ' ', 'unidade' => 'manutencao'],
+            ['ctt_filial' => '', 'ctt_custo' => '4004', 'ctt_desc01' => 'ALMOXARIFADO GERAL', 'd_e_l_e_t_' => ' ', 'unidade' => 'manutencao'],
+        ]);
+        $this->item('000030', ['c7_cc' => '3003', 'c7_cc_des' => '4004', 'c7_emissao' => '20261205', 'c7_total' => 600, 'c7_quant' => 6,
+            'c7_preco' => 100, 'c7_quje' => 6, 'c7_obs' => 'ENTREGAR NA PORTARIA 2', 'c7_descri' => 'NOTEBOOK', 'comprador_nome' => 'ANA COMPRADORA']);
+        $this->item('000031', ['c7_cc' => '3003', 'c7_emissao' => '20261206', 'c7_total' => 400]);
+        DB::table('pedidos_compra_aprovacoes')->insert(['cr_filial' => '01', 'cr_num' => '000030', 'cr_tipo' => 'PC', 'cr_nivel' => '01',
+            'cr_user' => '000888', 'cr_aprov' => 'A02', 'cr_status' => '03', 'cr_emissao' => '20261205', 'cr_datalib' => '20261206',
+            'cr_total' => 600, 'aprovador_nome' => 'JOAO DIRETOR', 'r_e_c_n_o_' => 90]);
+        // Uma nota com os dois pedidos (600 + 400); dois títulos: um pago (500) e outro em aberto (500).
+        $nota = ['d1_filial' => '01', 'd1_doc' => '000123456', 'd1_serie' => '1', 'd1_fornece' => 'F00001', 'd1_loja' => '01',
+            'd1_emissao' => '20261210', 'd1_dtdigit' => '20261211', 'f1_prefixo' => '1', 'f1_dupl' => '000123456'];
+        DB::table('notas_entrada_compra')->insert([
+            $nota + ['d1_item' => '0001', 'd1_pedido' => '000030', 'd1_itempc' => '0001', 'd1_total' => 600, 'r_e_c_n_o_' => 1],
+            $nota + ['d1_item' => '0002', 'd1_pedido' => '000031', 'd1_itempc' => '0001', 'd1_total' => 400, 'r_e_c_n_o_' => 2],
+        ]);
+        $titulo = ['e2_filial' => '01', 'e2_prefixo' => '1', 'e2_num' => '000123456', 'e2_tipo' => 'NF', 'e2_fornece' => 'F00001',
+            'e2_loja' => '01', 'e2_emissao' => '20261211', 'e2_valor' => 500, 'e2_origem' => 'MATA100'];
+        foreach ([
+            ['e2_parcela' => 'A', 'e2_vencrea' => '20261220', 'e2_baixa' => '20261220', 'e2_saldo' => 0, 'r_e_c_n_o_' => 1],
+            ['e2_parcela' => 'B', 'e2_vencrea' => '20270120', 'e2_saldo' => 500, 'r_e_c_n_o_' => 2],
+            ['e2_parcela' => 'A', 'e2_fornece' => 'OUTRO1', 'e2_saldo' => 0, 'r_e_c_n_o_' => 3],   // outro fornecedor: fora
+        ] as $t) {
+            DB::table('titulos_pagar_compra')->insert(array_merge($titulo, $t));
+        }
+
+        $dados = app(VisaoCentroCusto::class)->dados('3003', Carbon::create(2026, 12, 1)->toImmutable());
+        $p = collect($dados['pedidos'])->firstWhere('c7_num', '000030');
+        $this->assertEqualsWithDelta(600.0, $p->notas['valor_nf'], 0.001);
+        $this->assertEqualsWithDelta(300.0, $p->notas['pago'], 0.001);      // 500 pago × 60% da nota
+        $this->assertEqualsWithDelta(300.0, $p->notas['a_pagar'], 0.001);
+        $this->assertCount(2, $p->notas['titulos']);
+        $this->assertSame(['4004'], $p->cc_destino);
+        $this->assertSame('JOAO DIRETOR', $p->aprovado_por[0]['nome']);
+        $this->assertEqualsWithDelta(1000.0, $dados['resumo']['nf'], 0.001);
+        $this->assertEqualsWithDelta(500.0, $dados['resumo']['pago'], 0.001);
+
+        $this->actingAs($this->usuario(['admin_tecnologia']));
+        $html = $this->get('/oee/compras/centro-de-custo?cc=3003&mes=2026-12')->assertOk()
+            ->assertSee('ANA COMPRADORA')->assertSee('NOTEBOOK')->assertSee('ALMOXARIFADO GERAL')->assertSee('JOAO DIRETOR')
+            ->assertSee('ENTREGAR NA PORTARIA 2')->assertSee('Ver títulos (2)')->assertSee('000123456')->getContent();
+        // Pedidos do mês vêm antes do resumo e do gráfico.
+        $this->assertLessThan(strpos($html, 'Resumo do mês'), strpos($html, 'Pedidos do mês'));
+        $this->assertLessThan(strpos($html, 'Mês a mês'), strpos($html, 'Resumo do mês'));
+    }
+
     public function test_apelido_por_fornecedor_e_produto_em_todas_as_telas(): void
     {
         Fornecedor::create(['a2_filial' => '', 'a2_cod' => 'CLARO1', 'a2_loja' => '01', 'a2_nome' => 'CLARO S.A.', 'r_e_c_n_o_' => 50]);
@@ -270,19 +319,23 @@ class PedidosCompraProtheusTest extends TestCase
         $this->assertStringContainsString('INFORMATION_SCHEMA.COLUMNS', $filtro);
 
         foreach (['sp_sincronizar_pedidos_compra' => ['SC7010', 'SCR010', 'SAK010', 'C7_CC_DES', 'WHERE c7_cc_des IS NULL', 'SYS_USR', 'SY1010', 'comprador_nome', 'MERGE dbo.pedidos_compra_protheus', 'MERGE dbo.pedidos_compra_aprovacoes'],
-            'sp_sincronizar_fornecedores' => ['SA2010', 'MERGE dbo.fornecedores']] as $nome => $trechos) {
+            'sp_sincronizar_fornecedores' => ['SA2010', 'MERGE dbo.fornecedores'],
+            'sp_sincronizar_notas_pedidos_compra' => ['SD1010', 'SF1010', 'SE2010', "E2_ORIGEM IN (''MATA100'', ''MATA103'')", 'MERGE dbo.notas_entrada_compra', 'MERGE dbo.titulos_pagar_compra']] as $nome => $trechos) {
             $sql = file_get_contents(database_path("procedures/{$nome}.sql"));
             $this->assertMatchesRegularExpression("/ALTER PROCEDURE dbo\\.{$nome}\\s+@completa bit = 0\\s+AS/", $sql);
             $this->assertStringContainsString('EXEC dbo.sp_protheus_filtro_alterados', $sql);
             $this->assertStringContainsString('OPENQUERY(ALUMBRAPRD', $sql);
             $this->assertStringContainsString('t.r_e_c_n_o_ = s.r_e_c_n_o_', $sql);
-            $this->assertStringContainsString("WHEN p.c7_filial LIKE f.a2_filial + '%'", $sql, $nome);
+            if ($nome !== 'sp_sincronizar_notas_pedidos_compra') {
+                $this->assertStringContainsString("WHEN p.c7_filial LIKE f.a2_filial + '%'", $sql, $nome);
+            }
             foreach ($trechos as $t) {
                 $this->assertStringContainsString($t, $sql, "{$nome}: {$t}");
             }
         }
 
-        foreach (['fornecedores' => 'dbo.sp_sincronizar_fornecedores', 'pedidos_compra_protheus' => 'dbo.sp_sincronizar_pedidos_compra'] as $chave => $proc) {
+        foreach (['fornecedores' => 'dbo.sp_sincronizar_fornecedores', 'pedidos_compra_protheus' => 'dbo.sp_sincronizar_pedidos_compra',
+            'notas_pedidos_compra' => 'dbo.sp_sincronizar_notas_pedidos_compra'] as $chave => $proc) {
             $this->assertSame('procedure', config("protheus.sincronizacoes.{$chave}.via"));
             $this->assertSame($proc, config("protheus.sincronizacoes.{$chave}.procedure"));
             $this->assertNull(config("protheus.sincronizacoes.{$chave}.importador"));
@@ -291,7 +344,7 @@ class PedidosCompraProtheusTest extends TestCase
         $ordem = array_keys(config('protheus.sincronizacoes'));
         $this->assertLessThan(array_search('pedidos_compra_protheus', $ordem, true), array_search('fornecedores', $ordem, true));
 
-        foreach (glob(app_path('{Services/Compras/PainelPedidosCompra.php,Services/Compras/FiltroPedidosCompra.php,Http/Controllers/Compras/*.php}'), GLOB_BRACE) as $arquivo) {
+        foreach (glob(app_path('{Services/Compras/PainelPedidosCompra.php,Services/Compras/NotasTitulosPedidos.php,Services/Compras/VisaoCentroCusto.php,Services/Compras/FiltroPedidosCompra.php,Http/Controllers/Compras/*.php}'), GLOB_BRACE) as $arquivo) {
             $this->assertStringNotContainsString("'protheus'", file_get_contents($arquivo), basename($arquivo));
         }
     }

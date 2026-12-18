@@ -82,7 +82,7 @@ final class VisaoCentroCusto
             ->where('c7_conapro', '<>', 'R')
             ->get(['c7_filial', 'c7_num', 'c7_item', 'c7_emissao', 'c7_quant', 'c7_quje', 'c7_preco', 'c7_total', 'c7_residuo',
                 'c7_encer', 'c7_conapro', 'c7_datprf', 'c7_fornece', 'c7_loja', 'fornecedor_id', 'c7_user', 'comprador_nome',
-                'c7_produto', 'c7_descri']);
+                'c7_produto', 'c7_descri', 'c7_cc', 'c7_cc_des', 'c7_obs', 'c7_um']);
 
         $porMes = $itens->groupBy(fn ($i) => substr((string) $i->c7_emissao, 0, 6));
         $meses = [];
@@ -129,6 +129,15 @@ final class VisaoCentroCusto
                     'comprador' => trim((string) $linhas->pluck('comprador_nome')->filter()->first()) ?: trim((string) $p->c7_user),
                     'valor' => (float) $linhas->sum(fn ($i) => self::valorComprado($i)),
                     'itens' => $linhas->count(),
+                    'lista_itens' => $linhas->sortBy('c7_item')->map(fn ($i) => (object) [
+                        'item' => trim((string) $i->c7_item), 'produto' => trim((string) $i->c7_produto),
+                        'descricao' => trim((string) $i->c7_descri), 'quantidade' => (float) $i->c7_quant,
+                        'um' => trim((string) $i->c7_um), 'valor' => self::valorComprado($i),
+                        'cc_destino' => trim((string) $i->c7_cc_des),
+                    ])->values()->all(),
+                    'cc_destino' => $linhas->pluck('c7_cc_des')->map(fn ($c) => trim((string) $c))->filter()->unique()->values()->all(),
+                    'observacoes' => $linhas->sortBy('c7_item')->map(fn ($i) => ['item' => trim((string) $i->c7_item), 'texto' => trim((string) $i->c7_obs)])
+                        ->filter(fn ($o) => $o['texto'] !== '')->unique('texto')->values()->all(),
                     'apelido_itens' => ApelidosCompras::itensParaEditar($linhas, $mapa),
                     'situacao' => match (true) {
                         $situacoes->contains('aprovacao') => 'aprovacao',
@@ -140,14 +149,46 @@ final class VisaoCentroCusto
             })->sortByDesc('valor')->values();
 
         $fornecedores = $this->painel->fornecedoresDe($pedidos);
+        $notas = (new NotasTitulosPedidos)->dosPedidos($pedidos);
+        $aprovadores = $this->aprovadoresDe($pedidos);
+        $ccs = $this->painel->descricoesCc($pedidos->pluck('cc_destino')->flatten()->all());
         foreach ($pedidos as $p) {
-            $f = $fornecedores[$p->c7_filial.'|'.$p->c7_num] ?? null;
+            $chave = $p->c7_filial.'|'.$p->c7_num;
+            $f = $fornecedores[$chave] ?? null;
             $p->fornecedor_nome = $f ? trim((string) $f->a2_nome) : 'Fornecedor '.rtrim((string) $p->fornece).' (sem cadastro)';
+            $p->notas = $notas[$chave] ?? null;
+            $p->aprovado_por = $aprovadores[$chave] ?? [];
+            $p->cc_destino_nomes = array_map(fn ($c) => ['codigo' => $c, 'nome' => $ccs[$c] ?? ''], $p->cc_destino);
         }
+        $resumo['nf'] = (float) $pedidos->sum(fn ($p) => $p->notas['valor_nf'] ?? 0);
+        $resumo['pago'] = (float) $pedidos->sum(fn ($p) => $p->notas['pago'] ?? 0);
+        $resumo['a_pagar'] = (float) $pedidos->sum(fn ($p) => $p->notas['a_pagar'] ?? 0);
         $principais = $pedidos->groupBy('fornecedor_nome')
             ->map(fn ($g, $nome) => ['nome' => $nome, 'valor' => (float) $g->sum('valor'), 'pedidos' => $g->count()])
             ->sortByDesc('valor')->take(5)->values()->all();
 
         return ['meses' => $meses, 'resumo' => $resumo, 'fornecedores' => $principais, 'apelidos' => $porApelido, 'pedidos' => $pedidos->all()];
+    }
+
+    /**
+     * Quem aprovou cada pedido: alçada (SCR) com CR_STATUS 03, na ordem do nível.
+     *
+     * @return array<string, list<array{nome: string, data: string}>> "filial|número" => aprovadores
+     */
+    private function aprovadoresDe(Collection $pedidos): array
+    {
+        $mapa = [];
+        foreach ($pedidos->pluck('c7_num')->unique()->chunk(500) as $bloco) {
+            DB::table('pedidos_compra_aprovacoes')->where('cr_status', '03')->whereIn('cr_num', $bloco->values()->all())
+                ->orderBy('cr_nivel')->get()
+                ->each(function ($a) use (&$mapa) {
+                    $mapa[rtrim((string) $a->cr_filial).'|'.trim((string) $a->cr_num)][] = [
+                        'nome' => trim((string) $a->aprovador_nome) ?: 'Aprovador '.trim((string) $a->cr_aprov),
+                        'data' => (string) $a->cr_datalib,
+                    ];
+                });
+        }
+
+        return $mapa;
     }
 }
