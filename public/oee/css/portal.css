@@ -4409,3 +4409,9 @@ body.tv-ferr { font-size:max(11px, .72vw); }
 .pc-tag-incluir:focus-within .botao.pequeno, .pc-tag-incluir input.pc-tag-campo:not(:placeholder-shown) ~ .botao.pequeno { display:inline-flex; align-items:center; }
 .pc-tag-aviso { flex-basis:100%; color:var(--alerta); }
 .pc-tags-pedido { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:.25rem 0 .75rem; }
+
+/* Compras › Aprovadores: vínculo aprovador do Protheus → usuário do portal. */
+.pca-tabela td { vertical-align:top; }
+.pca-vinculo { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin:0; }
+.pca-vinculo select { min-width:min(100%, 20rem); }
+.pca-situacao { display:block; margin-top:.3rem; }

@@ -211,7 +211,8 @@ final class PainelPedidosCompra
 
     /**
      * "Quem pode aprovar": aprovadores (SCR com CR_STATUS 02) dos pedidos aguardando aprovação, com a quantidade, o
-     * valor, o mais antigo e os pedidos; o usuário do portal quando o CR_USER é o "ID Protheus" de alguém.
+     * valor, o mais antigo e os pedidos; o usuário do portal pela regra única AprovadoresCompras (vínculo da tela
+     * Compras › Aprovadores ou, sem ele, o "ID Protheus" = CR_USER).
      *
      * @return list<array{aprovador: string, codigo: string, usuario: ?Usuario, pedidos: int, valor: float, desde: string, numeros: list<string>}>
      */
@@ -223,9 +224,9 @@ final class PainelPedidosCompra
         }
         $linhas = DB::table('pedidos_compra_aprovacoes')->where('cr_status', '02')->get()
             ->filter(fn ($a) => $chaves->has(rtrim((string) $a->cr_filial).'|'.trim((string) $a->cr_num)));
-        $usuarios = $this->usuariosProtheus($linhas->pluck('cr_user')->all());
+        $usuarios = (new AprovadoresCompras)->usuariosDe($linhas);
 
-        return $linhas->groupBy(fn ($a) => trim((string) $a->cr_aprov) ?: trim((string) $a->cr_user))
+        return $linhas->groupBy(fn ($a) => AprovadoresCompras::chave($a))
             ->map(function ($grupo, $codigo) use ($usuarios) {
                 $primeira = $grupo->first();
                 $porPedido = $grupo->unique(fn ($a) => rtrim((string) $a->cr_filial).'|'.trim((string) $a->cr_num));
@@ -233,7 +234,7 @@ final class PainelPedidosCompra
                 return [
                     'aprovador' => trim((string) $primeira->aprovador_nome) ?: 'Aprovador '.$codigo,
                     'codigo' => (string) $codigo,
-                    'usuario' => $usuarios[trim((string) $primeira->cr_user)] ?? null,
+                    'usuario' => $usuarios[$codigo]['usuario'] ?? null,
                     'pedidos' => $porPedido->count(),
                     'valor' => (float) $porPedido->sum('cr_total'),
                     'desde' => (string) $porPedido->min('cr_emissao'),
@@ -342,7 +343,7 @@ final class PainelPedidosCompra
         $apelidoItens = ApelidosCompras::itensParaEditar($itens, $apelidos);
         $aprovacoes = DB::table('pedidos_compra_aprovacoes')->where('cr_filial', $filial)->where('cr_num', $numero)
             ->orderBy('cr_nivel')->orderBy('cr_aprov')->get();
-        $usuarios = $this->usuariosProtheus($aprovacoes->pluck('cr_user')->all());
+        $usuarios = array_map(fn ($v) => $v['usuario'], (new AprovadoresCompras)->usuariosDe($aprovacoes));
 
         $tags = (new TagsPedidosCompra)->dosPedidos([(object) ['c7_filial' => $filial, 'c7_num' => $numero]])[TagsPedidosCompra::chave($filial, $numero)] ?? [];
 
@@ -380,16 +381,5 @@ final class PainelPedidosCompra
         }
 
         return array_map(fn ($nomes) => array_values(array_unique($nomes)), $mapa);
-    }
-
-    /** @return array<string, Usuario> CR_USER => usuário do portal com esse "ID Protheus". */
-    private function usuariosProtheus(array $codigos): array
-    {
-        $codigos = array_values(array_unique(array_filter(array_map(fn ($c) => trim((string) $c), $codigos))));
-        if ($codigos === []) {
-            return [];
-        }
-
-        return Usuario::whereIn('id_protheus', $codigos)->get()->keyBy(fn ($u) => trim((string) $u->id_protheus))->all();
     }
 }

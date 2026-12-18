@@ -31,6 +31,7 @@ use App\Http\Controllers\Cadastros\PainelAcessosController;
 use App\Http\Controllers\Cadastros\SessaoController;
 use App\Http\Controllers\Cadastros\UsuarioController;
 use App\Http\Controllers\CardapioController;
+use App\Http\Controllers\Compras\AprovadorCompraController;
 use App\Http\Controllers\Compras\PedidoCompraController as PedidoCompraProtheusController;
 use App\Http\Controllers\ConsumoMaterialController;
 use App\Http\Controllers\DashboardController;
@@ -347,6 +348,10 @@ Route::middleware('auth')->group(function () {
         ->middleware('permissao:compras_pedidos')->name('compras.centro-custo');
     Route::post('compras/apelidos', [PedidoCompraProtheusController::class, 'salvarApelidos'])
         ->middleware('permissao:compras_pedidos')->name('compras.apelidos.salvar');
+    Route::get('compras/aprovadores', [AprovadorCompraController::class, 'index'])
+        ->middleware('permissao:compras_pedidos')->name('compras.aprovadores');
+    Route::post('compras/aprovadores/vincular', [AprovadorCompraController::class, 'vincular'])
+        ->middleware('permissao:compras_pedidos')->name('compras.aprovadores.vincular');
     Route::post('compras/tags', [PedidoCompraProtheusController::class, 'incluirTag'])
         ->middleware('permissao:compras_pedidos')->name('compras.tags.incluir');
     Route::post('compras/tags/{tag}/remover', [PedidoCompraProtheusController::class, 'removerTag'])->whereNumber('tag')

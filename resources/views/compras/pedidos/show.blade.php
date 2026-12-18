@@ -45,7 +45,7 @@
       <thead><tr><th>Nível</th><th>Aprovador</th><th>Situação</th><th>Liberado em</th><th class="num">Valor</th></tr></thead>
       <tbody>
       @foreach ($aprovacoes as $a)
-        @php($usuario = $usuarios[trim((string) $a->cr_user)] ?? null)
+        @php($usuario = $usuarios[\App\Services\Compras\AprovadoresCompras::chave($a)] ?? null)
         <tr>
           <td>{{ $a->cr_nivel }}</td>
           <td class="quebra">{{ trim($a->aprovador_nome) ?: 'Aprovador '.trim($a->cr_aprov) }}

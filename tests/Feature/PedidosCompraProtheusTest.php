@@ -334,6 +334,39 @@ class PedidosCompraProtheusTest extends TestCase
             ->post('/oee/compras/tags', ['filial' => '01', 'numero' => '050001', 'tag' => 'X'])->assertForbidden();
     }
 
+    public function test_cadastro_de_aprovadores_vincula_usuario_do_portal(): void
+    {
+        $this->cenario(); // MARIA COMPRAS (A01, usuário 000777 = id_protheus de alguém) e JOAO DIRETOR (A02, sem usuário)
+        $ti = $this->usuario(['admin_tecnologia']);
+        $joao = $this->usuario(['operador'], 'joao@empresa.com');
+        $this->actingAs($ti);
+
+        // Lista: os dois aprovadores; MARIA pelo ID Protheus (automático), JOAO sem usuário.
+        $this->get('/oee/compras/aprovadores')->assertOk()->assertSee('MARIA COMPRAS')->assertSee('JOAO DIRETOR')
+            ->assertSee('Automático')->assertSee('Sem usuário');
+        $this->get('/oee/compras/aprovadores?vinculo=sem')->assertOk()->assertSee('JOAO DIRETOR')->assertDontSee('MARIA COMPRAS');
+
+        // Vincular JOAO ao usuário do portal.
+        $this->from('/oee/compras/aprovadores')->post('/oee/compras/aprovadores/vincular', ['codigo' => 'A02', 'usuario_id' => $joao->id])
+            ->assertRedirect()->assertSessionHas('ok', 'Vínculo do aprovador salvo.');
+        $this->assertDatabaseHas('compras_aprovadores', ['aprovador_cod' => 'A02', 'usuario_id' => $joao->id, 'criado_por_id' => $ti->id]);
+        $this->get('/oee/compras/pedidos-de-compra/pedido/000002')->assertOk()->assertSee('no portal: '.$joao->nome);
+
+        // O vínculo manual vale mais que o ID Protheus (MARIA → JOAO) e aparece em "Quem pode aprovar".
+        $this->post('/oee/compras/aprovadores/vincular', ['codigo' => 'A01', 'usuario_id' => $joao->id]);
+        $this->get('/oee/compras/pedidos-de-compra')->assertOk()->assertSee('no portal: '.$joao->nome);
+
+        // Em branco = volta ao automático (a linha fica, nada apagado).
+        $this->post('/oee/compras/aprovadores/vincular', ['codigo' => 'A01', 'usuario_id' => '']);
+        $this->assertDatabaseHas('compras_aprovadores', ['aprovador_cod' => 'A01', 'usuario_id' => null, 'atualizado_por_id' => $ti->id]);
+        $this->get('/oee/compras/pedidos-de-compra/pedido/000001')->assertOk()->assertSee('no portal: Fulano aprovador@empresa.com');
+
+        // Código que não está nas alçadas é recusado; sem o perfil, nada.
+        $this->from('/oee/compras/aprovadores')->post('/oee/compras/aprovadores/vincular', ['codigo' => 'ZZZ', 'usuario_id' => $joao->id])
+            ->assertSessionHas('erro');
+        $this->actingAs($this->usuario(['admin_producao'], 'p@empresa.com'))->get('/oee/compras/aprovadores')->assertForbidden();
+    }
+
     public function test_so_o_administrador_de_tecnologia_abre(): void
     {
         $outro = $this->usuario(['admin_producao'], 'producao@empresa.com');

@@ -137,6 +137,7 @@
             <div class="menu-itens">
               @include('layouts.partials.menu-link', ['rota' => 'compras.pedidos.index', 'rotulo' => 'Pedidos de compra', 'icone' => 'caixa', 'ativo' => 'compras.pedidos.*'])
               @include('layouts.partials.menu-link', ['rota' => 'compras.centro-custo', 'rotulo' => 'Visão por centro de custo', 'icone' => 'barras'])
+              @include('layouts.partials.menu-link', ['rota' => 'compras.aprovadores', 'rotulo' => 'Aprovadores', 'icone' => 'usuarios'])
             </div>
           </div>
         @endif

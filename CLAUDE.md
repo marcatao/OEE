@@ -360,7 +360,13 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   pedidos; só o que mudou como as outras): `notas_entrada_compra` = SD1010 com D1_PEDIDO + F1_PREFIXO/F1_DUPL da SF1010,
   `titulos_pagar_compra` = SE2010 com E2_ORIGEM MATA100/MATA103. Regra única `App\Services\Compras\NotasTitulosPedidos`:
   NF = D1_TOTAL + D1_VALIPI da mesma filial; títulos pela nota (prefixo, número, fornecedor, loja); pago = E2_VALOR −
-  E2_SALDO; nota com vários pedidos = parte do pedido no valor da nota. Testes: `PedidosCompraProtheusTest`.
+  E2_SALDO; nota com vários pedidos = parte do pedido no valor da nota. **Aprovadores** (Compras › Aprovadores, pedido do usuário em 18/12/2026; rotas `compras.aprovadores|.vincular`,
+  mesma permissão, `Compras\AprovadorCompraController`, tela `compras.aprovadores.index`, CSS `.pca-*`): lista os
+  aprovadores das alçadas copiadas (SCR, chave = CR_APROV ou o CR_USER sem código) com pedidos esperando, aprovados e
+  última aprovação, e vincula cada um a um USUÁRIO DO PORTAL (`compras_aprovadores`, `AprovadorCompra`, Auditavel; em
+  branco = volta ao automático, a linha nunca é apagada). Regra ÚNICA `App\Services\Compras\AprovadoresCompras::usuariosDe`:
+  vínculo da tela > `usuarios.id_protheus` = CR_USER; usada em "Quem pode aprovar" e na alçada da página do pedido.
+  Testes: `PedidosCompraProtheusTest`.
 - `estruturas_produto` (SG1) e `roteiros_operacao` (SG2) são cópias (só consulta). `ferramentas` (SH4) é **mista**:
   campos `h4_*` vêm do Protheus a cada sincronização; `h4_qtdcavativas` (nasce = `h4_qtdcav`, nunca maior, editável
   pelos administradores), `unidade` e `disponivel` (nasce true; filtro Disponíveis/Indisponíveis na lista) são do portal
