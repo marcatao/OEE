@@ -11,7 +11,7 @@ final class MenusPermissoes
 {
     /** Menus na ordem do menu lateral. */
     public const MENUS = ['integra' => 'Integra', 'dashboards' => 'Dashboards', 'producao' => 'Produção', 'faturamento' => 'Faturamento',
-        'portaria' => 'Portaria', 'ordens-servico' => 'Ordens de serviço', 'tecnologia' => 'Tecnologia', 'seguranca' => 'Segurança',
+        'compras' => 'Compras', 'portaria' => 'Portaria', 'ordens-servico' => 'Ordens de serviço', 'tecnologia' => 'Tecnologia', 'seguranca' => 'Segurança',
         'recursos-humanos' => 'Recursos humanos', 'ferramentaria' => 'Ferramentaria'];
 
     public static function menuDa(string $chave): string
@@ -23,6 +23,7 @@ final class MenusPermissoes
             in_array($chave, ['assistente'], true) => 'integra',
             in_array($chave, ['dashboard_maquina', 'timeline', 'producao_hora'], true) => 'dashboards',
             str_starts_with($chave, 'faturamento_') => 'faturamento',
+            str_starts_with($chave, 'compras_') => 'compras',
             str_starts_with($chave, 'portaria_') => 'portaria',
             str_starts_with($chave, 'os_'), $chave === 'solicitacoes_manutencao' => 'ordens-servico',
             in_array($chave, ['inventario_ti', 'painel_ti', 'estoque'], true) => 'tecnologia',

@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **178** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **181** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -760,6 +760,31 @@ erDiagram
         datetime criado_em
         datetime atualizado_em
     }
+    fornecedores {
+        bigint id PK
+        nvarchar(8) a2_filial
+        nvarchar(10) a2_cod
+        nvarchar(4) a2_loja
+        nvarchar(60) a2_nome
+        nvarchar(40) a2_nreduz
+        nchar(1) a2_tipo
+        nvarchar(20) a2_cgc
+        nvarchar(20) a2_inscr
+        nvarchar(80) a2_end
+        nvarchar(40) a2_bairro
+        nvarchar(60) a2_mun
+        nchar(2) a2_est
+        nvarchar(10) a2_cep
+        nvarchar(5) a2_ddd
+        nvarchar(30) a2_tel
+        nvarchar(255) a2_email
+        nvarchar(40) a2_contato
+        nchar(1) a2_msblql
+        datetime s_t_a_m_p_
+        datetime i_n_s_d_t_
+        int r_e_c_n_o_ UK
+        datetime sincronizado_em
+    }
     grupo_permissoes {
         bigint grupo_id PK, FK
         nvarchar(60) permissao PK
@@ -1501,6 +1526,26 @@ erDiagram
         bigint atualizado_por_id FK
         nvarchar(12) tipo
     }
+    pedidos_compra_aprovacoes {
+        bigint id PK
+        nvarchar(8) cr_filial
+        nvarchar(50) cr_num
+        nvarchar(2) cr_tipo
+        nvarchar(2) cr_nivel
+        nvarchar(10) cr_user
+        nvarchar(10) cr_aprov
+        nvarchar(10) cr_grupo
+        nvarchar(2) cr_status
+        nchar(8) cr_emissao
+        nchar(8) cr_datalib
+        float(53) cr_total
+        nvarchar(10) cr_userlib
+        nvarchar(60) aprovador_nome
+        datetime s_t_a_m_p_
+        datetime i_n_s_d_t_
+        int r_e_c_n_o_ UK
+        datetime sincronizado_em
+    }
     pedidos_compra_itens {
         bigint id PK
         bigint pedido_compra_id FK
@@ -1519,6 +1564,43 @@ erDiagram
         datetime atualizado_em
         bigint atualizado_por_id FK
         nvarchar(10) pedido_gerado
+    }
+    pedidos_compra_protheus {
+        bigint id PK
+        nvarchar(8) c7_filial
+        nchar(1) c7_tipo
+        nvarchar(10) c7_num
+        nvarchar(4) c7_item
+        nvarchar(30) c7_produto
+        nvarchar(60) c7_descri
+        nvarchar(2) c7_um
+        float(53) c7_quant
+        float(53) c7_preco
+        float(53) c7_total
+        float(53) c7_quje
+        nchar(8) c7_emissao
+        nchar(8) c7_datprf
+        nvarchar(10) c7_fornece
+        nvarchar(4) c7_loja
+        nvarchar(3) c7_cond
+        nvarchar(20) c7_cc
+        nvarchar(4) c7_local
+        nvarchar(120) c7_obs
+        nvarchar(10) c7_numsc
+        nchar(1) c7_conapro
+        nvarchar(10) c7_aprov
+        nchar(1) c7_residuo
+        nchar(1) c7_encer
+        nvarchar(10) c7_user
+        nvarchar(30) c7_contato
+        int c7_moeda
+        float(53) c7_vldesc
+        float(53) c7_valipi
+        bigint fornecedor_id
+        datetime s_t_a_m_p_
+        datetime i_n_s_d_t_
+        int r_e_c_n_o_ UK
+        datetime sincronizado_em
     }
     pedidos_venda {
         bigint id PK
@@ -2874,6 +2956,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`ferr_lotes`](#ferr_lotes) | Sistema | `id` | 13 | 4 |
 | [`ferramentas`](#ferramentas) | Mista | `id` | 18 | 2 |
 | [`filtros_usuarios`](#filtros_usuarios) | Sistema | `id` | 8 | 1 |
+| [`fornecedores`](#fornecedores) | Protheus | `id` | 23 | 0 |
 | [`grupo_permissoes`](#grupo_permissoes) | Sistema | `grupo_id, permissao` | 2 | 1 |
 | [`grupo_usuario`](#grupo_usuario) | Sistema | `grupo_id, usuario_id` | 2 | 2 |
 | [`grupos`](#grupos) | Sistema | `id` | 12 | 2 |
@@ -2929,7 +3012,9 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`os_sugestoes_descricao`](#os_sugestoes_descricao) | Sistema | `id` | 10 | 4 |
 | [`paradas`](#paradas) | Sistema | `id` | 10 | 4 |
 | [`pedidos_compra`](#pedidos_compra) | Sistema | `id` | 22 | 4 |
+| [`pedidos_compra_aprovacoes`](#pedidos_compra_aprovacoes) | Sistema | `id` | 18 | 0 |
 | [`pedidos_compra_itens`](#pedidos_compra_itens) | Sistema | `id` | 17 | 4 |
+| [`pedidos_compra_protheus`](#pedidos_compra_protheus) | Protheus | `id` | 35 | 0 |
 | [`pedidos_venda`](#pedidos_venda) | Protheus | `id` | 47 | 0 |
 | [`pedidos_venda_etapas`](#pedidos_venda_etapas) | Sistema | `id` | 25 | 0 |
 | [`pedidos_venda_etapas_vistas`](#pedidos_venda_etapas_vistas) | Sistema | `id` | 7 | 0 |
@@ -4183,6 +4268,38 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `filtros_usuarios_usuario_id_tela_nome_unique` único (usuario_id, tela, nome)
 
+### fornecedores
+
+**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SA2010]` (procedure `dbo.sp_sincronizar_fornecedores`) · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `a2_filial` | `nvarchar(8)` | não | `''` |  |
+| `a2_cod` | `nvarchar(10)` | não | `''` |  |
+| `a2_loja` | `nvarchar(4)` | não | `''` |  |
+| `a2_nome` | `nvarchar(60)` | não | `''` |  |
+| `a2_nreduz` | `nvarchar(40)` | não | `''` |  |
+| `a2_tipo` | `nchar(1)` | não | `''` |  |
+| `a2_cgc` | `nvarchar(20)` | não | `''` |  |
+| `a2_inscr` | `nvarchar(20)` | não | `''` |  |
+| `a2_end` | `nvarchar(80)` | não | `''` |  |
+| `a2_bairro` | `nvarchar(40)` | não | `''` |  |
+| `a2_mun` | `nvarchar(60)` | não | `''` |  |
+| `a2_est` | `nchar(2)` | não | `''` |  |
+| `a2_cep` | `nvarchar(10)` | não | `''` |  |
+| `a2_ddd` | `nvarchar(5)` | não | `''` |  |
+| `a2_tel` | `nvarchar(30)` | não | `''` |  |
+| `a2_email` | `nvarchar(255)` | não | `''` |  |
+| `a2_contato` | `nvarchar(40)` | não | `''` |  |
+| `a2_msblql` | `nchar(1)` | não | `''` |  |
+| `s_t_a_m_p_` | `datetime` | sim |  |  |
+| `i_n_s_d_t_` | `datetime` | sim |  |  |
+| `r_e_c_n_o_` | `int` | não |  |  |
+| `sincronizado_em` | `datetime` | sim |  |  |
+
+**Índices:** `fornecedores_r_e_c_n_o__unique` único (r_e_c_n_o_) · `fornecedores_a2_cod_a2_loja_index` (a2_cod, a2_loja) · `fornecedores_a2_nome_index` (a2_nome)
+
 ### grupo_permissoes
 
 **Origem:** Sistema OEE · **Chave primária:** `grupo_id, permissao`
@@ -5356,6 +5473,33 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Regras (CHECK, só no SQL Server):** `ck_pedidos_compra_unidade`: `unidade IN ('manutencao', 'tecnologia', 'ferramentaria')` · `ck_pedidos_compra_status`: `status IN ('aguardando_protheus', 'aguardando_aprovacao', 'aprovado', 'concluido', 'reprovado', 'erro', 'cancelado')` · `ck_pedidos_compra_origem`: `solicitacao_material_id IS NOT NULL OR ordem_servico_id IS NOT NULL` · `ck_pedidos_compra_tipo`: `tipo IN ('pedido', 'solicitacao')`
 
+### pedidos_compra_aprovacoes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `cr_filial` | `nvarchar(8)` | não | `''` |  |
+| `cr_num` | `nvarchar(50)` | não | `''` |  |
+| `cr_tipo` | `nvarchar(2)` | não | `''` |  |
+| `cr_nivel` | `nvarchar(2)` | não | `''` |  |
+| `cr_user` | `nvarchar(10)` | não | `''` |  |
+| `cr_aprov` | `nvarchar(10)` | não | `''` |  |
+| `cr_grupo` | `nvarchar(10)` | não | `''` |  |
+| `cr_status` | `nvarchar(2)` | não | `''` |  |
+| `cr_emissao` | `nchar(8)` | não | `''` |  |
+| `cr_datalib` | `nchar(8)` | não | `''` |  |
+| `cr_total` | `float(53)` | não | `'0'` |  |
+| `cr_userlib` | `nvarchar(10)` | não | `''` |  |
+| `aprovador_nome` | `nvarchar(60)` | não | `''` |  |
+| `s_t_a_m_p_` | `datetime` | sim |  |  |
+| `i_n_s_d_t_` | `datetime` | sim |  |  |
+| `r_e_c_n_o_` | `int` | não |  |  |
+| `sincronizado_em` | `datetime` | sim |  |  |
+
+**Índices:** `pedidos_compra_aprovacoes_r_e_c_n_o__unique` único (r_e_c_n_o_) · `pedidos_compra_aprovacoes_cr_num_cr_filial_index` (cr_num, cr_filial) · `pedidos_compra_aprovacoes_cr_status_cr_aprov_index` (cr_status, cr_aprov)
+
 ### pedidos_compra_itens
 
 **Origem:** Sistema OEE · **Chave primária:** `id`
@@ -5383,6 +5527,50 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 **Índices:** `pedidos_compra_itens_pedido_compra_id_id_index` (pedido_compra_id, id) · `pedidos_compra_itens_solicitacao_material_item_id_index` (solicitacao_material_item_id)
 
 **Regras (CHECK, só no SQL Server):** `ck_pedidos_compra_itens_quantidade`: `quantidade > 0`
+
+### pedidos_compra_protheus
+
+**Origem:** Protheus — sincronizada de `[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC7010] + [SCR010]` (procedure `dbo.sp_sincronizar_pedidos_compra`) · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `c7_filial` | `nvarchar(8)` | não | `''` |  |
+| `c7_tipo` | `nchar(1)` | não | `''` |  |
+| `c7_num` | `nvarchar(10)` | não | `''` |  |
+| `c7_item` | `nvarchar(4)` | não | `''` |  |
+| `c7_produto` | `nvarchar(30)` | não | `''` |  |
+| `c7_descri` | `nvarchar(60)` | não | `''` |  |
+| `c7_um` | `nvarchar(2)` | não | `''` |  |
+| `c7_quant` | `float(53)` | não | `'0'` |  |
+| `c7_preco` | `float(53)` | não | `'0'` |  |
+| `c7_total` | `float(53)` | não | `'0'` |  |
+| `c7_quje` | `float(53)` | não | `'0'` |  |
+| `c7_emissao` | `nchar(8)` | não | `''` |  |
+| `c7_datprf` | `nchar(8)` | não | `''` |  |
+| `c7_fornece` | `nvarchar(10)` | não | `''` |  |
+| `c7_loja` | `nvarchar(4)` | não | `''` |  |
+| `c7_cond` | `nvarchar(3)` | não | `''` |  |
+| `c7_cc` | `nvarchar(20)` | não | `''` |  |
+| `c7_local` | `nvarchar(4)` | não | `''` |  |
+| `c7_obs` | `nvarchar(120)` | não | `''` |  |
+| `c7_numsc` | `nvarchar(10)` | não | `''` |  |
+| `c7_conapro` | `nchar(1)` | não | `''` |  |
+| `c7_aprov` | `nvarchar(10)` | não | `''` |  |
+| `c7_residuo` | `nchar(1)` | não | `''` |  |
+| `c7_encer` | `nchar(1)` | não | `''` |  |
+| `c7_user` | `nvarchar(10)` | não | `''` |  |
+| `c7_contato` | `nvarchar(30)` | não | `''` |  |
+| `c7_moeda` | `int` | não | `'1'` |  |
+| `c7_vldesc` | `float(53)` | não | `'0'` |  |
+| `c7_valipi` | `float(53)` | não | `'0'` |  |
+| `fornecedor_id` | `bigint` | sim |  |  |
+| `s_t_a_m_p_` | `datetime` | sim |  |  |
+| `i_n_s_d_t_` | `datetime` | sim |  |  |
+| `r_e_c_n_o_` | `int` | não |  |  |
+| `sincronizado_em` | `datetime` | sim |  |  |
+
+**Índices:** `pedidos_compra_protheus_r_e_c_n_o__unique` único (r_e_c_n_o_) · `pedidos_compra_protheus_c7_num_c7_filial_index` (c7_num, c7_filial) · `pedidos_compra_protheus_c7_emissao_index` (c7_emissao) · `pedidos_compra_protheus_c7_datprf_index` (c7_datprf) · `pedidos_compra_protheus_c7_fornece_c7_loja_index` (c7_fornece, c7_loja) · `pedidos_compra_protheus_fornecedor_id_index` (fornecedor_id)
 
 ### pedidos_venda
 

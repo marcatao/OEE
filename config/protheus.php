@@ -152,6 +152,30 @@ return [
             'procedure' => 'dbo.sp_sincronizar_clientes',
             'origem_procedure' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SA1010]',
         ],
+        // Fornecedores (SA2010) e pedidos de compra (SC7010 + aprovações da SCR010), módulo Compras (18/12/2026): SÓ pelas
+        // procedures, que leem do servidor vinculado ALUMBRAPRD apenas o que mudou desde a última integração (campos de
+        // controle S_T_A_M_P_ / I_N_S_D_T_; portal vazio = carga completa). Fora do SQL Server (testes) são puladas.
+        // Os fornecedores vêm antes: o pedido novo já nasce ligado ao fornecedor.
+        'fornecedores' => [
+            'descricao' => 'Fornecedores',
+            'tabela_origem' => 'SA2', // a procedure lê a SA2010 do ALUMBRAPRD
+            'tabela_destino' => 'fornecedores',
+            'importador' => null,
+            'modo' => 'espelho',
+            'via' => 'procedure',
+            'procedure' => 'dbo.sp_sincronizar_fornecedores',
+            'origem_procedure' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SA2010]',
+        ],
+        'pedidos_compra_protheus' => [
+            'descricao' => 'Pedidos de compra',
+            'tabela_origem' => 'SC7', // a procedure lê SC7010 + SCR010 (+ SAK010) do ALUMBRAPRD
+            'tabela_destino' => 'pedidos_compra_protheus',
+            'importador' => null,
+            'modo' => 'espelho',
+            'via' => 'procedure',
+            'procedure' => 'dbo.sp_sincronizar_pedidos_compra',
+            'origem_procedure' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC7010] + [SCR010]',
+        ],
         // Pedidos de venda: SC5 (cabeçalho, com o status C5_XSTEX e as datas de cada status) + SC6 (itens) + nome do
         // cliente (SA1) numa tabela só, uma linha por item (Faturamento; status do SC5 desde 16/12/2026).
         // SÓ pela procedure (MERGE pelo R_E_C_N_O_, lendo o servidor vinculado ALUMBRAPRD): o portal NUNCA acessa o

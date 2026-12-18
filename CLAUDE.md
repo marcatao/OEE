@@ -295,6 +295,26 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   etapas_vistas|tempos|movimento_dia|produtividade`, `regras_etapa_pedido`) ficaram sem uso: apagar só à mão com
   `faturamento:remover-tabelas-wms --confirmar` (nunca em migração). Cores `--pv-*` (claro, escuro e `data-tema`;
   `--pv-cancelado`). Assistente: consulta `pedidos_venda`. Sem unidade.
+- **Compras › Pedidos de compra** (pedido do usuário em 18/12/2026; seção "Compras" do menu, rotas `compras.pedidos.*`,
+  `Compras\PedidoCompraController`, telas `compras.pedidos.*`, CSS `.pc-*` só com as variáveis do tema): permissão
+  `compras_pedidos` que EXIGE o perfil `admin_tecnologia` (por enquanto só o Administrador de Tecnologia;
+  `permissoes_exigem_perfil`). Cópias do servidor vinculado `[ALUMBRAPRD].[CMT8F4_145045_PR_PD]` SÓ por procedure (sem
+  importador PHP): `fornecedores` = SA2010 (`dbo.sp_sincronizar_fornecedores`, item `fornecedores`, roda ANTES) e
+  `pedidos_compra_protheus` = SC7010, um item por linha + `pedidos_compra_aprovacoes` = SCR010 (CR_TIPO PC/IP/AE) com o
+  nome do aprovador da SAK010 (`dbo.sp_sincronizar_pedidos_compra`, item `pedidos_compra_protheus`). `pedidos_compra`
+  (sem sufixo) é OUTRA tabela (pedidos gerados pelo portal na muro ZP1/ZP2). **Só o que mudou**: regra ÚNICA
+  `dbo.sp_protheus_filtro_alterados` (marca = maior `s_t_a_m_p_`/`i_n_s_d_t_` já gravada no portal, margem de 10 min;
+  confere pelo INFORMATION_SCHEMA se a tabela do Protheus tem as colunas de controle do DBAccess; a que falta vem
+  NULL) → lê só os alterados/incluídos, inclusive os excluídos (`D_E_L_E_T_ = '*'` sai do portal); portal vazio,
+  `@completa = 1` ou tabela sem as colunas = carga completa (apaga o que não veio; leitura completa vazia com dados =
+  erro). MERGE pelo R_E_C_N_O_; fornecedor ligado por C7_FORNECE + C7_LOJA (filial do pedido ou compartilhada). Situação
+  calculada na TELA, regra única `App\Services\Compras\PainelPedidosCompra`: item encerrado = C7_RESIDUO ou C7_ENCER 'E'
+  ou C7_QUJE ≥ C7_QUANT; senão C7_CONAPRO B = aguardando aprovação, R = rejeitado, L/vazio = aprovado (atrasado com
+  C7_DATPRF < hoje); pedido = aprovacao > aprovado/atrasado > rejeitado > encerrado. Cartões (`CARTOES`, clicáveis):
+  Pendentes, Faltam aprovação, Aprovados, Atrasados (em aberto de qualquer data, valor = saldo a receber), Encerrados e
+  Rejeitados (emitidos no período, `FiltroPedidosCompra`, padrão 90 dias); "Quem pode aprovar" = SCR CR_STATUS 02 dos
+  pedidos aguardando, por aprovador (usuário do portal pelo `usuarios.id_protheus` = CR_USER); página do pedido com a
+  alçada e os itens. Testes: `PedidosCompraProtheusTest`.
 - `estruturas_produto` (SG1) e `roteiros_operacao` (SG2) são cópias (só consulta). `ferramentas` (SH4) é **mista**:
   campos `h4_*` vêm do Protheus a cada sincronização; `h4_qtdcavativas` (nasce = `h4_qtdcav`, nunca maior, editável
   pelos administradores), `unidade` e `disponivel` (nasce true; filtro Disponíveis/Indisponíveis na lista) são do portal

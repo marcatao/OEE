@@ -31,6 +31,7 @@ use App\Http\Controllers\Cadastros\PainelAcessosController;
 use App\Http\Controllers\Cadastros\SessaoController;
 use App\Http\Controllers\Cadastros\UsuarioController;
 use App\Http\Controllers\CardapioController;
+use App\Http\Controllers\Compras\PedidoCompraController as PedidoCompraProtheusController;
 use App\Http\Controllers\ConsumoMaterialController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmpenhoOpController;
@@ -336,6 +337,11 @@ Route::middleware('auth')->group(function () {
         // Tipos de operação (C6_OPER) dos pedidos de venda que a procedure sincroniza.
         Route::post('tipos-operacao', [TipoOperacaoPedidoController::class, 'store'])->name('tipos.store');
         Route::delete('tipos-operacao/{tipo}', [TipoOperacaoPedidoController::class, 'destroy'])->whereNumber('tipo')->name('tipos.destroy');
+    });
+    // Compras (18/12/2026): pedidos de compra do Protheus (SC7 + aprovações da SCR), só o Administrador de Tecnologia.
+    Route::middleware('permissao:compras_pedidos')->prefix('compras/pedidos-de-compra')->name('compras.pedidos.')->group(function () {
+        Route::get('/', [PedidoCompraProtheusController::class, 'index'])->name('index');
+        Route::get('pedido/{numero}', [PedidoCompraProtheusController::class, 'show'])->where('numero', '[A-Za-z0-9]{1,10}')->name('show');
     });
     // Portaria (perfil Portaria: só entrada e saída). Relatórios por permissão própria; excluir NF só o Adm. de Tecnologia.
     Route::prefix('portaria')->name('portaria.')->group(function () {

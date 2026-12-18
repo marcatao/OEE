@@ -1,0 +1,193 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Fornecedor;
+use App\Models\Grupo;
+use App\Models\Usuario;
+use App\Services\Compras\FiltroPedidosCompra;
+use App\Services\Compras\PainelPedidosCompra;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+/**
+ * Compras › Pedidos de compra (pedido do usuário em 18/12/2026): SC7 + alçada (SCR) + fornecedores (SA2) gravados SÓ
+ * pelas procedures (SQL Server, só o que mudou pelos campos S_T_A_M_P_ / I_N_S_D_T_). Aqui as cópias são gravadas
+ * direto, como as procedures gravariam, e os testes conferem a situação dos pedidos, os cartões, "quem pode aprovar",
+ * a página do pedido, o acesso (só o Administrador de Tecnologia) e o texto das procedures.
+ */
+class PedidosCompraProtheusTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private int $recno = 1;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow(Carbon::create(2026, 12, 18, 12, 0, 0, 'UTC'));
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function usuario(array $perfis, string $email = 'ti@empresa.com'): Usuario
+    {
+        $u = Usuario::create(['entra_oid' => "oid-{$email}", 'nome' => 'Fulano '.$email, 'email' => $email]);
+        $u->definirPerfis($perfis);
+
+        return $u->fresh();
+    }
+
+    private function item(string $num, array $campos = []): void
+    {
+        DB::table('pedidos_compra_protheus')->insert(array_merge([
+            'c7_filial' => '01', 'c7_tipo' => '1', 'c7_num' => $num, 'c7_item' => '0001', 'c7_produto' => 'MP001',
+            'c7_descri' => 'PARAFUSO', 'c7_um' => 'UN', 'c7_quant' => 10, 'c7_preco' => 5, 'c7_total' => 50, 'c7_quje' => 0,
+            'c7_emissao' => '20261201', 'c7_datprf' => '20261230', 'c7_fornece' => 'F00001', 'c7_loja' => '01',
+            'c7_conapro' => 'L', 'r_e_c_n_o_' => $this->recno++,
+        ], $campos));
+    }
+
+    private function cenario(): void
+    {
+        $f = Fornecedor::create(['a2_filial' => '', 'a2_cod' => 'F00001', 'a2_loja' => '01', 'a2_nome' => 'ACO FORTE LTDA',
+            'a2_nreduz' => 'ACO FORTE', 'a2_cgc' => '12345678000190', 'r_e_c_n_o_' => 1]);
+        $this->item('000001', ['c7_conapro' => 'B', 'fornecedor_id' => $f->id]);                         // falta aprovação
+        $this->item('000002', ['fornecedor_id' => $f->id]);                                                // aprovado, no prazo
+        $this->item('000003', ['c7_datprf' => '20261210', 'c7_quje' => 4]);                              // atrasado (saldo 6 × 5)
+        $this->item('000004', ['c7_quje' => 10]);                                                         // encerrado (entregue)
+        $this->item('000005', ['c7_residuo' => 'S', 'c7_emissao' => '20250101']);                        // encerrado fora do período
+        $this->item('000006', ['c7_conapro' => 'R']);                                                     // rejeitado
+        // Pedido com dois itens: um entregue e outro aguardando aprovação = falta aprovação.
+        $this->item('000007', ['c7_quje' => 10]);
+        $this->item('000007', ['c7_item' => '0002', 'c7_conapro' => 'B', 'c7_total' => 100, 'c7_quant' => 20]);
+
+        $aprovador = $this->usuario(['operador'], 'aprovador@empresa.com');
+        $aprovador->forceFill(['id_protheus' => '000777'])->save();
+        DB::table('pedidos_compra_aprovacoes')->insert([
+            ['cr_filial' => '01', 'cr_num' => '000001', 'cr_tipo' => 'PC', 'cr_nivel' => '01', 'cr_user' => '000777', 'cr_aprov' => 'A01',
+                'cr_status' => '02', 'cr_emissao' => '20261201', 'cr_total' => 50, 'aprovador_nome' => 'MARIA COMPRAS', 'r_e_c_n_o_' => 1],
+            ['cr_filial' => '01', 'cr_num' => '000007', 'cr_tipo' => 'PC', 'cr_nivel' => '01', 'cr_user' => '000777', 'cr_aprov' => 'A01',
+                'cr_status' => '02', 'cr_emissao' => '20261115', 'cr_total' => 150, 'aprovador_nome' => 'MARIA COMPRAS', 'r_e_c_n_o_' => 2],
+            ['cr_filial' => '01', 'cr_num' => '000002', 'cr_tipo' => 'PC', 'cr_nivel' => '01', 'cr_user' => '000888', 'cr_aprov' => 'A02',
+                'cr_status' => '03', 'cr_emissao' => '20261201', 'cr_total' => 50, 'aprovador_nome' => 'JOAO DIRETOR', 'r_e_c_n_o_' => 3],
+        ]);
+    }
+
+    public function test_situacao_dos_pedidos_e_cartoes(): void
+    {
+        $this->cenario();
+        $painel = new PainelPedidosCompra;
+        $filtro = FiltroPedidosCompra::padrao();
+        $pedidos = $painel->pedidos($filtro)->keyBy('c7_num');
+
+        $this->assertSame('aprovacao', $pedidos['000001']->situacao);
+        $this->assertSame('aprovado', $pedidos['000002']->situacao);
+        $this->assertSame('atrasado', $pedidos['000003']->situacao);
+        $this->assertSame('encerrado', $pedidos['000004']->situacao);
+        $this->assertFalse($pedidos->has('000005'), 'encerrado fora do período não entra');
+        $this->assertSame('rejeitado', $pedidos['000006']->situacao);
+        $this->assertSame('aprovacao', $pedidos['000007']->situacao);
+        $this->assertEqualsWithDelta(30.0, $pedidos['000003']->saldo, 0.001);
+
+        $cartoes = $painel->cartoes($pedidos->values(), $filtro);
+        $this->assertSame(4, $cartoes['pendentes']['pedidos']);
+        $this->assertSame(2, $cartoes['aprovacao']['pedidos']);
+        $this->assertSame(2, $cartoes['aprovados']['pedidos']);
+        $this->assertSame(1, $cartoes['atrasados']['pedidos']);
+        $this->assertSame(1, $cartoes['encerrados']['pedidos']);
+        $this->assertSame(1, $cartoes['rejeitados']['pedidos']);
+
+        // Período maior: o encerrado de 2025 entra.
+        $amplo = FiltroPedidosCompra::daRequisicao(Request::create('/', 'GET', ['de' => '2025-01-01', 'ate' => '2026-12-18']));
+        $this->assertSame(2, $painel->cartoes($painel->pedidos($amplo), $amplo)['encerrados']['pedidos']);
+    }
+
+    public function test_quem_pode_aprovar_so_dos_que_faltam_aprovacao(): void
+    {
+        $this->cenario();
+        $painel = new PainelPedidosCompra;
+        $aprovadores = $painel->quemPodeAprovar($painel->pedidos(FiltroPedidosCompra::padrao()));
+
+        $this->assertCount(1, $aprovadores);
+        $this->assertSame('MARIA COMPRAS', $aprovadores[0]['aprovador']);
+        $this->assertSame(2, $aprovadores[0]['pedidos']);
+        $this->assertEqualsWithDelta(200.0, $aprovadores[0]['valor'], 0.001);
+        $this->assertSame(['000001', '000007'], $aprovadores[0]['numeros']);
+        $this->assertSame('aprovador@empresa.com', $aprovadores[0]['usuario']->email);
+    }
+
+    public function test_tela_painel_lista_busca_e_pedido(): void
+    {
+        $this->cenario();
+        $this->actingAs($this->usuario(['admin_tecnologia']));
+
+        $this->get('/oee/compras/pedidos-de-compra')->assertOk()
+            ->assertSee('Faltam aprovação')->assertSee('Quem pode aprovar')->assertSee('MARIA COMPRAS')
+            ->assertSee('000001')->assertSee('ACO FORTE')->assertSee('Pedidos de compra');
+        $this->get('/oee/compras/pedidos-de-compra?cartao=atrasados&parcial=1')->assertOk()
+            ->assertSee('000003')->assertDontSee('<code>000002</code>', false);
+        $this->get('/oee/compras/pedidos-de-compra?busca=forte&parcial=1')->assertOk()
+            ->assertSee('000002')->assertDontSee('<code>000003</code>', false);
+
+        $this->get('/oee/compras/pedidos-de-compra/pedido/000002?filial=01')->assertOk()
+            ->assertSee('JOAO DIRETOR')->assertSee('Aprovado')->assertSee('PARAFUSO')->assertSee('12345678000190');
+        $this->get('/oee/compras/pedidos-de-compra/pedido/999999')->assertNotFound();
+    }
+
+    public function test_so_o_administrador_de_tecnologia_abre(): void
+    {
+        $outro = $this->usuario(['admin_producao'], 'producao@empresa.com');
+        $this->actingAs($outro)->get('/oee/compras/pedidos-de-compra')->assertForbidden();
+
+        // Nem por grupo, sem o perfil.
+        $grupo = Grupo::create(['nome' => 'Compras', 'ativo' => true]);
+        $grupo->definirPermissoes(['compras_pedidos']);
+        $grupo->usuarios()->attach($outro->id);
+        $this->actingAs($outro->fresh())->get('/oee/compras/pedidos-de-compra')->assertForbidden();
+
+        $ti = $this->usuario(['admin_tecnologia']);
+        $this->actingAs($ti)->get('/oee/integra')->assertOk()->assertSee('Pedidos de compra');
+        $this->actingAs($ti)->get('/oee/compras/pedidos-de-compra')->assertOk()->assertSee('Módulo Compras');
+    }
+
+    public function test_procedures_leem_so_o_que_mudou_e_o_portal_nao_acessa_o_protheus(): void
+    {
+        $filtro = file_get_contents(database_path('procedures/sp_protheus_filtro_alterados.sql'));
+        $this->assertStringContainsString('S_T_A_M_P_ >', $filtro);
+        $this->assertStringContainsString('I_N_S_D_T_ >', $filtro);
+        $this->assertStringContainsString('INFORMATION_SCHEMA.COLUMNS', $filtro);
+
+        foreach (['sp_sincronizar_pedidos_compra' => ['SC7010', 'SCR010', 'SAK010', 'MERGE dbo.pedidos_compra_protheus', 'MERGE dbo.pedidos_compra_aprovacoes'],
+            'sp_sincronizar_fornecedores' => ['SA2010', 'MERGE dbo.fornecedores']] as $nome => $trechos) {
+            $sql = file_get_contents(database_path("procedures/{$nome}.sql"));
+            $this->assertMatchesRegularExpression("/ALTER PROCEDURE dbo\\.{$nome}\\s+@completa bit = 0\\s+AS/", $sql);
+            $this->assertStringContainsString('EXEC dbo.sp_protheus_filtro_alterados', $sql);
+            $this->assertStringContainsString('OPENQUERY(ALUMBRAPRD', $sql);
+            $this->assertStringContainsString('t.r_e_c_n_o_ = s.r_e_c_n_o_', $sql);
+            foreach ($trechos as $t) {
+                $this->assertStringContainsString($t, $sql, "{$nome}: {$t}");
+            }
+        }
+
+        foreach (['fornecedores' => 'dbo.sp_sincronizar_fornecedores', 'pedidos_compra_protheus' => 'dbo.sp_sincronizar_pedidos_compra'] as $chave => $proc) {
+            $this->assertSame('procedure', config("protheus.sincronizacoes.{$chave}.via"));
+            $this->assertSame($proc, config("protheus.sincronizacoes.{$chave}.procedure"));
+            $this->assertNull(config("protheus.sincronizacoes.{$chave}.importador"));
+        }
+        // Fornecedores antes dos pedidos (o pedido novo já nasce ligado).
+        $ordem = array_keys(config('protheus.sincronizacoes'));
+        $this->assertLessThan(array_search('pedidos_compra_protheus', $ordem, true), array_search('fornecedores', $ordem, true));
+
+        foreach (glob(app_path('{Services/Compras/PainelPedidosCompra.php,Services/Compras/FiltroPedidosCompra.php,Http/Controllers/Compras/*.php}'), GLOB_BRACE) as $arquivo) {
+            $this->assertStringNotContainsString("'protheus'", file_get_contents($arquivo), basename($arquivo));
+        }
+    }
+}

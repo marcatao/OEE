@@ -16,6 +16,8 @@ final class ModuloAtual
         'producao' => ['Produção', ['producao.inicio', 'apontamentos.*', 'apontamentos-producao.*', 'empenhos-op.*', 'falta-produtos.*',
             'ordens-producao.*', 'estruturas.*', 'roteiros.*', 'ferramentas.*', 'mao-de-obra.*', 'operadores.*', 'admin.legendas.*', 'calculadora*']],
         'faturamento' => ['Faturamento', ['faturamento.*']],
+        // Compras (18/12/2026): por enquanto só o Administrador de Tecnologia.
+        'compras' => ['Compras', ['compras.*']],
         'portaria' => ['Portaria', ['portaria.*']],
         'ordens-servico' => ['Ordens de Serviço', ['os.*', 'admin.maquinas.*', 'admin.estrutura*', 'admin.calendarios.*']],
         'webmaster' => ['Webmaster', ['webmaster.*']],

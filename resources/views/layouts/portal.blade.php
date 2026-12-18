@@ -130,6 +130,16 @@
           </div>
         @endif
 
+        {{-- Compras (18/12/2026): por enquanto só o Administrador de Tecnologia (compras_pedidos exige o perfil). --}}
+        @if ($u->pode('compras_pedidos'))
+          <div class="menu-bloco" data-bloco="compras" @if (\App\Support\ModuloAtual::eh('compras')) data-modulo-atual @endif>
+            @include('layouts.partials.menu-secao', ['titulo' => 'Compras'])
+            <div class="menu-itens">
+              @include('layouts.partials.menu-link', ['rota' => 'compras.pedidos.index', 'rotulo' => 'Pedidos de compra', 'icone' => 'caixa', 'ativo' => 'compras.pedidos.*'])
+            </div>
+          </div>
+        @endif
+
         {{-- Portaria: o perfil Portaria só registra entrada e saída; os relatórios são liberados por grupo. --}}
         @php($portariaTelas = ['portaria_visitas', 'portaria_frotas', 'portaria_gestores', 'portaria_notas', 'portaria_visitas_relatorio', 'portaria_frotas_relatorio', 'portaria_gestores_relatorio', 'portaria_notas_relatorio'])
         @if (collect($portariaTelas)->contains(fn ($p) => $u->pode($p)))
