@@ -63,9 +63,9 @@
       </a>
     @endif
     @if ($u->podeSeguranca() && $aguardando > 0)
-      <a class="kpi" href="{{ route('cadastros.usuarios.index') }}">
-        <div class="kpi-icone alerta">@include('layouts.partials.icone', ['nome' => 'usuarios'])</div>
-        <div><span>Aguardando liberação</span><strong>{{ $aguardando }}</strong><small>usuários para liberar</small></div>
+      <a class="kpi" href="{{ route('cadastros.usuarios.index', ['perfil' => 'sem_acesso', 'situacao' => 'ativo']) }}">
+        <div class="kpi-icone">@include('layouts.partials.icone', ['nome' => 'usuarios'])</div>
+        <div><span>Sem perfil</span><strong>{{ $aguardando }}</strong><small>só páginas públicas</small></div>
       </a>
     @endif
   </div>

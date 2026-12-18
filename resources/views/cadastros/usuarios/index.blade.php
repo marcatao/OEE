@@ -16,8 +16,15 @@
     <button class="botao secundario" type="submit">Importar usuários do Entra ID</button>
   </form>
 
-  @if ($pendentes)
-    <p class="aviso alerta">{{ $pendentes }} {{ $pendentes == 1 ? 'usuário aguarda' : 'usuários aguardam' }} liberação.</p>
+  {{-- 18/12/2026 (pedido do usuário): informativo, não pendência — quem está sem perfil (nem próprio nem por grupo) usa
+       as páginas públicas; só precisa de perfil quem vai usar um módulo de trabalho. --}}
+  @if ($semPerfil)
+    <p class="aviso info">
+      <strong>{{ $semPerfil }} {{ $semPerfil == 1 ? 'usuário ativo está' : 'usuários ativos estão' }} sem perfil</strong>
+      (nem próprio nem por grupo): {{ $semPerfil == 1 ? 'vê' : 'veem' }} só as páginas públicas, como Integra, Cardápio e
+      Biblioteca. Dê um perfil apenas a quem precisa de um módulo de trabalho.
+      <a href="{{ route('cadastros.usuarios.index', ['perfil' => 'sem_acesso', 'situacao' => 'ativo']) }}">Ver a lista</a>
+    </p>
   @endif
 
   <form method="get" class="filtros" role="search">

@@ -63,6 +63,20 @@ class Usuario extends Authenticatable
     }
 
     /**
+     * Usuários SEM PERFIL nenhum (pedido do usuário em 18/12/2026, aviso da tela Usuários): nem próprio (coluna "perfil",
+     * que `definirPerfis` mantém = "sem_acesso" sem perfis) nem por um grupo ATIVO que dá perfil. Só veem as páginas
+     * públicas (`oee.permissoes_todos_ativos`).
+     */
+    public function scopeSemPerfil($query)
+    {
+        return $query->where('usuarios.perfil', 'sem_acesso')
+            ->whereNotExists(fn ($e) => $e->from('usuario_perfis')->whereColumn('usuario_perfis.usuario_id', 'usuarios.id'))
+            ->whereNotExists(fn ($e) => $e->from('grupo_usuario')->join('grupos', 'grupos.id', '=', 'grupo_usuario.grupo_id')
+                ->whereColumn('grupo_usuario.usuario_id', 'usuarios.id')->where('grupos.ativo', true)
+                ->whereNotNull('grupos.perfis')->whereNotIn('grupos.perfis', ['', '[]']));
+    }
+
+    /**
      * Quem um grupo com perfil pode desbloquear: não foi desativado à mão no portal e a conta não está desabilitada
      * no Entra ID (Segurança › Sincronização Entra ID, 18/12/2026).
      */

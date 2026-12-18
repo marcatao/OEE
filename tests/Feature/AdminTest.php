@@ -25,7 +25,7 @@ class AdminTest extends TestCase
         $this->usuario('sem_acesso', 'novo@empresa.com');
 
         $this->actingAs($admin)->get('/oee/cadastros/logins/usuarios')->assertOk()
-            ->assertSee('novo@empresa.com')->assertSee('1 usuário aguarda liberação')
+            ->assertSee('novo@empresa.com')->assertSee('1 usuário ativo está sem perfil')
             ->assertDontSee('Administração')->assertSee('Segurança')->assertSee('Grupos')->assertSee('Histórico de logins');
         $this->get('/oee/cadastros/logins/grupos')->assertOk();
         $this->get('/oee/cadastros/logins/grupos/novo')->assertOk();

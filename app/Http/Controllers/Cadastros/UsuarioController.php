@@ -40,7 +40,7 @@ class UsuarioController extends Controller
                 ->orWhere('id_protheus', 'like', "%{$busca}%")))
             ->when(in_array($request->query('situacao'), ['ativo', 'bloqueado'], true), fn ($q) => $q->where('ativo', $request->query('situacao') === 'ativo'))
             ->when(in_array($request->query('app'), ['sim', 'nao'], true), fn ($q) => $q->where('permite_app', $request->query('app') === 'sim'))
-            ->when($perfil === 'sem_acesso', fn ($q) => $q->where('perfil', 'sem_acesso'))
+            ->when($perfil === 'sem_acesso', fn ($q) => $q->semPerfil()) // nem próprio nem por grupo (18/12/2026)
             ->when(array_key_exists((string) $perfil, Usuario::perfisDisponiveis()), fn ($q) => $q->where(fn ($w) => $w
                 ->whereExists(fn ($e) => $e->from('usuario_perfis')->whereColumn('usuario_perfis.usuario_id', 'usuarios.id')->where('perfil', $perfil))
                 // ainda sem perfis gravados: segue o perfil antigo (admin = todos; operador = operador)
@@ -54,8 +54,8 @@ class UsuarioController extends Controller
 
         return view('cadastros.usuarios.index', [
             'usuarios' => $usuarios,
-            'perfis' => ['sem_acesso' => 'Sem acesso'] + array_map(fn ($p) => $p['rotulo'], Usuario::perfisDisponiveis()),
-            'pendentes' => Usuario::where('perfil', 'sem_acesso')->where('ativo', true)->count(),
+            'perfis' => ['sem_acesso' => 'Sem perfil (só páginas públicas)'] + array_map(fn ($p) => $p['rotulo'], Usuario::perfisDisponiveis()),
+            'semPerfil' => Usuario::semPerfil()->where('ativo', true)->count(),
             'ultimaEntra' => $sincronizacao->ultima(),
             'proximaEntra' => $sincronizacao->proxima(),
         ]);
