@@ -60,6 +60,10 @@
       @endfor
       @foreach ($meses as $i => $m)
         @php($cx = $esq + $grupo * $i + $grupo / 2)
+        @if ($m['faltantes'] > 0)
+          <a href="{{ route('falta-produtos.relatorio', ['mes' => $m['chave']]) }}" aria-label="Abrir o relatório de {{ $m['rotulo'] }}">
+          <rect class="g-alvo" x="{{ $esq + $grupo * $i }}" y="0" width="{{ $grupo }}" height="{{ $base }}" fill="transparent"><title>{{ $m['rotulo'] }}: clique para abrir o relatório do mês</title></rect>
+        @endif
         @foreach (['faltantes' => -1, 'atendidas' => 1] as $chave => $lado)
           @php($x = $cx + ($lado < 0 ? -$barra - 1 : 1))
           @if ($m[$chave] > 0)
@@ -69,11 +73,15 @@
           @endif
         @endforeach
         @if ($n <= 14 || $i % 2 === 0)
-          <text class="g-eixo" x="{{ $cx }}" y="{{ $base + 18 }}" text-anchor="middle">{{ $m['rotulo'] }}</text>
+          <text class="g-eixo{{ $m['faltantes'] > 0 ? ' g-mes-link' : '' }}" x="{{ $cx }}" y="{{ $base + 18 }}" text-anchor="middle">{{ $m['rotulo'] }}</text>
+        @endif
+        @if ($m['faltantes'] > 0)
+          </a>
         @endif
       @endforeach
       <line class="g-base" x1="{{ $esq }}" x2="{{ $larg - 8 }}" y1="{{ $base }}" y2="{{ $base }}"></line>
     </svg>
+    <p class="falta-grafico-dica">Clique num mês do gráfico para abrir o relatório gerencial dele (produtos, pedidos, valores e tempo de entrega).</p>
     <details class="grafico-tabela">
       <summary>Ver em tabela</summary>
       <div class="rolagem">
@@ -81,7 +89,7 @@
         <thead><tr><th>Mês</th><th class="num">Faltantes</th><th class="num">Atendidas</th></tr></thead>
         <tbody>
         @foreach ($meses as $m)
-          <tr><td>{{ $m['rotulo'] }}</td><td class="num">{{ $m['faltantes'] }}</td><td class="num">{{ $m['atendidas'] }}</td></tr>
+          <tr><td>@if ($m['faltantes'] > 0)<a href="{{ route('falta-produtos.relatorio', ['mes' => $m['chave']]) }}">{{ $m['rotulo'] }}</a>@else{{ $m['rotulo'] }}@endif</td><td class="num">{{ $m['faltantes'] }}</td><td class="num">{{ $m['atendidas'] }}</td></tr>
         @endforeach
         </tbody>
       </table>

@@ -1833,6 +1833,8 @@ erDiagram
         datetime sincronizado_em
         float(53) b1_qb
         float(53) b1_peso
+        nchar(1) b1_import
+        nchar(1) b1_origem
     }
     registros_login {
         bigint id PK
@@ -2872,7 +2874,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`portaria_nota_visitas`](#portaria_nota_visitas) | Sistema | `id` | 4 | 0 |
 | [`portaria_notas_em_maos`](#portaria_notas_em_maos) | Sistema | `nota_id` | 3 | 1 |
 | [`produtos`](#produtos) | Sistema | `id` | 8 | 2 |
-| [`produtos_protheus`](#produtos_protheus) | Protheus | `id` | 13 | 0 |
+| [`produtos_protheus`](#produtos_protheus) | Protheus | `id` | 15 | 0 |
 | [`registros_login`](#registros_login) | Sistema | `id` | 8 | 1 |
 | [`regras_etapa_pedido`](#regras_etapa_pedido) | Sistema | `id` | 11 | 2 |
 | [`rh_aniversariantes`](#rh_aniversariantes) | Sistema | `id` | 12 | 4 |
@@ -5752,6 +5754,8 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `sincronizado_em` | `datetime` | sim |  |  |
 | `b1_qb` | `float(53)` | sim |  |  |
 | `b1_peso` | `float(53)` | sim |  |  |
+| `b1_import` | `nchar(1)` | sim |  |  |
+| `b1_origem` | `nchar(1)` | sim |  |  |
 
 **Índices:** `produtos_protheus_b1_filial_b1_cod_unique` único (b1_filial, b1_cod) · `produtos_protheus_b1_cod_index` (b1_cod)
 

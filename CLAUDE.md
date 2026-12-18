@@ -225,6 +225,18 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Cartão "Pedidos esperando": `ZB5_VLPED` já é o valor TOTAL do pedido, então soma UMA vez por pedido (filial +
   `zb5_pedido`, o maior valor visto; falta sem pedido entra sozinha) — várias faltas do mesmo pedido não somam de novo
   (pedido do usuário em 10/12/2026).
+  **Relatório gerencial do mês** (pedido do usuário em 18/12/2026; "zb6" do pedido = a ZB5): clicar num mês do gráfico
+  "Faltantes × atendidas" (ou no mês da tabela dele) abre `falta-produtos.relatorio` (`?mes=AAAA-MM`, FORA do menu, mesma
+  permissão `falta_produtos`); regra única `App\Services\FaltaProdutos\RelatorioFaltasMes`: só os meses com faltas (mês
+  LOCAL do `solicitado_em`), uma linha por PRODUTO (tipo e grupo da SB1 — grupo só pelo código, a SBM não é copiada —,
+  origem importado = `b1_import` S ou `b1_origem` 1/2/6/7, nacional, ou "sem informação" antes da sincronização ler as
+  colunas novas; faltas, em aberto, quantidades, % atendido, pedidos, valor dos pedidos = ZB5_VLPED uma vez por pedido
+  em CADA agrupamento, valor do item = `c6_valor` dos `pedidos_venda` copiados, entrega média/maior = solicitação →
+  atendimento, clientes pelos pedidos de venda), cartões, resumos (importado × nacional, tipo, 10 grupos, 10 clientes),
+  filtro em CADA coluna no navegador (`public/oee/js/relatorio-faltas.js`: texto contém, lista igual, número "10" ">10"
+  "<5" "10-20", tempo em horas, % 0–100; o total do rodapé soma cada pedido uma vez pelo `data-valores-pedidos`) e
+  "Exportar para Excel" (`?formato=xlsx&c[coluna]=…`, `PlanilhaXlsx` com as abas Produtos e Resumo, os MESMOS filtros por
+  `RelatorioFaltasMes::aplicar`). CSS `.frel-*`, cores `--frel-*`.
 - **Faturamento › Pedidos de venda** (pedidos do usuário em 26/11 e 16/12/2026; permissões `faturamento_pedidos` e
   `faturamento_etapas`, só com o PERFIL Faturamento; seção "Faturamento" no menu): o portal **NUNCA acessa o Protheus
   direto** — tudo vem da MESMA procedure `dbo.sp_sincronizar_pedidos_venda` (item `pedidos_venda`, sem importador PHP),

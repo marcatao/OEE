@@ -15,6 +15,7 @@ use App\Models\Usuario;
 use App\Services\CustoOrdemProducao;
 use App\Services\FaltaProdutos\FaltaProdutos;
 use App\Services\FaltaProdutos\FiltroFaltaProdutos;
+use App\Services\FaltaProdutos\RelatorioFaltasMes;
 use App\Services\Protheus\ImportadorFaltasProduto;
 use App\Services\Protheus\SincronizadorProtheus;
 use Illuminate\Database\Schema\Blueprint;
@@ -223,5 +224,87 @@ class FaltaProdutosTest extends TestCase
         $this->assertSame('[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[ZB5010]', config('protheus.sincronizacoes.faltas_produto.origem_procedure'));
         $this->assertStringContainsString('MERGE dbo.faltas_produto', $sql);
         $this->assertStringContainsString('ON t.r_e_c_n_o_ = s.r_e_c_n_o_', $sql);
+    }
+
+    /** Relatório mensal (gráfico mês a mês → relatório): meses com faltas, agrupamento por produto, valores e Excel. */
+    private function prepararRelatorio(): void
+    {
+        ProdutoProtheus::create(['b1_filial' => '', 'b1_cod' => 'PA001', 'b1_desc' => 'Luminária LED', 'b1_tipo' => 'PA',
+            'b1_grupo' => 'LUM', 'b1_um' => 'UN', 'b1_msblql' => '2', 'b1_import' => 'S', 'd_e_l_e_t_' => ' ']);
+        ProdutoProtheus::create(['b1_filial' => '', 'b1_cod' => 'PA002', 'b1_desc' => 'Reator', 'b1_tipo' => 'PA',
+            'b1_grupo' => 'REA', 'b1_um' => 'UN', 'b1_msblql' => '2', 'b1_import' => 'N', 'b1_origem' => '0', 'd_e_l_e_t_' => ' ']);
+        // PA002 também falta no pedido 12341 (o mesmo da PA001): o valor do pedido conta uma vez no total.
+        FaltaProduto::create(['zb5_filial' => '01', 'zb5_doc' => '0000000099', 'zb5_produt' => 'PA002', 'zb5_status' => 'P',
+            'zb5_qtdsol' => 3, 'zb5_qtdate' => 0, 'zb5_pedido' => '12341', 'zb5_vlped' => 1000, 'zb5_solici' => 'VENDAS',
+            'solicitado_em' => Carbon::parse('2026-11-05 12:00', 'UTC'), 'd_e_l_e_t_' => ' ', 'r_e_c_n_o_' => 99]);
+        DB::table('pedidos_venda')->insert(['c5_filial' => '01', 'c5_num' => '12341', 'c5_cliente' => 'C001', 'c5_lojacli' => '01',
+            'cliente_nome' => 'CLIENTE EXEMPLO', 'c6_item' => '01', 'c6_produto' => 'PA001', 'c6_valor' => 250, 'r_e_c_n_o_' => 1]);
+    }
+
+    public function test_relatorio_do_mes_agrupa_por_produto_e_soma_cada_pedido_uma_vez(): void
+    {
+        $this->prepararRelatorio();
+        $dados = app(RelatorioFaltasMes::class)->montar('2026-11');
+        $linhas = collect($dados['linhas'])->keyBy('codigo');
+
+        $this->assertSame(['PA001', 'PA002', 'PA004'], $linhas->keys()->sort()->values()->all());
+        $this->assertSame(2, $linhas['PA001']['faltas']);           // a pendente e a cancelada
+        $this->assertSame(2, $linhas['PA001']['pedidos']);
+        $this->assertEqualsWithDelta(7000, $linhas['PA001']['valor_pedidos'], 0.01);
+        $this->assertEqualsWithDelta(250, $linhas['PA001']['valor_itens'], 0.01);
+        $this->assertSame('CLIENTE EXEMPLO', $linhas['PA001']['clientes']);
+        $this->assertSame('importado', $linhas['PA001']['importado']);
+        $this->assertSame('nacional', $linhas['PA002']['importado']);
+        $this->assertSame('sem', $linhas['PA004']['importado']);
+        $this->assertEqualsWithDelta(48 * 60, $linhas['PA002']['tempo_medio'], 0.01);
+        $this->assertEqualsWithDelta(3000, $linhas['PA002']['valor_pedidos'], 0.01);
+
+        // Total: 12341 (1000, uma vez) + 12342 + 12344 + 12346 = 13000 — não a soma das linhas (14000).
+        $this->assertEqualsWithDelta(13000, $dados['resumo']['valor_pedidos'], 0.01);
+        $this->assertSame(4, $dados['resumo']['pedidos']);
+        $this->assertSame(5, $dados['resumo']['faltas']);
+        $this->assertSame('CLIENTE EXEMPLO', $dados['clientes'][0]['nome']);
+        // Tipo PA = pedidos 12341 + 12342 + 12346 (o 12341 uma vez só); PA004 não está na SB1 = "—".
+        $porTipo = collect($dados['por_tipo'])->keyBy('nome');
+        $this->assertEqualsWithDelta(9000, $porTipo['PA']['valor'], 0.01);
+        $this->assertEqualsWithDelta(4000, $porTipo['—']['valor'], 0.01);
+
+        // Filtros por coluna (os mesmos do navegador).
+        $filtrado = app(RelatorioFaltasMes::class)->montar('2026-11', ['importado' => 'importado']);
+        $this->assertSame(['PA001'], collect($filtrado['linhas'])->pluck('codigo')->all());
+        $filtrado = app(RelatorioFaltasMes::class)->montar('2026-11', ['valor_pedidos' => '>3500']);
+        $this->assertSame(['PA001', 'PA004'], collect($filtrado['linhas'])->pluck('codigo')->sort()->values()->all());
+        $filtrado = app(RelatorioFaltasMes::class)->montar('2026-11', ['tempo_medio' => '40-50', 'descricao' => 'reator']);
+        $this->assertSame(['PA002'], collect($filtrado['linhas'])->pluck('codigo')->all());
+    }
+
+    public function test_tela_do_relatorio_meses_link_do_grafico_excel_e_permissao(): void
+    {
+        $this->prepararRelatorio();
+        $admin = $this->admin();
+
+        // O gráfico mês a mês da tela abre o relatório do mês.
+        $this->actingAs($admin)->get('/oee/producao/falta-de-produtos')->assertOk()
+            ->assertSee(route('falta-produtos.relatorio', ['mes' => '2026-11']), false);
+
+        $this->actingAs($admin)->get('/oee/producao/falta-de-produtos/relatorio?mes=2026-11')->assertOk()
+            ->assertSee('novembro de 2026')->assertSee('Outubro de 2026')->assertSee('Luminária LED')
+            ->assertSee('R$ 13.000,00')->assertSee('CLIENTE EXEMPLO')->assertSee('Exportar para Excel');
+        // Mês sem faltas = o mais recente com faltas.
+        $this->actingAs($admin)->get('/oee/producao/falta-de-produtos/relatorio?mes=2020-01')->assertOk()->assertSee('novembro de 2026');
+
+        $resposta = $this->actingAs($admin)->get('/oee/producao/falta-de-produtos/relatorio?mes=2026-11&formato=xlsx&c[codigo]=PA00&c[importado]=importado');
+        $resposta->assertOk()->assertDownload('falta-de-produtos-2026-11.xlsx');
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($resposta->baseResponse->getFile()->getPathname()));
+        $folha = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $this->assertStringContainsString('PA001', $folha);
+        $this->assertStringNotContainsString('PA004', $folha);
+        $this->assertNotFalse($zip->getFromName('xl/worksheets/sheet2.xml'));
+        $zip->close();
+
+        // Sem a permissão da falta de produtos, não abre.
+        $operador = Usuario::create(['entra_oid' => 'op2', 'nome' => 'Operador', 'email' => 'op2@empresa.com', 'perfil' => 'operador']);
+        $this->actingAs($operador)->get('/oee/producao/falta-de-produtos/relatorio')->assertForbidden();
     }
 }

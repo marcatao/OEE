@@ -26,7 +26,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   permissão de APLICATIVO `GroupMember.Read.All`); "Entra manda": membros (transitivos) só no Entra, copiados a cada
   importação (`grupos.entra_id`; nome/descrição do Entra; grupo que some = inativo e sem membros, nunca apagado); no
   portal o administrador só escolhe situação, páginas e perfis; quem ENTRA num grupo ativo que dá perfil (ou quando o
-  administrador marca perfil no grupo) é desbloqueado (`ativo`); o cadastro do usuário não mexe nos grupos do Entra. **Módulos só com o perfil** (pedido do usuário em 03/12/2026; `oee.permissoes_exigem_perfil`, conferido em `Usuario::pode()`): Portaria (`portaria_*`, inclusive relatórios) só com o perfil `portaria`, Faturamento (`faturamento_*`) só com o perfil `faturamento` (área própria no cadastro do usuário; idem Gestão de RH, `gestao_rh`) e a aba Tecnologia (`inventario_ti`) só com `admin_tecnologia` — nem o `*` dos administradores, nem grupo, nem liberação direta abrem sem o perfil; "Meus equipamentos" fica no Meu perfil e no aviso do termo. Perfil NOVO em `perfis_acesso` = migração que refaz a regra CHECK `ck_usuario_perfis_perfil` do SQL Server (sem ela o cadastro do usuário dá erro 500 só no servidor; `RegraPerfisBancoTest` confere). Usuário sem linhas em `usuario_perfis` segue a coluna antiga `perfil` (admin = todos os
+  administrador marca perfil no grupo) é desbloqueado (`ativo`); o cadastro do usuário não mexe nos grupos do Entra. **Módulos só com o perfil** (pedido do usuário em 03/12/2026; `oee.permissoes_exigem_perfil`, conferido em `Usuario::pode()`): Portaria (`portaria_*`, inclusive relatórios) só com o perfil `portaria`, Faturamento (`faturamento_*`) só com o perfil `faturamento` (área própria no cadastro do usuário; idem Gestão de RH: um perfil por tela, `rh_integra|rh_cardapio|rh_biblioteca|rh_aniversariantes`) e a aba Tecnologia (`inventario_ti`) só com `admin_tecnologia` — nem o `*` dos administradores, nem grupo, nem liberação direta abrem sem o perfil; "Meus equipamentos" fica no Meu perfil e no aviso do termo. Perfil NOVO em `perfis_acesso` = migração que refaz a regra CHECK `ck_usuario_perfis_perfil` do SQL Server (sem ela o cadastro do usuário dá erro 500 só no servidor; `RegraPerfisBancoTest` confere). Usuário sem linhas em `usuario_perfis` segue a coluna antiga `perfil` (admin = todos os
   perfis, operador = operador). Administrador de Tecnologia abre todas as PÁGINAS e é o único na aba **Segurança**
   (usuários, grupos, banco, aplicativo: `perfil:admin_tecnologia`; controle de acessos por permissão restrita, ver abaixo), mas DADOS só da Tecnologia: ninguém vê unidade que
   não está habilitada nos perfis dele (cadastros, filtros, listas, SS/OS, app; `AcessoOs::unidadesHabilitadas` =
@@ -38,10 +38,38 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
 - **Controle de logins e acessos** (Segurança, pedido do usuário em 26/11/2026; dados PESSOAIS): Painel de logins
   (`cadastros.painel-acessos`, `App\Services\Seguranca\PainelAcessos`: entradas por dia/hora no fuso local, recusas por
   motivo, ativos hoje = login, página ou app, páginas mais abertas, último uso de cada usuário ativo com "nunca entrou" e
-  "sem uso há N dias" para bloquear), Histórico de logins (`cadastros.acessos`, filtros período/usuário/e-mail/resultado/
+  "sem uso há N dias" para bloquear; o bloco "Último uso" começa RECOLHIDO e tem busca + a opção "Recusados na conexão" = `PainelAcessos::recusados`, um por e-mail, filtro motivo/dia; cada dia do gráfico e "Entradas hoje" abrem o Histórico daquele dia — 17/12/2026), Histórico de logins (`cadastros.acessos`, filtros período/usuário/e-mail/resultado/
   motivo/IP, sem CSV), Acesso às páginas (`cadastros.acessos-paginas`) e Sessões ativas (`cadastros.sessoes`,
   `SessoesAtivas`: tabela `sessions` com SESSION_DRIVER=database + tokens válidos do app; "Desconectar" apaga a sessão ou
-  revoga o token; o id da sessão nunca vai para a tela, só o SHA-256). Permissões `seguranca_painel|historico|paginas|
+  revoga o token; o id da sessão nunca vai para a tela, só o SHA-256). **Auditoria de acessos** (17/12/2026, prévia
+  aprovada; `cadastros.auditoria`, permissão RESTRITA `seguranca_auditoria`, `AuditoriaAcessosController` + regra
+  `App\Services\Seguranca\AuditoriaAcessos`, telas `cadastros.auditoria.*`, CSS `.aud-*`, cor `--aud-restrita`): o que
+  cada usuário abre e DE ONDE vem (perfil próprio, perfil pelo grupo, grupo, liberação direta, todos os ativos), abas Por
+  usuário · Por página · Matriz por módulo, indicadores-filtro, pontos de atenção (liberação direta e repetida, página
+  restrita, "recebe e não abre" = exige perfil/sem perfil, sem uso há `DIAS_SEM_USO` 90 dias, mobile), CSV;
+  **"recebe e não abre" só com concessão DE PROPÓSITO** (pedido do usuário em 18/12/2026): grupo, liberação direta ou
+  perfil que CITA a página (`AuditoriaAcessos::origensExplicitas|semEfeito`; o texto diz a origem: "pelo grupo X; exige o
+  perfil Y"); o "todas as páginas" (origem `amplo` do `RegraPermissao`: "*" dos administradores de área e Administrador
+  de Tecnologia) num módulo que exige perfil próprio = `foraDoAlcance` (esperado, nunca ponto de atenção nem indicador
+  nem "Quem recebe"): bloco cinza "Módulos que exigem perfil próprio" em "Informações" do detalhe (`fora_do_alcance`,
+  agrupado pelo perfil exigido); `ATENCAO[...][2]` = nível `atencao` | `info` (mobile e bloqueado com perfil = Informações); detalhe no
+  quadro do `[data-detalhe-url]` (`data-detalhe-rotulo`, `data-detalhe-abrir`); "Editar usuário" (só `podeSeguranca()`)
+  leva `?voltar=auditoria` e o salvar volta com `?abrir=ID`. Não altera acesso nenhum. **Boas práticas** (pedido do
+  usuário em 17/12/2026): REVISÃO PERIÓDICA (recertificação) por usuário (`acessos_revisoes`, `RevisaoAcesso`, rota
+  `cadastros.auditoria.revisar`; resultado `adequado` | `ajustar` — ajustar exige observação; cada revisão = linha nova;
+  ninguém revisa a si mesmo; só usuário ativo com perfil) com prazo `DIAS_REVISAO` 180 / `DIAS_REVISAO_PRIVILEGIADO` 90
+  (administrador ou quem abre página restrita) e situação nunca | em_dia | atrasada | mudou (`impressao` = SHA-256 das
+  CONCESSÕES — perfis efetivos, grupos ativos, páginas dos grupos e diretas; mudar o catálogo do config NÃO conta) |
+  ajustar, indicador, filtro, coluna e CSV — **NENHUM ACESSO EXPIRA** (pedido do usuário em 17/12/2026): o prazo é só
+  RECOMENDADO e a revisão (atrasada ou "ajustar") só avisa; o acesso do Administrador de Tecnologia e o concedido aos
+  demais só mudam por alteração MANUAL dele no cadastro (`test_nenhum_acesso_expira_...`); ele vê todos os usuários; "desde … por …" de cada perfil próprio e liberação direta
+  (`usuario_perfis|usuario_permissoes.criado_em/por`); exportação do CSV registrada em `acessos_auditoria_eventos` (sem
+  retenção; lista "Exportações registradas" na tela); "Gerado em … por …" na tela/impressão; respostas com
+  `Cache-Control: no-store`; o detalhe calcula SÓ aquele usuário (`AuditoriaAcessos::usuario`), a lista tudo em lote
+  com o config lido uma vez (`RegraPermissao::configuracao`; ~150 ms para 500 usuários). **`Usuario::pode()` = regra ÚNICA
+  `App\Support\RegraPermissao::avaliar`** (devolve também as origens e o motivo; `explicarPermissao`), a mesma da
+  auditoria, que monta todos os usuários em lote (`Usuario::perfisGravados|juntarPerfis|unidadesDosPerfis`) — mudou uma
+  regra de acesso? mude SÓ lá (`AuditoriaAcessosTest` confere portal × auditoria em todas as páginas). Permissões `seguranca_painel|historico|paginas|
   sessoes` são RESTRITAS (`oee.permissoes_restritas`): o `*` dos administradores de área NÃO as cobre; só o Administrador
   de Tecnologia ou quem as recebe num grupo ou DIRETO no usuário. Usuários e Grupos continuam `perfil:admin_tecnologia`.
   **Edição do usuário** (14/12/2026): Situação no topo (campo do form pelo atributo `form`); Grupos e Páginas recolhidos
@@ -84,9 +112,27 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `route('falta-produtos.index')`, absoluto pelo APP_URL) (`GatilhosTeams::mensagem`); `MensageiroTeams::html` escapa
   TUDO e só depois converte `**…**` em `<strong>` e endereços http(s) em link clicável (pontuação final fora; vale também
   para a mensagem digitada na tela); `semMarcas` para listas.
+  Topo da tela COMPACTO (título, conta remetente numa linha e botões; explicação e configuração do Entra ID no "Como
+  funciona") e os blocos "Enviar mensagem", "Últimos avisos dos gatilhos" e "Mensagens enviadas" começam RECOLHIDOS
+  (`<details data-teams-grupo>`, pedido do usuário em 16/12/2026; nada é lembrado; abre pelo `#id` do endereço — a
+  paginação volta para ele — e o Enviar abre sozinho com erro do envio). As duas listas: uma linha por registro
+  (`MensageiroTeams::resumo`; clique abre a mensagem inteira) e `TeamsController::POR_PAGINA` (10) por página, cada uma
+  com o seu parâmetro (`?avisos=`, `?mensagens=`).
   Tela dos gatilhos = tabela compacta, um gatilho por linha (Gatilho · Usuários · Grupos do Teams · chave Ligado ·
   "Salvar alterações"), com busca e filtro de situação no navegador; em tela estreita cada linha vira cartão.
   Gatilho novo: entrada no `CATALOGO` (descrição CURTA, cabe na linha) + `detectar…` no `detectar()`.
+  **Gatilhos Teams SS** (pedido do usuário em 16/12/2026; "Opção A", links; bot do Teams = depois, mesmos gatilhos e
+  textos): nome "Gatilho Teams SS – …", `'destino' => 'solicitante'` no `CATALOGO` (`GatilhosTeams::paraSolicitante`:
+  sem escolher usuários/grupos, liga sem destino), regra única `App\Services\Teams\GatilhosChamadosTeams`: lê o
+  `os_historico` (`ACOES`: aprovada; rejeitada/cancelada da SS; aguardar_solicitante; concluir; cancelar) com id >
+  `ultimo_id`, um aviso por linha para o SOLICITANTE do chamado (`teams_gatilho_avisos.usuario_id`); não avisa o que o
+  próprio solicitante fez nem o usuário do IoT; solicitante inativo/que nunca entrou pelo Office 365 = aviso `ignorado`
+  ("Não enviado" com o motivo, sem tentar de novo); lembrete único `DIAS_LEMBRETE` (2) dias depois da ÚLTIMA conclusão
+  da OS ainda `concluida`. Conclusão e lembrete levam "**Como foi o atendimento?** [Ruim](…) · [Bom](…) · [Ótimo](…)"
+  (links com nome do `MensageiroTeams::html`; Bom = `boa`, Ótimo = `excelente`): abrem a tela da OS com
+  `?avaliacao=…&origem=teams#avaliar`, que SÓ marca a nota — grava o botão "Enviar avaliação" (o Safe Links do Defender
+  abre os links sozinho; GET nunca avalia); `FluxoOrdemServico::avaliar(..., 'teams')` = histórico "(pelo Teams)". O
+  sistema de avaliação não mudou (Ruim exige motivo e devolve a OS).
 - Todo cadastro tem **unidade** (`manutencao` | `tecnologia` | `ferramentaria` | `ambos` = "Todas", trait
   `App\Models\Concerns\TemUnidade`): escopo global mostra ao usuário logado só as unidades dele + "ambos" (quem tem
   perfis das três unidades vê tudo; sem usuário logado, sem filtro). No formulário use `@include('partials.campo-unidade')` e
@@ -121,7 +167,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Equipamentos": ao lado do botão do menu fica o MÓDULO da página ("Módulo Ordens de Serviço", "Módulo Produção"…;
   Meu perfil = "Meu perfil"). Regra ÚNICA `App\Support\ModuloAtual` (`MODULOS`: chave do bloco do menu → nome + padrões
   das rotas; `eh()` abre a seção do menu, `titulo()` o topo) — rota nova numa seção do menu: acrescente o padrão lá.
-  Sem menu lateral (visitante, sem perfil) o topo mostra a marca INTRANET (`marca` com `comMarca`).
+  Sem menu lateral (visitante ou usuário bloqueado) o topo mostra a marca INTRANET (`marca` com `comMarca`).
+  **Menu para quem não tem perfil** (pedido do usuário em 16/12/2026): o menu lateral aparece para todo usuário ATIVO
+  (`Usuario::temMenu()`; dados e telas continuam no `temAcesso()`); sem perfil ele mostra só os itens públicos
+  (`oee.permissoes_todos_ativos`: Integra e Recursos humanos, com o GRHNET), porque cada item confere `pode()` — item
+  novo no menu SEMPRE dentro do `@if ($u->pode(...))`. O aviso "Sem perfil cadastrado" continua no Integra. A tela para
+  gerenciar quais páginas são públicas ficou para depois (hoje só no config).
 - Telas em Blade com `layouts.portal` e o CSS de `public/css/portal.css`. Sem etapa de build com Node.
   Listas longas (centro de custo, máquina, usuário, mantenedor): use `<select data-busca>` (lista com busca) e, para
   marcar vários, o partial `partials.escolha-multipla` (abre/fecha, com busca) — ambos em `public/js/componentes.js`.
@@ -130,7 +181,8 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `max`…) ganha o aviso em vermelho embaixo dele (`.aviso-campo`, `.campo-invalido`), o primeiro recebe o foco, um resumo
   aparece junto do botão e o `confirm()` do formulário não abre; funciona na lista com busca (o `<select>` escondido,
   que o navegador não consegue avisar). Erros do servidor vão para o campo pelo `#erros-campos` (JSON do layout).
-  Campo obrigatório novo: marque `required` no HTML (e valide no servidor); rótulo do aviso = `data-rotulo`,
+  Campo obrigatório novo: marque `required` no HTML (e valide no servidor); texto curto próprio para o campo vazio =
+  `data-aviso-faltando` (ex.: "Informe o horário." no Cardápio); rótulo do aviso = `data-rotulo`,
   `aria-label` ou o `<label>`. Para ficar de fora: `novalidate` no form ou `formnovalidate` no botão.
 - Toda rota interna fica no grupo `auth`. `tests/Feature/AcessoDiretoRotasTest.php` tenta TODAS as rotas sem a permissão (rota
   só com login precisa estar justificada em `SO_LOGIN`). Página nova: registre a chave em `config/oee.php` (`permissoes`), proteja a
@@ -173,6 +225,18 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Cartão "Pedidos esperando": `ZB5_VLPED` já é o valor TOTAL do pedido, então soma UMA vez por pedido (filial +
   `zb5_pedido`, o maior valor visto; falta sem pedido entra sozinha) — várias faltas do mesmo pedido não somam de novo
   (pedido do usuário em 10/12/2026).
+  **Relatório gerencial do mês** (pedido do usuário em 18/12/2026; "zb6" do pedido = a ZB5): clicar num mês do gráfico
+  "Faltantes × atendidas" (ou no mês da tabela dele) abre `falta-produtos.relatorio` (`?mes=AAAA-MM`, FORA do menu, mesma
+  permissão `falta_produtos`); regra única `App\Services\FaltaProdutos\RelatorioFaltasMes`: só os meses com faltas (mês
+  LOCAL do `solicitado_em`), uma linha por PRODUTO (tipo e grupo da SB1 — grupo só pelo código, a SBM não é copiada —,
+  origem importado = `b1_import` S ou `b1_origem` 1/2/6/7, nacional, ou "sem informação" antes da sincronização ler as
+  colunas novas; faltas, em aberto, quantidades, % atendido, pedidos, valor dos pedidos = ZB5_VLPED uma vez por pedido
+  em CADA agrupamento, valor do item = `c6_valor` dos `pedidos_venda` copiados, entrega média/maior = solicitação →
+  atendimento, clientes pelos pedidos de venda), cartões, resumos (importado × nacional, tipo, 10 grupos, 10 clientes),
+  filtro em CADA coluna no navegador (`public/oee/js/relatorio-faltas.js`: texto contém, lista igual, número "10" ">10"
+  "<5" "10-20", tempo em horas, % 0–100; o total do rodapé soma cada pedido uma vez pelo `data-valores-pedidos`) e
+  "Exportar para Excel" (`?formato=xlsx&c[coluna]=…`, `PlanilhaXlsx` com as abas Produtos e Resumo, os MESMOS filtros por
+  `RelatorioFaltasMes::aplicar`). CSS `.frel-*`, cores `--frel-*`.
 - **Faturamento › Pedidos de venda** (pedidos do usuário em 26/11 e 16/12/2026; permissões `faturamento_pedidos` e
   `faturamento_etapas`, só com o PERFIL Faturamento; seção "Faturamento" no menu): o portal **NUNCA acessa o Protheus
   direto** — tudo vem da MESMA procedure `dbo.sp_sincronizar_pedidos_venda` (item `pedidos_venda`, sem importador PHP),
@@ -258,7 +322,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `IntegraController`), `cardapio/imagem`, `POST cardapio/light|light/cancelar`, `usuarios/{id}/foto`, `POST perfil` e
   `POST perfil/foto`. **Foto** = regra única `App\Services\FotoPerfil` (portal "Meu perfil" e app): JPEG quadrado de até
   648 px no portal + `PUT /users/{entra_oid}/photo/$value` no Graph com o token do APLICATIVO (permissão
-  `ProfilePhoto.ReadWrite.All`; `ENTRA_ATUALIZAR_FOTO`); falha no Entra ID só devolve o aviso.
+  `ProfilePhoto.ReadWrite.All`; `ENTRA_ATUALIZAR_FOTO`); falha no Entra ID só devolve o aviso. **Recorte no portal** (16/12/2026): escolhida a foto (ou "Ajustar a foto atual"), o quadro `[data-recorte-dialogo]` (`public/oee/js/recorte-foto.js`, classes `.recorte-*`, variáveis `--recorte-*`) move, aproxima até 4× e gira; "Salvar foto" troca o arquivo por um JPEG quadrado de 800 px e envia o formulário. **Entra ID → portal**: `usuarios:sincronizar-fotos` (agendador, 30 min; `FotoPerfil::sincronizarDoEntra`, token do aplicativo) compara `usuarios.foto_entra_etag` com o `@odata.mediaEtag` de `GET /users/{oid}/photo` e baixa a que mudou (sem foto no Entra = não apaga; 1ª vez com foto no portal = só guarda a versão); o envio do portal grava a versão nova para não voltar.
   No app (0.27.0, build 46): pacote `inicio` (`DadosInicio`, `RepositorioInicio` = também `FonteImagens`, cache de
   imagens por caminho da API; `TelaPostagem`) e `perfil` (`TelaPerfil`/`ConteudoPerfil`, `TelaRecorteFoto` com
   `CalculoRecorte` testado: arrastar, zoom até 4×, girar, JPEG quadrado de 800 px); `TelaPrincipal` = topo com foto e
@@ -474,6 +538,16 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   "Serviço geral"; chave `maquina:id`, `item_ti:id`, `ativo:id`, `ferramenta:id`, `local:id`, `geral`). Tempos por
   área: caixa "Só máquina parada" (`?parada=1`, filtra só a consulta dos tempos; o Painel não muda) e "Média | Soma"
   (`?tempo=soma`: soma mensal e do ano, sem a meta e sem dentro/fora).
+  **Pedido de 17/12/2026** (prévia aprovada): cards do resumo e da distribuição "neon/vidro" (`.ind-neon`, cores SÓ nas
+  variáveis `--neon-*` dos dois temas; ícone e cor por área na distribuição); cada seção com os checks à direita da
+  descrição (`.ind-sec-cab`), independentes na URL: horas por setor `?setor_parada=1` e `?setor_aprendizes=1`, tempos
+  `?parada=1`, `?aprendizes=1` e Média|Soma, distribuição `dist_aprendizes` (MARCADO por padrão; `=0` desmarca).
+  **Aprendizes** = mantenedores que atendem uma área executante com `IndicadoresManutencao::AREA_APRENDIZES` ("SENAI")
+  no nome (`aprendizes()`); "Retirar" = os apontamentos deles não contam (tempos: `PainelManutencao::linhasDeTempo(...,
+  $semMantenedores)`, o Painel não muda); na distribuição saem dos cards das OUTRAS áreas os aprendizes (colaboradores),
+  as horas deles e as OS emitidas que só eles apontaram — o card da área deles fica com os próprios dados. Setor: números
+  numa linha — "Horas (%)" (parte do setor no total do período), "Horas (%) <mês anterior ao do Até>" e "Média <ano
+  anterior>" (parte do setor nas horas do ano anterior); `anterior`/`media` antigos continuam calculados.
 - **Listas de OS e SS em painel** (pedido do usuário em 04/12/2026): sem rolagem lateral (`.tabela-chamados`,
   `table-layout:fixed`; em tela estreita cada linha vira cartão com `data-rotulo`), colunas Nº (OS + SS) · Título ·
   Solicitante (foto + setor, `partials.pessoa-cartao` = botão com cartão `popover` de detalhes; mantenedores em
@@ -502,12 +576,70 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   da página, borda fina, verde só no foco; etapa "2 Onde" com ícone e subtítulo, Local e Centro de custo lado a lado em
   `.ss-onde-dupla`), obrigatório e vazio (Tecnologia já vem com
   item de TI), campo `recurso` (maquina | ativo | ferramenta | item_ti | geral). Manutenção: máquina/componentes, ativo,
-  serviço geral; Ferramentaria: ferramenta/molde (SÓ nela), máquina/componentes, serviço geral; Tecnologia: item de TI e
+  serviço geral; Ferramentaria (17/12/2026): SÓ ferramenta/molde do portal (travado, sem Local); Tecnologia: item de TI e
   serviço geral (sem máquina, sem "Oferece risco à integridade" — gravado Não). A escolha descarta os campos das outras;
   "maquina" exige máquina OU componente; "geral" = só local + CC. Sem `recurso` (app antigo) vale o que veio preenchido;
   a opção que a SS já é continua aceita na revisão (`doChamado`). Item de TI = `AcessoOs::rotuloItemTi` (Tipo + Modelo +
   "de <responsável>" + "(está com você)"), busca por `buscaItemTi` (`data-busca-extra` na opção do `data-busca`).
   Os antigos `oee.os_unidades_ferramenta|ativo|item_ti` saíram do config (use `RecursosChamado::unidadesDo`).
+- **Módulo Ferramentaria** (pedido do usuário em 17/12/2026, prévia aprovada; bloco "Ferramentaria" do menu abaixo de
+  Recursos humanos, rotas `ferramentaria.*`, `ModuloAtual`/`MenusPermissoes` `ferramentaria`): permissões `ferr_painel|
+  ferramentas|componentes|etapas` (perfis da Ferramentaria) + a unidade Ferramentaria habilitada (`App\Support\
+  AcessoFerramentaria`: o `*` de admin de outra área não basta); incluir/editar só `admin_ferramentaria`. Cadastros:
+  **Ferramentas / moldes** (`ferr_ferramentas`, `App\Models\Ferramentaria\FerramentaMolde`, do PORTAL — a SH4 continua só
+  nas SS/OS antigas em `ferramenta_id`; tem `codigo()`/`h4_descri` para os partials `_maquina`/`_recurso-nome`),
+  **Componentes** (o MESMO `ComponenteManutencaoController`, modo `routeIs('ferramentaria.*')` fixo na unidade) e **Etapas**
+  (`ferr_etapas`, nascem as 9 iniciais; só as ATIVAS na 2ª aprovação e no painel, na `ordem`). Perfis novos
+  `gestor_projetos` (1ª aprovação) e `gestor_ferramentaria` (2ª) — `ferr_aprovar_projetos|ferramentaria` em
+  `permissoes_exigem_perfil` (nem admin aprova sem o check); mantenedor e administrador de Ferramentaria NÃO aprovam SS;
+  gestores veem todas as SS/OS da Ferramentaria (`AcessoOs::ehGestorFerramentaria`). Bloco Ferramentaria do cadastro do
+  usuário na 2ª linha (ao lado de Webmaster). **SS da Ferramentaria** (ajustes de 17/12/2026, prévia aprovada): "O chamado é
+  para" TRAVADO em `ferramenta` (campo `ferramenta_molde_id`; `geral` saiu — a SS antiga que já é geral continua aceita na
+  revisão), sem o campo Local (a SS antiga fica com o que tinha), Tipo = `SolicitacaoServico::TIPOS_FERRAMENTARIA`
+  (Corretiva, Troca de formação, Andamento; `tiposDaUnidade`, `TIPOS_TODOS` = rótulos/filtros; CHECK do SQL Server
+  refeito; as outras unidades seguem com `TIPOS`); passo "Qual o prazo para entrega?" (`prazo_entrega`, OPCIONAL, nunca no
+  passado na abertura; editável nas aprovações; sem prazo = "—"); o app NÃO abre SS da Ferramentaria (fora do formulário da API; o servidor recusa) nem
+  as aprova. **Aprovação em 2 níveis**: status continua `pendente`, `aprovacao_nivel` (vazio/1 = Projetos, 2 =
+  Ferramentaria) e `rotuloStatus` "Ag. aprovação de Projetos|da Ferramentaria"; `AcessoOs::podeAprovar` desvia para
+  `podeAprovarFerramentaria`; `SolicitacaoController::revisarEAprovar` → `aprovarFerramentaria`. Regra ÚNICA
+  `App\Services\Ferramentaria\ComponentesFerramentaria`: 1º nível grava `ferr_componentes` (componente da Ferramentaria,
+  imagem até 20 MB no disco local `ferramentaria/componentes/{ss}`, quantidade, prioridade 1–50 ÚNICA entre os "em uso" =
+  SS pendente ou OS aberta; escolher uma ocupada desce 1 a ocupada e as SEGUIDAS até a primeira livre, sem livre até 50 =
+  recusa; trava `ferr-prioridades` + transação; OS finalizada/cancelada libera, ninguém sobe). **Imagem do componente**
+  (17/12/2026; `ferramentaria._imagem-componente` + `public/oee/js/imagem-componente.js`): "Escolher arquivo", "Tirar
+  print" (`getDisplayMedia`: a pessoa escolhe tela/janela/aba, quadro de recorte `.ferr-recorte`) ou colar com Ctrl+V (no
+  quadro com foco ou o último usado); o arquivo entra no próprio `<input type=file>` (DataTransfer). **2º nível**
+  (`ferramentaria._aprovacao-etapas`): card RESUMIDO por componente (`<details>`), clicar abre para EDITAR componente,
+  imagem, quantidade, prioridade, remover (`itens[id][…]`) e incluir (`novos[n][…]`) — `aprovarFerramentaria(...,
+  $edicao, $novos)`/`salvarNaFerramentaria` ("Só salvar"), histórico `componente_editado` — e o ROTEIRO
+  (`ferramentaria._roteiro-ordenavel`: marcar entra pela ordem do cadastro, arrastar ou ↑ ↓ reordena; `etapas[chave][]` na
+  ORDEM do envio = `ferr_componente_etapas.ordem`); gera a OS (`FluxoOrdemServico::aprovar`) com molde e prazo, cria o
+  `os_ordem_componentes` de cada um (horas e regra de concluir a OS) e o LOTE inicial. **Lotes de peças** (17/12/2026,
+  tabela `ferr_lotes`, `LoteFerramentaria`; regra ÚNICA `App\Services\Ferramentaria\LotesFerramentaria`): ao virar OS, 1 lote
+  com todas as peças na 1ª etapa do roteiro (OS antiga sem lote = `garantir` cria na 1ª vez que abre, com a etapa e as
+  concluídas do componente); "Dividir lote" = N peças (1 a qtd − 1) para outra etapa do roteiro ainda não feita por elas
+  (nunca a atual); OK = conclui a etapa atual para as peças do lote e vai para a próxima não concluída do roteiro (a seguinte;
+  depois as que ficaram para trás; o mantenedor pode escolher outra; sem nenhuma = lote concluído; a etapa nova começa em
+  Andamento) — só sem OUTRA pessoa apontando no lote (o controlador encerra antes o apontamento de quem dá o OK);
+  mesmo componente + mesma etapa + mesmas concluídas = JUNTAM sozinhos (o mais antigo fica, o outro `encerrado_em` +
+  `juntado_no_id`, apontamentos abertos passam para ele; Andamento se algum estava); estado Andamento/Parado por lote.
+  STATUS do componente = Σ (peças × etapas do roteiro concluídas) ÷ (peças × etapas) (`ComponenteFerramentaria::
+  etapasPecas|percentual`, também o `ComponenteOs`); etapa do componente "✓" = todas as peças a fizeram. Histórico
+  `lote_dividido|lote_ok|lote_estado|lotes_juntados` (quem, quando, de → para, qtd). Rotas `ferramentaria.lotes.estado|
+  dividir|ok` (quem executa a OS); `ferramentaria.componentes.prioridade` = Gestores + `admin_ferramentaria`
+  (`ComponentesFerramentaria::gerePrioridades`; o mantenedor só vê). **Na OS** (`ferramentaria._componentes-os`, no lugar
+  do box comum; SEM o quadro Estoque na Ferramentaria): roteiro, status e os lotes (`ferramentaria._lote`: "2 pç — CNC
+  ACABAMENTO — Andamento", Parar/Retomar, Dividir lote e OK em `<dialog>`, Apontar horas). **Apontar horas**: OS com
+  componentes exige o LOTE ao iniciar (`lote_id`; `componente_id` só vale com um lote aberto) — `os_apontamentos_horas.
+  ferr_lote_id` + `ordem_componente_id`; `?ordem=&componente=&lote=` põe a OS no topo com os lotes
+  (`ferramentaria._controles-apontar`; `&ok=1` abre o quadro do OK); o apontamento rodando tem "OK — etapa (N pç)".
+  **Painel TV** (`ferramentaria.painel`, `PainelFerramentaria`, tela cheia escura, `?parcial=1` a cada 30 s, classes
+  `.ferr-*`, variáveis `--ferr-*`): uma coluna por etapa ativa, UM CARD POR LOTE pela prioridade do componente; card só
+  com título (abre a OS), "OS nº", "Prazo" (vermelho vencido, "—" sem), barra com %, START/OK (Apontar horas com OS,
+  componente e lote) e a prioridade — botão "⇅ Pn" com o seletor 1–50 ("em uso", `<dialog>` fora da área que atualiza,
+  lista em `data-ferr-prioridades`, volta ao painel com `painel_ok`) só para quem `gerePrioridades`; componente em mais de
+  um lote = mesma cor de borda (`--ferr-lote-1..8`) + selo "2/4 pç"; borda verde = alguém apontando no lote. Testes:
+  `FerramentariaTest`.
 - **Abertura de SS**: em etapas (unidade → área executante → máquina/CC → o que precisa → descrição); a unidade só
   lista as liberadas ao login (`SolicitacaoController::unidadesPermitidas`) e filtra áreas e máquinas; recurso = MÁQUINA ou FERRAMENTA/MOLDE (SH4, `ferramenta_id` na SS e na OS, só nas unidades de
   `oee.os_unidades_ferramenta` = Manutenção e Ferramentaria, da mesma unidade; nunca os dois; `AcessoOs::ferramentas()`); flags "máquina
@@ -846,18 +978,52 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   "Cardápio" no Integra (`PublicacaoIntegra::publicarAutomatica`: postagem NOVA, imagem, assunto "Cardápio", público
   Todos, publicada na hora → o sino avisa todos). **Opções de prato** (nas telas; era "prato light", renomeado em
   14/12/2026 — tabelas/rotas/classes continuam `*_light`): opções em `cardapio_opcoes_light` (nascem Omelete,
-  Omelete de frios, Filé de frango; quem publica inclui/desativa, nunca exclui); UM pedido por pessoa e dia LOCAL em
+  Omelete de frios, Filé de frango; quem gerencia inclui, desativa e EXCLUI — `excluido_em/por`, a linha fica para os
+  pedidos antigos; nome repetido sem diferença de maiúsculas entre as não excluídas é recusado). **Dias da semana por
+  opção** (pedido do usuário em 17/12/2026): `cardapio_opcoes_light.dias_semana` ("1,3" = seg e qua; VAZIO = todos,
+  por isso as antigas continuam em todos os dias), editados na linha da opção (recolhida com os dias em pílulas; abre os
+  checks seg–dom, ao menos um; pausar = Desativar). A pessoa só vê e só pede (servidor confere, `CardapioSemanal::
+  pedir`) a opção nos dias marcados; dia sem opção nem pedido não aparece (`diasVisiveis`); pedido já feito vale mesmo
+  com o dia desmarcado depois; app = `opcoesDoDia()` de hoje. Datas especiais (Natal, feriado) ficam de fora. Cardápios
+  anteriores = até 3, um por semana (o envio mais recente). Gestão (`cardapio._gestao-opcoes`, só quem gerencia, RECOLHIDA
+  por padrão com o total de ativas/desativadas; opções em acordeão `details[name][data-acordeao]`: abrir uma fecha a outra) LOGO
+  ABAIXO da imagem: resumo "O que os solicitantes veem em cada dia" + opções com "Marcar todos | Desmarcar todos"
+  (`[data-marcar-todos]`); salvar volta ao mesmo lugar da página com as opções abertas (`[data-manter-posicao]` +
+  `details[data-manter-aberto]`, componentes.js 13). Lista de pedidos: coluna "Último salvamento" = `atualizado_em`
+  com data e hora completas (+ "Alterado · 1º pedido em …" = `criado_em`, `PedidoLight::foiAlterado`); cancelado sai
+  da lista. **Prazo por opção** (pedido do usuário em 17/12/2026, "deixe mais simples"): cada opção tem SÓ o horário
+  limite (`hora_limite`, vazio = padrão `OpcaoLight::HORA_PADRAO` 08:30 do próprio dia) e a marca **Premium**
+  (`premium`: servido SÓ na sexta, `dias()` = [5], pedido até `HORA_PREMIUM` 11:00 de QUINTA, sempre na semana atual;
+  os dias marcados ficam guardados em `diasMarcados`). Regra única `CardapioSemanal::prazoDaOpcao|opcaoAberta`:
+  pedir, trocar e cancelar só no prazo da opção (trocar exige o prazo da atual E da nova); o servidor recusa.
+  Gestão: "Prazo para pedir" em cada opção (`cardapio._prazo-opcao`: "Prato premium" sempre à mostra, o horário
+  RECOLHIDO em "Alterar horário" — o RH quase não muda, 17/12/2026; `[data-premium]` desliga os dias,
+  componentes.js 13); quem pede vê em cada dia SÓ as opções ativas nele, cada uma com o prazo (o quadro geral "Prazos para pedir" saiu em 18/12/2026, pedido do usuário)
+  (encerrada = desabilitada). **Horário da refeição** (17/12/2026): `cardapio_pedidos_light.hora_refeicao` (HH:MM),
+  OBRIGATÓRIO no pedido do portal (`pedir(..., exigirHora: true)`); a API do app aceita `hora_refeicao` opcional (sem =
+  mantém o do pedido); coluna "Horário da refeição" ao lado da Observação na lista. Dia COM pedido: resumo em campos
+  (prato, horário, observação) com "Cancelar pedido", o prazo para alterar em destaque (`textoPrazoAlteracao`: "até as
+  08:30 do dia da refeição (sexta, 18/12)") e o formulário recolhido em "Alterar pedido". A lista de pedidos é SÓ de
+  quem gerencia o cardápio e fica ACIMA das Opções de prato (aberta por padrão, "Esconder" `[data-recolher]`; trocar a
+  data carrega sozinho, `[data-auto-enviar]`; escondida ainda sai na impressão, `[data-abrir-ao-imprimir]`). App: só as opções de hoje ainda no prazo. UM pedido por pessoa e dia LOCAL em
   `cardapio_pedidos_light` (`dia` texto AAAA-MM-DD; trocar/cancelar = `cancelado_em`) para QUALQUER dia da semana
-  atual (segunda a domingo, `CardapioSemanal::semana`/`diasDaSemana`; a tela mostra os 7 dias, campo `dia` no
+  atual (segunda a domingo, `CardapioSemanal::semana`/`diasDaSemana`; a tela mostra os dias com opção, campo `dia` no
   pedir/cancelar do portal e da API — sem = hoje) e CADA DIA fecha às 08:30 do PRÓPRIO dia (`prazoAberto($dia)`: dia
   passado fechado, futuro aberto; pedido do usuário em 14/12/2026) — horário
   (08:30 desde 14/12/2026, constante `CardapioSemanal::LIGHT_ATE` no CÓDIGO — o `config:cache` do servidor guardava o antigo; portal, Integra, tour e API leem dela; o app lê da API, campo `ate`); lista do dia (com impressão) para quem publica; aviso no sino (`NotificacoesUsuario`,
   tipo `cardapio`, id muda a cada pedido) para quem postou o cardápio MAIS RECENTE.
-  **Gestão de RH** (perfil `gestao_rh`, área própria "Gestão de RH" no cadastro do usuário; pedido do usuário em
-  14/12/2026): permissão `cardapio_gerenciar` (também por grupo/direto) troca o cardápio, as opções de prato e vê
-  os pedidos; o PERFIL também tem `integra_publicar` + `integra_moderar` (14/12/2026: "edição e postagens no Integra");
-  só `cardapio_gerenciar` (grupo/direto) gerencia SEM publicar no Integra (`CardapioSemanal::podeGerenciar` = `cardapio_gerenciar` OU quem publica no
-  Integra; as rotas de gestão só têm `permissao:cardapio` e quem gerencia é conferido SÓ no `CardapioSemanal`, 403 com o motivo); a postagem do cardápio sai pelo
+  **Gestão de RH SEPARADA POR TELA** (pedido do usuário em 17/12/2026; substitui o perfil único `gestao_rh` de
+  14/12/2026): no bloco "Gestão de RH" do cadastro do usuário (e dos grupos) há QUATRO perfis independentes — uma, várias
+  ou nenhuma: **Gestão do Integra** `rh_integra` (`integra_publicar` + `integra_moderar`), **Controle do Cardápio**
+  `rh_cardapio` (`cardapio_gerenciar`), **Controle da Biblioteca** `rh_biblioteca` (`biblioteca_gerenciar`) e
+  **Controle dos Aniversariantes** `rh_aniversariantes` (`aniversariantes_gerenciar`). SÓ quem tem a opção entra no
+  controle (`permissoes_exigem_perfil`: nem o "*" dos administradores, nem grupo, nem liberação direta, nem o
+  Administrador de Tecnologia sem o check); `integra_publicar` também é RESTRITA (o "*" dos administradores de área não
+  publica; grupo/direto continuam publicando as próprias). `CardapioSemanal::podeGerenciar` = só `cardapio_gerenciar`
+  (publicar no Integra NÃO dá mais o cardápio; as rotas de gestão só têm `permissao:cardapio` e o serviço confere, 403
+  com o motivo). O `gestao_rh` antigo ficou no config como `legado` (sem permissões; no cadastro só aparece para quem
+  ainda o tem, para desmarcar; aceito na regra CHECK); `perfis:separar-gestao-rh [--confirmar]` (à mão, decisão do
+  usuário) dá os quatro novos a quem (usuário ou grupo) tinha o antigo, sem tirar o antigo. A postagem do cardápio sai pelo
   `publicarAutomatica(..., autorizado: true)`, que libera SÓ aquela postagem (`postagemAutorizada`) — depois ela segue
   as regras do Integra.
   **Integra como rede social** (mesmo pedido): cartão no estilo Instagram (`integra._postagem`): pessoa + tempo
@@ -882,7 +1048,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   CSS `.bib-*` + cores `--bib-capa-*`): a "Biblioteca Claudio Barberini" da Intranet antiga (`INTRANET/BIBLIOTECA`, PHP
   antigo; a Intranet 5 só listava e mandava e-mail de reserva). Permissão `biblioteca` de TODO usuário ativo (consulta,
   busca, reserva, "Meus livros"); `biblioteca_gerenciar` (cadastrar, emprestar, prorrogar, devolver) EXIGE o perfil
-  `gestao_rh` (`permissoes_exigem_perfil`: nem o Administrador de Tecnologia sem o perfil). Sem unidade. Tabelas NOVAS
+  `rh_biblioteca` = Controle da Biblioteca (`permissoes_exigem_perfil`: nem o Administrador de Tecnologia sem o perfil). Sem unidade. Tabelas NOVAS
   `biblioteca_livros` (`codigo` = CD_LIVRO da etiqueta, único; `ativo` false = fora do acervo com motivo),
   `biblioteca_autores|editoras|categorias|localizacoes|doadores` (= INF_BIBLI_AUTOR/EDITORA/CATEGORIA/CAMINHO/DOADOR;
   desativados, nunca excluídos; no cadastro do livro vêm pelo NOME, o que não existe é criado), `biblioteca_emprestimos`
@@ -921,9 +1087,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   marcado, as que faltarem buscadas na web (`biblioteca:buscar-capas` faz o mesmo depois).
 - **Meus favoritos no menu** (pedido do usuário em 16/12/2026): estrela ao lado de cada tela do menu lateral (aparece
   ao passar o mouse; acesa = favorita; `layouts.partials.menu-link`, `favoritavel` false só no Integra) → grupo "Meus
-  favoritos" logo abaixo do Integra, sempre aberto, na ordem em que foram marcadas. Regra ÚNICA
+  favoritos" logo abaixo do Integra, na ordem em que foram marcadas; segue a regra das outras seções (16/12/2026): começa FECHADO (só o título com a estrela), abre pela seta e entra no acordeão; nada é lembrado (a coluna `usuarios.menu_favoritos_recolhido` ficou sem uso). Regra ÚNICA
   `App\Services\Menu\FavoritosMenu` (scoped; tabela `usuario_favoritos` = usuário + NOME DA ROTA; tirar a estrela apaga a
-  linha; até `MAXIMO` 20; só rota GET sem parâmetro obrigatório), rota `favoritos.alternar` (POST JSON, SO_LOGIN). O grupo
+  linha; até `MAXIMO` 20; só rota GET sem parâmetro obrigatório), rota `favoritos.alternar` (POST JSON, SO_LOGIN). NUNCA `insertOrIgnore` (o SQL Server não tem; erro de 16/12/2026): `insert` + `UniqueConstraintViolationException`, conferido por teste em todo o `app/`. O grupo
   é COPIADO no navegador dos links que o menu já desenhou (script do `layouts.portal`), então só mostra o que a pessoa
   pode abrir. Link novo no menu = use o `menu-link` e ele já ganha a estrela.
 - **Postagem "Livro novo na biblioteca"** (16/12/2026, no molde da dos aniversariantes): o `integra._postagem` reconhece
@@ -938,7 +1104,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `cardapio.*`, `biblioteca.*`, `igualdade-salarial`; sugestões antigas com módulo `cardapio`/`biblioteca`/`igualdade-salarial` só mostram o nome) e
   `MenusPermissoes` `recursos-humanos`. **Aniversariantes** (rotas `aniversariantes.*`, `AniversariantesController`,
   telas `aniversariantes.*`, CSS `.aniv-*` + cores `--aniv-*` iguais nos dois temas, ícone `bolo`; atalho no topo do
-  Integra): permissão `aniversariantes` de TODO usuário ativo; `aniversariantes_gerenciar` EXIGE o perfil `gestao_rh`
+  Integra): permissão `aniversariantes` de TODO usuário ativo; `aniversariantes_gerenciar` EXIGE o perfil `rh_aniversariantes`
   (conferida no serviço, 403). Regra ÚNICA `App\Services\RecursosHumanos\Aniversariantes` (scoped): a Gestão de RH envia a
   planilha .xlsx do mês (ZipArchive + XML, sem pacote; TODAS as abas com o cabeçalho DATA + COLABORADOR + SETOR, REG
   opcional; a mesma pessoa em várias abas = uma, prefere a grafia com acento; mês escrito na planilha diferente do
@@ -1026,7 +1192,17 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   situações pela regra única `App\Services\Manutencao\SituacaoPreventiva` (feita, atrasada, programada = gerada antes e
   não começou, em aberto). **Apontar horas** (portal e "Minhas OS" do app): "Apontar como" e filtros pela regra única
   `App\Services\Manutencao\FilaApontamento` (quem aprova OS aponta pelos mantenedores das mesmas áreas; "lançado por" =
-  quem está logado). **Horas por setor**: impressão (`.relatorio-setores` no `@media print`) e planilha
+  quem está logado); desde 17/12/2026, ao entrar pelo menu (endereço sem nada) a tela abre antes o card "Apontar horas"
+  (`dialog#ap-escolha`: jornada, "Hoje: X apontadas", opções com foto; confirmar = `?mantenedor=`, a tela filtrada) e o
+  apontamento em andamento é o painel `.ap-rodando` (selo, OS, início, cronômetro hh:mm:ss no navegador, descrição com
+  exemplo, "Concluir a OS também" ao lado). **Relatório de horas › Exportar PDF** (17/12/2026): `?formato=pdf` = página
+  `manutencao.relatorios.horas-pdf` (A4 deitado, `@page rel-pdf`, cabeçalho Alumbra, data de geração, filtros, cards e
+  tabela; abre a impressão para "Salvar como PDF", sem pacote novo). **Tela da OS** (17/12/2026): box "Componentes" fora
+  da Tecnologia; no Equipamento o rótulo é "Máquina", "Ativo" ou "Ferramenta/molde" pelo que veio da SS (OS ou, se
+  faltar, a SS) e "Inventário de TI" na Tecnologia (`_maquina` com `semEtiqueta`). **Nova SS**: o Tipo acompanha o "O
+  chamado é para" (`data-tipo-automatico`: geral → Serviço geral; máquina/item de TI → Corretiva; só na criação e só
+  quando a escolha muda). **Cadastro de componentes**: máquinas = `AcessoOs::maquinasParaChamado` (regra da SS) com
+  "(ativa)"/"(inativa)" no nome. **Horas por setor**: impressão (`.relatorio-setores` no `@media print`) e planilha
   `App\Support\PlanilhaXlsx` (.xlsx pelo ZipArchive, sem pacote novo). **Tecnologia › Estoque** (permissão `estoque`,
   só com o perfil `admin_tecnologia`): consumíveis em `estoque_produtos` (TemUnidade, padrão Tecnologia) e histórico em
   `estoque_movimentacoes` (entrada, ajuste, saída por OS, devolução; saldo depois, OS, usuário) — a quantidade só muda

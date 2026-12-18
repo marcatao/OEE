@@ -35,6 +35,8 @@
   --falta-verde:#067647; --falta-amarelo:#a15c07; --falta-vermelho:#b42318; --falta-preto:#1f2a24; /* legendas da ZB5 (falta de produtos) */
   --meta-boa:#16a34a; --meta-media:#b98003; --meta-ruim:#dc2626; /* barras da produção por hora × meta (≥ 90%, ≥ 50%, abaixo) */
   --falta-faltantes:#d97706; --falta-atendidas:#008650; /* gráfico faltantes × atendidas */
+  --frel-importado:#5b3fc4; --frel-nacional:#007a48; --frel-sem:#667085; --frel-cliente:#b54708; /* relatório mensal de faltas */
+  --frel-capa-de:#e8f6ee; --frel-capa-ate:#f6fbf8; --frel-destaque:#00663c;
   --assinatura-fundo:#ffffff; --assinatura-tinta:#111111; /* quadro de assinatura (sempre claro: vira a imagem do termo) */
   --papel:#ffffff; --papel-tinta:#000000; --papel-suave:#444444; --papel-sombra:rgba(0,0,0,.18); /* folha do termo de comodato (sempre papel branco, nos dois temas) */
   /* Painel de TI na TV (sempre escuro, igual nos dois temas; contraste AA sobre --tv-cartao) */
@@ -71,6 +73,8 @@
     --falta-verde:#47cd89; --falta-amarelo:#fbbf24; --falta-vermelho:#f97066; --falta-preto:#c9d4cd;
     --meta-boa:#4ade80; --meta-media:#facc15; --meta-ruim:#f87171;
     --falta-faltantes:#fbbf24; --falta-atendidas:#3fbf82;
+    --frel-importado:#b4a3ff; --frel-nacional:#47cd89; --frel-sem:#98a2b3; --frel-cliente:#fdb022;
+    --frel-capa-de:#173526; --frel-capa-ate:#121c17; --frel-destaque:#6ee7a8;
     color-scheme:dark;
   }
 }
@@ -94,6 +98,8 @@
   --falta-verde:#47cd89; --falta-amarelo:#fbbf24; --falta-vermelho:#f97066; --falta-preto:#c9d4cd;
   --meta-boa:#4ade80; --meta-media:#facc15; --meta-ruim:#f87171;
   --falta-faltantes:#fbbf24; --falta-atendidas:#3fbf82;
+  --frel-importado:#b4a3ff; --frel-nacional:#47cd89; --frel-sem:#98a2b3; --frel-cliente:#fdb022;
+  --frel-capa-de:#173526; --frel-capa-ate:#121c17; --frel-destaque:#6ee7a8;
   color-scheme:dark;
 }
 :root[data-tema="claro"] { color-scheme:light; }
@@ -1658,6 +1664,68 @@ a.kpi:hover { border-color:var(--primaria); transform:translateY(-1px); }
 .grafico-tempos .g-atendidas { fill:var(--falta-atendidas); }
 .leg-faltantes { background:var(--falta-faltantes); }
 .leg-atendidas { background:var(--falta-atendidas); }
+.grafico-tempos a:hover rect, .grafico-tempos a:focus rect { opacity:.8; }
+.grafico-tempos a:focus { outline:none; }
+.grafico-tempos a:hover .g-alvo, .grafico-tempos a:focus-visible .g-alvo { fill:var(--primaria-suave); }
+.grafico-tempos a:focus-visible rect { stroke:var(--texto); stroke-width:2; }
+.grafico-tempos .g-mes-link { fill:var(--primaria); text-decoration:underline; cursor:pointer; }
+.falta-grafico-dica { font-size:.82rem; color:var(--suave); }
+
+/* Relatório mensal da falta de produtos (producao.falta-produtos.relatorio) */
+.frel { display:grid; grid-template-columns:minmax(0, 1fr); gap:1rem; }
+.frel > * { min-width:0; }
+.frel > .cartao { margin:0; }
+.frel-capa { background:linear-gradient(135deg, var(--frel-capa-de), var(--frel-capa-ate)); border-top:4px solid var(--frel-destaque); }
+.frel-capa h1 { margin:.1rem 0 .3rem; }
+.frel-mes { color:var(--frel-destaque); }
+.frel-capa-topo { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:1rem; }
+.frel-acoes { display:flex; flex-wrap:wrap; align-items:flex-end; gap:.5rem; }
+.frel-mes-form label { display:flex; flex-direction:column; gap:.2rem; font-size:.82rem; color:var(--suave); }
+.frel-kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap:.75rem; }
+.frel-kpi { display:flex; flex-direction:column; gap:.2rem; background:var(--cartao); border:1px solid var(--borda); border-radius:12px; padding:.9rem 1.1rem; }
+.frel-kpi > span { font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; color:var(--suave); font-weight:600; }
+.frel-kpi strong { font-size:1.55rem; line-height:1.2; }
+.frel-kpi small { color:var(--suave); }
+.frel-kpi.destaque { border-color:var(--frel-destaque); box-shadow:inset 0 4px 0 var(--frel-destaque); }
+.frel-kpi.destaque strong { color:var(--frel-destaque); font-size:1.8rem; }
+.frel-medidor { display:block; height:.45rem; border-radius:999px; background:var(--trilha-medidor); overflow:hidden; margin-top:.25rem; }
+.frel-medidor b { display:block; height:100%; background:var(--primaria); border-radius:999px; }
+.frel-paineis { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap:1rem; align-items:start; }
+.frel-painel { margin:0; }
+.frel-painel h2 { margin:0 0 .6rem; font-size:1.05rem; }
+.frel-barras { list-style:none; margin:0; padding:0; display:grid; gap:.55rem; }
+.frel-barras li { display:grid; grid-template-columns:minmax(5rem, 32%) 1fr auto; gap:.15rem .6rem; align-items:center; font-size:.88rem; }
+.frel-barras li small { grid-column:1 / -1; color:var(--suave); font-size:.76rem; }
+.frel-rotulo { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.frel-trilha { height:.75rem; border-radius:999px; background:var(--trilha-medidor); overflow:hidden; }
+.frel-trilha i { display:block; height:100%; border-radius:999px; background:var(--primaria); min-width:2px; }
+.frel-trilha i.frel-cor-importado { background:var(--frel-importado); }
+.frel-trilha i.frel-cor-nacional { background:var(--frel-nacional); }
+.frel-trilha i.frel-cor-sem { background:var(--frel-sem); }
+.frel-trilha i.frel-cor-cliente { background:var(--frel-cliente); }
+.frel-origem { display:inline-block; font-style:normal; font-size:.78rem; font-weight:600; padding:.05rem .5rem; border-radius:999px; border:1px solid currentColor; white-space:nowrap; }
+.frel-origem.importado { color:var(--frel-importado); }
+.frel-origem.nacional { color:var(--frel-nacional); }
+.frel-origem.sem { color:var(--frel-sem); }
+.frel-tabela-topo { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:.75rem; margin-bottom:.6rem; }
+.frel-contagem { display:flex; align-items:center; gap:.6rem; font-size:.88rem; color:var(--suave); }
+.frel-rolagem { max-height:70vh; }
+.frel-tabela { font-size:.86rem; }
+.frel-tabela thead tr:first-child th { position:sticky; top:0; z-index:2; background:var(--cartao); white-space:nowrap; }
+.frel-tabela thead tr.frel-filtros th { position:sticky; top:2.1rem; z-index:2; background:var(--cartao); padding:.2rem .3rem .4rem; }
+.frel-filtros input, .frel-filtros select { width:100%; min-width:4.5rem; font-size:.78rem; padding:.2rem .35rem; border:1px solid var(--borda-campo); border-radius:6px; background:var(--cartao); color:var(--texto); }
+.frel-tabela tbody tr:hover { background:var(--primaria-suave); }
+.frel-desc { min-width:14rem; }
+.frel-clientes { max-width:16rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.frel-pct { display:inline-block; width:2.6rem; height:.4rem; border-radius:999px; background:var(--trilha-medidor); overflow:hidden; vertical-align:middle; margin-right:.3rem; }
+.frel-pct i { display:block; height:100%; background:var(--primaria); }
+.frel-total th, .frel-total td { font-weight:700; border-top:2px solid var(--borda); background:var(--primaria-suave); position:sticky; bottom:0; }
+@media print {
+  .frel-rolagem { max-height:none; overflow:visible; }
+  .frel-tabela thead th, .frel-total th, .frel-total td { position:static; }
+  .frel-capa, .frel-kpi, .frel-trilha i, .frel-medidor b { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .frel-paineis, .frel-kpis { break-inside:avoid; }
+}
 
 /* ---------- Banco de dados › periodicidade da sincronização ---------- */
 .sinc-agenda { min-width:12rem; }

@@ -317,6 +317,8 @@ Route::middleware('auth')->group(function () {
     // Falta de produtos (ZB5): lista cruzada com a produção, painéis e filtros salvos.
     Route::middleware('permissao:falta_produtos')->prefix('producao/falta-de-produtos')->name('falta-produtos.')->group(function () {
         Route::get('/', [FaltaProdutoController::class, 'index'])->name('index');
+        // Relatório gerencial de um mês (abre pelo gráfico mês a mês; fora do menu).
+        Route::get('relatorio', [FaltaProdutoController::class, 'relatorio'])->name('relatorio');
         Route::post('filtros', [FaltaProdutoController::class, 'salvarFiltro'])->name('filtros.salvar');
         Route::delete('filtros/{filtro}', [FaltaProdutoController::class, 'excluirFiltro'])->name('filtros.excluir');
     });
