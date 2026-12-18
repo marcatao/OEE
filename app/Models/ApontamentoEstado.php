@@ -39,9 +39,12 @@ class ApontamentoEstado extends Model
     {
         $desde = CarbonImmutable::instance($inicio)->subDays(self::DIAS_FOLGA_PERIODO);
 
+        // Dois ramos que usam índice: os que começam dentro da folga (seek em (maquina_id, inicio)) e os em aberto que
+        // começaram antes dela (índice filtrado "fim IS NULL" no SQL Server). Mesmo resultado da regra anterior.
         return $query->where('inicio', '<', $fim)
-            ->where(fn ($q) => $q->whereNull('fim')
-                ->orWhere(fn ($e) => $e->where('fim', '>', $inicio)->where('inicio', '>=', $desde)));
+            ->where(fn ($q) => $q->where(fn ($r) => $r->where('inicio', '>=', $desde)
+                ->where(fn ($f) => $f->whereNull('fim')->orWhere('fim', '>', $inicio)))
+                ->orWhere(fn ($a) => $a->whereNull('fim')->where('inicio', '<', $desde)));
     }
 
     /**

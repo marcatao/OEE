@@ -3,6 +3,7 @@
 namespace App\Services\Assistente;
 
 use Anthropic\Core\Exceptions;
+use Anthropic\Core\Exceptions\APIStatusException;
 use Throwable;
 
 /**
@@ -63,7 +64,10 @@ final readonly class DiagnosticoErro
     private static function mensagemApi(Throwable $e): string
     {
         $texto = $e->getMessage();
-        if (preg_match('/"message"\s*:\s*"((?:[^"\\\\]|\\\\.)*)"/', $texto, $m)) {
+        // SDK novo (1.2x): a exceção da API traz o status e a mensagem do corpo prontos.
+        if ($e instanceof APIStatusException && ($api = $e->getAPIMessage())) {
+            $texto = ($e->status ? "HTTP {$e->status} - " : '').$api;
+        } elseif (preg_match('/"message"\s*:\s*"((?:[^"\\\\]|\\\\.)*)"/', $texto, $m)) {
             $status = preg_match('/"status"\s*:\s*(\d+)/', $texto, $s) ? "HTTP {$s[1]} - " : '';
             $texto = $status.stripcslashes($m[1]);
         }

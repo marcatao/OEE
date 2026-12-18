@@ -303,6 +303,70 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   etapas_vistas|tempos|movimento_dia|produtividade`, `regras_etapa_pedido`) ficaram sem uso: apagar só à mão com
   `faturamento:remover-tabelas-wms --confirmar` (nunca em migração). Cores `--pv-*` (claro, escuro e `data-tema`;
   `--pv-cancelado`). Assistente: consulta `pedidos_venda`. Sem unidade.
+- **Compras › Pedidos de compra** (pedido do usuário em 18/12/2026; seção "Compras" do menu, rotas `compras.pedidos.*`,
+  `Compras\PedidoCompraController`, telas `compras.pedidos.*`, CSS `.pc-*` só com as variáveis do tema): permissão
+  `compras_pedidos` que EXIGE o perfil `admin_tecnologia` (por enquanto só o Administrador de Tecnologia;
+  `permissoes_exigem_perfil`). Cópias do servidor vinculado `[ALUMBRAPRD].[CMT8F4_145045_PR_PD]` SÓ por procedure (sem
+  importador PHP): `fornecedores` = SA2010 (`dbo.sp_sincronizar_fornecedores`, item `fornecedores`, roda ANTES) e
+  `pedidos_compra_protheus` = SC7010, um item por linha + `pedidos_compra_aprovacoes` = SCR010 (CR_TIPO PC/IP/AE) com o
+  nome do aprovador da SAK010 (`dbo.sp_sincronizar_pedidos_compra`, item `pedidos_compra_protheus`). `pedidos_compra`
+  (sem sufixo) é OUTRA tabela (pedidos gerados pelo portal na muro ZP1/ZP2). **Só o que mudou**: regra ÚNICA
+  `dbo.sp_protheus_filtro_alterados` (marca = maior `s_t_a_m_p_`/`i_n_s_d_t_` já gravada no portal, margem de 10 min;
+  confere pelo INFORMATION_SCHEMA se a tabela do Protheus tem as colunas de controle do DBAccess; a que falta vem
+  NULL) → lê só os alterados/incluídos, inclusive os excluídos (`D_E_L_E_T_ = '*'` sai do portal); portal vazio,
+  `@completa = 1` ou tabela sem as colunas = carga completa (apaga o que não veio; leitura completa vazia com dados =
+  erro). MERGE pelo R_E_C_N_O_; fornecedor ligado por C7_FORNECE + C7_LOJA (filial do pedido ou compartilhada). Situação
+  calculada na TELA, regra única `App\Services\Compras\PainelPedidosCompra`: item encerrado = C7_RESIDUO ou C7_ENCER 'E'
+  ou C7_QUJE ≥ C7_QUANT; senão C7_CONAPRO B = aguardando aprovação, R = rejeitado, L/vazio = aprovado (atrasado com
+  C7_DATPRF < hoje); pedido = aprovacao > aprovado/atrasado > rejeitado > encerrado. Cartões (`CARTOES`, clicáveis):
+  Pendentes, Faltam aprovação, Aprovados, Atrasados (em aberto de qualquer data, valor = saldo a receber), Encerrados e
+  Rejeitados (emitidos no período, `FiltroPedidosCompra`, padrão 90 dias); "Quem pode aprovar" = SCR CR_STATUS 02 dos
+  pedidos aguardando, por aprovador (usuário do portal pelo `usuarios.id_protheus` = CR_USER); página do pedido com a
+  alçada e os itens. **Fornecedor e centros de custo** (18/12/2026): nome = RAZÃO SOCIAL do cadastro `fornecedores`
+  (`PainelPedidosCompra::fornecedoresDe`: vínculo da procedure ou C7_FORNECE + C7_LOJA, prefere a filial do pedido,
+  a compartilhada, a filial "pai" e, por último, qualquer uma — as procedures ligam na mesma ordem); sem cadastro =
+  "Fornecedor X (sem cadastro)". **Centros de custo** (informado pelo usuário em 18/12/2026): ORIGEM = `C7_CC`, DESTINO =
+  `C7_CC_DES` (coluna `c7_cc_des`, lida só se existir na SC7010; NULL = ainda não lida → a procedure relê a SC7 inteira uma
+  vez; a coluna antiga `c7_xccori` ficou sem uso), descrição pelo cadastro `centros_custo` (partial `compras.pedidos._cc`;
+  vários CCs nos itens = "vários"). **Comprador** = nome do usuário do `C7_USER` (`comprador_nome`: SYS_USR USR_ID →
+  USR_NOME, senão SY1 Y1_USER → Y1_NOME, cada uma só se existir; gravado só onde mudou), na lista, na busca e no pedido.
+  **Visão por centro de custo** (item do menu abaixo de Pedidos de compra, rota `compras.centro-custo`, mesma permissão;
+  regra única `App\Services\Compras\VisaoCentroCusto`, telas `compras.centro-custo.*`, CSS `.pcc-*`): abre no MÊS ATUAL e no
+  CC da Tecnologia (`CC_PADRAO_TEXTO` na descrição); CC pela origem (padrão) ou destino; valor comprado = pedidos EMITIDOS
+  no mês, sem rejeitados (C7_CONAPRO R), resíduo eliminado = só o entregue; cartões (comprado, média dos 12 meses
+  anteriores com compra e variação, recebido, a receber, aguardando aprovação, total dos 13 meses), gráfico SVG do mês + 12
+  anteriores (barra clicável abre o mês), 5 principais fornecedores, "Por apelido" e os pedidos do mês. **Apelidos**
+  (pedido do usuário em 18/12/2026; ex.: CLARO S.A. + produto da conta = "Linhas de celular"): tabela do portal
+  `compras_apelidos` (`App\Models\Compras\ApelidoCompra`, Auditavel) por FORNECEDOR + LOJA + PRODUTO (C7_FORNECE +
+  C7_LOJA + C7_PRODUTO) → vale para todos os pedidos dessa combinação; regra única `App\Services\Compras\ApelidosCompras`
+  (`mapa`, `doItem`, `itensParaEditar`, `salvar`: em branco = desativa, nunca apaga); partial `compras._apelidos`
+  (etiquetas + "✎" que abre o `<dialog>` com um campo por produto do pedido; rota `compras.apelidos.salvar`, mesma
+  permissão, volta para a tela de origem) na lista de pedidos, na página do pedido (topo + cada item) e na Visão por
+  centro de custo; a busca da lista procura também no apelido. **Visão por CC refeita** (pedido do usuário em 18/12/2026):
+  cada quadro na largura inteira e "Pedidos do mês" PRIMEIRO (depois Resumo, Mês a mês, Principais fornecedores, Por
+  apelido); cada pedido num CARTÃO COMPACTO (`.pcc-ped`; "otimize a altura", 18/12/2026): cabeçalho numa linha (nº, emissão,
+  situação · fornecedor + tags · Solicitante = `comprador_nome`, "Aprovado por" = SCR CR_STATUS 03, CC destino), uma faixa
+  com Valor do pedido · NF lançada · Pago · A pagar + barra "% pago" + ações (Observação = C7_OBS, Notas e títulos em
+  `<dialog>`, Abrir pedido) e a tabela baixa dos itens com o apelido de cada um; legenda e busca no navegador
+  (`[data-pcc-filtro]`). **Apelido = do ITEM, tags = do PEDIDO** (pedido do usuário em 18/12/2026): o apelido
+  (`compras_apelidos`, fornecedor + loja + produto, partial `compras._apelido-item`) fica só nas linhas dos itens (página do
+  pedido e Visão por CC; a lista mostra os apelidos dos itens só para leitura); o pedido ganha TAGS incluídas uma a uma
+  (`compras_pedido_tags` filial + número, `TagPedidoCompra`, regra única `App\Services\Compras\TagsPedidosCompra`: mesma tag
+  sem diferença de maiúsculas/acentos não repete no pedido, a grafia já usada é reaproveitada, remover = `removido_em/por`;
+  partial `compras._tags` + `compras._tags-sugestoes` (datalist + `public/oee/js/compras-tags.js`, JSON sem recarregar;
+  sem JS volta para a tela); rotas `compras.tags.incluir|remover`) na lista, na página do pedido e na Visão por CC, busca
+  da lista pela tag e quadro "Por tag" (pedido com várias tags conta em cada uma). Notas e
+  títulos = cópias NOVAS pela procedure `dbo.sp_sincronizar_notas_pedidos_compra` (item `notas_pedidos_compra`, depois dos
+  pedidos; só o que mudou como as outras): `notas_entrada_compra` = SD1010 com D1_PEDIDO + F1_PREFIXO/F1_DUPL da SF1010,
+  `titulos_pagar_compra` = SE2010 com E2_ORIGEM MATA100/MATA103. Regra única `App\Services\Compras\NotasTitulosPedidos`:
+  NF = D1_TOTAL + D1_VALIPI da mesma filial; títulos pela nota (prefixo, número, fornecedor, loja); pago = E2_VALOR −
+  E2_SALDO; nota com vários pedidos = parte do pedido no valor da nota. **Aprovadores** (Compras › Aprovadores, pedido do usuário em 18/12/2026; rotas `compras.aprovadores|.vincular`,
+  mesma permissão, `Compras\AprovadorCompraController`, tela `compras.aprovadores.index`, CSS `.pca-*`): lista os
+  aprovadores das alçadas copiadas (SCR, chave = CR_APROV ou o CR_USER sem código) com pedidos esperando, aprovados e
+  última aprovação, e vincula cada um a um USUÁRIO DO PORTAL (`compras_aprovadores`, `AprovadorCompra`, Auditavel; em
+  branco = volta ao automático, a linha nunca é apagada). Regra ÚNICA `App\Services\Compras\AprovadoresCompras::usuariosDe`:
+  vínculo da tela > `usuarios.id_protheus` = CR_USER; usada em "Quem pode aprovar" e na alçada da página do pedido.
+  Testes: `PedidosCompraProtheusTest`.
 - `estruturas_produto` (SG1) e `roteiros_operacao` (SG2) são cópias (só consulta). `ferramentas` (SH4) é **mista**:
   campos `h4_*` vêm do Protheus a cada sincronização; `h4_qtdcavativas` (nasce = `h4_qtdcav`, nunca maior, editável
   pelos administradores), `unidade` e `disponivel` (nasce true; filtro Disponíveis/Indisponíveis na lista) são do portal
@@ -559,9 +623,35 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (env `OEE_OS_COMPRAS_PROTHEUS`, padrão false) esconde o box e recusa `os.pedidos-compra.da-ordem` (404); tabelas,
   pedidos já gerados e a solicitação de material continuam.
 - **Menu sem "Administração"** (pedido do usuário em 04/12/2026): Máquinas, Plantas e linhas e Calendários aparecem em
-  Produção E em Ordens de serviço (para os administradores, `ehAdmin()`; a seção aberta nessas telas é Ordens de
-  serviço); **Dispositivos IoT e Centros de custo** ficam na Segurança e as rotas `admin.iot.*`/`admin.centros-custo.*`
+  Produção E nos blocos de chamados (desde 18/12/2026: Máquinas e Plantas no bloco Manutenção, Calendários em Ordens de
+  serviço e nos blocos de unidade; ver "Menu de chamados por unidade"); **Dispositivos IoT e Centros de custo** ficam na Segurança e as rotas `admin.iot.*`/`admin.centros-custo.*`
   são `perfil:admin_tecnologia` (o cadastro da máquina só mostra o link do IoT para quem tem `podeSeguranca()`).
+- **Menu de chamados por unidade + escalonamento** (pedido do usuário em 18/12/2026, prévia aprovada): ordem do menu =
+  Dashboards, Produção, Ordens de serviço, **Manutenção**, Ferramentaria, Tecnologia, Compras, Faturamento, Portaria,
+  Recursos humanos, Webmaster, Segurança (blocos que não mudaram em `layouts.partials.menu.*`). Os quatro blocos de
+  chamados = regra ÚNICA `App\Support\MenuOrdensServico` (`BLOCOS`/`ITENS`; mesmas rotas e permissões de antes, nada
+  duplicado): nos blocos de unidade o link leva `?unidade=` (a tela abre filtrada; `partials.unidade-do-menu` mostra o
+  filtro nas telas sem abas) e só aparece com a unidade habilitada nos perfis; cadastros do bloco = administrador DAQUELA
+  unidade. `ModuloAtual::unidadeMenu()` (rota de chamados com `?unidade=` de uma unidade) abre o bloco e destaca o item
+  certo (`menu-link` com `params`). "Meus equipamentos" (Tecnologia) para TODO usuário logado. Tela nova de chamados:
+  acrescente em `MenuOrdensServico` e aceite `?unidade=`.
+  **Perfis** `gestor_manutencao` (Gestor de Manutenção) e `diretor_industrial` (Diretor Industrial), bloco Manutenção do
+  cadastro: veem as SS/OS da Manutenção (`AcessoOs::ehGestaoManutencao` no `filtrar`), painel, indicadores e tempo real.
+  **Escalonamento** = regra ÚNICA `App\Services\Manutencao\EscalonamentoManutencao` (comando `os:escalonar`, a cada
+  minuto): só unidade Manutenção e área com meta; ATENDIMENTO = SS sem 1º apontamento (pendente ou OS aberta sem
+  apontamento) da abertura da SS; REPARO = OS aberta com apontamento e não concluída, do 1º apontamento (as contas do
+  Painel). Passou a meta = aviso ao gestor; passado `os_areas_executantes.escalar_diretor_atendimento_min|reparo_min`
+  DEPOIS desse aviso (vazio = não escala) = diretor. Tabelas `os_escalonamentos` (chave única por chamado + tipo + nível,
+  `resolvido_em` quando atendida/concluída/cancelada; resolvido não volta) e `os_escalonamento_cientes`; aviso e "Ciente"
+  no histórico da SS/OS. Web: quadro fixo `layouts.partials.escalonamentos` (+ `public/oee/js/escalonamento.js`, rotas
+  `os.escalonamentos|.ciente`) e o sino; app 0.31.0+: `GET /api/app/escalonamentos`, `POST …/{id}/ciente`, `/eu`
+  `alerta_escalonamento`; o `ServicoAlertas` toca até "Ciente" (botão na notificação) ou a lista vir vazia.
+  **Apontamentos em tempo real** (`os.tempo-real`, permissão `os_tempo_real`; `TempoRealController` + regra
+  `ApontamentosTempoReal`, telas `manutencao.tempo-real.*`, CSS `.tr-*`, JS `tempo-real.js`): sem período = só quem está
+  apontando agora; com período = também os finalizados; atualiza a cada 30 s (`?parcial=1`).
+  **Apontar horas**: o card "Apontar como" é janela NÃO modal (X e Esc; não trava o menu) e não abre com apontamento
+  rodando; a fila aceita `unidade`. **Concluir OS**: só bloqueia apontamento RODANDO de outra pessoa (e componentes);
+  mantenedor vinculado sem apontamento = aviso informativo (`FluxoOrdemServico::avisosConcluir`).
 - **Indicadores da manutenção** (Ordens de serviço › Indicadores, permissão `os_indicadores` — administradores pelo
   `*`, demais por grupo/direto; pedido do usuário em 04/12/2026, a partir da apresentação da reunião setorial):
   `IndicadoresController` + regra única `App\Services\Manutencao\IndicadoresManutencao`, tela `manutencao.indicadores`
@@ -661,27 +751,43 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   com todas as peças na 1ª etapa do roteiro (OS antiga sem lote = `garantir` cria na 1ª vez que abre, com a etapa e as
   concluídas do componente); "Dividir lote" = N peças (1 a qtd − 1) para outra etapa do roteiro ainda não feita por elas
   (nunca a atual); OK = conclui a etapa atual para as peças do lote e vai para a próxima não concluída do roteiro (a seguinte;
-  depois as que ficaram para trás; o mantenedor pode escolher outra; sem nenhuma = lote concluído; a etapa nova começa em
-  Andamento) — só sem OUTRA pessoa apontando no lote (o controlador encerra antes o apontamento de quem dá o OK);
+  depois as que ficaram para trás; o mantenedor pode escolher outra; sem nenhuma = lote concluído; na etapa nova o lote
+  chega Pendente) — só sem OUTRA pessoa apontando no lote (o controlador encerra antes o apontamento de quem dá o OK);
   mesmo componente + mesma etapa + mesmas concluídas = JUNTAM sozinhos (o mais antigo fica, o outro `encerrado_em` +
-  `juntado_no_id`, apontamentos abertos passam para ele; Andamento se algum estava); estado Andamento/Parado por lote.
+  `juntado_no_id`, apontamentos abertos passam para ele; estado pela `LoteFerramentaria::PRECEDENCIA`). **Estado do lote**
+  (18/12/2026, prévia aprovada; `LoteFerramentaria::ESTADOS`, coluna sem CHECK): Andamento · Pendente (todo lote que CHEGA
+  numa etapa: inicial, dividido, OK) · Parado · Concluído (terminou a etapa, espera passar); o START do apontamento passa
+  para Andamento (`LotesFerramentaria::aoIniciarApontamento`, chamado no `FluxoOrdemServico::iniciarApontamento`); os
+  outros à mão (select no `_lote`, encerramento do painel). OK com `quantidade` menor que o lote ("Passar peças") = só
+  essas peças concluem a etapa e vão num lote novo (`okParcial`; o resto fica, quem aponta nele continua).
   STATUS do componente = Σ (peças × etapas do roteiro concluídas) ÷ (peças × etapas) (`ComponenteFerramentaria::
   etapasPecas|percentual`, também o `ComponenteOs`); etapa do componente "✓" = todas as peças a fizeram. Histórico
   `lote_dividido|lote_ok|lote_estado|lotes_juntados` (quem, quando, de → para, qtd). Rotas `ferramentaria.lotes.estado|
-  dividir|ok` (quem executa a OS); `ferramentaria.componentes.prioridade` = Gestores + `admin_ferramentaria`
+  dividir|ok|passar` (quem executa a OS); `ferramentaria.componentes.prioridade` = Gestores + `admin_ferramentaria`
   (`ComponentesFerramentaria::gerePrioridades`; o mantenedor só vê). **Na OS** (`ferramentaria._componentes-os`, no lugar
   do box comum; SEM o quadro Estoque na Ferramentaria): roteiro, status e os lotes (`ferramentaria._lote`: "2 pç — CNC
-  ACABAMENTO — Andamento", Parar/Retomar, Dividir lote e OK em `<dialog>`, Apontar horas). **Apontar horas**: OS com
+  ACABAMENTO — Andamento", select do estado, Dividir lote e OK em `<dialog>`, Apontar horas). **Apontar horas**: OS com
   componentes exige o LOTE ao iniciar (`lote_id`; `componente_id` só vale com um lote aberto) — `os_apontamentos_horas.
   ferr_lote_id` + `ordem_componente_id`; `?ordem=&componente=&lote=` põe a OS no topo com os lotes
-  (`ferramentaria._controles-apontar`; `&ok=1` abre o quadro do OK); o apontamento rodando tem "OK — etapa (N pç)".
+  (`ferramentaria._controles-apontar`; `&ok=1` abre o quadro do OK); o apontamento rodando tem "OK — etapa (N pç)" e
+  (18/12/2026) foto, componente, lote, etapa e estado (`.ap-rodando-ferr`).
   **Painel TV** (`ferramentaria.painel`, `PainelFerramentaria`, tela cheia escura, `?parcial=1` a cada 30 s, classes
-  `.ferr-*`, variáveis `--ferr-*`): uma coluna por etapa ativa, UM CARD POR LOTE pela prioridade do componente; card só
-  com título (abre a OS), "OS nº", "Prazo" (vermelho vencido, "—" sem), barra com %, START/OK (Apontar horas com OS,
-  componente e lote) e a prioridade — botão "⇅ Pn" com o seletor 1–50 ("em uso", `<dialog>` fora da área que atualiza,
-  lista em `data-ferr-prioridades`, volta ao painel com `painel_ok`) só para quem `gerePrioridades`; componente em mais de
-  um lote = mesma cor de borda (`--ferr-lote-1..8`) + selo "2/4 pç"; borda verde = alguém apontando no lote. Testes:
-  `FerramentariaTest`.
+  `.ferr-*`, variáveis `--ferr-*`): cabeçalho com logo, "SISTEMA DE APONTAMENTOS KANBAN", "Ao vivo · atualizado às",
+  relógio, "Tela cheia" e "Voltar ao portal"; uma coluna por etapa ativa com o contador, UM CARD POR LOTE pela prioridade
+  do componente. Card (18/12/2026, prévia aprovada): FOTO do componente no topo de ponta a ponta (sem imagem = ⚙), sobre
+  ela o selo "P#" (botão "⇅ Pn" com o seletor 1–50 — "em uso", `<dialog>` fora da área que atualiza, lista em
+  `data-ferr-prioridades`, volta com `painel_ok` — só para quem `gerePrioridades`), "x/y pç" (componente em mais de um
+  lote, + a mesma cor de borda `--ferr-lote-1..8`) e quem aponta; título (abre a OS), "OS nº", "Prazo" (vermelho vencido,
+  "—" sem), estado do lote (`.ferr-estado-*`), barra com %, START e OK (Apontar horas com `&ok=1`). **Pop-ups no próprio
+  painel** (`<dialog class="ferr-pop">` fora da área que atualiza, preenchidos pelo JSON `data-ferr-lote` =
+  `PainelFerramentaria::cartao`): START = Tela 1 (OS, descrição, componente + foto, "Quem vai apontar": padrão = logado,
+  lista `PainelFerramentaria::quemPodeApontar` = "Apontar como" do `FilaApontamento` só com os da Ferramentaria — outro só
+  para quem aprova OS) → Tela 2 (peças do lote + "Apontar horas" = `os.apontamentos.iniciar` com `lote_id`,
+  `mantenedor_id`, `voltar=painel`). Card com apontamento aberto (borda verde) = clicar abre o ENCERRAMENTO: dados + quem
+  (os que apontam no lote; padrão = logado) + "Encerrar horas" (descrição + estado do lote depois →
+  `os.apontamentos.encerrar` com `voltar=painel`) ou "Passar peças para outra etapa" (quantidade + etapa + descrição →
+  `ferramentaria.lotes.passar`: encerra o apontamento de quem foi escolhido e dá o OK com a quantidade, numa transação).
+  Testes: `FerramentariaTest`.
 - **Abertura de SS**: em etapas (unidade → área executante → máquina/CC → o que precisa → descrição); a unidade só
   lista as liberadas ao login (`SolicitacaoController::unidadesPermitidas`) e filtra áreas e máquinas; recurso = MÁQUINA ou FERRAMENTA/MOLDE (SH4, `ferramenta_id` na SS e na OS, só nas unidades de
   `oee.os_unidades_ferramenta` = Manutenção e Ferramentaria, da mesma unidade; nunca os dois; `AcessoOs::ferramentas()`); flags "máquina

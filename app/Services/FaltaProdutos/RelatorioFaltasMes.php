@@ -7,6 +7,7 @@ use App\Models\ProdutoProtheus;
 use App\Services\CustoOrdemProducao;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -64,6 +65,18 @@ final class RelatorioFaltasMes
      * @return array<string, string> chave => "dezembro de 2026"
      */
     public function meses(): array
+    {
+        // Guardado até a próxima mudança da cópia (quantidade, maior id e última sincronização): a tela das faltas
+        // chama a cada abertura e a leitura percorre a tabela inteira.
+        $assinatura = FaltaProduto::query()->selectRaw('COUNT(*) as n, MAX(id) as maior, MAX(sincronizado_em) as sinc')->first();
+        $chave = 'falta-produtos:meses:'.md5(json_encode([(int) $assinatura?->n, (int) $assinatura?->maior,
+            (string) $assinatura?->sinc, FiltroFaltaProdutos::fuso()]));
+
+        return Cache::remember($chave, now()->addDay(), fn () => $this->lerMeses());
+    }
+
+    /** @return array<string, string> */
+    private function lerMeses(): array
     {
         $fuso = FiltroFaltaProdutos::fuso();
         $meses = [];

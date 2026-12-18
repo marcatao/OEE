@@ -3367,7 +3367,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `ID_FUNC` | `int` | sim |  |  |
 | `DT_CURTIU` | `datetime` | sim |  |  |
 
-**Índices:** `IX_REP003_POST_FUNC` (ID_POST, ID_FUNC)
+**Índices:** `IX_REP003_POST_FUNC` (ID_POST, ID_FUNC) · `IX_REP003_DATA` (DT_CURTIU)
 
 ### REP004
 
@@ -3381,7 +3381,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `DN_COMENTARIO` | `nvarchar(max)` | sim |  |  |
 | `DT_COMENTARIO` | `datetime` | sim |  |  |
 
-**Índices:** `IX_REP004_POST` (ID_POST, DT_COMENTARIO)
+**Índices:** `IX_REP004_POST` (ID_POST, DT_COMENTARIO) · `IX_REP004_FUNC_POST` (ID_FUNC, ID_POST) · `IX_REP004_DATA` (DT_COMENTARIO)
 
 ### REP005
 
@@ -3394,7 +3394,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `ID_FUNC` | `int` | sim |  |  |
 | `DT_VISUALIZACAO` | `datetime` | sim |  |  |
 
-**Índices:** `IX_REP005_POST_FUNC` (ID_POST, ID_FUNC)
+**Índices:** `IX_REP005_POST_FUNC` (ID_POST, ID_FUNC) · `IX_REP005_FUNC_POST` (ID_FUNC, ID_POST)
 
 ### acessos_auditoria_eventos
 
@@ -4488,6 +4488,8 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 |---|---|---|---|---|
 | `grupo_id` | `bigint` | não |  | PK; FK → `grupos.id` |
 | `usuario_id` | `bigint` | não |  | PK; FK → `usuarios.id` |
+
+**Índices:** `ix_grupo_usuario_usuario` (usuario_id, grupo_id)
 
 ### grupos
 

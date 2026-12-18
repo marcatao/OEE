@@ -376,9 +376,9 @@ class CardapioTest extends TestCase
         $this->assertStringContainsString('O que os solicitantes veem em cada dia', $html);
         $inicio = strpos($html, 'cardapio-resumo-dias');
         $resumo = substr($html, $inicio, strpos($html, '<h3 class="cardapio-subtitulo">Opções</h3>') - $inicio);
-        $this->assertSame(1, substr_count($resumo, '<li>Omelete</li>'));
-        $this->assertSame(2, substr_count($resumo, '<li>Omelete de frios</li>'));
-        $this->assertSame(0, substr_count($resumo, '<li>Filé de frango</li>'));
+        $this->assertSame(1, substr_count($resumo, '<li title="Omelete">Omelete</li>'));
+        $this->assertSame(2, substr_count($resumo, '<li title="Omelete de frios">Omelete de frios</li>'));
+        $this->assertSame(0, substr_count($resumo, '>Filé de frango</li>'));
         // Qua–dom sem opção: só o domingo some; os outros aparecem com o aviso (18/12/2026).
         $this->assertSame(1, substr_count($html, 'Nenhuma opção: o dia não aparece.'));
         $this->assertSame(4, substr_count($html, 'Nenhuma opção: aparece &quot;Sem opção disponível neste dia&quot;.'));
