@@ -34,7 +34,7 @@
         @else
           <ul>
             @foreach ($d['opcoes'] as $o)
-              <li>{{ $o->nome }}</li>
+              <li title="{{ $o->nome }}">{{ $o->nome }}</li>
             @endforeach
           </ul>
         @endif
