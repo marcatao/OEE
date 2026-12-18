@@ -190,30 +190,6 @@ class CardapioSemanal
     }
 
     /**
-     * Lembrete dos prazos para quem pede (as opções ativas; 17/12/2026): as normais agrupadas pelo horário e cada
-     * premium com o dela (títulos "Opção Light" e "Premium", 17/12/2026).
-     *
-     * @return list<array{titulo: string, texto: string}>
-     */
-    public function lembretes(): array
-    {
-        $ativas = $this->opcoesAtivas();
-        $linhas = [];
-        $normais = $ativas->reject(fn (OpcaoLight $o) => $o->premium)->groupBy(fn (OpcaoLight $o) => $o->horaLimite())->sortKeys();
-        foreach ($normais as $hora => $opcoes) {
-            $titulo = $normais->count() === 1 ? 'Opção Light' : $opcoes->pluck('nome')->implode(', ');
-            $linhas[] = ['titulo' => $titulo, 'texto' => 'até as '.$hora.' do próprio dia.'];
-        }
-        foreach ($ativas->filter(fn (OpcaoLight $o) => $o->premium) as $o) {
-            // Título curto (pedido do usuário em 17/12/2026): "Premium"; o nome só entra se for outro (a regra de sexta continua no texto).
-            $titulo = mb_strtolower(trim($o->nome)) === 'premium' ? 'Premium' : 'Premium — '.$o->nome;
-            $linhas[] = ['titulo' => $titulo, 'texto' => 'até as '.$o->horaLimite().' de quinta-feira (dia anterior).'];
-        }
-
-        return $linhas;
-    }
-
-    /**
      * Os 7 dias da semana ATUAL (segunda a domingo, local), cada um com a situação e o pedido do usuário.
      *
      * `opcoes` = as opções ativas servidas naquele dia da semana.

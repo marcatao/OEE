@@ -2638,8 +2638,6 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .cardapio-premium-aviso { display:none; flex-basis:100%; }
 .cardapio-checks-dias:disabled { opacity:.6; }
 .cardapio-checks-dias:disabled .cardapio-premium-aviso { display:block; }
-.cardapio-lembrete { margin:.75rem 0 0; padding:.6rem .85rem; border:1px solid var(--primaria); border-radius:10px; background:var(--primaria-suave); font-size:.92rem; }
-.cardapio-lembrete ul { margin:.3rem 0 0; padding-left:1.1rem; display:grid; gap:.15rem; }
 #opcoes-light h2 .etiqueta { vertical-align:middle; margin-left:.35rem; font-size:.75rem; color:var(--primaria); }
 .cardapio-gestao > summary { list-style:none; display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .9rem; cursor:pointer; }
 .cardapio-gestao > summary::-webkit-details-marker { display:none; }

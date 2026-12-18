@@ -118,17 +118,8 @@
   <section class="cartao cardapio-light" id="pratos" aria-labelledby="light-titulo">
     <h2 id="light-titulo">Opções de prato</h2>
     <p class="suave">Escolha o seu prato para qualquer dia da semana. Até o prazo do prato escolhido dá para trocar ou cancelar.</p>
-    {{-- Lembrete dos prazos (17/12/2026): pelo horário de cada opção definido pelo gestor do cardápio. --}}
-    @if (! empty($lembretes))
-      <div class="cardapio-lembrete" role="note">
-        <strong>Prazos para pedir</strong>
-        <ul>
-          @foreach ($lembretes as $l)
-            <li><strong>{{ $l['titulo'] }}</strong>: {{ $l['texto'] }}</li>
-          @endforeach
-        </ul>
-      </div>
-    @endif
+    {{-- Sem o quadro geral "Prazos para pedir" (pedido do usuário em 18/12/2026): cada dia mostra só as opções ativas
+         nele, cada uma com o seu prazo. --}}
 
     {{-- Só os dias com alguma opção servida (ou com pedido seu): cada opção vale nos dias marcados pelo gestor. --}}
     @if (empty($semana))

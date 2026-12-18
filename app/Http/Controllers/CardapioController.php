@@ -29,7 +29,6 @@ class CardapioController extends Controller
             'atual' => $atual,
             'semana' => $this->cardapio->diasVisiveis($this->cardapio->semana($u)),
             'horaLimite' => $this->cardapio->horaLimite(),
-            'lembretes' => $this->cardapio->lembretes(),
             'gerencia' => $gerencia,
         ];
         if ($gerencia) {

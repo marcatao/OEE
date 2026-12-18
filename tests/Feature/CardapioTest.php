@@ -477,9 +477,9 @@ class CardapioTest extends TestCase
         $this->actingAs($this->ana)->post('/oee/cardapio/light', ['hora_refeicao' => '12:00', 'opcao_id' => $premium->id, 'dia' => $sexta])->assertSessionHasNoErrors();
         $this->post('/oee/cardapio/light', ['hora_refeicao' => '12:00', 'opcao_id' => $premium->id, 'dia' => '2026-12-17'])->assertSessionHasErrors('opcao_id');
         $html = $this->get('/oee/cardapio')->assertOk()->getContent();
-        $this->assertStringContainsString('Prazos para pedir', $html);
-        $this->assertStringContainsString('Premium — Prato Premium</strong>: até as 11:00 de quinta-feira (dia anterior).', $html);
-        $this->assertStringContainsString('<strong>Opção Light</strong>: até as 08:30 do próprio dia.', $html);
+        // Sem o quadro geral "Prazos para pedir" (18/12/2026): cada dia mostra só as opções ativas nele.
+        $this->assertStringNotContainsString('Prazos para pedir', $html);
+        $this->assertStringNotContainsString('Opção Light', $html);
 
         // Qui 17/12 10:59: ainda troca (para Omelete e de volta).
         Carbon::setTestNow(Carbon::parse('2026-12-17 13:59:00', 'UTC'));
@@ -519,8 +519,9 @@ class CardapioTest extends TestCase
             ->assertSessionHasErrors(['opcao_id' => 'Os pedidos de prato de hoje fecharam às 08:30.']);
         $this->post('/oee/cardapio/light', ['hora_refeicao' => '12:00', 'opcao_id' => $omelete->id])->assertSessionHasNoErrors();
         $html = $this->get('/oee/cardapio')->getContent();
-        $this->assertStringContainsString('<strong>Omelete</strong>: até as 10:00 do próprio dia.', $html);
-        $this->assertStringContainsString('<strong>Omelete de frios, Filé de frango</strong>: até as 08:30 do próprio dia.', $html);
+        // O prazo diferente do padrão aparece na própria opção de cada dia (o quadro geral saiu em 18/12/2026).
+        $this->assertStringContainsString('Omelete — até 10:00', $html);
+        $this->assertStringNotContainsString('Prazos para pedir', $html);
 
         // Voltar ao padrão grava vazio (segue o 08:30); virar premium guarda os dias marcados.
         $this->actingAs($this->autor)->patch('/oee/cardapio/opcoes/'.$omelete->id.'/dias', ['prazo_enviado' => '1', 'dias' => [2, 4], 'hora_limite' => '08:30'])
