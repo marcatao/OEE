@@ -48,7 +48,17 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   usuário · Por página · Matriz por módulo, indicadores-filtro, pontos de atenção (liberação direta e repetida, página
   restrita, "recebe e não abre" = exige perfil/sem perfil, sem uso há `DIAS_SEM_USO` 90 dias, mobile), CSV; detalhe no
   quadro do `[data-detalhe-url]` (`data-detalhe-rotulo`, `data-detalhe-abrir`); "Editar usuário" (só `podeSeguranca()`)
-  leva `?voltar=auditoria` e o salvar volta com `?abrir=ID`. Só leitura. **`Usuario::pode()` = regra ÚNICA
+  leva `?voltar=auditoria` e o salvar volta com `?abrir=ID`. Não altera acesso nenhum. **Boas práticas** (pedido do
+  usuário em 17/12/2026): REVISÃO PERIÓDICA (recertificação) por usuário (`acessos_revisoes`, `RevisaoAcesso`, rota
+  `cadastros.auditoria.revisar`; resultado `adequado` | `ajustar` — ajustar exige observação; cada revisão = linha nova;
+  ninguém revisa a si mesmo; só usuário ativo com perfil) com prazo `DIAS_REVISAO` 180 / `DIAS_REVISAO_PRIVILEGIADO` 90
+  (administrador ou quem abre página restrita) e situação nunca | em_dia | vencida | mudou (`impressao` = SHA-256 das
+  CONCESSÕES — perfis efetivos, grupos ativos, páginas dos grupos e diretas; mudar o catálogo do config NÃO conta) |
+  ajustar, indicador, filtro, coluna e CSV; "desde … por …" de cada perfil próprio e liberação direta
+  (`usuario_perfis|usuario_permissoes.criado_em/por`); exportação do CSV registrada em `acessos_auditoria_eventos` (sem
+  retenção; lista "Exportações registradas" na tela); "Gerado em … por …" na tela/impressão; respostas com
+  `Cache-Control: no-store`; o detalhe calcula SÓ aquele usuário (`AuditoriaAcessos::usuario`), a lista tudo em lote
+  com o config lido uma vez (`RegraPermissao::configuracao`; ~150 ms para 500 usuários). **`Usuario::pode()` = regra ÚNICA
   `App\Support\RegraPermissao::avaliar`** (devolve também as origens e o motivo; `explicarPermissao`), a mesma da
   auditoria, que monta todos os usuários em lote (`Usuario::perfisGravados|juntarPerfis|unidadesDosPerfis`) — mudou uma
   regra de acesso? mude SÓ lá (`AuditoriaAcessosTest` confere portal × auditoria em todas as páginas). Permissões `seguranca_painel|historico|paginas|

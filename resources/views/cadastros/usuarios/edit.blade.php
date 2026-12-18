@@ -4,7 +4,9 @@
 
 @section('conteudo')
 <section class="cartao">
-  <p class="trilha">Segurança › <a href="{{ route('cadastros.usuarios.index') }}">Usuários</a></p>
+  {{-- Veio da Auditoria de acessos (17/12/2026): salvar ou cancelar volta para ela, com a pessoa aberta. --}}
+  @php($voltarAuditoria = request('voltar', old('voltar')) === 'auditoria')
+  <p class="trilha">Segurança › <a href="{{ route('cadastros.usuarios.index') }}">Usuários</a>@if ($voltarAuditoria) · <a href="{{ route('cadastros.auditoria', ['abrir' => $usuario->id]) }}">voltar para a Auditoria de acessos</a>@endif</p>
   <h1>{{ $usuario->nome }}</h1>
 
   <dl class="dados-curtos">
@@ -27,6 +29,7 @@
 
   <form method="post" action="{{ route('cadastros.usuarios.update', $usuario) }}" class="formulario-vertical" id="form-usuario">
     @csrf @method('put')
+    @if ($voltarAuditoria)<input type="hidden" name="voltar" value="auditoria">@endif
 
     <fieldset>
       <legend>Perfis</legend>
@@ -137,7 +140,7 @@
 
     <div class="acoes">
       <button class="botao" type="submit">Salvar</button>
-      <a class="botao secundario" href="{{ route('cadastros.usuarios.index') }}">Cancelar</a>
+      <a class="botao secundario" href="{{ $voltarAuditoria ? route('cadastros.auditoria', ['abrir' => $usuario->id]) : route('cadastros.usuarios.index') }}">Cancelar</a>
     </div>
   </form>
 

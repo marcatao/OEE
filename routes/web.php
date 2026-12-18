@@ -24,6 +24,7 @@ use App\Http\Controllers\BibliotecaGestaoController;
 use App\Http\Controllers\BoasVindasController;
 use App\Http\Controllers\Cadastros\AcessoController;
 use App\Http\Controllers\Cadastros\AcessoPaginaController;
+use App\Http\Controllers\Cadastros\AuditoriaAcessosController;
 use App\Http\Controllers\Cadastros\GrupoController;
 use App\Http\Controllers\Cadastros\PainelAcessosController;
 use App\Http\Controllers\Cadastros\SessaoController;
@@ -712,6 +713,12 @@ Route::middleware('auth')->group(function () {
         Route::get('acessos', AcessoController::class)->middleware('permissao:seguranca_historico')->name('acessos');
         Route::get('painel', PainelAcessosController::class)->middleware('permissao:seguranca_painel')->name('painel-acessos');
         Route::get('paginas', AcessoPaginaController::class)->middleware('permissao:seguranca_paginas')->name('acessos-paginas');
+        // Auditoria de acessos (17/12/2026): o que cada usuário abre e por quê (só leitura).
+        Route::middleware('permissao:seguranca_auditoria')->group(function () {
+            Route::get('auditoria', [AuditoriaAcessosController::class, 'index'])->name('auditoria');
+            Route::get('auditoria/usuarios/{usuario}', [AuditoriaAcessosController::class, 'usuario'])->name('auditoria.usuario');
+            Route::post('auditoria/usuarios/{usuario}/revisar', [AuditoriaAcessosController::class, 'revisar'])->name('auditoria.revisar');
+        });
         Route::middleware('permissao:seguranca_sessoes')->group(function () {
             Route::get('sessoes', [SessaoController::class, 'index'])->name('sessoes');
             Route::post('sessoes/{chave}/encerrar', [SessaoController::class, 'encerrar'])->where('chave', '[0-9a-f]{64}')->name('sessoes.encerrar');

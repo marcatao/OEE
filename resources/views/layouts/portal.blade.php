@@ -265,6 +265,9 @@
                 @include('layouts.partials.menu-link', ['rota' => 'cadastros.grupos.index', 'rotulo' => 'Grupos', 'icone' => 'grupos', 'ativo' => 'cadastros.grupos.*'])
               @endif
               {{-- Controle de acessos: liberável por grupo ou direto no usuário (permissões restritas). --}}
+              @if ($u->pode('seguranca_auditoria'))
+                @include('layouts.partials.menu-link', ['rota' => 'cadastros.auditoria', 'rotulo' => 'Auditoria de acessos', 'icone' => 'escudo', 'ativo' => 'cadastros.auditoria*'])
+              @endif
               @if ($u->pode('seguranca_painel'))
                 @include('layouts.partials.menu-link', ['rota' => 'cadastros.painel-acessos', 'rotulo' => 'Painel de logins', 'icone' => 'barras'])
               @endif

@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **170** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **172** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -133,6 +133,14 @@ erDiagram
         int ID_FUNC
         datetime DT_VISUALIZACAO
     }
+    acessos_auditoria_eventos {
+        bigint id PK
+        bigint usuario_id FK
+        datetime data_hora
+        nvarchar(30) acao
+        nvarchar(500) detalhe
+        nvarchar(45) ip
+    }
     acessos_paginas {
         bigint id PK
         bigint usuario_id FK
@@ -140,6 +148,16 @@ erDiagram
         nvarchar(120) rota
         nvarchar(300) caminho
         nvarchar(45) ip
+    }
+    acessos_revisoes {
+        bigint id PK
+        bigint usuario_id FK
+        datetime revisado_em
+        bigint revisado_por_id FK
+        nvarchar(20) resultado
+        nvarchar(500) observacao
+        nvarchar(64) impressao
+        nvarchar(max) concessoes
     }
     agendas_sincronizacao {
         bigint id PK
@@ -2428,7 +2446,10 @@ erDiagram
         datetime excluido_em
         bigint excluido_por_id FK
     }
+    usuarios ||--o{ acessos_auditoria_eventos : "usuario_id"
     usuarios ||--o{ acessos_paginas : "usuario_id"
+    usuarios ||--o{ acessos_revisoes : "usuario_id"
+    usuarios ||--o{ acessos_revisoes : "revisado_por_id"
     maquinas ||--o{ apontamentos : "maquina_id"
     turnos |o--o{ apontamentos : "turno_id"
     produtos |o--o{ apontamentos : "produto_id"
@@ -2729,7 +2750,9 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`REP003`](#REP003) | Sistema | `ID_CURTIDA` | 4 | 0 |
 | [`REP004`](#REP004) | Sistema | `ID_COMENTARIO` | 5 | 0 |
 | [`REP005`](#REP005) | Sistema | `ID_VISUALIZACAO` | 4 | 0 |
+| [`acessos_auditoria_eventos`](#acessos_auditoria_eventos) | Sistema | `id` | 6 | 1 |
 | [`acessos_paginas`](#acessos_paginas) | Sistema | `id` | 6 | 1 |
+| [`acessos_revisoes`](#acessos_revisoes) | Sistema | `id` | 8 | 2 |
 | [`agendas_sincronizacao`](#agendas_sincronizacao) | Sistema | `id` | 10 | 2 |
 | [`apontamentos`](#apontamentos) | Sistema | `id` | 13 | 5 |
 | [`apontamentos_estado`](#apontamentos_estado) | Sistema | `id` | 21 | 8 |
@@ -3088,6 +3111,21 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `IX_REP005_POST_FUNC` (ID_POST, ID_FUNC)
 
+### acessos_auditoria_eventos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `usuario_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `data_hora` | `datetime` | não |  |  |
+| `acao` | `nvarchar(30)` | não |  |  |
+| `detalhe` | `nvarchar(500)` | sim |  |  |
+| `ip` | `nvarchar(45)` | sim |  |  |
+
+**Índices:** `acessos_auditoria_eventos_data_hora_index` (data_hora)
+
 ### acessos_paginas
 
 **Origem:** Sistema OEE · **Chave primária:** `id`
@@ -3102,6 +3140,23 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `ip` | `nvarchar(45)` | sim |  |  |
 
 **Índices:** `acessos_paginas_data_hora_index` (data_hora) · `acessos_paginas_usuario_id_data_hora_index` (usuario_id, data_hora)
+
+### acessos_revisoes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `usuario_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `revisado_em` | `datetime` | não |  |  |
+| `revisado_por_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `resultado` | `nvarchar(20)` | não |  |  |
+| `observacao` | `nvarchar(500)` | sim |  |  |
+| `impressao` | `nvarchar(64)` | não |  |  |
+| `concessoes` | `nvarchar(max)` | sim |  |  |
+
+**Índices:** `acessos_revisoes_usuario_id_revisado_em_index` (usuario_id, revisado_em)
 
 ### agendas_sincronizacao
 

@@ -165,6 +165,11 @@ class UsuarioController extends Controller
             }
         });
 
+        // Veio da Auditoria de acessos: volta para ela com a pessoa aberta (se quem salvou pode vê-la).
+        if ($request->input('voltar') === 'auditoria' && $request->user()->pode('seguranca_auditoria')) {
+            return redirect()->route('cadastros.auditoria', ['abrir' => $usuario->id])->with('ok', "Cadastro de {$usuario->nome} atualizado.");
+        }
+
         return redirect()->route('cadastros.usuarios.index')->with('ok', "Cadastro de {$usuario->nome} atualizado.");
     }
 

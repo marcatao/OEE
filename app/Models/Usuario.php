@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\RegraPermissao;
 use App\Support\Unidades;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -83,8 +84,18 @@ class Usuario extends Authenticatable
     public function perfisAcesso(): array
     {
         // Os do próprio usuário + os que os grupos ATIVOS dele dão (ex.: gp_portaria → Portaria).
-        return $this->perfisCache ??= array_values(array_intersect(array_keys(self::perfisDisponiveis()),
-            array_unique(array_merge($this->perfisProprios(), $this->perfisDosGrupos()))));
+        return $this->perfisCache ??= self::juntarPerfis($this->perfisProprios(), $this->perfisDosGrupos());
+    }
+
+    /**
+     * Regra única dos perfis de acesso: os próprios + os dos grupos ativos, só os válidos, na ordem do config (também
+     * usada pela Auditoria de acessos, que monta todos os usuários de uma vez).
+     *
+     * @return list<string>
+     */
+    public static function juntarPerfis(array $proprios, array $dosGrupos): array
+    {
+        return array_values(array_intersect(array_keys(self::perfisDisponiveis()), array_unique(array_merge($proprios, $dosGrupos))));
     }
 
     /** @return list<string> perfis que vêm dos grupos ativos do usuário (marcados no grupo pelo administrador) */
@@ -110,10 +121,21 @@ class Usuario extends Authenticatable
      */
     public function perfisProprios(): array
     {
+        return self::perfisGravados($this->exists ? DB::table('usuario_perfis')->where('usuario_id', $this->id)->pluck('perfil')->all() : [],
+            $this->perfil);
+    }
+
+    /**
+     * Perfis próprios a partir das linhas de `usuario_perfis`; sem nenhuma, a coluna antiga "perfil" (admin = todos,
+     * operador = operador). Regra única (também usada pela Auditoria de acessos).
+     *
+     * @return list<string>
+     */
+    public static function perfisGravados(array $gravados, ?string $perfilColuna): array
+    {
         $validos = array_keys(self::perfisDisponiveis());
-        $gravados = $this->exists ? DB::table('usuario_perfis')->where('usuario_id', $this->id)->pluck('perfil')->all() : [];
         if (! $gravados) {
-            $gravados = match ($this->perfil) {
+            $gravados = match ($perfilColuna) {
                 'admin' => $validos,
                 'operador' => ['operador'],
                 default => [],
@@ -201,8 +223,18 @@ class Usuario extends Authenticatable
     /** Áreas que o usuário enxerga (manutencao, tecnologia, ferramentaria). @return list<string> */
     public function unidades(): array
     {
+        return self::unidadesDosPerfis($this->perfisAcesso());
+    }
+
+    /**
+     * Áreas que os perfis dão (regra única, também da Auditoria de acessos).
+     *
+     * @return list<string>
+     */
+    public static function unidadesDosPerfis(array $perfis): array
+    {
         $unidades = [];
-        foreach ($this->perfisAcesso() as $perfil) {
+        foreach ($perfis as $perfil) {
             array_push($unidades, ...(self::perfisDisponiveis()[$perfil]['unidades'] ?? []));
         }
 
@@ -240,36 +272,25 @@ class Usuario extends Authenticatable
     }
 
     /**
-     * Pode abrir a tela? Administrador de Tecnologia pode tudo; os demais, o que os perfis e os grupos ativos deles
-     * permitem.
+     * Pode abrir a tela? Regra única em `App\Support\RegraPermissao` (todos os ativos; perfil exigido; Administrador de
+     * Tecnologia pode tudo; perfis, com o "*" fora das restritas; grupos ativos e liberação direta).
      */
     public function pode(string $permissao): bool
     {
-        // Permissão de todo usuário ativo (Integra), mesmo sem perfil.
-        if ($this->ativo && in_array($permissao, config('oee.permissoes_todos_ativos', []), true)) {
-            return true;
-        }
-        if (! $this->temAcesso()) {
-            return false;
-        }
-        // Módulo que exige o perfil (Portaria, Faturamento, Tecnologia): sem o perfil, nada abre.
-        $perfilExigido = config('oee.permissoes_exigem_perfil', [])[$permissao] ?? null;
-        if ($perfilExigido !== null && ! $this->temPerfil($perfilExigido)) {
-            return false;
-        }
-        if ($this->ehAdminTecnologia()) {
-            return true;
-        }
-        // O "*" dos administradores de área não cobre as restritas (dados pessoais da Segurança).
-        $restrita = in_array($permissao, config('oee.permissoes_restritas', []), true);
-        foreach ($this->perfisAcesso() as $perfil) {
-            $doPerfil = self::perfisDisponiveis()[$perfil]['permissoes'] ?? [];
-            if ((! $restrita && in_array('*', $doPerfil, true)) || in_array($permissao, $doPerfil, true)) {
-                return true;
-            }
-        }
+        return $this->explicarPermissao($permissao)['pode'];
+    }
 
-        return in_array($permissao, $this->permissoes(), true);
+    /**
+     * Pode abrir e POR QUÊ. Grupos e liberação direta só são consultados se o perfil não bastou; para todas as origens
+     * (com o nome de cada grupo) use `App\Services\Seguranca\AuditoriaAcessos`.
+     *
+     * @return array{pode: bool, origens: list<array{tipo: string, texto: string}>, bloqueio: ?string, perfil_exigido: ?string}
+     */
+    public function explicarPermissao(string $permissao): array
+    {
+        return RegraPermissao::avaliar($permissao, (bool) $this->ativo, $this->perfisAcesso(),
+            fn () => in_array($permissao, $this->permissoes(), true)
+                ? [['tipo' => RegraPermissao::GRUPO, 'texto' => 'Grupo ou liberação direta']] : []);
     }
 
     /** @return list<string> permissões vindas dos grupos ativos + as liberadas direto para o usuário */

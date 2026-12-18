@@ -142,6 +142,9 @@ return [
         'seguranca_historico' => 'Segurança: histórico de logins (todas as tentativas de entrada, com filtros)',
         'seguranca_paginas' => 'Segurança: acesso às páginas (quem abriu qual tela e quando)',
         'seguranca_sessoes' => 'Segurança: sessões ativas (quem está conectado no portal e no app; desconectar)',
+        // Auditoria de acessos (17/12/2026): o que cada usuário abre e de onde vem cada acesso (só leitura; editar o
+        // usuário continua só para o Administrador de Tecnologia).
+        'seguranca_auditoria' => 'Segurança: auditoria de acessos (o que cada usuário abre e por quê: perfil, grupo, liberação direta)',
     ],
 
     // Explicação mostrada embaixo da permissão em Segurança › Grupos (e no cadastro do usuário), para o administrador
@@ -152,7 +155,7 @@ return [
 
     // Permissões que o "*" dos perfis de administrador de área NÃO cobre: só o Administrador de Tecnologia (que pode
     // tudo) ou quem as recebe num grupo ou direto no usuário (`usuario_permissoes`).
-    'permissoes_restritas' => ['seguranca_painel', 'seguranca_historico', 'seguranca_paginas', 'seguranca_sessoes', 'integra_moderar',
+    'permissoes_restritas' => ['seguranca_painel', 'seguranca_historico', 'seguranca_paginas', 'seguranca_sessoes', 'seguranca_auditoria', 'integra_moderar',
         'integra_publicar', // 17/12/2026: publicar no Integra só pelo perfil Gestão do Integra, grupo ou liberação direta (o * dos administradores não cobre)
         'sugestoes_gerenciar', 'webmaster_contato', 'webmaster_trabalhe'],
 

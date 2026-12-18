@@ -31,6 +31,7 @@
  *    (ou Enter) busca o quadro no servidor SÓ nessa hora (a tela continua leve) e mostra numa janela; dentro dela, outros
  *    [data-detalhe-url] abrem o detalhe de cada parte e [data-detalhe-fechar] fecha. Links (<a>) dentro do elemento
  *    continuam funcionando como antes. data-detalhe-dica vira a dica (title) quando o elemento não tem outra.
+ *    data-detalhe-rotulo = nome do quadro (leitor de tela); data-detalhe-abrir = abre sozinho ao carregar (Auditoria).
  *
  * 8) <table data-ordenavel> — tabela SEM paginação que se ordena clicando no título (crescente, depois decrescente):
  *    cada <th> vira clicável (menos os com data-sem-ordem ou vazios); o valor da célula é data-valor (números, datas em
@@ -319,17 +320,18 @@
   // ---------- 7) "Como chegamos neste número" (quadro carregado só ao clicar) ----------
   var dialogoDetalhe = null;
   var origemDetalhe = null;
-  function abrirDetalhe(url) {
+  function abrirDetalhe(url, rotulo) {
     if (!dialogoDetalhe) {
       dialogoDetalhe = document.createElement('dialog');
       dialogoDetalhe.className = 'dialogo dc-dialogo';
-      dialogoDetalhe.setAttribute('aria-label', 'Como foi calculado');
       // Clique fora do quadro (no fundo escurecido) fecha.
       dialogoDetalhe.addEventListener('click', function (e) { if (e.target === dialogoDetalhe) dialogoDetalhe.close(); });
       dialogoDetalhe.addEventListener('close', function () { if (origemDetalhe && origemDetalhe.focus) origemDetalhe.focus(); });
       document.body.appendChild(dialogoDetalhe);
     }
-    dialogoDetalhe.innerHTML = '<div class="dc-carregando" role="status">Calculando…</div>';
+    // data-detalhe-rotulo: nome do quadro para o leitor de tela (Auditoria de acessos = "Acessos de Fulano").
+    dialogoDetalhe.setAttribute('aria-label', rotulo || 'Como foi calculado');
+    dialogoDetalhe.innerHTML = '<div class="dc-carregando" role="status">' + (rotulo ? 'Carregando…' : 'Calculando…') + '</div>';
     if (!dialogoDetalhe.open) dialogoDetalhe.showModal();
     fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' } })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
@@ -353,15 +355,24 @@
     if (link && alvo.contains(link) && link !== alvo) return; // o link (ex.: OP) continua abrindo normalmente
     e.preventDefault();
     if (!dialogoDetalhe || !dialogoDetalhe.contains(alvo)) origemDetalhe = alvo;
-    abrirDetalhe(alvo.getAttribute('data-detalhe-url'));
+    abrirDetalhe(alvo.getAttribute('data-detalhe-url'), alvo.getAttribute('data-detalhe-rotulo'));
   });
+  // [data-detalhe-abrir]: o quadro desse elemento abre sozinho ao carregar a página (ex.: voltar do cadastro do usuário
+  // para a Auditoria de acessos com a pessoa aberta).
+  function abrirDetalheDoEndereco() {
+    var alvo = document.querySelector('[data-detalhe-url][data-detalhe-abrir]');
+    if (!alvo) return;
+    origemDetalhe = alvo;
+    abrirDetalhe(alvo.getAttribute('data-detalhe-url'), alvo.getAttribute('data-detalhe-rotulo'));
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', abrirDetalheDoEndereco); else abrirDetalheDoEndereco();
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     var alvo = e.target.closest && e.target.closest('[data-detalhe-url][role="button"]');
     if (!alvo || e.target !== alvo) return;
     e.preventDefault();
     if (!dialogoDetalhe || !dialogoDetalhe.contains(alvo)) origemDetalhe = alvo;
-    abrirDetalhe(alvo.getAttribute('data-detalhe-url'));
+    abrirDetalhe(alvo.getAttribute('data-detalhe-url'), alvo.getAttribute('data-detalhe-rotulo'));
   });
 
   // Botão numa linha de tabela que mostra/esconde as linhas filhas (tr[data-linhas-de="<id>"]).
