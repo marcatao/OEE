@@ -1229,7 +1229,7 @@
     var para = premium.checked ? premium.dataset.horaPremium : premium.dataset.horaPadrao;
     if (hora && (hora.value === '' || hora.value === de)) hora.value = para;
     form.querySelectorAll('[data-prazo-texto]').forEach(function (texto) {
-      texto.textContent = premium.checked ? 'de quinta-feira (dia anterior)' : 'do próprio dia';
+      texto.textContent = premium.checked ? premium.dataset.textoPremium : premium.dataset.textoNormal;
     });
     resumoPrazo(form);
   });
@@ -1238,6 +1238,10 @@
     var hora = form.querySelector('[data-hora-limite]');
     var resumo = form.querySelector('[data-prazo-resumo]');
     if (hora && resumo) resumo.textContent = hora.value || '—';
+    // Texto do "Prato premium": o horário escolhido quando é premium; senão o padrão do premium.
+    var premium = form.querySelector('input[data-premium]');
+    var textoPremium = form.querySelector('[data-prazo-premium]');
+    if (hora && premium && textoPremium) textoPremium.textContent = premium.checked ? (hora.value || '—') : premium.dataset.horaPremium;
   }
   document.addEventListener('input', function (e) {
     if (e.target.matches && e.target.matches('input[data-hora-limite]') && e.target.form) resumoPrazo(e.target.form);

@@ -481,6 +481,13 @@ class CardapioTest extends TestCase
         // Sem o quadro geral "Prazos para pedir" (18/12/2026): cada dia mostra só as opções ativas nele.
         $this->assertStringNotContainsString('Prazos para pedir', $html);
         $this->assertStringNotContainsString('Opção Light', $html);
+        // Prazo do premium bem claro (18/12/2026): para quem pede, no dia do prato; para o gestor, na opção.
+        $this->assertStringContainsString('<strong>Prato Premium (premium)</strong>: o pedido deve ser feito', $html);
+        $this->assertStringContainsString('até as 11:00 de quinta, 17/12 (dia anterior à refeição)', $html);
+        $this->assertStringContainsString('até as 11:00 da quinta-feira que antecede o prato (sexta)', $premium->textoPrazo());
+        $gestor = $this->actingAs($this->autor)->get('/oee/cardapio')->getContent();
+        $this->assertMatchesRegularExpression('/O pedido deve ser feito até as\s*<strong data-prazo-premium>11:00<\/strong> da quinta-feira que antecede o prato/', $gestor);
+        $this->actingAs($this->ana);
 
         // Qui 17/12 10:59: ainda troca (para Omelete e de volta).
         Carbon::setTestNow(Carbon::parse('2026-12-17 13:59:00', 'UTC'));
@@ -521,7 +528,7 @@ class CardapioTest extends TestCase
         $this->post('/oee/cardapio/light', ['hora_refeicao' => '12:00', 'opcao_id' => $omelete->id])->assertSessionHasNoErrors();
         $html = $this->get('/oee/cardapio')->getContent();
         // O prazo diferente do padrão aparece na própria opção de cada dia (o quadro geral saiu em 18/12/2026).
-        $this->assertStringContainsString('Omelete — até 10:00', $html);
+        $this->assertStringContainsString('Omelete — pedir até as 10:00', $html);
         $this->assertStringNotContainsString('Prazos para pedir', $html);
 
         // Voltar ao padrão grava vazio (segue o 08:30); virar premium guarda os dias marcados.

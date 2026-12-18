@@ -27,6 +27,11 @@ class OpcaoLight extends Model
     /** Prato premium: só na sexta-feira (ISO 5), pedido no dia anterior. */
     public const DIA_PREMIUM = 5;
 
+    /** De que dia é o horário limite (18/12/2026: texto mais claro para o gestor e para quem pede). */
+    public const TEXTO_DIA_NORMAL = 'do próprio dia da refeição';
+
+    public const TEXTO_DIA_PREMIUM = 'da quinta-feira que antecede o prato (sexta)';
+
     protected $fillable = ['nome', 'ativo', 'ordem', 'dias_semana', 'excluido_em', 'excluido_por_id', 'premium', 'hora_limite'];
 
     protected $attributes = ['ativo' => true, 'ordem' => 0, 'premium' => false];
@@ -66,10 +71,10 @@ class OpcaoLight extends Model
         return $this->premium ? 1 : 0;
     }
 
-    /** "até 08:30 do próprio dia" | "até 11:00 de quinta-feira (dia anterior)". */
+    /** "até as 08:30 do próprio dia da refeição" | "até as 11:00 da quinta-feira que antecede o prato (sexta)". */
     public function textoPrazo(): string
     {
-        return 'até '.$this->horaLimite().($this->premium ? ' de quinta-feira (dia anterior)' : ' do próprio dia');
+        return 'até as '.$this->horaLimite().' '.($this->premium ? self::TEXTO_DIA_PREMIUM : self::TEXTO_DIA_NORMAL);
     }
 
     /** @return list<int> dias ISO marcados (vazio no banco = todos; premium = só a sexta) */

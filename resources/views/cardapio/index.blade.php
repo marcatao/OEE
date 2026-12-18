@@ -154,6 +154,14 @@
               $prazoPedido = $p && $p->opcao ? $cardapio->prazoDaOpcao($p->opcao, $d['dia']) : null;
               $podeAlterar = $p && $d['aberto'];
             @endphp
+            {{-- Prato premium do dia (18/12/2026): o prazo da quinta anterior bem claro para quem pede. --}}
+            @foreach ($d['opcoes']->where('premium', true) as $premiumDoDia)
+              <p class="cardapio-aviso-premium">
+                @include('layouts.partials.icone', ['nome' => 'relogio'])
+                <span><strong>{{ $premiumDoDia->nome }} (premium)</strong>: o pedido deve ser feito
+                  <strong>{{ $cardapio->textoPrazoAlteracao($d['prazos'][$premiumDoDia->id], $d['dia']) }}</strong>.</span>
+              </p>
+            @endforeach
             @if ($p)
               {{-- Pedido feito (17/12/2026): resumo em campos, o prazo para alterar bem visível e "Alterar pedido" recolhido. --}}
               <div class="cardapio-meu-pedido" role="status">
@@ -209,7 +217,7 @@
                           $prazoDiferente = $o->premium || $o->horaLimite() !== \App\Models\Cardapio\OpcaoLight::HORA_PADRAO;
                         @endphp
                         <option value="{{ $o->id }}" @disabled(! $aberta)
-                                @selected($aberta && (int) ($doDia ? old('opcao_id') : ($p?->opcao_id ?? 0)) === (int) $o->id)>{{ $o->nome }}{{ $o->premium ? ' (premium)' : '' }}{{ ! $aberta ? ' — encerrado ('.$prazoTexto.')' : ($prazoDiferente ? ' — até '.$prazoTexto : '') }}</option>
+                                @selected($aberta && (int) ($doDia ? old('opcao_id') : ($p?->opcao_id ?? 0)) === (int) $o->id)>{{ $o->nome }}{{ $o->premium ? ' (premium)' : '' }}{{ ! $aberta ? ' — encerrado ('.$prazoTexto.')' : ($prazoDiferente ? ' — pedir até as '.$prazoTexto : '') }}</option>
                       @endforeach
                     </select>
                   </label>
