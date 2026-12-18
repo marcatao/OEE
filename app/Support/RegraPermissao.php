@@ -75,8 +75,11 @@ final class RegraPermissao
             if ($tudo || $estrela || in_array($permissao, $doPerfil, true)) {
                 $rotulo = $perfisConfig[$perfil]['rotulo'] ?? $perfil;
                 $grupos = $gruposDosPerfis[$perfil] ?? [];
-                $origens[] = ['tipo' => self::PERFIL, 'perfil' => $perfil, 'texto' => $rotulo
-                    .($tudo || ($estrela && ! in_array($permissao, $doPerfil, true)) ? ' (todas as páginas)' : '')
+                // "amplo" = veio só do "todas as páginas" (Administrador de Tecnologia ou "*"), não de uma página
+                // citada no perfil: a auditoria não trata isso como concessão de propósito.
+                $amplo = $tudo || ($estrela && ! in_array($permissao, $doPerfil, true));
+                $origens[] = ['tipo' => self::PERFIL, 'perfil' => $perfil, 'amplo' => $amplo, 'texto' => $rotulo
+                    .($amplo ? ' (todas as páginas)' : '')
                     .($grupos ? ' — pelo grupo '.implode(', ', $grupos) : '')];
             }
         }

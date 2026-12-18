@@ -23,11 +23,33 @@
   </div>
 </div>
 <div class="dc-corpo">
-  @if ($l['atencao'])
+  {{-- Pontos que pedem conferência × informações (18/12/2026): mobile liberado não é problema. --}}
+  @php
+    $pontos = array_values(array_filter($l['atencao'], fn ($a) => ! AuditoriaAcessos::ehInformacao($a['tipo'])));
+    $infos = array_values(array_filter($l['atencao'], fn ($a) => AuditoriaAcessos::ehInformacao($a['tipo'])));
+  @endphp
+  @if ($pontos)
     <div class="aud-bloco">
       <h3>Pontos de atenção</h3>
       <ul class="aud-atencao">
-        @foreach ($l['atencao'] as $a)<li class="{{ AuditoriaAcessos::ATENCAO[$a['tipo']][1] }}">{{ $a['texto'] }}</li>@endforeach
+        @foreach ($pontos as $a)<li class="{{ AuditoriaAcessos::ATENCAO[$a['tipo']][1] }}">{{ $a['texto'] }}</li>@endforeach
+      </ul>
+    </div>
+  @endif
+  @if ($infos || ($l['fora_do_alcance'] ?? []))
+    <div class="aud-bloco">
+      <h3>Informações</h3>
+      <ul class="aud-atencao">
+        @foreach ($infos as $a)<li class="{{ AuditoriaAcessos::ATENCAO[$a['tipo']][1] }}">{{ $a['texto'] }}</li>@endforeach
+        @if ($l['fora_do_alcance'] ?? [])
+          <li class="neutro">
+            <strong>Módulos que exigem perfil próprio</strong> (fora do alcance do "todas as páginas" do perfil; é o esperado,
+            não é falha):
+            @foreach ($l['fora_do_alcance'] as $perfilExigido => $paginasFora)
+              <br>{{ $perfilExigido }}: {{ implode(', ', $paginasFora) }}.
+            @endforeach
+          </li>
+        @endif
       </ul>
     </div>
   @endif
@@ -148,7 +170,7 @@
     </h3>
     <p>
       <span class="aud-origem perfil">Perfil</span><span class="aud-origem grupo">Grupo</span><span class="aud-origem direto">Liberação direta</span>
-      <span class="aud-origem todos">Todos os ativos</span><span class="aud-origem restrita">Restrita</span><span class="aud-origem sem-efeito"><s>Recebe e não abre</s></span>
+      <span class="aud-origem todos">Todos os ativos</span><span class="aud-origem restrita">Restrita</span><span class="aud-origem sem-efeito"><s>Recebe e não abre</s></span><span class="aud-origem todos">Exige perfil próprio (esperado)</span>
     </p>
     @foreach ($catalogo as $menu)
       @php($n = count(array_intersect(array_keys($menu['paginas']), $l['abertas'])))
@@ -156,7 +178,7 @@
         <summary><span>{{ $menu['nome'] }}</span><small>{{ $n }} de {{ count($menu['paginas']) }}</small></summary>
         @foreach ($menu['paginas'] as $chave => $rotulo)
           @php($r = $l['paginas'][$chave])
-          @php($recebe = ! $r['pode'] && collect($r['origens'])->contains(fn ($o) => $o['tipo'] !== 'todos'))
+          @php($recebe = AuditoriaAcessos::semEfeito($r))
           <div @class(['aud-pag', 'negada' => ! $r['pode']])>
             <span @class(['ic', 'sim' => $r['pode'], 'bloq' => $recebe, 'nao' => ! $r['pode'] && ! $recebe]) aria-label="{{ $r['pode'] ? 'Abre' : 'Não abre' }}">{{ $r['pode'] ? '✓' : ($recebe ? '!' : '–') }}</span>
             <span title="{{ $rotulo }}">{{ AuditoriaAcessos::rotuloCurto($chave) }}</span>

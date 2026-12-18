@@ -46,7 +46,13 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `App\Services\Seguranca\AuditoriaAcessos`, telas `cadastros.auditoria.*`, CSS `.aud-*`, cor `--aud-restrita`): o que
   cada usuário abre e DE ONDE vem (perfil próprio, perfil pelo grupo, grupo, liberação direta, todos os ativos), abas Por
   usuário · Por página · Matriz por módulo, indicadores-filtro, pontos de atenção (liberação direta e repetida, página
-  restrita, "recebe e não abre" = exige perfil/sem perfil, sem uso há `DIAS_SEM_USO` 90 dias, mobile), CSV; detalhe no
+  restrita, "recebe e não abre" = exige perfil/sem perfil, sem uso há `DIAS_SEM_USO` 90 dias, mobile), CSV;
+  **"recebe e não abre" só com concessão DE PROPÓSITO** (pedido do usuário em 18/12/2026): grupo, liberação direta ou
+  perfil que CITA a página (`AuditoriaAcessos::origensExplicitas|semEfeito`; o texto diz a origem: "pelo grupo X; exige o
+  perfil Y"); o "todas as páginas" (origem `amplo` do `RegraPermissao`: "*" dos administradores de área e Administrador
+  de Tecnologia) num módulo que exige perfil próprio = `foraDoAlcance` (esperado, nunca ponto de atenção nem indicador
+  nem "Quem recebe"): bloco cinza "Módulos que exigem perfil próprio" em "Informações" do detalhe (`fora_do_alcance`,
+  agrupado pelo perfil exigido); `ATENCAO[...][2]` = nível `atencao` | `info` (mobile e bloqueado com perfil = Informações); detalhe no
   quadro do `[data-detalhe-url]` (`data-detalhe-rotulo`, `data-detalhe-abrir`); "Editar usuário" (só `podeSeguranca()`)
   leva `?voltar=auditoria` e o salvar volta com `?abrir=ID`. Não altera acesso nenhum. **Boas práticas** (pedido do
   usuário em 17/12/2026): REVISÃO PERIÓDICA (recertificação) por usuário (`acessos_revisoes`, `RevisaoAcesso`, rota

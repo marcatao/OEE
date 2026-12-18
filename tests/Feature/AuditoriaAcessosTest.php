@@ -87,6 +87,44 @@ class AuditoriaAcessosTest extends TestCase
             $this->assertContains($tipo, $atencao);
         }
         $this->assertNotContains('restrita', $atencao);
+        // O ponto diz de onde veio a concessão sem efeito; mobile é informação, não ponto de atenção.
+        $texto = collect($l['atencao'])->firstWhere('tipo', 'sem_efeito')['texto'];
+        $this->assertStringContainsString('pelo grupo GS-Comercial; exige o perfil Faturamento', $texto);
+        $this->assertTrue(AuditoriaAcessos::ehInformacao('app'));
+        $this->assertFalse(AuditoriaAcessos::ehInformacao('sem_efeito'));
+    }
+
+    public function test_todas_as_paginas_do_administrador_nao_vira_permissao_sem_efeito(): void
+    {
+        // Pedido do usuário em 18/12/2026: o "*" do administrador de área não alcança os módulos que exigem perfil
+        // próprio (Faturamento, Portaria, Gestão de RH...). É o esperado: vai para "fora do alcance", não para atenção.
+        $admin = $this->usuario(['admin_producao'], 'prod@empresa.com');
+        $auditoria = app(AuditoriaAcessos::class);
+        $l = $auditoria->usuarios()[(int) $admin->id];
+
+        $this->assertFalse($l['paginas']['faturamento_pedidos']['pode']);
+        $this->assertTrue(AuditoriaAcessos::foraDoAlcance($l['paginas']['faturamento_pedidos']));
+        $this->assertFalse(AuditoriaAcessos::semEfeito($l['paginas']['faturamento_pedidos']));
+        $this->assertNotContains('sem_efeito', array_column($l['atencao'], 'tipo'));
+        $this->assertArrayHasKey('Faturamento', $l['fora_do_alcance']);
+        $this->assertContains('Portaria', array_keys($l['fora_do_alcance']));
+        $this->assertSame(0, $auditoria->indicadores()['sem_efeito']);
+        // Aba "Por página": quem só tem o "*" não aparece em "recebe e não abre".
+        $this->assertFalse($auditoria->quemRecebe('faturamento_pedidos')->contains(fn ($x) => (int) $x['usuario']->id === (int) $admin->id));
+
+        // Concedida de propósito (grupo) sem o perfil exigido continua sendo ponto de atenção, com a origem.
+        $this->grupo('GS-Fat', ['faturamento_pedidos'])->usuarios()->attach($admin);
+        $l = app(AuditoriaAcessos::class)->usuarios()[(int) $admin->id];
+        $this->assertTrue(AuditoriaAcessos::semEfeito($l['paginas']['faturamento_pedidos']));
+        $this->assertStringContainsString('pelo grupo GS-Fat', collect($l['atencao'])->firstWhere('tipo', 'sem_efeito')['texto']);
+        $this->assertNotContains(AuditoriaAcessos::rotuloCurto('faturamento_pedidos'), $l['fora_do_alcance']['Faturamento'] ?? []);
+
+        // A tela do detalhe separa: sem "Pontos de atenção" para o "*", com o bloco dos módulos que exigem perfil.
+        $ti = $this->usuario(['admin_tecnologia'], 'ti@empresa.com');
+        $outro = $this->usuario(['admin_producao'], 'outro@empresa.com', ['permite_app' => true]);
+        $this->actingAs($ti)->get("/oee/cadastros/logins/auditoria/usuarios/{$outro->id}")->assertOk()
+            ->assertSee('Módulos que exigem perfil próprio')->assertSee('Informações')->assertSee('Aplicativo (mobile) liberado.')
+            ->assertDontSee('Recebe e não abre:');
     }
 
     public function test_admin_de_tecnologia_ve_a_lista_o_detalhe_e_o_csv(): void

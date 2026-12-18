@@ -51,16 +51,73 @@ class AuditoriaAcessos
     /** Situação do usuário. */
     public const SITUACOES = ['ativo' => 'Ativo', 'sem_perfil' => 'Ativo sem perfil', 'bloqueado' => 'Bloqueado'];
 
-    /** Pontos de atenção: chave => [rótulo curto, classe de cor]. */
+    /**
+     * Pontos de atenção: chave => [rótulo curto, classe de cor, nível]. Nível `atencao` = pede conferência; `info` = só
+     * informa (aparece em "Informações" no detalhe, não como problema).
+     */
     public const ATENCAO = [
-        'direto' => ['Liberação direta', 'alerta'],
-        'redundante' => ['Direta repetida', 'alerta'],
-        'restrita' => ['Página restrita', 'roxo'],
-        'sem_efeito' => ['Permissão sem efeito', 'erro'],
-        'sem_uso' => ['Sem uso', 'erro'],
-        'app' => ['Mobile', 'info'],
-        'bloqueado_com_perfil' => ['Bloqueado com perfil', 'info'],
+        'direto' => ['Liberação direta', 'alerta', 'atencao'],
+        'redundante' => ['Direta repetida', 'alerta', 'atencao'],
+        'restrita' => ['Página restrita', 'roxo', 'atencao'],
+        'sem_efeito' => ['Permissão sem efeito', 'erro', 'atencao'],
+        'sem_uso' => ['Sem uso', 'erro', 'atencao'],
+        'app' => ['Mobile', 'info', 'info'],
+        'bloqueado_com_perfil' => ['Bloqueado com perfil', 'info', 'info'],
     ];
+
+    /** O ponto é só informação (não pede conferência)? */
+    public static function ehInformacao(string $tipo): bool
+    {
+        return (self::ATENCAO[$tipo][2] ?? 'atencao') === 'info';
+    }
+
+    /**
+     * Origens que foram CONCEDIDAS de propósito (pedido do usuário em 18/12/2026): grupo, liberação direta ou perfil que
+     * cita a página. Ficam de fora "todos os ativos" e o "todas as páginas" ("*" dos administradores de área e o
+     * Administrador de Tecnologia), que nunca prometeu os módulos que exigem perfil próprio.
+     *
+     * @param  array{origens: list<array<string, mixed>>}  $r  resultado do RegraPermissao::avaliar
+     * @return list<array<string, mixed>>
+     */
+    public static function origensExplicitas(array $r): array
+    {
+        return array_values(array_filter($r['origens'], fn ($o) => $o['tipo'] !== RegraPermissao::TODOS && empty($o['amplo'])));
+    }
+
+    /** Foi concedida de propósito e não abre (o que vale conferir: alguém achou que liberou). */
+    public static function semEfeito(array $r): bool
+    {
+        return ! $r['pode'] && self::origensExplicitas($r) !== [];
+    }
+
+    /**
+     * Não abre e é o esperado: só o "todas as páginas" a alcançaria, mas o módulo exige um perfil próprio que a pessoa
+     * não tem (ex.: administrador de área × Faturamento, Portaria, Gestão de RH). Não é ponto de atenção.
+     */
+    public static function foraDoAlcance(array $r): bool
+    {
+        return ! $r['pode'] && $r['bloqueio'] === RegraPermissao::BLOQUEIO_EXIGE_PERFIL && self::origensExplicitas($r) === []
+            && collect($r['origens'])->contains(fn ($o) => ! empty($o['amplo']));
+    }
+
+    /**
+     * Módulos fora do alcance do perfil, agrupados pelo perfil que exigem: rótulo do perfil => páginas (rótulo curto).
+     *
+     * @param  array<string, array<string, mixed>>  $paginas
+     * @return array<string, list<string>>
+     */
+    public static function foraDoAlcanceDoPerfil(array $paginas): array
+    {
+        $perfis = config('oee.perfis_acesso', []);
+        $grupos = [];
+        foreach ($paginas as $chave => $r) {
+            if (self::foraDoAlcance($r)) {
+                $grupos[$perfis[$r['perfil_exigido']]['rotulo'] ?? (string) $r['perfil_exigido']][] = self::rotuloCurto($chave);
+            }
+        }
+
+        return $grupos;
+    }
 
     /** @var Collection<int, array<string, mixed>>|null */
     private ?Collection $cache = null;
@@ -219,6 +276,7 @@ class AuditoriaAcessos
                 'ultimo_app' => $app,
                 'dias_sem_uso' => $diasSemUso,
                 'atencao' => $this->atencao($u, $situacao, $perfis, $paginas, $diretasDele, $diasSemUso, $restritasAbertas, $cfg),
+                'fora_do_alcance' => $situacao === 'ativo' ? self::foraDoAlcanceDoPerfil($paginas) : [],
                 'concessoes' => $concessoes,
                 'revisao' => $this->situacaoRevisao($situacao, $admin || $restritasAbertas !== [], $revisoes[$uid] ?? null,
                     self::impressao($concessoes)),
@@ -388,11 +446,14 @@ class AuditoriaAcessos
                 .implode(', ', array_map(self::rotuloCurto(...), $restritasAbertas)).'.'];
         }
 
-        // Grupo, liberação direta ou perfil dão a página, mas ela não abre (exige perfil ou falta perfil).
+        // Grupo, liberação direta ou perfil que cita a página a deram de propósito, mas ela não abre (exige perfil ou falta
+        // perfil). O "todas as páginas" sozinho não conta (18/12/2026): é o esperado, vai para "fora do alcance".
         $semEfeito = [];
         foreach ($paginas as $chave => $r) {
-            if (! $r['pode'] && ! isset($cfg['todos'][$chave]) && $r['origens'] !== []) {
-                $semEfeito[] = self::rotuloCurto($chave).' ('.RegraPermissao::textoBloqueio($r['bloqueio'], $r['perfil_exigido']).')';
+            if (! isset($cfg['todos'][$chave]) && self::semEfeito($r)) {
+                $de = implode(', ', array_map(fn ($o) => $o['tipo'] === RegraPermissao::GRUPO ? 'pelo grupo '.Str::after($o['texto'], 'Grupo ')
+                    : ($o['tipo'] === RegraPermissao::DIRETO ? 'por liberação direta' : 'pelo perfil '.$o['texto']), self::origensExplicitas($r)));
+                $semEfeito[] = self::rotuloCurto($chave).' ('.$de.'; '.RegraPermissao::textoBloqueio($r['bloqueio'], $r['perfil_exigido']).')';
             }
         }
         if ($semEfeito) {
@@ -470,8 +531,9 @@ class AuditoriaAcessos
      */
     public function quemRecebe(string $chave, ?Collection $lista = null): Collection
     {
+        // "Recebe e não abre" só conta o que foi concedido de propósito (o "todas as páginas" sozinho fica de fora).
         return ($lista ?? $this->usuarios())->filter(fn ($l) => $l['situacao'] !== 'bloqueado' && isset($l['paginas'][$chave])
-            && ($l['paginas'][$chave]['pode'] || $l['paginas'][$chave]['origens'] !== []))->values();
+            && ($l['paginas'][$chave]['pode'] || self::semEfeito($l['paginas'][$chave])))->values();
     }
 
     /** Quantos usuários (não bloqueados) abrem cada página. @return array<string, int> */
