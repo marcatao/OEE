@@ -22,6 +22,15 @@
       <label class="opcao"><input type="radio" name="ativo" value="1" form="form-usuario" @checked(old('ativo', (int) $usuario->ativo) == 1)> <span>Ativo</span></label>
       <label class="opcao"><input type="radio" name="ativo" value="0" form="form-usuario" @checked(old('ativo', (int) $usuario->ativo) == 0)> <span>Inativo <small>bloqueia a entrada no portal na hora</small></span></label>
     </dd></div>
+    {{-- Situação da conta no Entra ID (Sincronização Entra ID, 18/12/2026). --}}
+    <div><dt>Conta no Entra ID</dt><dd>
+      @if ($usuario->entra_conta_habilitada === true) Habilitada
+      @elseif ($usuario->entra_conta_habilitada === false) <span class="texto-alerta">Desabilitada (ou apagada)</span>
+      @else <span class="suave">ainda não conferida</span>
+      @endif
+      @if ($usuario->entra_situacao_em)<small class="suave">desde @dataHora($usuario->entra_situacao_em)</small>@endif
+      @if ($usuario->bloqueado_no_portal_em)<br><small class="suave">Desativado só no portal em @dataHora($usuario->bloqueado_no_portal_em): a sincronização não reativa.</small>@endif
+    </dd></div>
   </dl>
   <p class="suave">Nome, e-mail, centro de custo (local de escritório), departamento e gerente vêm do Entra ID e são atualizados a cada login.</p>
 

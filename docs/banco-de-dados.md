@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **172** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **176** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -551,6 +551,50 @@ erDiagram
         int r_e_c_n_o_ UK
         datetime sincronizado_em
     }
+    entra_sincronizacao_agenda {
+        bigint id PK
+        bit ativo
+        nvarchar(20) dias_semana
+        nvarchar(100) horarios
+        bit usuarios
+        bit grupos
+        bit espelhar_situacao
+        bit refletir_no_entra
+        datetime executar_agora_em
+        bigint executar_agora_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    entra_sincronizacao_historico {
+        bigint id PK
+        datetime alterado_em
+        bigint alterado_por_id FK
+        nvarchar(1000) resumo
+        nvarchar(max) antes
+        nvarchar(max) depois
+    }
+    entra_sincronizacao_mudancas {
+        bigint id PK
+        bigint sincronizacao_id FK
+        datetime data_hora
+        nvarchar(10) tipo
+        bigint usuario_id FK
+        bigint grupo_id FK
+        nvarchar(30) acao
+        nvarchar(20) sentido
+        bigint feito_por_id FK
+        nvarchar(500) detalhe
+    }
+    entra_sincronizacoes {
+        bigint id PK
+        nvarchar(20) origem
+        bigint solicitado_por_id FK
+        datetime iniciado_em
+        datetime terminado_em
+        nvarchar(20) situacao
+        nvarchar(max) resumo
+        nvarchar(1000) mensagem
+    }
     estoque_movimentacoes {
         bigint id PK
         bigint produto_id FK
@@ -734,6 +778,7 @@ erDiagram
         nvarchar(36) entra_id
         datetime entra_sincronizado_em
         nvarchar(max) perfis
+        datetime desativado_pelo_entra_em
     }
     integra_comentarios {
         int id_comentario PK
@@ -2429,6 +2474,9 @@ erDiagram
         bit permite_app
         nvarchar(200) foto_entra_etag
         bit menu_favoritos_recolhido
+        bit entra_conta_habilitada
+        datetime entra_situacao_em
+        datetime bloqueado_no_portal_em
     }
     versoes_aplicativo {
         bigint id PK
@@ -2488,6 +2536,13 @@ erDiagram
     consumos_materiais ||--o{ consumos_materiais_itens : "consumo_material_id"
     maquinas |o--o{ dispositivos_iot : "maquina_id"
     plantas ||--o{ edificacoes : "planta_id"
+    usuarios |o--o{ entra_sincronizacao_agenda : "executar_agora_por_id"
+    usuarios ||--o{ entra_sincronizacao_historico : "alterado_por_id"
+    entra_sincronizacoes |o--o{ entra_sincronizacao_mudancas : "sincronizacao_id"
+    usuarios |o--o{ entra_sincronizacao_mudancas : "usuario_id"
+    grupos |o--o{ entra_sincronizacao_mudancas : "grupo_id"
+    usuarios |o--o{ entra_sincronizacao_mudancas : "feito_por_id"
+    usuarios |o--o{ entra_sincronizacoes : "solicitado_por_id"
     estoque_produtos ||--o{ estoque_movimentacoes : "produto_id"
     ordens_servico |o--o{ estoque_movimentacoes : "ordem_servico_id"
     usuarios |o--o{ estoque_movimentacoes : "usuario_id"
@@ -2783,6 +2838,10 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`dispositivos_iot`](#dispositivos_iot) | Sistema | `id` | 17 | 3 |
 | [`edificacoes`](#edificacoes) | Sistema | `id` | 10 | 3 |
 | [`empenhos_op`](#empenhos_op) | Protheus | `id` | 15 | 0 |
+| [`entra_sincronizacao_agenda`](#entra_sincronizacao_agenda) | Sistema | `id` | 12 | 2 |
+| [`entra_sincronizacao_historico`](#entra_sincronizacao_historico) | Sistema | `id` | 6 | 1 |
+| [`entra_sincronizacao_mudancas`](#entra_sincronizacao_mudancas) | Sistema | `id` | 10 | 4 |
+| [`entra_sincronizacoes`](#entra_sincronizacoes) | Sistema | `id` | 8 | 1 |
 | [`estoque_movimentacoes`](#estoque_movimentacoes) | Sistema | `id` | 10 | 3 |
 | [`estoque_produtos`](#estoque_produtos) | Sistema | `id` | 13 | 2 |
 | [`estruturas_produto`](#estruturas_produto) | Protheus | `id` | 15 | 0 |
@@ -2797,7 +2856,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`filtros_usuarios`](#filtros_usuarios) | Sistema | `id` | 8 | 1 |
 | [`grupo_permissoes`](#grupo_permissoes) | Sistema | `grupo_id, permissao` | 2 | 1 |
 | [`grupo_usuario`](#grupo_usuario) | Sistema | `grupo_id, usuario_id` | 2 | 2 |
-| [`grupos`](#grupos) | Sistema | `id` | 11 | 2 |
+| [`grupos`](#grupos) | Sistema | `id` | 12 | 2 |
 | [`integra_comentarios`](#integra_comentarios) | Sistema | `id_comentario` | 4 | 1 |
 | [`integra_de_para_grupos`](#integra_de_para_grupos) | Sistema | `id` | 9 | 3 |
 | [`integra_eventos`](#integra_eventos) | Sistema | `id` | 9 | 1 |
@@ -2915,7 +2974,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`usuario_favoritos`](#usuario_favoritos) | Sistema | `id` | 5 | 1 |
 | [`usuario_perfis`](#usuario_perfis) | Sistema | `id` | 5 | 2 |
 | [`usuario_permissoes`](#usuario_permissoes) | Sistema | `usuario_id, permissao` | 4 | 2 |
-| [`usuarios`](#usuarios) | Sistema | `id` | 29 | 0 |
+| [`usuarios`](#usuarios) | Sistema | `id` | 32 | 0 |
 | [`versoes_aplicativo`](#versoes_aplicativo) | Sistema | `id` | 16 | 3 |
 
 ### PORT001
@@ -3768,6 +3827,76 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `empenhos_op_r_e_c_n_o__unique` único (r_e_c_n_o_) · `empenhos_op_op_numero_d4_filial_index` (op_numero, d4_filial) · `empenhos_op_d4_cod_index` (d4_cod)
 
+### entra_sincronizacao_agenda
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `ativo` | `bit` | não | `'1'` |  |
+| `dias_semana` | `nvarchar(20)` | não | `'1,2,3,4,5,6,7'` |  |
+| `horarios` | `nvarchar(100)` | não | `'04:47'` |  |
+| `usuarios` | `bit` | não | `'1'` |  |
+| `grupos` | `bit` | não | `'1'` |  |
+| `espelhar_situacao` | `bit` | não | `'0'` |  |
+| `refletir_no_entra` | `bit` | não | `'0'` |  |
+| `executar_agora_em` | `datetime` | sim |  |  |
+| `executar_agora_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+### entra_sincronizacao_historico
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `alterado_em` | `datetime` | não |  |  |
+| `alterado_por_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `resumo` | `nvarchar(1000)` | não |  |  |
+| `antes` | `nvarchar(max)` | sim |  |  |
+| `depois` | `nvarchar(max)` | sim |  |  |
+
+**Índices:** `entra_sincronizacao_historico_alterado_em_index` (alterado_em)
+
+### entra_sincronizacao_mudancas
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `sincronizacao_id` | `bigint` | sim |  | FK → `entra_sincronizacoes.id` |
+| `data_hora` | `datetime` | não |  |  |
+| `tipo` | `nvarchar(10)` | não |  |  |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `grupo_id` | `bigint` | sim |  | FK → `grupos.id` |
+| `acao` | `nvarchar(30)` | não |  |  |
+| `sentido` | `nvarchar(20)` | não |  |  |
+| `feito_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `detalhe` | `nvarchar(500)` | sim |  |  |
+
+**Índices:** `entra_sincronizacao_mudancas_data_hora_index` (data_hora)
+
+### entra_sincronizacoes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `origem` | `nvarchar(20)` | não |  |  |
+| `solicitado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `iniciado_em` | `datetime` | não |  |  |
+| `terminado_em` | `datetime` | sim |  |  |
+| `situacao` | `nvarchar(20)` | não |  |  |
+| `resumo` | `nvarchar(max)` | sim |  |  |
+| `mensagem` | `nvarchar(1000)` | sim |  |  |
+
+**Índices:** `entra_sincronizacoes_origem_iniciado_em_index` (origem, iniciado_em)
+
 ### estoque_movimentacoes
 
 **Origem:** Sistema OEE · **Chave primária:** `id`
@@ -4065,6 +4194,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `entra_id` | `nvarchar(36)` | sim |  |  |
 | `entra_sincronizado_em` | `datetime` | sim |  |  |
 | `perfis` | `nvarchar(max)` | sim |  |  |
+| `desativado_pelo_entra_em` | `datetime` | sim |  |  |
 
 **Índices:** `grupos_nome_unique` único (nome) · `grupos_entra_id_index` (entra_id)
 
@@ -6651,6 +6781,9 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `permite_app` | `bit` | não | `'0'` |  |
 | `foto_entra_etag` | `nvarchar(200)` | sim |  |  |
 | `menu_favoritos_recolhido` | `bit` | não | `'0'` |  |
+| `entra_conta_habilitada` | `bit` | sim |  |  |
+| `entra_situacao_em` | `datetime` | sim |  |  |
+| `bloqueado_no_portal_em` | `datetime` | sim |  |  |
 
 **Índices:** `usuarios_entra_oid_unique` único (entra_oid) · `usuarios_email_index` (email) · `usuarios_usuario_protheus_index` (usuario_protheus) · `usuarios_id_protheus_index` (id_protheus)
 

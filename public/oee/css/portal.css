@@ -4132,3 +4132,18 @@ body.tv-ferr { font-size:max(11px, .72vw); }
 .aud-rev-form .botao { align-self:flex-start; }
 .aud-rev-historico { margin-top:.7rem; } .aud-rev-historico summary { cursor:pointer; font-size:.88rem; }
 @media print { .aud-indicadores, form.filtros, .abas-lista, .paginacao, .aud-eventos { display:none !important; } .aud-gerado { color:var(--texto); } }
+
+/* Segurança › Sincronização Entra ID (18/12/2026) */
+.entra-resumo { display:grid; grid-template-columns:repeat(auto-fit, minmax(14rem, 1fr)); gap:.75rem 1.5rem; margin:1rem 0 0; }
+.entra-resumo dt { color:var(--suave); font-size:.78rem; font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+.entra-resumo dd { margin:.2rem 0 0; display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
+.entra-rotulo { margin:.9rem 0 .35rem; font-weight:600; }
+.entra-dias { display:flex; flex-wrap:wrap; gap:.25rem 1rem; }
+.entra-horarios { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:.35rem; }
+.entra-horarios input { width:8rem; border:1px solid var(--borda-campo); }
+.entra-filtro { margin:0; }
+.entra-hist { padding:.5rem 0; border-bottom:1px solid var(--borda); }
+.entra-hist:last-child { border-bottom:0; }
+.entra-hist p { margin:.15rem 0; }
+.entra-sinc-linha { display:flex; align-items:flex-start; gap:.4rem; margin:.5rem 0 1rem; font-size:.9rem; }
+.entra-sinc-linha svg { flex:none; margin-top:.15rem; }

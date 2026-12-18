@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Entra\MudancaSituacaoEntra;
 use App\Models\Grupo;
 use App\Models\Usuario;
 use Illuminate\Database\QueryException;
@@ -20,7 +21,8 @@ use Throwable;
  * - Grupo novo no Entra → grupo novo no portal (ativo, sem páginas e sem perfis até o administrador marcar).
  * - Nome/descrição seguem o Entra; membros = membros do Entra (inclusive de grupos dentro do grupo), só os que já estão
  *   cadastrados no portal (a importação de usuários roda antes).
- * - Grupo que sumiu do Entra → inativo no portal e sem membros (nunca é apagado).
+ * - Grupo que sumiu do Entra → inativo no portal e sem membros (nunca é apagado; `desativado_pelo_entra_em`). Se ele
+ *   reaparecer no Entra, volta a ficar ativo (18/12/2026). O grupo desativado À MÃO no portal continua como está.
  * - Quem ENTRA num grupo que dá perfil e estava bloqueado no portal é desbloqueado (o porteiro novo entra só por estar
  *   no grupo). Quem sai do grupo perde as páginas e os perfis que vinham dele.
  *
@@ -275,7 +277,12 @@ class ImportadorGruposEntra
                 $grupo = new Grupo(['entra_id' => $g['id'], 'ativo' => true]);
                 $r['novos']++;
             }
-            [$novos, $saem] = DB::transaction(function () use ($grupo, $g, $membros) {
+            // Grupo que a sincronização tinha desativado (sumiu do Entra) e voltou: ativo de novo.
+            $voltou = $grupo->exists && ! $grupo->ativo && $grupo->desativado_pelo_entra_em !== null;
+            [$novos, $saem] = DB::transaction(function () use ($grupo, $g, $membros, $voltou) {
+                if ($voltou) {
+                    $grupo->forceFill(['ativo' => true, 'desativado_pelo_entra_em' => null]);
+                }
                 $grupo->fill([
                     'nome' => $this->nomeLivre($g['nome'], $grupo),
                     'descricao' => $g['descricao'],
@@ -294,13 +301,18 @@ class ImportadorGruposEntra
 
                 return [$novos, $saem];
             });
+            if ($voltou) {
+                MudancaSituacaoEntra::registrar(['tipo' => 'grupo', 'grupo_id' => $grupo->id, 'acao' => 'ativado', 'sentido' => 'entra_portal',
+                    'detalhe' => 'O grupo voltou a existir no Entra ID.']);
+                $r['reativados'] = ($r['reativados'] ?? 0) + 1;
+            }
             $r['incluidos'] += count($novos);
             $r['removidos'] += count($saem);
 
             // Entrou num grupo que dá perfil: desbloqueia no portal (o acesso passa a vir do grupo).
             if ($grupo->ativo && $grupo->perfisDoGrupo() !== []) {
                 foreach (array_chunk($novos, 1000) as $bloco) {
-                    $r['ativados'] += Usuario::whereIntegerInRaw('id', $bloco)->where('ativo', false)->update(['ativo' => true, 'atualizado_em' => now()]);
+                    $r['ativados'] += Usuario::whereIntegerInRaw('id', $bloco)->where('ativo', false)->podeDesbloquearPorGrupo()->update(['ativo' => true, 'atualizado_em' => now()]);
                 }
             }
         }
@@ -314,13 +326,21 @@ class ImportadorGruposEntra
             if (isset($doEntra[Str::lower((string) $grupo->entra_id)])) {
                 continue;
             }
-            if ($grupo->ativo) {
+            $estavaAtivo = $grupo->ativo;
+            if ($estavaAtivo) {
                 $r['desativados']++;
             }
-            DB::transaction(function () use ($grupo, &$r) {
+            DB::transaction(function () use ($grupo, &$r, $estavaAtivo) {
+                if ($estavaAtivo) {
+                    $grupo->forceFill(['desativado_pelo_entra_em' => now()]);
+                }
                 $grupo->fill(['ativo' => false, 'entra_sincronizado_em' => now()])->save();
                 $r['removidos'] += DB::table('grupo_usuario')->where('grupo_id', $grupo->id)->delete();
             });
+            if ($estavaAtivo) {
+                MudancaSituacaoEntra::registrar(['tipo' => 'grupo', 'grupo_id' => $grupo->id, 'acao' => 'desativado', 'sentido' => 'entra_portal',
+                    'detalhe' => 'O grupo não existe mais no Entra ID.']);
+            }
         }
     }
 
@@ -447,6 +467,7 @@ class ImportadorGruposEntra
     {
         return "Entra ID: {$r['grupos']} grupo(s) de segurança lido(s), {$r['novos']} novo(s), {$r['desativados']} desativado(s) (sumiram do Entra); "
             ."{$r['incluidos']} membro(s) incluído(s) e {$r['removidos']} removido(s); {$r['ativados']} usuário(s) desbloqueado(s) por entrar em grupo com perfil"
+            .(! empty($r['reativados']) ? "; {$r['reativados']} grupo(s) reativado(s) (voltaram ao Entra)" : '')
             .($contas !== null ? "; {$contas['criados']} conta(s) nova(s)" : '')
             .($r['sem_cadastro'] ? "; {$r['sem_cadastro']} membro(s) sem conta habilitada no portal" : '').'.';
     }

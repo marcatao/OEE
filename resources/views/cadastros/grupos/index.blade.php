@@ -19,8 +19,9 @@
   <p>Os grupos definem quais páginas e, se marcado, quais <strong>perfis</strong> os usuários recebem. Um usuário pode estar
     em vários grupos e recebe a soma deles.</p>
   <p class="suave">Grupos <strong>Entra ID</strong>: só grupos de segurança. Quem está no grupo é mantido no Entra ID
-    (inclusão e exclusão lá); o portal copia ao clicar em "Importar grupos do Entra ID" e todo dia de madrugada. Aqui você
+    (inclusão e exclusão lá); o portal copia ao clicar em "Importar grupos do Entra ID" e nos dias e horários da Sincronização Entra ID. Aqui você
     escolhe as páginas, os perfis e se o grupo vale. Quem entra num grupo que dá perfil é desbloqueado no portal.</p>
+  @include('cadastros._ultima-sincronizacao-entra')
   @if ($emAndamento)
     <p class="texto-alerta">Há uma importação do Entra ID que não terminou (começou @dataHora($emAndamento['iniciado_em'])).
       O botão continua de onde ela parou; os grupos ainda não lidos ficaram como estavam.</p>

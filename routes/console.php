@@ -9,6 +9,7 @@ use App\Services\Aplicativo\VersoesAplicativo;
 use App\Services\Assistente\ClienteClaude;
 use App\Services\Assistente\DiagnosticoErro;
 use App\Services\Compras\PedidoCompraMuro;
+use App\Services\Entra\SincronizacaoEntra;
 use App\Services\Estrutura\OrganizacaoEdificacoes;
 use App\Services\FotoPerfil;
 use App\Services\HorarioApontamento;
@@ -239,12 +240,13 @@ Artisan::command('apontamentos:conferir-abertos', function () {
 })->purpose('Encerra apontamentos em aberto que não são o mais recente da máquina (só o último fica em aberto)');
 Schedule::command('apontamentos:conferir-abertos')->everyFiveMinutes()->withoutOverlapping()->runInBackground();
 
-// Cadastra as contas novas do Entra ID já BLOQUEADAS (inativas, sem perfil); quem já existe não muda.
+// Cadastra as contas novas do Entra ID já BLOQUEADAS (inativas, sem perfil); quem já existe só muda de situação com
+// "Espelhar a situação" ligado em Segurança › Sincronização Entra ID.
 Artisan::command('usuarios:importar-entra', function (ImportadorUsuariosEntra $importador) {
     $r = $importador->importar();
     $this->info("Entra ID: {$r['lidos']} contas lidas, {$r['criados']} cadastradas bloqueadas, {$r['existentes']} já existiam, {$r['ignorados']} ignoradas.");
 })->purpose('Cadastra todas as contas do Entra ID que ainda não estão no portal, bloqueadas até a liberação');
-Schedule::command('usuarios:importar-entra')->dailyAt('04:47')->withoutOverlapping()->runInBackground();
+// O horário saiu daqui (18/12/2026): a sincronização roda pela agenda de Segurança › Sincronização Entra ID.
 
 // Foto de perfil Entra ID → portal (pedido do usuário em 16/12/2026): troca no portal a foto que mudou no Entra ID.
 // O sentido portal → Entra ID acontece na hora, ao trocar a foto no Meu perfil ou no app (FotoPerfil::trocar).
@@ -265,7 +267,16 @@ Artisan::command('grupos:importar-entra', function (ImportadorGruposEntra $impor
     $r = $importador->importar();
     $this->info("Entra ID: {$r['grupos']} grupos de segurança, {$r['novos']} novos, {$r['desativados']} desativados, {$r['incluidos']} membros incluídos, {$r['removidos']} removidos, {$r['ativados']} usuários desbloqueados.");
 })->purpose('Copia os grupos de segurança do Entra ID e os membros de cada um (as páginas e os perfis são do portal)');
-Schedule::command('grupos:importar-entra')->dailyAt('04:57')->withoutOverlapping()->runInBackground();
+
+// Sincronização com o Entra ID pela AGENDA da tela Segurança › Sincronização Entra ID (18/12/2026): a cada minuto
+// confere se chegou um horário configurado (ou o "Sincronizar agora") e roda contas + grupos como a tela manda.
+Artisan::command('entra:sincronizar-agendada', function (SincronizacaoEntra $sincronizacao) {
+    $execucao = $sincronizacao->executarSeDevido();
+    if ($execucao) {
+        $execucao->situacao === 'sucesso' ? $this->info($execucao->mensagem) : $this->error((string) $execucao->mensagem);
+    }
+})->purpose('Roda a sincronização com o Entra ID nos dias e horários configurados em Segurança › Sincronização Entra ID');
+Schedule::command('entra:sincronizar-agendada')->everyMinute()->withoutOverlapping(180)->runInBackground();
 
 // Retenção do registro de páginas abertas (Segurança › Acesso às páginas): apaga SÓ as linhas de `acessos_paginas` mais
 // antigas que oee.acessos_paginas.dias_retencao (0 = guarda para sempre), em lotes. Nenhuma outra tabela é tocada.

@@ -56,7 +56,20 @@ class Usuario extends Authenticatable
             'boas_vindas_em' => 'datetime',
             'foto_atualizada_em' => 'datetime',
             'perfil_entra_em' => 'datetime',
+            'entra_conta_habilitada' => 'boolean',
+            'entra_situacao_em' => 'datetime',
+            'bloqueado_no_portal_em' => 'datetime',
         ];
+    }
+
+    /**
+     * Quem um grupo com perfil pode desbloquear: não foi desativado à mão no portal e a conta não está desabilitada
+     * no Entra ID (Segurança › Sincronização Entra ID, 18/12/2026).
+     */
+    public function scopePodeDesbloquearPorGrupo($query)
+    {
+        return $query->whereNull('bloqueado_no_portal_em')
+            ->where(fn ($q) => $q->whereNull('entra_conta_habilitada')->orWhere('entra_conta_habilitada', true));
     }
 
     public function grupos(): BelongsToMany

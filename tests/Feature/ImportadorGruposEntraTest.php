@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Entra\MudancaSituacaoEntra;
 use App\Models\Grupo;
 use App\Models\Usuario;
 use App\Services\ImportadorGruposEntra;
@@ -255,6 +256,41 @@ class ImportadorGruposEntraTest extends TestCase
         $this->assertSame(2, app(ImportadorGruposEntra::class)->importar()['desativados']); // gp_portaria e GP_RH
         $this->assertFalse($portaria->fresh()->ativo);
         $this->assertSame(0, $portaria->usuarios()->count());
+    }
+
+    public function test_grupo_que_some_e_volta_ao_entra_fica_ativo_de_novo_e_desativado_a_mao_nao(): void
+    {
+        $this->falsoGraph(['grp-port' => ['aaa-1'], 'grp-rh' => []]);
+        app(ImportadorGruposEntra::class)->importar();
+        $rh = Grupo::where('entra_id', 'grp-rh')->firstOrFail();
+        $rh->update(['ativo' => false]); // desativado À MÃO no portal
+
+        $this->falsoGraph(null); // os dois somem do Entra
+        app(ImportadorGruposEntra::class)->importar();
+        $portaria = Grupo::where('entra_id', 'grp-port')->firstOrFail();
+        $this->assertFalse($portaria->ativo);
+        $this->assertNotNull($portaria->desativado_pelo_entra_em);
+        $this->assertNull($rh->fresh()->desativado_pelo_entra_em);
+
+        $this->falsoGraph(['grp-port' => ['aaa-1'], 'grp-rh' => []]); // voltam
+        $this->assertSame(1, app(ImportadorGruposEntra::class)->importar()['reativados']);
+        $this->assertTrue($portaria->fresh()->ativo);
+        $this->assertNull($portaria->fresh()->desativado_pelo_entra_em);
+        $this->assertFalse($rh->fresh()->ativo);
+        $this->assertSame(['desativado', 'ativado'], MudancaSituacaoEntra::where('grupo_id', $portaria->id)->orderBy('id')->pluck('acao')->all());
+    }
+
+    public function test_grupo_com_perfil_nao_desbloqueia_conta_desabilitada_no_entra_nem_bloqueada_no_portal(): void
+    {
+        $this->porteiro->forceFill(['entra_conta_habilitada' => false])->save();
+        $this->outro->forceFill(['bloqueado_no_portal_em' => now()])->save();
+        $grupo = Grupo::create(['nome' => 'gp_portaria', 'entra_id' => 'grp-port', 'ativo' => true, 'perfis' => ['portaria']]);
+        $this->falsoGraph(['grp-port' => ['aaa-1', 'bbb-2']]);
+
+        $this->assertSame(0, app(ImportadorGruposEntra::class)->importar()['ativados']);
+        $this->assertFalse($this->porteiro->fresh()->ativo);
+        $this->assertFalse($this->outro->fresh()->ativo);
+        $this->assertSame(2, $grupo->usuarios()->count());
     }
 
     public function test_cadastro_do_usuario_nao_mexe_nos_grupos_do_entra_e_separa_os_perfis(): void

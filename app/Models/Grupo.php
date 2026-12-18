@@ -22,7 +22,7 @@ class Grupo extends Model
 
     protected function casts(): array
     {
-        return ['ativo' => 'boolean', 'perfis' => 'array', 'entra_sincronizado_em' => 'datetime'];
+        return ['ativo' => 'boolean', 'perfis' => 'array', 'entra_sincronizado_em' => 'datetime', 'desativado_pelo_entra_em' => 'datetime'];
     }
 
     public function usuarios(): BelongsToMany

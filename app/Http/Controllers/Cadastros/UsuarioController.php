@@ -7,6 +7,7 @@ use App\Models\Aplicativo\TokenAplicativo;
 use App\Models\Grupo;
 use App\Models\Usuario;
 use App\Models\UsuarioDocumentos;
+use App\Services\Entra\SincronizacaoEntra;
 use App\Services\ImportadorUsuariosEntra;
 use App\Services\InventarioTi\TermosResponsabilidade;
 use Illuminate\Database\QueryException;
@@ -49,11 +50,14 @@ class UsuarioController extends Controller
             ->orderBy('nome')
             ->paginate(25)
             ->withQueryString();
+        $sincronizacao = app(SincronizacaoEntra::class);
 
         return view('cadastros.usuarios.index', [
             'usuarios' => $usuarios,
             'perfis' => ['sem_acesso' => 'Sem acesso'] + array_map(fn ($p) => $p['rotulo'], Usuario::perfisDisponiveis()),
             'pendentes' => Usuario::where('perfil', 'sem_acesso')->where('ativo', true)->count(),
+            'ultimaEntra' => $sincronizacao->ultima(),
+            'proximaEntra' => $sincronizacao->proxima(),
         ]);
     }
 
@@ -144,6 +148,7 @@ class UsuarioController extends Controller
             return back()->withInput()->with('erro', 'Você não pode tirar o seu próprio perfil de Administrador de Tecnologia nem se desativar.');
         }
 
+        $eraAtivo = (bool) $usuario->ativo;
         DB::transaction(function () use ($usuario, $dados, $perfis, $request) {
             $usuario->update([
                 'ativo' => $dados['ativo'],
@@ -164,6 +169,13 @@ class UsuarioController extends Controller
                 TokenAplicativo::where('usuario_id', $usuario->id)->whereNull('revogado_em')->update(['revogado_em' => now()]);
             }
         });
+
+        // Mudou a situação: reflete no Entra ID se a Sincronização Entra ID mandar (senão marca o bloqueio só no portal).
+        $aviso = $eraAtivo !== (bool) $dados['ativo']
+            ? app(SincronizacaoEntra::class)->refletirSituacao($usuario, (bool) $dados['ativo'], $request->user()) : null;
+        if ($aviso !== null) {
+            session()->flash('erro', $aviso);
+        }
 
         // Veio da Auditoria de acessos: volta para ela com a pessoa aberta (se quem salvou pode vê-la).
         if ($request->input('voltar') === 'auditoria' && $request->user()->pode('seguranca_auditoria')) {

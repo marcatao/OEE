@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Cadastros;
 use App\Http\Controllers\Controller;
 use App\Models\Grupo;
 use App\Models\Usuario;
+use App\Services\Entra\SincronizacaoEntra;
 use App\Services\ImportadorGruposEntra;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -61,6 +62,8 @@ class GrupoController extends Controller
             'filtros' => self::FILTROS,
             'filtrando' => $busca !== '' || collect(array_keys(self::FILTROS))->contains(fn ($c) => $filtro($c) !== null),
             'emAndamento' => $importador->emAndamento(),
+            'ultimaEntra' => app(SincronizacaoEntra::class)->ultima(),
+            'proximaEntra' => app(SincronizacaoEntra::class)->proxima(),
         ]);
     }
 
@@ -174,7 +177,7 @@ class GrupoController extends Controller
             }
             // Grupo ativo que dá perfil: os membros bloqueados no portal são desbloqueados (o acesso vem do grupo).
             if ($grupo->ativo && $grupo->perfisDoGrupo() !== []) {
-                Usuario::whereIn('id', $grupo->usuarios()->select('usuarios.id'))->where('ativo', false)->update(['ativo' => true, 'atualizado_em' => now()]);
+                Usuario::whereIn('id', $grupo->usuarios()->select('usuarios.id'))->where('ativo', false)->podeDesbloquearPorGrupo()->update(['ativo' => true, 'atualizado_em' => now()]);
             }
         });
     }

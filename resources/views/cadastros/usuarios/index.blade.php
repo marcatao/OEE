@@ -7,8 +7,10 @@
   <p class="trilha">Segurança</p>
   <h1>Usuários</h1>
   <p>Os usuários são cadastrados automaticamente no primeiro login pelo Entra ID e nascem <strong>sem acesso</strong>.
-    Aqui você define o perfil, a situação e os grupos de cada um. Contas trazidas pelo botão abaixo (e todo dia às 04:47)
-    chegam <strong>inativas (bloqueadas)</strong>: para liberar, edite, marque <em>Ativo</em> e escolha os perfis.</p>
+    Aqui você define o perfil, a situação e os grupos de cada um. Contas trazidas pelo botão abaixo (e pela agenda da
+    Sincronização Entra ID) chegam <strong>inativas (bloqueadas)</strong>: para liberar, edite, marque <em>Ativo</em> e escolha os perfis
+    — com "Espelhar a situação" ligado na Sincronização Entra ID, a situação segue a conta do Entra ID.</p>
+  @include('cadastros._ultima-sincronizacao-entra')
   <form method="post" action="{{ route('cadastros.usuarios.importar-entra') }}" onsubmit="return confirm('Cadastrar, bloqueadas, todas as contas do Entra ID que ainda não estão no portal?')">
     @csrf
     <button class="botao secundario" type="submit">Importar usuários do Entra ID</button>

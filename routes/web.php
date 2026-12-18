@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\ImportacaoIntegraController;
 use App\Http\Controllers\Admin\ImportacaoPortariaController;
 use App\Http\Controllers\Admin\LegendaController;
 use App\Http\Controllers\Admin\MaquinaController;
+use App\Http\Controllers\Admin\SincronizacaoEntraController;
 use App\Http\Controllers\Admin\SmtpController;
 use App\Http\Controllers\Admin\TeamsController;
 use App\Http\Controllers\AniversariantesController;
@@ -771,6 +772,10 @@ Route::middleware('auth')->group(function () {
         Route::put('teams/gatilhos/{gatilho}', [TeamsController::class, 'salvarGatilho'])->whereNumber('gatilho')->name('teams.gatilhos.salvar');
         // Servidor de e-mail (SMTP) do portal (14/12/2026): só o Administrador de Tecnologia.
         Route::get('smtp', [SmtpController::class, 'index'])->name('smtp');
+        // Sincronização com o Entra ID (18/12/2026): agenda, espelho da situação, execuções e histórico.
+        Route::get('entra-id', [SincronizacaoEntraController::class, 'index'])->name('entra');
+        Route::put('entra-id', [SincronizacaoEntraController::class, 'salvar'])->name('entra.salvar');
+        Route::post('entra-id/executar', [SincronizacaoEntraController::class, 'executar'])->name('entra.executar');
         Route::put('smtp', [SmtpController::class, 'salvar'])->name('smtp.salvar');
         Route::post('smtp/testar', [SmtpController::class, 'testar'])->middleware('throttle:10,1')->name('smtp.testar');
         // Dispositivos IoT e Centros de custo: na aba Segurança, só o Administrador de Tecnologia (pedido do usuário em 04/12/2026).

@@ -263,6 +263,7 @@
               @if ($u->podeSeguranca())
                 @include('layouts.partials.menu-link', ['rota' => 'cadastros.usuarios.index', 'rotulo' => 'Usuários', 'icone' => 'usuarios', 'ativo' => 'cadastros.usuarios.*'])
                 @include('layouts.partials.menu-link', ['rota' => 'cadastros.grupos.index', 'rotulo' => 'Grupos', 'icone' => 'grupos', 'ativo' => 'cadastros.grupos.*'])
+                @include('layouts.partials.menu-link', ['rota' => 'admin.entra', 'rotulo' => 'Sincronização Entra ID', 'icone' => 'atualizar', 'ativo' => 'admin.entra*'])
               @endif
               {{-- Controle de acessos: liberável por grupo ou direto no usuário (permissões restritas). --}}
               @if ($u->pode('seguranca_auditoria'))
