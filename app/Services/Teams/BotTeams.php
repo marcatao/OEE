@@ -100,6 +100,10 @@ class BotTeams
         }
         $chave = collect($chaves)->first(fn ($c) => ($c['kid'] ?? null) === $kid) ?? [];
         $canal = (string) ($atividade['channelId'] ?? '');
+        // Só o Teams: em Direct Line/Web Chat quem chama monta o "from" e o channelData (dá para fingir outra pessoa).
+        if ($canal !== 'msteams') {
+            throw new RuntimeException('Canal não aceito: '.$canal);
+        }
         if ($doBot && isset($chave['endorsements']) && ! in_array($canal, (array) $chave['endorsements'], true)) {
             throw new RuntimeException('Canal não endossado.');
         }

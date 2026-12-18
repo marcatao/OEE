@@ -83,12 +83,12 @@ class TeamsBotTest extends TestCase
             'iat' => time(), 'nbf' => time() - 10, 'exp' => time() + 3600], $this->chavePrivada, 'RS256', 'k1');
     }
 
-    private function clique(OrdemServico $os, string $nota, string $oid = 'oid-sol', ?string $justificativa = null, ?string $token = null, string $tenant = self::TENANT)
+    private function clique(OrdemServico $os, string $nota, string $oid = 'oid-sol', ?string $justificativa = null, ?string $token = null, string $tenant = self::TENANT, string $canal = 'msteams')
     {
         $data = ['os' => $os->id, 'nota' => $nota] + ($justificativa !== null ? ['justificativa' => $justificativa] : []);
 
         return $this->postJson('/oee/api/teams/bot', [
-            'type' => 'invoke', 'name' => 'adaptiveCard/action', 'channelId' => 'msteams', 'serviceUrl' => self::SERVICO,
+            'type' => 'invoke', 'name' => 'adaptiveCard/action', 'channelId' => $canal, 'serviceUrl' => self::SERVICO,
             'from' => ['id' => '29:x', 'aadObjectId' => $oid],
             'conversation' => ['id' => 'a:conversa', 'conversationType' => 'personal', 'tenantId' => $tenant],
             'channelData' => ['tenant' => ['id' => $tenant]],
@@ -143,6 +143,9 @@ class TeamsBotTest extends TestCase
         $this->clique($os, 'excelente', token: $this->token(['aud' => 'outro-app']))->assertStatus(401);
         $this->clique($os, 'excelente', token: $this->token(['iss' => 'https://malicioso.example']))->assertStatus(401);
         $this->clique($os, 'excelente', tenant: '99999999-0000-0000-0000-000000000000')->assertStatus(401);
+        // Direct Line / Web Chat: o token é válido, mas o "from" é montado por quem chama → recusado.
+        $this->clique($os, 'excelente', canal: 'directline')->assertStatus(401);
+        $this->clique($os, 'excelente', canal: 'webchat')->assertStatus(401);
         $this->postJson('/oee/api/teams/bot', ['type' => 'message'])->assertStatus(401);
         config(['services.teams_bot.app_id' => null]);
         $this->clique($os, 'excelente')->assertStatus(401);
