@@ -2570,6 +2570,8 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .cardapio-dia-corpo .cardapio-meu-pedido { margin:0; padding:.6rem .85rem; }
 .cardapio-dia-corpo > .cardapio-pedido { margin:0; }
 .cardapio-sem-pedido { margin:0; }
+.cardapio-dia-pedido.sem-opcao { background:var(--erro-suave); border-color:color-mix(in srgb, var(--erro) 35%, var(--borda)); }
+.cardapio-sem-opcao { margin:0; color:var(--erro); font-weight:600; }
 .cardapio-lista .acoes { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
 .cardapio-recolher-titulo { margin:0; }
 .cardapio-recolher { display:inline-flex; align-items:center; gap:.55rem; padding:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer; text-align:left; }

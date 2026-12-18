@@ -29,7 +29,8 @@
           @if ($d['hoje'])<span class="etiqueta cardapio-resumo-hoje">Hoje</span>@endif
         </div>
         @if ($d['opcoes']->isEmpty())
-          <p class="suave">Nenhuma opção: o dia não aparece.</p>
+          {{-- Domingo sem opção não aparece; segunda a sábado aparecem com o aviso vermelho (18/12/2026). --}}
+          <p class="suave">{{ $d['data']->dayOfWeekIso === 7 ? 'Nenhuma opção: o dia não aparece.' : 'Nenhuma opção: aparece "Sem opção disponível neste dia".' }}</p>
         @else
           <ul>
             @foreach ($d['opcoes'] as $o)

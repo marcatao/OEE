@@ -971,7 +971,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   opção** (pedido do usuário em 17/12/2026): `cardapio_opcoes_light.dias_semana` ("1,3" = seg e qua; VAZIO = todos,
   por isso as antigas continuam em todos os dias), editados na linha da opção (recolhida com os dias em pílulas; abre os
   checks seg–dom, ao menos um; pausar = Desativar). A pessoa só vê e só pede (servidor confere, `CardapioSemanal::
-  pedir`) a opção nos dias marcados; dia sem opção nem pedido não aparece (`diasVisiveis`); pedido já feito vale mesmo
+  pedir`) a opção nos dias marcados; dias visíveis (`diasVisiveis`, 18/12/2026) = só HOJE e os próximos da semana; seg–sáb sempre (sem opção nem pedido = bloco vermelho claro "Sem opção disponível neste dia", `sem_opcao`, `.sem-opcao`), domingo só com opção ou pedido; pedido já feito vale mesmo
   com o dia desmarcado depois; app = `opcoesDoDia()` de hoje. Datas especiais (Natal, feriado) ficam de fora. Cardápios
   anteriores = até 3, um por semana (o envio mais recente). Gestão (`cardapio._gestao-opcoes`, só quem gerencia, RECOLHIDA
   por padrão com o total de ativas/desativadas; opções em acordeão `details[name][data-acordeao]`: abrir uma fecha a outra) LOGO

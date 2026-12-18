@@ -286,14 +286,13 @@ class CardapioTest extends TestCase
         $this->patch('/oee/cardapio/opcoes/'.$frango->id.'/dias', ['dias' => []])->assertSessionHasErrors('dias');
         $this->assertSame([7], $frango->fresh()->dias());
 
-        // Segunda 14/12, 08:00: só aparecem segunda (Omelete), quarta (Omelete) e domingo (Filé de frango).
+        // Segunda 14/12, 08:00: com opção = segunda (Omelete), quarta (Omelete) e domingo (Filé de frango); os outros
+        // dias até sábado aparecem com "Sem opção disponível neste dia" (18/12/2026).
         $html = $this->actingAs($this->ana)->get('/oee/cardapio')->assertOk()->getContent();
-        foreach (['2026-12-14', '2026-12-16', '2026-12-20'] as $dia) {
+        foreach (['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'] as $dia) {
             $this->assertStringContainsString('id="pedido-'.$dia.'"', $html);
         }
-        foreach (['2026-12-15', '2026-12-17', '2026-12-18', '2026-12-19'] as $dia) {
-            $this->assertStringNotContainsString('id="pedido-'.$dia.'"', $html);
-        }
+        $this->assertSame(4, substr_count($html, 'Sem opção disponível neste dia.'));
 
         // O servidor recusa opção fora do dia (não basta esconder).
         $this->post('/oee/cardapio/light', ['hora_refeicao' => '12:00', 'opcao_id' => $omelete->id, 'dia' => '2026-12-20'])
@@ -380,7 +379,9 @@ class CardapioTest extends TestCase
         $this->assertSame(1, substr_count($resumo, '<li>Omelete</li>'));
         $this->assertSame(2, substr_count($resumo, '<li>Omelete de frios</li>'));
         $this->assertSame(0, substr_count($resumo, '<li>Filé de frango</li>'));
-        $this->assertSame(5, substr_count($html, 'Nenhuma opção: o dia não aparece.'));
+        // Qua–dom sem opção: só o domingo some; os outros aparecem com o aviso (18/12/2026).
+        $this->assertSame(1, substr_count($html, 'Nenhuma opção: o dia não aparece.'));
+        $this->assertSame(4, substr_count($html, 'Nenhuma opção: aparece &quot;Sem opção disponível neste dia&quot;.'));
         $this->assertStringContainsString('data-marcar-todos', $html);
         // Bloco recolhido por padrão e opções em acordeão (abrir uma fecha a outra).
         $this->assertStringContainsString('<details class="cardapio-gestao" data-manter-aberto="gestao-opcoes" >', $html);
@@ -631,5 +632,35 @@ class CardapioTest extends TestCase
         $this->assertStringNotContainsString('class="cardapio-prazo-detalhe" open', $html);
         $this->assertMatchesRegularExpression('/data-premium[^>]*>\s*<span><strong>Prato premium/', $html);
         $this->assertStringContainsString('Alterar horário', $html);
+    }
+
+    public function test_so_hoje_e_os_proximos_dias_e_dia_sem_opcao_em_vermelho(): void
+    {
+        // Pedido do usuário em 18/12/2026: só aparecem hoje e os próximos dias; seg–sáb sem opção = aviso vermelho;
+        // domingo só com opção.
+        OpcaoLight::query()->update(['ativo' => false]);
+        $this->opcao('Omelete')->forceFill(['ativo' => true, 'dias_semana' => '4,5'])->save(); // qui e sex
+
+        // Sexta 18/12 08:00 (local): sexta e sábado; quinta (passou) e domingo (sem opção) não aparecem.
+        Carbon::setTestNow(Carbon::parse('2026-12-18 11:00:00', 'UTC'));
+        $html = $this->actingAs($this->ana)->get('/oee/cardapio')->assertOk()->getContent();
+        $this->assertStringNotContainsString('id="pedido-2026-12-17"', $html);
+        $this->assertStringContainsString('id="pedido-2026-12-18"', $html);
+        $this->assertStringContainsString('id="pedido-2026-12-19"', $html);
+        $this->assertStringNotContainsString('id="pedido-2026-12-20"', $html);
+        $this->assertSame(1, substr_count($html, 'Sem opção disponível neste dia.')); // sábado
+        $this->assertMatchesRegularExpression('/id="pedido-2026-12-19"[^>]*class="[^"]*sem-opcao/s', $html);
+
+        // Segunda 14/12: segunda a sábado (4 sem opção); domingo só quando tem opção.
+        Carbon::setTestNow(Carbon::parse('2026-12-14 11:00:00', 'UTC'));
+        $html = $this->get('/oee/cardapio')->getContent();
+        foreach (['14', '15', '16', '17', '18', '19'] as $dia) {
+            $this->assertStringContainsString('id="pedido-2026-12-'.$dia.'"', $html);
+        }
+        $this->assertStringNotContainsString('id="pedido-2026-12-20"', $html);
+        $this->assertSame(4, substr_count($html, 'Sem opção disponível neste dia.'));
+
+        $this->opcao('Omelete')->forceFill(['dias_semana' => '4,5,7'])->save();
+        $this->assertStringContainsString('id="pedido-2026-12-20"', $this->get('/oee/cardapio')->getContent());
     }
 }

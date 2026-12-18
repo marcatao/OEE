@@ -227,15 +227,27 @@ class CardapioSemanal
     }
 
     /**
-     * Dias que aparecem em "Opções de prato": os que têm alguma opção ativa servida ou um pedido da pessoa (pedido
-     * feito antes de o dia ser desmarcado continua valendo e aparece).
+     * Dias que aparecem em "Opções de prato" (pedido do usuário em 18/12/2026): só HOJE e os próximos dias da semana
+     * atual (os que já passaram somem). De segunda a sábado o dia sempre aparece; sem opção ativa (e sem pedido) ganha
+     * `sem_opcao` = bloco levemente vermelho "Sem opção disponível neste dia". O DOMINGO só aparece com opção ou pedido.
+     * Pedido feito antes de o dia ser desmarcado continua valendo e aparece.
      *
      * @param  list<array<string, mixed>>  $semana
      * @return list<array<string, mixed>>
      */
     public function diasVisiveis(array $semana): array
     {
-        return array_values(array_filter($semana, fn (array $d) => $d['pedido'] !== null || $d['opcoes']->isNotEmpty()));
+        $hoje = $this->hoje();
+        $dias = [];
+        foreach ($semana as $d) {
+            $temAlgo = $d['pedido'] !== null || $d['opcoes']->isNotEmpty();
+            if ($d['dia'] < $hoje || (! $temAlgo && $d['data']->dayOfWeekIso === 7)) {
+                continue;
+            }
+            $dias[] = $d + ['sem_opcao' => ! $temAlgo];
+        }
+
+        return $dias;
     }
 
     /** @return list<string> segunda a domingo da semana atual (AAAA-MM-DD, local) */

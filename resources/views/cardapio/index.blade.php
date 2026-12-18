@@ -121,7 +121,8 @@
     {{-- Sem o quadro geral "Prazos para pedir" (pedido do usuário em 18/12/2026): cada dia mostra só as opções ativas
          nele, cada uma com o seu prazo. --}}
 
-    {{-- Só os dias com alguma opção servida (ou com pedido seu): cada opção vale nos dias marcados pelo gestor. --}}
+    {{-- Hoje e os próximos dias da semana (18/12/2026): segunda a sábado sempre (sem opção = bloco vermelho claro);
+         domingo só com opção ou pedido. Cada opção vale nos dias marcados pelo gestor. --}}
     @if (empty($semana))
       <p class="suave">Nenhuma opção de prato disponível nesta semana.</p>
     @endif
@@ -134,14 +135,20 @@
           $doDia = old('dia') === $d['dia'];
           $cardapio = app(\App\Services\Cardapio\CardapioSemanal::class);
         @endphp
-        <li id="pedido-{{ $d['dia'] }}" @class(['cardapio-dia-pedido', 'hoje' => $d['hoje'], 'fechado' => ! $d['aberto'], 'com-pedido' => $p])>
+        <li id="pedido-{{ $d['dia'] }}" @class(['cardapio-dia-pedido', 'hoje' => $d['hoje'], 'fechado' => ! $d['aberto'] && empty($d['sem_opcao']),
+            'com-pedido' => $p, 'sem-opcao' => ! empty($d['sem_opcao'])])>
           <div class="cardapio-dia-cabeca">
             <strong>{{ $nomeDia }}</strong>
             <span class="suave">{{ $d['data']->format('d/m') }}</span>
             @if ($d['hoje'])<span class="etiqueta">Hoje</span>@endif
-            <small class="cardapio-dia-situacao">{{ $d['aberto'] && $d['ate'] ? 'Aberto até '.$d['ate'] : 'Fechado' }}</small>
+            @if (empty($d['sem_opcao']))
+              <small class="cardapio-dia-situacao">{{ $d['aberto'] && $d['ate'] ? 'Aberto até '.$d['ate'] : 'Fechado' }}</small>
+            @endif
           </div>
 
+          @if (! empty($d['sem_opcao']))
+            <p class="cardapio-sem-opcao">Sem opção disponível neste dia.</p>
+          @else
           <div class="cardapio-dia-corpo">
             @php
               $prazoPedido = $p && $p->opcao ? $cardapio->prazoDaOpcao($p->opcao, $d['dia']) : null;
@@ -221,6 +228,7 @@
               @endif
             @endif
           </div>
+          @endif
         </li>
       @endforeach
     </ol>
