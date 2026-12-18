@@ -45,10 +45,11 @@
           Última: @dataHora($rev['ultima']->revisado_em) por {{ $rev['ultima']->revisadoPor?->nome ?? '-' }}
           ({{ \App\Models\RevisaoAcesso::RESULTADOS[$rev['ultima']->resultado] }}).
           @if ($rev['situacao'] === 'mudou') Perfis, grupos ou liberações diretas mudaram depois dela: revise de novo.
-          @elseif ($rev['vence_em']) Próxima até @dataHora($rev['vence_em']) (a cada {{ $rev['prazo_dias'] }} dias). @endif
+          @elseif ($rev['proxima_em']) Próxima revisão recomendada até @dataHora($rev['proxima_em']) (a cada {{ $rev['prazo_dias'] }} dias). @endif
         @elseif ($rev['situacao'] !== 'nao_se_aplica')
-          Os acessos desta pessoa nunca foram revisados. Prazo: a cada {{ $rev['prazo_dias'] }} dias.
+          Os acessos desta pessoa nunca foram revisados. Revisão recomendada a cada {{ $rev['prazo_dias'] }} dias.
         @endif
+        <br>A revisão só registra a conferência: nenhum acesso expira nem é retirado por ela.
       </p>
       @if ($rev['situacao'] !== 'nao_se_aplica')
         @if ($podeRevisar)

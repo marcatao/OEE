@@ -52,9 +52,11 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   usuário em 17/12/2026): REVISÃO PERIÓDICA (recertificação) por usuário (`acessos_revisoes`, `RevisaoAcesso`, rota
   `cadastros.auditoria.revisar`; resultado `adequado` | `ajustar` — ajustar exige observação; cada revisão = linha nova;
   ninguém revisa a si mesmo; só usuário ativo com perfil) com prazo `DIAS_REVISAO` 180 / `DIAS_REVISAO_PRIVILEGIADO` 90
-  (administrador ou quem abre página restrita) e situação nunca | em_dia | vencida | mudou (`impressao` = SHA-256 das
+  (administrador ou quem abre página restrita) e situação nunca | em_dia | atrasada | mudou (`impressao` = SHA-256 das
   CONCESSÕES — perfis efetivos, grupos ativos, páginas dos grupos e diretas; mudar o catálogo do config NÃO conta) |
-  ajustar, indicador, filtro, coluna e CSV; "desde … por …" de cada perfil próprio e liberação direta
+  ajustar, indicador, filtro, coluna e CSV — **NENHUM ACESSO EXPIRA** (pedido do usuário em 17/12/2026): o prazo é só
+  RECOMENDADO e a revisão (atrasada ou "ajustar") só avisa; o acesso do Administrador de Tecnologia e o concedido aos
+  demais só mudam por alteração MANUAL dele no cadastro (`test_nenhum_acesso_expira_...`); ele vê todos os usuários; "desde … por …" de cada perfil próprio e liberação direta
   (`usuario_perfis|usuario_permissoes.criado_em/por`); exportação do CSV registrada em `acessos_auditoria_eventos` (sem
   retenção; lista "Exportações registradas" na tela); "Gerado em … por …" na tela/impressão; respostas com
   `Cache-Control: no-store`; o detalhe calcula SÓ aquele usuário (`AuditoriaAcessos::usuario`), a lista tudo em lote

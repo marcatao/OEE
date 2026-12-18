@@ -17,7 +17,7 @@
     ['direto', 'atencao', 'aud-c-alerta', 'Liberações diretas', 'fora dos grupos'],
     ['sem_efeito', 'atencao', 'aud-c-erro', 'Permissão sem efeito', 'recebem e não abrem'],
     ['sem_uso', 'atencao', 'aud-c-erro', 'Com acesso e sem uso', 'há '.AuditoriaAcessos::DIAS_SEM_USO.' dias ou mais'],
-    ['pendente', 'revisao', 'aud-c-alerta', 'Revisão pendente', 'nunca revisado, vencido ou mudou'],
+    ['pendente', 'revisao', 'aud-c-alerta', 'Revisão pendente', 'nunca revisado, atrasado ou mudou'],
   ];
 @endphp
 
@@ -30,7 +30,9 @@
       <h1>Auditoria de acessos</h1>
       <p>O que cada usuário consegue abrir no portal e <strong>de onde vem cada acesso</strong>: perfil, perfil pelo grupo,
         grupo, liberação direta no usuário ou módulo aberto a todos os ativos. A conta é a mesma que o portal usa para
-        liberar cada tela. Só leitura: para ajustar, use <em>Editar usuário</em> no detalhe.</p>
+        liberar cada tela. Só leitura: para ajustar, use <em>Editar usuário</em> no detalhe.
+        <strong>Nenhum acesso expira</strong>: perfis, grupos e liberações só mudam quando o Administrador de Tecnologia
+        altera o cadastro. A revisão periódica é só a conferência registrada — atrasada, ela avisa, mas não tira nada.</p>
     </div>
     <div class="acoes" style="margin:0">
       <a class="botao secundario" href="{{ route('cadastros.auditoria', $base + ['formato' => 'csv']) }}">Exportar CSV</a>
@@ -41,7 +43,7 @@
   @if (session('ok'))<p class="aviso ok" role="status">{{ session('ok') }}</p>@endif
   @if (session('erro'))<p class="aviso erro" role="alert">{{ session('erro') }}</p>@endif
   {{-- Registro da consulta (vale como evidência quando impresso). --}}
-  <p class="suave aud-gerado">Gerado em @dataHora($geradoEm) por {{ auth()->user()->nome }} · revisão a cada {{ AuditoriaAcessos::DIAS_REVISAO }} dias ({{ AuditoriaAcessos::DIAS_REVISAO_PRIVILEGIADO }} para administradores e quem abre página restrita).</p>
+  <p class="suave aud-gerado">Gerado em @dataHora($geradoEm) por {{ auth()->user()->nome }} · revisão recomendada a cada {{ AuditoriaAcessos::DIAS_REVISAO }} dias ({{ AuditoriaAcessos::DIAS_REVISAO_PRIVILEGIADO }} para administradores e quem abre página restrita).</p>
   {{-- Voltou do cadastro do usuário: o quadro dele abre sozinho (componentes.js 7, data-detalhe-abrir). --}}
   @if ($abrir)<span hidden data-detalhe-url="{{ route('cadastros.auditoria.usuario', $abrir) }}" data-detalhe-rotulo="Acessos do usuário" data-detalhe-abrir></span>@endif
 
@@ -86,7 +88,7 @@
     </label>
     <label>Revisão
       <select name="revisao"><option value="">Qualquer</option>
-        <option value="pendente" @selected($filtros['revisao'] === 'pendente')>Pendente (nunca, vencida, mudou ou ajuste)</option>
+        <option value="pendente" @selected($filtros['revisao'] === 'pendente')>Pendente (nunca, atrasada, mudou ou ajuste)</option>
         @foreach (AuditoriaAcessos::SITUACOES_REVISAO as $v => [$r])<option value="{{ $v }}" @selected($filtros['revisao'] === $v)>{{ $r }}</option>@endforeach
       </select>
     </label>

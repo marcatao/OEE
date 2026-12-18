@@ -25,8 +25,12 @@ class AuditoriaAcessos
     /** Com perfil e sem usar o portal (login, página ou app) há esta quantidade de dias = ponto de atenção. */
     public const DIAS_SEM_USO = 90;
 
-    /** Revisão periódica (recertificação) dos acessos: prazo em dias desde a última revisão. Privilegiado = administrador
-     * de área ou quem abre página restrita (dados pessoais), revisado com mais frequência. */
+    /**
+     * Revisão periódica (recertificação) dos acessos: prazo RECOMENDADO em dias desde a última revisão. Privilegiado =
+     * administrador de área ou quem abre página restrita (dados pessoais), revisado com mais frequência. É SÓ um aviso
+     * para a auditoria (pedido do usuário em 17/12/2026): nenhum acesso expira, vence ou é retirado sozinho — perfis,
+     * grupos e liberações só mudam quando o Administrador de Tecnologia altera o cadastro.
+     */
     public const DIAS_REVISAO = 180;
 
     public const DIAS_REVISAO_PRIVILEGIADO = 90;
@@ -34,7 +38,7 @@ class AuditoriaAcessos
     /** Situações da revisão: chave => [rótulo, classe de cor]. */
     public const SITUACOES_REVISAO = [
         'nunca' => ['Nunca revisado', 'alerta'],
-        'vencida' => ['Revisão vencida', 'erro'],
+        'atrasada' => ['Revisão atrasada', 'erro'],
         'mudou' => ['Mudou desde a revisão', 'alerta'],
         'ajustar' => ['Ajuste pedido', 'erro'],
         'em_dia' => ['Revisado', 'ok'],
@@ -42,7 +46,7 @@ class AuditoriaAcessos
     ];
 
     /** Situações que pedem revisão agora. */
-    public const REVISAO_PENDENTE = ['nunca', 'vencida', 'mudou', 'ajustar'];
+    public const REVISAO_PENDENTE = ['nunca', 'atrasada', 'mudou', 'ajustar'];
 
     /** Situação do usuário. */
     public const SITUACOES = ['ativo' => 'Ativo', 'sem_perfil' => 'Ativo sem perfil', 'bloqueado' => 'Bloqueado'];
@@ -252,11 +256,11 @@ class AuditoriaAcessos
     }
 
     /**
-     * Situação da revisão periódica: `nao_se_aplica` (bloqueado ou sem perfil), `nunca`, `em_dia`, `vencida` (passou do
+     * Situação da revisão periódica: `nao_se_aplica` (bloqueado ou sem perfil), `nunca`, `em_dia`, `atrasada` (passou do
      * prazo: `DIAS_REVISAO_PRIVILEGIADO` para administradores e quem abre página restrita, `DIAS_REVISAO` para os
      * demais), `mudou` (acesso concedido diferente do revisado) ou `ajustar` (a última revisão pediu ajuste).
      *
-     * @return array{situacao: string, ultima: ?RevisaoAcesso, prazo_dias: int, vence_em: ?Carbon}
+     * @return array{situacao: string, ultima: ?RevisaoAcesso, prazo_dias: int, proxima_em: ?Carbon}
      */
     private function situacaoRevisao(string $situacao, bool $privilegiado, ?RevisaoAcesso $ultima, string $impressao): array
     {
@@ -269,12 +273,12 @@ class AuditoriaAcessos
                 $ultima === null => 'nunca',
                 $ultima->impressao !== $impressao => 'mudou',
                 $ultima->resultado === 'ajustar' => 'ajustar',
-                $venceEm->isPast() => 'vencida',
+                $venceEm->isPast() => 'atrasada',
                 default => 'em_dia',
             },
             'ultima' => $ultima,
             'prazo_dias' => $prazo,
-            'vence_em' => $venceEm,
+            'proxima_em' => $venceEm,
         ];
     }
 

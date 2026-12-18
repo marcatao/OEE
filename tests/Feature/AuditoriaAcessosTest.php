@@ -163,10 +163,10 @@ class AuditoriaAcessosTest extends TestCase
         $alvo->definirPermissoesDiretas(['calculadora'], $admin);
         $this->assertSame('mudou', $auditoria()->usuario($alvo->id)['revisao']['situacao']);
 
-        // Revisão vencida pelo prazo.
+        // Revisão atrasada pelo prazo (o acesso continua igual: nada expira).
         $this->post(route('cadastros.auditoria.revisar', $alvo), ['resultado' => 'adequado']);
         $this->travel(AuditoriaAcessos::DIAS_REVISAO + 1)->days();
-        $this->assertSame('vencida', $auditoria()->usuario($alvo->id)['revisao']['situacao']);
+        $this->assertSame('atrasada', $auditoria()->usuario($alvo->id)['revisao']['situacao']);
         $this->get('/oee/cadastros/logins/auditoria?revisao=pendente')->assertOk()->assertSee('joao@empresa.com');
         $this->travelBack();
 
@@ -237,5 +237,52 @@ class AuditoriaAcessosTest extends TestCase
         $usuariosLidos = collect(\DB::getQueryLog())->filter(fn ($q) => preg_match('/from "usuarios"/', $q['query'])
             && ! str_contains($q['query'], 'where'))->count();
         $this->assertSame(0, $usuariosLidos, 'O detalhe não deve ler a tabela de usuários inteira.');
+    }
+
+    public function test_nenhum_acesso_expira_nem_com_revisao_atrasada_ou_ajuste_pedido(): void
+    {
+        $ti = $this->usuario(['admin_tecnologia'], 'ti@empresa.com');
+        $outroTi = $this->usuario(['admin_tecnologia'], 'ti2@empresa.com');
+        $grupo = $this->grupo('GS-Comercial', ['calculadora']);
+        $alvo = $this->usuario(['operador', 'portaria'], 'joao@empresa.com');
+        $grupo->usuarios()->attach($alvo);
+        $alvo->definirPermissoesDiretas(['empenhos_op'], $ti);
+
+        $chaves = array_keys(config('oee.permissoes'));
+        $antes = fn (Usuario $u) => collect($chaves)->mapWithKeys(fn ($c) => [$c => Usuario::find($u->id)->pode($c)])->all();
+        $tiAntes = $antes($ti);
+        $alvoAntes = $antes($alvo);
+
+        // Revisão com "Precisa de ajuste" e muito tempo sem revisar: nada muda no acesso real.
+        $this->actingAs($outroTi)->post(route('cadastros.auditoria.revisar', $alvo), ['resultado' => 'ajustar', 'observacao' => 'Conferir a calculadora']);
+        $this->travel(5)->years();
+
+        $this->assertSame($tiAntes, $antes($ti), 'O acesso do Administrador de TI não pode expirar.');
+        $this->assertTrue(collect($tiAntes)->only(['seguranca_auditoria', 'seguranca_painel', 'seguranca_sessoes'])->every(fn ($v) => $v));
+        $this->assertSame($alvoAntes, $antes($alvo), 'Acesso concedido não pode expirar sozinho.');
+        $this->assertSame(['empenhos_op'], Usuario::find($alvo->id)->permissoesDiretas());
+        $this->assertTrue((bool) Usuario::find($alvo->id)->ativo);
+        $this->assertSame(['operador', 'portaria'], Usuario::find($alvo->id)->perfisProprios());
+
+        // A auditoria só avisa: revisão atrasada, acesso igual.
+        $this->assertSame('ajustar', app(AuditoriaAcessos::class)->usuario($alvo->id)['revisao']['situacao']);
+        $this->actingAs(Usuario::find($ti->id))->get('/oee/cadastros/logins/auditoria')->assertOk()->assertSee('Nenhum acesso expira');
+    }
+
+    public function test_administrador_de_ti_ve_os_acessos_de_todos_os_usuarios(): void
+    {
+        $ti = $this->usuario(['admin_tecnologia'], 'ti@empresa.com');
+        $emails = ['prod@empresa.com' => ['admin_producao'], 'ferr@empresa.com' => ['mantenedor_ferramentaria'],
+            'port@empresa.com' => ['portaria'], 'sem@empresa.com' => [], 'bloq@empresa.com' => ['operador']];
+        foreach ($emails as $email => $perfis) {
+            $this->usuario($perfis, $email, $email === 'bloq@empresa.com' ? ['ativo' => false] : []);
+        }
+        $this->actingAs($ti);
+        $tela = $this->get('/oee/cadastros/logins/auditoria')->assertOk();
+        foreach (array_keys($emails) as $email) {
+            $tela->assertSee($email);
+            $u = Usuario::where('email', $email)->first();
+            $this->get(route('cadastros.auditoria.usuario', $u))->assertOk()->assertSee($email);
+        }
     }
 }
