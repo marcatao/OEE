@@ -196,6 +196,7 @@ class TeamsBotTest extends TestCase
         $manifesto = json_decode($zip->getFromName('manifest.json'), true);
         $this->assertSame(self::APP, $manifesto['bots'][0]['botId']);
         $this->assertSame(self::APP, $manifesto['webApplicationInfo']['id']);
+        $this->assertSame('Bot Intranet Alumbra', $manifesto['name']['short']);
         $this->assertNotFalse($zip->getFromName('color.png'));
         $zip->close();
     }

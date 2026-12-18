@@ -13,7 +13,11 @@ use ZipArchive;
  */
 class PacoteBotTeams
 {
-    public const VERSAO = '1.0.0';
+    /** Mudou o pacote (nome, ícone...)? Suba a versão: o Centro de administração do Teams só aceita versão maior. */
+    public const VERSAO = '1.0.1';
+
+    /** Nome do app no Teams (pedido do usuário em 18/12/2026; até 30 caracteres). */
+    public const NOME = 'Bot Intranet Alumbra';
 
     public function manifesto(): array
     {
@@ -30,7 +34,7 @@ class PacoteBotTeams
             'version' => self::VERSAO,
             'id' => $id,
             'developer' => ['name' => 'Alumbra', 'websiteUrl' => $url, 'privacyUrl' => $url, 'termsOfUseUrl' => $url],
-            'name' => ['short' => mb_substr($nome, 0, 30), 'full' => mb_substr($nome.' – avisos do portal', 0, 100)],
+            'name' => ['short' => self::NOME, 'full' => self::NOME.' – avisos e avaliação dos chamados'],
             'description' => [
                 'short' => 'Avisos do portal e avaliação dos chamados.',
                 'full' => 'Avisa pelo Teams o andamento das solicitações de serviço do portal '.$nome
