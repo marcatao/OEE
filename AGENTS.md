@@ -11,7 +11,27 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   em 14/12/2026) encerra SÓ a sessão do portal e volta para `/intranet` (→ tela de entrada); NÃO chama o logout da
   Microsoft (a tela "Escolha uma conta" não aparece; a conta continua conectada no navegador). Importação de todas as contas do Entra ID
   (`App\Services\ImportadorUsuariosEntra`, botão em Segurança › Usuários e `usuarios:importar-entra` diário; permissão de
-  APLICATIVO `User.Read.All`): só membros habilitados, novos nascem INATIVOS (bloqueados) e sem perfil; nunca altera quem existe.
+  APLICATIVO `User.Read.All`): só membros habilitados, novos nascem INATIVOS (bloqueados) e sem perfil; de quem existe só
+  muda a SITUAÇÃO, e só com o espelho ligado (abaixo).
+  **Sincronização Entra ID** (Segurança › Sincronização Entra ID, `admin.entra*`, `perfil:admin_tecnologia`; pedido do
+  usuário em 18/12/2026): regra ÚNICA `App\Services\Entra\SincronizacaoEntra`. Agenda (`entra_sincronizacao_agenda`, UMA
+  linha; sem linha = padrão do código: todo dia 04:47, contas + grupos, sem espelho = o de antes) com dias da semana e
+  até 6 horários LOCAIS; o agendador `entra:sincronizar-agendada` (a cada minuto; substituiu os `dailyAt` de
+  `usuarios:importar-entra`/`grupos:importar-entra`, que continuam como comandos) roda o horário que passou há até
+  `TOLERANCIA_MIN` e ainda não rodou, ou o "Sincronizar agora" da tela (fila `executar_agora_em`; nunca dentro da
+  requisição). Cada alteração da agenda = linha em `entra_sincronizacao_historico` (quem, quando, antes/depois, resumo);
+  cada execução em `entra_sincronizacoes`; cada usuário/grupo ativado ou desativado em `entra_sincronizacao_mudancas`.
+  **Entra → portal** (`espelhar_situacao`, nasce DESLIGADO): conta habilitada = ativo (contas novas também nascem ativas,
+  sem perfil), desabilitada ou apagada (só id GUID e leitura inteira) = desativado + celulares desconectados; quem foi
+  desativado à mão só no portal (`usuarios.bloqueado_no_portal_em`) não volta; trava: desativar mais que max(10, 20% dos
+  ativos) de uma vez = nada desativado + aviso. `usuarios.entra_conta_habilitada|entra_situacao_em` sempre gravados.
+  Grupo que some do Entra fica inativo (`grupos.desativado_pelo_entra_em`) e, se voltar, ativo de novo (o desativado à
+  mão no portal não). Grupo com perfil NÃO desbloqueia conta desabilitada no Entra nem bloqueada no portal
+  (`Usuario::scopePodeDesbloquearPorGrupo`). **Portal → Entra** (`refletir_no_entra`, nasce DESLIGADO): mudar a Situação
+  no cadastro do usuário faz `PATCH /users/{oid}` `accountEnabled` (permissão de APLICATIVO
+  `User.EnableDisableAccount.All`; `ImportadorUsuariosEntra::definirContaHabilitada`); nunca desabilita os e-mails de
+  `oee.admins`; recusa do Entra = aviso na tela, `erro_no_entra` e bloqueio só no portal. "Última sincronização" e
+  "Próxima" nas telas Usuários e Grupos (`cadastros._ultima-sincronizacao-entra`); "Conta no Entra ID" no cadastro.
 - Três áreas (unidades): **Manutenção** (produção), **Tecnologia** e **Ferramentaria**. Acesso por **perfis** (vários
   por usuário, tabela `usuario_perfis`, definição em `config('oee.perfis_acesso')`: operador; solicitante, mantenedor e
   administrador de cada área — `solicitante_manutencao|tecnologia|ferramentaria`, `mantenedor_producao|tecnologia|
@@ -983,7 +1003,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   opção** (pedido do usuário em 17/12/2026): `cardapio_opcoes_light.dias_semana` ("1,3" = seg e qua; VAZIO = todos,
   por isso as antigas continuam em todos os dias), editados na linha da opção (recolhida com os dias em pílulas; abre os
   checks seg–dom, ao menos um; pausar = Desativar). A pessoa só vê e só pede (servidor confere, `CardapioSemanal::
-  pedir`) a opção nos dias marcados; dia sem opção nem pedido não aparece (`diasVisiveis`); pedido já feito vale mesmo
+  pedir`) a opção nos dias marcados; dias visíveis (`diasVisiveis`, 18/12/2026) = só HOJE e os próximos da semana; seg–sáb sempre (sem opção nem pedido = bloco vermelho claro "Sem opção disponível neste dia", `sem_opcao`, `.sem-opcao`), domingo só com opção ou pedido; pedido já feito vale mesmo
   com o dia desmarcado depois; app = `opcoesDoDia()` de hoje. Datas especiais (Natal, feriado) ficam de fora. Cardápios
   anteriores = até 3, um por semana (o envio mais recente). Gestão (`cardapio._gestao-opcoes`, só quem gerencia, RECOLHIDA
   por padrão com o total de ativas/desativadas; opções em acordeão `details[name][data-acordeao]`: abrir uma fecha a outra) LOGO
