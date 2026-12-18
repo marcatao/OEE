@@ -24,6 +24,9 @@ class AvaliacaoPeloTeams
 
     public const VERBO = 'avaliar';
 
+    /** Tamanho mínimo da justificativa do Ruim no Teams (o portal continua só exigindo que exista). */
+    public const JUSTIFICATIVA_MIN = 15;
+
     public function __construct(private readonly FluxoOrdemServico $fluxo) {}
 
     /**
@@ -70,9 +73,21 @@ class AvaliacaoPeloTeams
         $acoes = [
             ['type' => 'Action.Execute', 'title' => self::NOTAS['excelente'], 'verb' => self::VERBO, 'data' => $dados('excelente'), 'style' => 'positive'],
             ['type' => 'Action.Execute', 'title' => self::NOTAS['boa'], 'verb' => self::VERBO, 'data' => $dados('boa')],
+            // Bloco do Ruim (pedido do usuário em 18/12/2026): explica o que acontece e EXIGE uma justificativa de verdade
+            // (mínimo JUSTIFICATIVA_MIN caracteres, conferido no Teams e de novo no servidor).
             ['type' => 'Action.ShowCard', 'title' => self::NOTAS['ruim'], 'card' => ['type' => 'AdaptiveCard', 'body' => [
+                ['type' => 'Container', 'style' => 'attention', 'bleed' => true, 'items' => [
+                    ['type' => 'TextBlock', 'text' => 'Justificativa obrigatória', 'weight' => 'Bolder', 'size' => 'Medium', 'wrap' => true],
+                    ['type' => 'TextBlock', 'wrap' => true, 'spacing' => 'Small', 'text' => 'Ao avaliar como **Ruim**, a OS **volta para a manutenção** '
+                        .'e a equipe vai ler a sua justificativa para resolver. Conte o que não ficou bom: o problema que continua, '
+                        .'o que faltou fazer ou o que aconteceu de errado no atendimento.'],
+                    ['type' => 'TextBlock', 'wrap' => true, 'spacing' => 'Small', 'isSubtle' => true,
+                        'text' => 'Mínimo de '.self::JUSTIFICATIVA_MIN.' caracteres, até 500.'],
+                ]],
                 ['type' => 'Input.Text', 'id' => 'justificativa', 'isMultiline' => true, 'isRequired' => true, 'maxLength' => 500,
-                    'label' => 'Conte o que não ficou bom (a OS volta para a manutenção)', 'errorMessage' => 'Escreva a justificativa.'],
+                    'label' => 'Justificativa (obrigatória)', 'placeholder' => 'Ex.: o vazamento continua no mesmo ponto depois da troca da vedação.',
+                    'regex' => '^[\s\S]{'.self::JUSTIFICATIVA_MIN.',}$',
+                    'errorMessage' => 'Escreva a justificativa com pelo menos '.self::JUSTIFICATIVA_MIN.' caracteres.'],
             ], 'actions' => [
                 ['type' => 'Action.Execute', 'title' => 'Enviar avaliação Ruim', 'verb' => self::VERBO, 'data' => $dados('ruim'),
                     'associatedInputs' => 'auto', 'style' => 'destructive'],
@@ -123,7 +138,7 @@ class AvaliacaoPeloTeams
                 ['Seu usuário não está ativo no portal. Avalie pelo portal ou fale com a TI.'], 'Attention', $link));
         }
         if ($os->status !== 'concluida') {
-            return $this->resposta($this->cartaoResultado("OS {$numero}: nada a avaliar agora.", [$os->avaliacao && $os->aceite_em
+            return $this->resposta($this->cartaoResultado("{$numero}: nada a avaliar agora.", [$os->avaliacao && $os->aceite_em
                 ? 'Esta OS já foi avaliada: '.(self::NOTAS[$os->avaliacao] ?? $os->avaliacao).'.'
                 : 'Ela não está esperando avaliação (situação: '.$os->rotuloStatus().').'], 'Default', $link));
         }
@@ -132,22 +147,26 @@ class AvaliacaoPeloTeams
                 ['Só quem solicitou o serviço pode avaliar a OS.'], 'Attention', $link));
         }
         if (! isset(self::NOTAS[$nota])) {
-            return $this->resposta($this->cartao($os, "Avalie a OS {$numero}", [], $link, 'Escolha Ótimo, Bom ou Ruim.'));
+            return $this->resposta($this->cartao($os, "Avalie a {$numero}", [], $link, 'Escolha Ótimo, Bom ou Ruim.'));
         }
         $justificativa = trim((string) ($dados['justificativa'] ?? ''));
+        if ($nota === 'ruim' && mb_strlen($justificativa) < self::JUSTIFICATIVA_MIN) {
+            return $this->resposta($this->cartao($os, "Avalie a {$numero}", ['**Título:** '.Str::limit((string) $os->titulo, 120)], $link,
+                'Na avaliação Ruim, escreva a justificativa com pelo menos '.self::JUSTIFICATIVA_MIN.' caracteres: a OS volta para a manutenção.'));
+        }
         try {
             $this->fluxo->avaliar($os, $usuario, $nota, $justificativa !== '' ? $justificativa : null, 'teams');
         } catch (ValidationException $e) {
-            return $this->resposta($this->cartao($os, "Avalie a OS {$numero}", ['**Título:** '.Str::limit((string) $os->titulo, 120)],
+            return $this->resposta($this->cartao($os, "Avalie a {$numero}", ['**Título:** '.Str::limit((string) $os->titulo, 120)],
                 $link, collect($e->errors())->flatten()->first()));
         }
 
         return $this->resposta($nota === 'ruim'
-            ? $this->cartaoResultado("Avaliação registrada: Ruim — OS {$numero}", [
+            ? $this->cartaoResultado("Avaliação registrada: Ruim — {$numero}", [
                 'A OS voltou para a manutenção com a sua justificativa.',
                 '**Justificativa:** '.Str::limit($justificativa, 500),
             ], 'Attention', $link)
-            : $this->cartaoResultado('Obrigado! Avaliação registrada: '.self::NOTAS[$nota]." — OS {$numero}",
+            : $this->cartaoResultado('Obrigado! Avaliação registrada: '.self::NOTAS[$nota]." — {$numero}",
                 ['A ordem de serviço foi encerrada.'], 'Good', $link));
     }
 

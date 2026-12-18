@@ -101,7 +101,7 @@ class TeamsBotTest extends TestCase
         $os = $this->os();
         $this->clique($os, 'excelente')->assertOk()->assertJsonPath('statusCode', 200)
             ->assertJsonPath('type', 'application/vnd.microsoft.card.adaptive')
-            ->assertJsonPath('value.body.0.text', 'Obrigado! Avaliação registrada: Ótimo — OS '.$os->numeroFormatado());
+            ->assertJsonPath('value.body.0.text', 'Obrigado! Avaliação registrada: Ótimo — '.$os->numeroFormatado());
         $this->assertSame(['encerrada', 'excelente'], [$os->fresh()->status, $os->fresh()->avaliacao]);
         $this->assertSame('Avaliação: Excelente (pelo Teams).', HistoricoOs::where('ordem_servico_id', $os->id)->where('acao', 'avaliada')->value('observacao'));
         $this->assertSame('a:conversa', ConversaBotTeams::where('usuario_id', $this->solicitante->id)->value('conversa_id'));
@@ -119,6 +119,8 @@ class TeamsBotTest extends TestCase
     {
         $os = $this->os();
         $this->clique($os, 'ruim', justificativa: '  ')->assertOk()->assertJsonPath('value.actions.2.title', 'Ruim');
+        $this->clique($os, 'ruim', justificativa: 'ruim demais')->assertOk()   // curta demais (mínimo 15)
+            ->assertJsonPath('value.body.2.text', 'Na avaliação Ruim, escreva a justificativa com pelo menos 15 caracteres: a OS volta para a manutenção.');
         $this->assertSame('concluida', $os->fresh()->status);
 
         $this->clique($os, 'ruim', justificativa: 'Continua vazando')->assertOk()

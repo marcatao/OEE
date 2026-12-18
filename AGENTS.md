@@ -158,7 +158,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `TeamsAppInstallation.ReadWriteSelfForUser.All` + recurso "Azure Bot" F0 com o canal Teams, ponto de extremidade
   `/oee/api/teams/bot`), a conclusão e o lembrete vão como CARTÃO do bot (`GatilhosTeams::enviarPeloBot`; falha do bot =
   erro no histórico e segue com os links): Ótimo/Bom (`Action.Execute`) gravam e encerram; Ruim abre a justificativa
-  OBRIGATÓRIA no próprio cartão e devolve a OS — a mesma `FluxoOrdemServico::avaliar(..., 'teams')`, só quem
+  OBRIGATÓRIA (bloco explicativo, mínimo `JUSTIFICATIVA_MIN` 15 caracteres) no próprio cartão e devolve a OS — a mesma `FluxoOrdemServico::avaliar(..., 'teams')`, só quem
   `AcessoOs::podeAvaliar` (pelo `aadObjectId`), o cartão vira o resultado. Regras únicas: `App\Services\Teams\BotTeams`
   (token da Microsoft conferido — chaves publicadas, emissor, público, serviceUrl, endosso, SÓ o canal `msteams` (Direct Line/Web Chat recusados: o "from" é de quem chama), locatário —, token do bot,
   instalação pelo Graph, `teams_bot_conversas`) e `AvaliacaoPeloTeams` (cartões e clique); rota `TeamsBotController`
