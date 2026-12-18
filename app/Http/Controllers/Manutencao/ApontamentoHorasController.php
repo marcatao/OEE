@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Manutencao;
 use App\Http\Controllers\Controller;
 use App\Models\ApontamentoEstado;
 use App\Models\Ferramentaria\ComponenteFerramentaria;
+use App\Models\Ferramentaria\LoteFerramentaria;
 use App\Models\Manutencao\ApontamentoHoras;
 use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
@@ -102,16 +103,30 @@ class ApontamentoHorasController extends Controller
             $loteId = (int) $lote->id;
         }
         $this->fluxo->iniciarApontamento($os, $mantenedor, $request->user(), $ordemComponenteId, $loteId);
+        $mensagem = "Apontamento iniciado na {$os->numeroFormatado()} para {$mantenedor->nome}.";
 
-        return back()->with('ok', "Apontamento iniciado na {$os->numeroFormatado()} para {$mantenedor->nome}.");
+        // START pelo pop-up do Painel TV da Ferramentaria (18/12/2026): volta para o painel, com a mensagem dele.
+        return $request->input('voltar') === 'painel' ? redirect()->route('ferramentaria.painel')->with('painel_ok', $mensagem) : back()->with('ok', $mensagem);
     }
 
     public function encerrar(Request $request, int $apontamento): RedirectResponse
     {
         $ap = $this->buscar($request, $apontamento);
         abort_unless($ap->fim === null, 422, 'Este apontamento já foi encerrado.');
-        $dados = $request->validate(['descricao' => ['required', 'string', 'max:1000'], 'concluir_os' => ['nullable', 'boolean']],
+        $dados = $request->validate(['descricao' => ['required', 'string', 'max:1000'], 'concluir_os' => ['nullable', 'boolean'],
+            'estado_lote' => ['nullable', 'in:'.implode(',', array_keys(LoteFerramentaria::ESTADOS))]],
             ['descricao.required' => 'Descreva o serviço feito neste apontamento.']);
+        // "Encerrar horas" do pop-up do Painel TV da Ferramentaria (18/12/2026): encerra, muda o estado do lote (se pediu)
+        // e volta para o painel. Regra do estado: LotesFerramentaria::mudarEstado.
+        if ($request->input('voltar') === 'painel') {
+            $this->fluxo->encerrarApontamento($ap, $dados['descricao']);
+            $lote = $ap->ferr_lote_id && ! empty($dados['estado_lote']) ? LoteFerramentaria::ativos()->whereNull('concluido_em')->find($ap->ferr_lote_id) : null;
+            if ($lote && $lote->estado !== $dados['estado_lote']) {
+                app(LotesFerramentaria::class)->mudarEstado($lote, $dados['estado_lote'], $request->user());
+            }
+
+            return redirect()->route('ferramentaria.painel')->with('painel_ok', 'Apontamento de '.($ap->mantenedor()->withoutGlobalScopes()->value('nome') ?? '').' encerrado.');
+        }
         $os = $ap->ordemServico()->first();
         // "Concluir a OS também": só sem outro apontamento aberto e com todo mantenedor da OS tendo apontado. O que
         // impede concluir NUNCA impede encerrar as horas (pedido do usuário em 08/12/2026): encerra e a OS continua aberta.

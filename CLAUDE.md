@@ -673,27 +673,43 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   com todas as peças na 1ª etapa do roteiro (OS antiga sem lote = `garantir` cria na 1ª vez que abre, com a etapa e as
   concluídas do componente); "Dividir lote" = N peças (1 a qtd − 1) para outra etapa do roteiro ainda não feita por elas
   (nunca a atual); OK = conclui a etapa atual para as peças do lote e vai para a próxima não concluída do roteiro (a seguinte;
-  depois as que ficaram para trás; o mantenedor pode escolher outra; sem nenhuma = lote concluído; a etapa nova começa em
-  Andamento) — só sem OUTRA pessoa apontando no lote (o controlador encerra antes o apontamento de quem dá o OK);
+  depois as que ficaram para trás; o mantenedor pode escolher outra; sem nenhuma = lote concluído; na etapa nova o lote
+  chega Pendente) — só sem OUTRA pessoa apontando no lote (o controlador encerra antes o apontamento de quem dá o OK);
   mesmo componente + mesma etapa + mesmas concluídas = JUNTAM sozinhos (o mais antigo fica, o outro `encerrado_em` +
-  `juntado_no_id`, apontamentos abertos passam para ele; Andamento se algum estava); estado Andamento/Parado por lote.
+  `juntado_no_id`, apontamentos abertos passam para ele; estado pela `LoteFerramentaria::PRECEDENCIA`). **Estado do lote**
+  (18/12/2026, prévia aprovada; `LoteFerramentaria::ESTADOS`, coluna sem CHECK): Andamento · Pendente (todo lote que CHEGA
+  numa etapa: inicial, dividido, OK) · Parado · Concluído (terminou a etapa, espera passar); o START do apontamento passa
+  para Andamento (`LotesFerramentaria::aoIniciarApontamento`, chamado no `FluxoOrdemServico::iniciarApontamento`); os
+  outros à mão (select no `_lote`, encerramento do painel). OK com `quantidade` menor que o lote ("Passar peças") = só
+  essas peças concluem a etapa e vão num lote novo (`okParcial`; o resto fica, quem aponta nele continua).
   STATUS do componente = Σ (peças × etapas do roteiro concluídas) ÷ (peças × etapas) (`ComponenteFerramentaria::
   etapasPecas|percentual`, também o `ComponenteOs`); etapa do componente "✓" = todas as peças a fizeram. Histórico
   `lote_dividido|lote_ok|lote_estado|lotes_juntados` (quem, quando, de → para, qtd). Rotas `ferramentaria.lotes.estado|
-  dividir|ok` (quem executa a OS); `ferramentaria.componentes.prioridade` = Gestores + `admin_ferramentaria`
+  dividir|ok|passar` (quem executa a OS); `ferramentaria.componentes.prioridade` = Gestores + `admin_ferramentaria`
   (`ComponentesFerramentaria::gerePrioridades`; o mantenedor só vê). **Na OS** (`ferramentaria._componentes-os`, no lugar
   do box comum; SEM o quadro Estoque na Ferramentaria): roteiro, status e os lotes (`ferramentaria._lote`: "2 pç — CNC
-  ACABAMENTO — Andamento", Parar/Retomar, Dividir lote e OK em `<dialog>`, Apontar horas). **Apontar horas**: OS com
+  ACABAMENTO — Andamento", select do estado, Dividir lote e OK em `<dialog>`, Apontar horas). **Apontar horas**: OS com
   componentes exige o LOTE ao iniciar (`lote_id`; `componente_id` só vale com um lote aberto) — `os_apontamentos_horas.
   ferr_lote_id` + `ordem_componente_id`; `?ordem=&componente=&lote=` põe a OS no topo com os lotes
-  (`ferramentaria._controles-apontar`; `&ok=1` abre o quadro do OK); o apontamento rodando tem "OK — etapa (N pç)".
+  (`ferramentaria._controles-apontar`; `&ok=1` abre o quadro do OK); o apontamento rodando tem "OK — etapa (N pç)" e
+  (18/12/2026) foto, componente, lote, etapa e estado (`.ap-rodando-ferr`).
   **Painel TV** (`ferramentaria.painel`, `PainelFerramentaria`, tela cheia escura, `?parcial=1` a cada 30 s, classes
-  `.ferr-*`, variáveis `--ferr-*`): uma coluna por etapa ativa, UM CARD POR LOTE pela prioridade do componente; card só
-  com título (abre a OS), "OS nº", "Prazo" (vermelho vencido, "—" sem), barra com %, START/OK (Apontar horas com OS,
-  componente e lote) e a prioridade — botão "⇅ Pn" com o seletor 1–50 ("em uso", `<dialog>` fora da área que atualiza,
-  lista em `data-ferr-prioridades`, volta ao painel com `painel_ok`) só para quem `gerePrioridades`; componente em mais de
-  um lote = mesma cor de borda (`--ferr-lote-1..8`) + selo "2/4 pç"; borda verde = alguém apontando no lote. Testes:
-  `FerramentariaTest`.
+  `.ferr-*`, variáveis `--ferr-*`): cabeçalho com logo, "SISTEMA DE APONTAMENTOS KANBAN", "Ao vivo · atualizado às",
+  relógio, "Tela cheia" e "Voltar ao portal"; uma coluna por etapa ativa com o contador, UM CARD POR LOTE pela prioridade
+  do componente. Card (18/12/2026, prévia aprovada): FOTO do componente no topo de ponta a ponta (sem imagem = ⚙), sobre
+  ela o selo "P#" (botão "⇅ Pn" com o seletor 1–50 — "em uso", `<dialog>` fora da área que atualiza, lista em
+  `data-ferr-prioridades`, volta com `painel_ok` — só para quem `gerePrioridades`), "x/y pç" (componente em mais de um
+  lote, + a mesma cor de borda `--ferr-lote-1..8`) e quem aponta; título (abre a OS), "OS nº", "Prazo" (vermelho vencido,
+  "—" sem), estado do lote (`.ferr-estado-*`), barra com %, START e OK (Apontar horas com `&ok=1`). **Pop-ups no próprio
+  painel** (`<dialog class="ferr-pop">` fora da área que atualiza, preenchidos pelo JSON `data-ferr-lote` =
+  `PainelFerramentaria::cartao`): START = Tela 1 (OS, descrição, componente + foto, "Quem vai apontar": padrão = logado,
+  lista `PainelFerramentaria::quemPodeApontar` = "Apontar como" do `FilaApontamento` só com os da Ferramentaria — outro só
+  para quem aprova OS) → Tela 2 (peças do lote + "Apontar horas" = `os.apontamentos.iniciar` com `lote_id`,
+  `mantenedor_id`, `voltar=painel`). Card com apontamento aberto (borda verde) = clicar abre o ENCERRAMENTO: dados + quem
+  (os que apontam no lote; padrão = logado) + "Encerrar horas" (descrição + estado do lote depois →
+  `os.apontamentos.encerrar` com `voltar=painel`) ou "Passar peças para outra etapa" (quantidade + etapa + descrição →
+  `ferramentaria.lotes.passar`: encerra o apontamento de quem foi escolhido e dá o OK com a quantidade, numa transação).
+  Testes: `FerramentariaTest`.
 - **Abertura de SS**: em etapas (unidade → área executante → máquina/CC → o que precisa → descrição); a unidade só
   lista as liberadas ao login (`SolicitacaoController::unidadesPermitidas`) e filtra áreas e máquinas; recurso = MÁQUINA ou FERRAMENTA/MOLDE (SH4, `ferramenta_id` na SS e na OS, só nas unidades de
   `oee.os_unidades_ferramenta` = Manutenção e Ferramentaria, da mesma unidade; nunca os dois; `AcessoOs::ferramentas()`); flags "máquina

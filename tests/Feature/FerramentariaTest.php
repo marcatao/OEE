@@ -390,7 +390,7 @@ class FerramentariaTest extends TestCase
         $this->post("/oee/ferramentaria/lotes/{$outro->id}/ok", ['proxima_etapa_id' => $fio, 'descricao' => 'Fresei', 'voltar' => 'apontar'])
             ->assertRedirect()->assertSessionHasNoErrors();
         $this->assertNotNull($ap->fresh()->fim);
-        $this->assertSame('andamento', $outro->fresh()->estado);
+        $this->assertSame('pendente', $outro->fresh()->estado); // chegou na etapa nova: Pendente
         // [2 · FRESA · ✓FIO] e [2 · FIO · ✓FRESA]: OK nos dois → os dois vão para RETÍFICA com ✓FIO ✓FRESA = JUNTAM.
         $this->post("/oee/ferramentaria/lotes/{$lote->id}/ok")->assertSessionHasNoErrors();
         $this->post("/oee/ferramentaria/lotes/{$outro->id}/ok")->assertSessionHasNoErrors();
@@ -469,6 +469,63 @@ class FerramentariaTest extends TestCase
         $this->actingAs($this->joao)->post("/oee/ferramentaria/componentes-os/{$itemB->id}/prioridade", ['prioridade' => 1, 'voltar' => 'painel'])->assertForbidden();
         // Quem não tem a Ferramentaria nos perfis não abre.
         $this->actingAs($this->usuario(['admin_producao'], 'p@empresa.com'))->get('/oee/ferramentaria/painel')->assertForbidden();
+    }
+
+    public function test_painel_pop_ups_start_encerrar_e_passar_pecas(): void
+    {
+        $os = $this->osAprovada(); // 2 peças, roteiro FIO → FRESA/TORNO → RETÍFICA
+        $item = $os->componentesFerramentaria()->first();
+        $item->forceFill(['quantidade' => 4])->save();
+        $lote = $item->lotes()->firstOrFail();
+        $lote->forceFill(['quantidade' => 4])->save();
+        [$fio, $fresa, $ret] = [$this->etapa('FIO')->id, $this->etapa('FRESA/TORNO')->id, $this->etapa('RETÍFICA')->id];
+        // Lote novo nasce Pendente.
+        $this->assertSame('pendente', $lote->estado);
+
+        // Card: foto/sem imagem no topo, estado, START com os dados do pop-up (quem = o próprio mantenedor).
+        $this->actingAs($this->joao)->get('/oee/ferramentaria/painel')->assertOk()
+            ->assertSee('ferr-card-foto', false)->assertSee('sem imagem')->assertSee('ferr-estado-pendente', false)->assertSee('PENDENTE')
+            ->assertSee('data-ferr-start', false)->assertSee('data-ferr-start-dlg', false)->assertSee('data-ferr-fim-dlg', false)
+            ->assertSee('&quot;lote&quot;:'.$lote->id, false)->assertSee('&quot;executa&quot;:true', false)
+            ->assertSee('"opcoes":[{"id":'.$this->mJoao->id, false);
+
+        // START pelo pop-up: apontamento no lote e volta ao painel; o lote passa para Andamento (histórico).
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar", ['lote_id' => $lote->id, 'mantenedor_id' => $this->mJoao->id, 'voltar' => 'painel'])
+            ->assertRedirect('/oee/ferramentaria/painel')->assertSessionHas('painel_ok');
+        $ap = ApontamentoHoras::whereNull('fim')->firstOrFail();
+        $this->assertSame([(int) $lote->id, 'andamento'], [(int) $ap->ferr_lote_id, $lote->fresh()->estado]);
+        $this->assertTrue(HistoricoOs::where('ordem_servico_id', $os->id)->where('observacao', 'like', '%Pendente → Andamento (início do apontamento)%')->exists());
+        $this->get('/oee/ferramentaria/painel')->assertSee('data-ferr-encerrar', false)->assertSee('● '.$this->mJoao->nomeExibicao(), false)
+            ->assertSee('/oee/ordens-de-servico/apontamentos/'.$ap->id.'/encerrar', false);
+
+        // "Encerrar horas": descrição + estado do lote depois.
+        $this->post("/oee/ordens-de-servico/apontamentos/{$ap->id}/encerrar", ['descricao' => 'Fio feito', 'estado_lote' => 'parado', 'voltar' => 'painel'])
+            ->assertRedirect('/oee/ferramentaria/painel')->assertSessionHasNoErrors();
+        $this->assertNotNull($ap->fresh()->fim);
+        $this->assertSame('parado', $lote->fresh()->estado);
+
+        // "Passar peças" com 1 das 4: encerra o apontamento de quem foi escolhido, só 1 pç conclui FIO e vai (Pendente) para
+        // FRESA/TORNO; 3 ficam em FIO.
+        $this->post("/oee/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar", ['lote_id' => $lote->id, 'voltar' => 'painel'])->assertSessionHasNoErrors();
+        $ap2 = ApontamentoHoras::whereNull('fim')->firstOrFail();
+        $this->post("/oee/ferramentaria/lotes/{$lote->id}/passar", ['quantidade' => 5, 'voltar' => 'painel'])->assertSessionHasErrors('quantidade');
+        $this->post("/oee/ferramentaria/lotes/{$lote->id}/passar", ['quantidade' => 1, 'proxima_etapa_id' => $fio, 'voltar' => 'painel'])->assertSessionHasErrors('proxima_etapa_id');
+        $this->assertNull($ap2->fresh()->fim); // recusado = o apontamento continua
+        $this->post("/oee/ferramentaria/lotes/{$lote->id}/passar", ['quantidade' => 1, 'mantenedor_id' => $this->mJoao->id, 'descricao' => 'Uma pronta', 'voltar' => 'painel'])
+            ->assertRedirect('/oee/ferramentaria/painel')->assertSessionHasNoErrors();
+        $this->assertSame('Uma pronta', $ap2->fresh()->descricao);
+        $lotes = fn () => $item->lotes()->orderBy('id')->get()->map(fn ($l) => [$l->quantidade, (int) $l->etapa_atual_id, $l->concluidas, $l->estado])->all();
+        $this->assertSame([[3, $fio, '', 'andamento'], [1, $fresa, (string) $fio, 'pendente']], $lotes());
+
+        // Todas as peças: o lote inteiro avança (como o OK) e se junta ao outro em FRESA/TORNO; estado escolhido à mão.
+        $this->post("/oee/ferramentaria/lotes/{$lote->id}/passar", ['quantidade' => 3, 'proxima_etapa_id' => $fresa, 'voltar' => 'painel'])->assertSessionHasNoErrors();
+        $this->assertSame([[4, $fresa, (string) $fio, 'pendente']], $lotes());
+        $junto = $item->lotes()->firstOrFail();
+        $this->post("/oee/ferramentaria/lotes/{$junto->id}/estado", ['estado' => 'concluido'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('concluido', $junto->fresh()->estado);
+        $this->post("/oee/ferramentaria/lotes/{$junto->id}/estado", ['estado' => 'outro'])->assertSessionHasErrors('estado');
+        $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('<option value="concluido" selected>Concluído</option>', false);
+        $this->assertNotNull($ret);
     }
 
     public function test_app_nao_abre_ss_da_ferramentaria_e_perfis_no_cadastro(): void

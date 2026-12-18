@@ -6,8 +6,11 @@ use App\Models\Ferramentaria\ComponenteFerramentaria;
 use App\Models\Ferramentaria\EtapaFerramentaria;
 use App\Models\Ferramentaria\LoteFerramentaria;
 use App\Models\Manutencao\ApontamentoHoras;
+use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Usuario;
+use App\Services\Manutencao\FilaApontamento;
+use App\Support\AcessoOs;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -17,6 +20,10 @@ use Illuminate\Support\Collection;
  * (1 primeiro; os lotes do mesmo componente juntos). Componente dividido em mais de um lote = a MESMA cor de borda em todos
  * os cards dele (8 cores, pelo id) + selo "2/4 pç". Lote concluído sai do painel. "Rodando" = alguém com apontamento de
  * horas aberto no lote (ou, nos apontamentos de antes dos lotes, no componente).
+ * Pop-ups no próprio painel (18/12/2026, prévia aprovada): cada card leva os dados do lote em JSON (`cartao`) — START
+ * (quem vai apontar + lote → os.apontamentos.iniciar) e, no card com apontamento aberto, o encerramento ("Encerrar horas"
+ * → os.apontamentos.encerrar; "Passar peças para outra etapa" → ferramentaria.lotes.passar). "Quem vai apontar" =
+ * `quem`: o "Apontar como" do FilaApontamento (o próprio e, para quem aprova OS, os outros) só com os da Ferramentaria.
  */
 class PainelFerramentaria
 {
@@ -33,23 +40,26 @@ class PainelFerramentaria
         $etapas = EtapaFerramentaria::withoutGlobalScopes()->ativas()->naOrdem()->get();
         $itens = ComponenteFerramentaria::validos()->whereNull('concluido_em')->whereNotNull('ordem_servico_id')
             ->whereHas('ordemServico', fn ($q) => $q->withoutGlobalScopes()->where('unidade', 'ferramentaria')->whereIn('status', OrdemServico::STATUS_ABERTOS))
-            ->with(['componente', 'etapas', 'lotes', 'ordemServico'])
+            ->with(['componente', 'etapas.etapa', 'lotes', 'ordemServico'])
             ->orderBy('prioridade')->orderBy('id')->get();
         $this->lotes->garantirTodos($itens);
         $itens->each(fn ($i) => $i->loadMissing('lotes'));
         $porItem = $itens->keyBy('id');
         $cards = LoteFerramentaria::ativos()->whereNull('concluido_em')->whereIn('ferr_componente_id', $itens->pluck('id')->all())
-            ->whereIn('etapa_atual_id', $etapas->pluck('id')->all())->get()
+            ->whereIn('etapa_atual_id', $etapas->pluck('id')->all())->with('etapaAtual')->get()
             ->each(fn ($l) => $l->setRelation('item', $porItem[(int) $l->ferr_componente_id]))
             ->sortBy(fn ($l) => sprintf('%03d-%09d-%09d', (int) $l->item->prioridade, (int) $l->ferr_componente_id, (int) $l->id))->values();
         $rodando = [];
+        $abertos = [];
         ApontamentoHoras::whereNull('fim')->where(fn ($q) => $q->whereIn('ferr_lote_id', $cards->pluck('id')->all())
             ->orWhere(fn ($s) => $s->whereNull('ferr_lote_id')->whereIn('ordem_componente_id', $itens->pluck('ordem_componente_id')->filter()->all())))
-            ->get(['ferr_lote_id', 'ordem_componente_id'])
-            ->each(function ($a) use (&$rodando, $cards) {
+            ->with(['mantenedor' => fn ($q) => $q->withoutGlobalScopes()])->orderBy('inicio')
+            ->get(['id', 'mantenedor_id', 'inicio', 'ferr_lote_id', 'ordem_componente_id'])
+            ->each(function ($a) use (&$rodando, &$abertos, $cards) {
                 foreach ($cards as $l) {
                     if ($a->ferr_lote_id ? (int) $a->ferr_lote_id === (int) $l->id : (int) $a->ordem_componente_id === (int) $l->item->ordem_componente_id) {
                         $rodando[(int) $l->id] = true;
+                        $abertos[(int) $l->id][] = $a;
                     }
                 }
             });
@@ -68,7 +78,77 @@ class PainelFerramentaria
         }
         $prioridades = $usuario && ComponentesFerramentaria::gerePrioridades($usuario) ? app(ComponentesFerramentaria::class)->listaPrioridades() : [];
 
+        $quem = $usuario ? self::quemPodeApontar($usuario) : collect();
+        $eu = $usuario ? AcessoOs::mantenedorDo($usuario) : null;
+        $porOs = [];
+        $dadosCards = [];
+        foreach ($cards as $l) {
+            $os = $l->item->ordemServico;
+            $porOs[(int) $os->id] ??= $usuario ? [AcessoOs::podeExecutar($usuario, $os), AcessoOs::podeAprovar($usuario, $os)] : [false, false];
+            $dadosCards[(int) $l->id] = $this->cartao($l, $abertos[(int) $l->id] ?? [], $porOs[(int) $os->id], (int) ($pecasTotais[(int) $l->ferr_componente_id] ?? $l->quantidade));
+        }
+
         return ['etapas' => $etapas, 'colunas' => $colunas, 'rodando' => $rodando, 'total' => $cards->count(), 'cores' => $cores,
-            'pecasTotais' => $pecasTotais, 'prioridades' => $prioridades, 'agora' => CarbonImmutable::now(config('oee.fuso_exibicao'))];
+            'pecasTotais' => $pecasTotais, 'prioridades' => $prioridades, 'agora' => CarbonImmutable::now(config('oee.fuso_exibicao')),
+            'abertos' => $abertos, 'dadosCards' => $dadosCards,
+            'quem' => $quem->map(fn (Mantenedor $m) => ['id' => (int) $m->id, 'nome' => $m->nomeExibicao()])->values()->all(),
+            'meuMantenedorId' => $eu ? (int) $eu->id : null];
+    }
+
+    /**
+     * "Quem vai apontar" do START: o "Apontar como" do Apontar horas (FilaApontamento::opcoes — o próprio e, para quem
+     * aprova OS, os mantenedores ativos das mesmas áreas), só os da Ferramentaria (unidade ou área executante). O próprio
+     * usuário sempre primeiro (padrão).
+     *
+     * @return Collection<int, Mantenedor>
+     */
+    public static function quemPodeApontar(Usuario $usuario): Collection
+    {
+        $eu = AcessoOs::mantenedorDo($usuario);
+
+        return FilaApontamento::opcoes($usuario)
+            ->each(fn (Mantenedor $m) => $m->loadMissing('areas'))
+            ->filter(fn (Mantenedor $m) => ($eu && (int) $m->id === (int) $eu->id) || in_array($m->unidade, ['ferramentaria', 'ambos'], true)
+                || $m->areas->contains(fn ($a) => $a->unidade === 'ferramentaria'))
+            ->values();
+    }
+
+    /**
+     * Dados do card para os pop-ups (JSON no atributo do card).
+     *
+     * @param  list<ApontamentoHoras>  $abertos
+     * @param  array{0: bool, 1: bool}  $acesso  [executa a OS, aponta pelos outros]
+     */
+    private function cartao(LoteFerramentaria $l, array $abertos, array $acesso, int $pecasTotal): array
+    {
+        $item = $l->item;
+        $os = $item->ordemServico;
+        [$destinos, $padrao] = $this->lotes->opcoesDoOk($item, $l);
+        $fuso = config('oee.fuso_exibicao');
+
+        return [
+            'lote' => (int) $l->id,
+            'os' => str_pad((string) $os->id, 6, '0', STR_PAD_LEFT),
+            'descricao' => (string) ($os->titulo ?: mb_strimwidth((string) $os->descricao, 0, 140, '…')),
+            'componente' => $item->nome(),
+            'foto' => $item->imagem_caminho ? route('ferramentaria.componentes.imagem', $item->id) : null,
+            'etapa' => (string) ($l->etapaAtual?->nome ?? ''),
+            'pecas' => (int) $l->quantidade,
+            'pecasTotal' => $pecasTotal,
+            'estado' => (string) $l->estado,
+            'iniciar' => route('os.apontamentos.iniciar', $os->id),
+            'passar' => route('ferramentaria.lotes.passar', $l->id),
+            'executa' => $acesso[0],
+            'outros' => $acesso[1],
+            'destinos' => $destinos->map(fn ($e) => ['id' => (int) $e->etapa_id, 'nome' => (string) $e->etapa?->nome])->values()->all(),
+            'padrao' => $padrao,
+            'abertos' => collect($abertos)->map(fn (ApontamentoHoras $a) => [
+                'mantenedor' => (int) $a->mantenedor_id,
+                'nome' => $a->mantenedor?->nomeExibicao() ?? 'Mantenedor',
+                'desde' => $a->inicio->setTimezone($fuso)->format('H:i'),
+                'desdeTs' => $a->inicio->getTimestamp(),
+                'encerrar' => route('os.apontamentos.encerrar', $a->id),
+            ])->values()->all(),
+        ];
     }
 }

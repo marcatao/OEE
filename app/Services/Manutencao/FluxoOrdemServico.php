@@ -13,6 +13,7 @@ use App\Models\Manutencao\PlanoPreventivaItem;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Models\Usuario;
 use App\Services\Estoque\EstoqueOrdemServico;
+use App\Services\Ferramentaria\LotesFerramentaria;
 use App\Support\AcessoOs;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -411,6 +412,10 @@ final class FluxoOrdemServico
                 $this->executarAcao($os, 'iniciar', $usuario, 'Início do apontamento de horas');
             }
             $os->incluirMantenedor($mantenedor->id);
+            // Lote de peças da Ferramentaria (18/12/2026): o START passa o lote para Andamento.
+            if ($ferrLoteId) {
+                app(LotesFerramentaria::class)->aoIniciarApontamento($ferrLoteId, $usuario);
+            }
 
             return $ap;
         });

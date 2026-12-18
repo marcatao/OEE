@@ -46,6 +46,19 @@
         <div class="ap-rodando-tempo"><small>Tempo decorrido</small>
           <strong data-cronometro-desde="{{ $rodando->inicio?->getTimestamp() }}" aria-live="off">{{ HorasManutencao::hhmm($rodando->minutosTotais()) }}</strong></div>
       </div>
+      @php($loteRodando = $ferrRodando && $rodando->ferr_lote_id ? $ferrRodando->lotes->firstWhere('id', (int) $rodando->ferr_lote_id) : null)
+      @if ($ferrRodando)
+        {{-- Ferramentaria (18/12/2026, prévia aprovada): o que está sendo apontado — foto, componente, lote e etapa. --}}
+        <div class="ap-rodando-ferr">
+          <span class="ap-rodando-ferr-foto">
+            @if ($ferrRodando->imagem_caminho)<img src="{{ route('ferramentaria.componentes.imagem', $ferrRodando->id) }}" alt="">@else<span aria-hidden="true">⚙</span>@endif
+          </span>
+          <span><strong>{{ $ferrRodando->nome() }}</strong>
+            <small class="suave">@if ($loteRodando)Lote <b>{{ $loteRodando->quantidade < (int) $ferrRodando->quantidade ? $loteRodando->quantidade.' de '.$ferrRodando->quantidade : $loteRodando->quantidade }} pç</b>
+              · Etapa <b>{{ $loteRodando->etapaAtual?->nome ?? 'concluída' }}</b> · {{ $loteRodando->rotuloEstado() }}@endif
+              · {{ $rodando->mantenedor()->withoutGlobalScopes()->value('nome') }}</small></span>
+        </div>
+      @endif
       <form method="post" action="{{ route('os.apontamentos.encerrar', $rodando) }}" class="ap-rodando-corpo">
         @csrf
         <label class="ap-rodando-descricao"><strong>Descrição do serviço prestado</strong>
@@ -55,7 +68,6 @@
         <label class="ap-rodando-concluir"><input type="checkbox" name="concluir_os" value="1">
           <span><strong>Concluir a OS também</strong><small>Marque se o serviço terminou. Desmarcado, encerra só este apontamento e a OS continua aberta.</small></span></label>
         <div class="acoes"><button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'cronometro']) Encerrar apontamento</button>
-          @php($loteRodando = $ferrRodando && $rodando->ferr_lote_id ? $ferrRodando->lotes->firstWhere('id', (int) $rodando->ferr_lote_id) : null)
           @if ($loteRodando && ! $loteRodando->concluido_em && \App\Services\Ferramentaria\ComponentesFerramentaria::podeMexer(auth()->user(), $ferrRodando))
             {{-- OK do lote (Ferramentaria, 17/12/2026): encerra este apontamento (com a descrição) e conclui a etapa atual
                  para as peças do lote, se ninguém mais estiver apontando nele; o lote vai para a próxima etapa do roteiro. --}}

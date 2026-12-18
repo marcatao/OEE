@@ -653,6 +653,8 @@ Route::middleware('auth')->group(function () {
             Route::post('lotes/{lote}/estado', [ComponenteKanbanController::class, 'loteEstado'])->whereNumber('lote')->name('lotes.estado');
             Route::post('lotes/{lote}/dividir', [ComponenteKanbanController::class, 'dividir'])->whereNumber('lote')->name('lotes.dividir');
             Route::post('lotes/{lote}/ok', [ComponenteKanbanController::class, 'ok'])->whereNumber('lote')->name('lotes.ok');
+            // "Passar peças para outra etapa" (encerramento no Painel TV, 18/12/2026): o OK com a quantidade.
+            Route::post('lotes/{lote}/passar', [ComponenteKanbanController::class, 'passar'])->whereNumber('lote')->name('lotes.passar');
         });
     });
     Route::middleware('permissao:estoque')->prefix('tecnologia/estoque')->name('estoque.')->group(function () {

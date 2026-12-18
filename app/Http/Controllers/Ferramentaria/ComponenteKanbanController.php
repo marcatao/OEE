@@ -14,6 +14,7 @@ use App\Support\AcessoFerramentaria;
 use App\Support\AcessoOs;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
@@ -55,14 +56,14 @@ class ComponenteKanbanController extends Controller
         return $this->voltar($request, $c, 'Prioridade de '.$c->nome().': '.$c->fresh()->prioridade.'.');
     }
 
-    /** Estado do lote (Andamento/Parado). */
+    /** Estado do lote (Andamento, Pendente, Parado ou Concluído). */
     public function loteEstado(Request $request, int $lote): RedirectResponse
     {
         [$l, $c] = $this->buscarLote($request, $lote);
-        $dados = $request->validate(['estado' => ['required', 'in:'.implode(',', array_keys(ComponenteFerramentaria::ESTADOS))]]);
+        $dados = $request->validate(['estado' => ['required', 'in:'.implode(',', array_keys(LoteFerramentaria::ESTADOS))]]);
         $this->lotes->mudarEstado($l, $dados['estado'], $request->user());
 
-        return $this->voltar($request, $c, $c->nome().': lote de '.$l->rotuloPecas().' '.mb_strtolower(ComponenteFerramentaria::ESTADOS[$dados['estado']]).'.', $l->id);
+        return $this->voltar($request, $c, $c->nome().': lote de '.$l->rotuloPecas().' '.mb_strtolower(LoteFerramentaria::ESTADOS[$dados['estado']]).'.', $l->id);
     }
 
     /** "Dividir lote": N peças para outra etapa do roteiro. */
@@ -84,16 +85,7 @@ class ComponenteKanbanController extends Controller
     {
         [$l, $c] = $this->buscarLote($request, $lote);
         $dados = $request->validate(['proxima_etapa_id' => ['nullable', 'integer'], 'descricao' => ['nullable', 'string', 'max:1000']]);
-        $meu = AcessoOs::mantenedorDo($request->user());
-        $mantenedorId = $request->integer('mantenedor_id') ?: $meu?->id;
-        if ($mantenedorId) {
-            $aberto = $this->lotes->apontando($l, $c)->firstWhere('mantenedor_id', $mantenedorId);
-            // Só encerra o apontamento alheio quem aponta pelos outros (mesma regra do Apontar horas).
-            if ($aberto && ((int) $mantenedorId === (int) $meu?->id || AcessoOs::podeAprovar($request->user(), $c->ordemServico))
-                && $this->lotes->apontando($l, $c, (int) $mantenedorId)->isEmpty()) {
-                app(FluxoOrdemServico::class)->encerrarApontamento($aberto, trim((string) ($dados['descricao'] ?? '')) ?: 'OK da etapa '.$l->etapaAtual?->nome);
-            }
-        }
+        $this->encerrarDoMantenedor($request, $l, $c, $dados['descricao'] ?? null, true);
         $de = $l->etapaAtual?->nome;
         $this->lotes->ok($l, isset($dados['proxima_etapa_id']) ? (int) $dados['proxima_etapa_id'] : null, $request->user());
         $l->refresh();
@@ -101,6 +93,49 @@ class ComponenteKanbanController extends Controller
 
         return $this->voltar($request, $c, $c->concluido_em ? $c->nome().': todas as peças concluíram o roteiro.'
             : $c->nome().": {$de} concluída para ".$l->rotuloPecas().($l->etapa_atual_id ? ', agora em '.$l->etapaAtual?->nome : ' — lote concluído').'.', $l->juntado_no_id ?? $l->id);
+    }
+
+    /**
+     * "Passar peças para outra etapa" (pop-up de encerramento do Painel TV, 18/12/2026): encerra o apontamento de quem foi
+     * escolhido neste lote e dá o OK em `quantidade` peças (todas = o lote inteiro; menos = só elas vão, o resto fica).
+     */
+    public function passar(Request $request, int $lote): RedirectResponse
+    {
+        [$l, $c] = $this->buscarLote($request, $lote);
+        $dados = $request->validate(['quantidade' => ['required', 'integer', 'min:1', 'max:'.$l->quantidade], 'proxima_etapa_id' => ['nullable', 'integer'],
+            'descricao' => ['nullable', 'string', 'max:1000']], ['quantidade.required' => 'Informe quantas peças passam.',
+                'quantidade.max' => 'O lote tem '.$l->rotuloPecas().'.']);
+        $quantidade = (int) $dados['quantidade'];
+        $todas = $quantidade === (int) $l->quantidade;
+        $de = $l->etapaAtual?->nome;
+        // Numa transação: OK recusado (etapa, quantidade, outra pessoa apontando) = o apontamento também não é encerrado.
+        DB::transaction(function () use ($request, $l, $c, $dados, $todas, $quantidade) {
+            $this->encerrarDoMantenedor($request, $l, $c, $dados['descricao'] ?? null, $todas);
+            $this->lotes->ok($l, isset($dados['proxima_etapa_id']) ? (int) $dados['proxima_etapa_id'] : null, $request->user(), $quantidade);
+        });
+        $c->refresh();
+
+        return $this->voltar($request, $c, $c->concluido_em ? $c->nome().': todas as peças concluíram o roteiro.'
+            : $c->nome().": {$quantidade} pç concluíram {$de}.");
+    }
+
+    /**
+     * Encerra o apontamento aberto de quem foi escolhido (`mantenedor_id`; padrão = o próprio) neste lote, com a descrição.
+     * O alheio só quem aponta pelos outros (mesma regra do Apontar horas). $soSemOutros: só encerra se ninguém mais estiver
+     * apontando no lote (o OK do lote inteiro, que recusa nesse caso, não deve encerrar à toa).
+     */
+    private function encerrarDoMantenedor(Request $request, LoteFerramentaria $l, ComponenteFerramentaria $c, ?string $descricao, bool $soSemOutros): void
+    {
+        $meu = AcessoOs::mantenedorDo($request->user());
+        $mantenedorId = $request->integer('mantenedor_id') ?: $meu?->id;
+        if (! $mantenedorId) {
+            return;
+        }
+        $aberto = $this->lotes->apontando($l, $c)->firstWhere('mantenedor_id', $mantenedorId);
+        if ($aberto && ((int) $mantenedorId === (int) $meu?->id || AcessoOs::podeAprovar($request->user(), $c->ordemServico))
+            && (! $soSemOutros || $this->lotes->apontando($l, $c, (int) $mantenedorId)->isEmpty())) {
+            app(FluxoOrdemServico::class)->encerrarApontamento($aberto, trim((string) $descricao) ?: 'OK da etapa '.$l->etapaAtual?->nome);
+        }
     }
 
     private function buscar(Request $request, int $item, bool $prioridade): ComponenteFerramentaria

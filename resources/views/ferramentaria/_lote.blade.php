@@ -1,5 +1,6 @@
 {{-- Um LOTE de peças de um componente da OS da Ferramentaria (17/12/2026): "2 pç — RETÍFICA — Andamento", as etapas que
-     essas peças já concluíram e, para quem executa a OS, Parar/Retomar, "Dividir lote", OK (quadros <dialog>) e Apontar
+     essas peças já concluíram e, para quem executa a OS, o estado (Andamento, Pendente, Parado, Concluído — 18/12/2026),
+     "Dividir lote", OK (quadros <dialog>) e Apontar
      horas. Regra única: LotesFerramentaria. Variáveis: $lote, $item, $mexe, $voltar (os | apontar | painel), $mantenedorId
      (opcional), $comApontar (opcional, padrão true). --}}
 @use('App\Services\Ferramentaria\LotesFerramentaria')
@@ -16,8 +17,12 @@
     <span class="ferr-lote-acoes">
       <form method="post" action="{{ route('ferramentaria.lotes.estado', $lote->id) }}">@csrf
         <input type="hidden" name="voltar" value="{{ $voltar }}"><input type="hidden" name="mantenedor_id" value="{{ $mantenedorId ?? '' }}">
-        <input type="hidden" name="estado" value="{{ $lote->parado() ? 'andamento' : 'parado' }}">
-        <button class="botao secundario pequeno" type="submit">{{ $lote->parado() ? 'Retomar' : 'Parar' }}</button></form>
+        <select name="estado" class="ferr-lote-estado-campo" data-auto-enviar aria-label="Estado do lote de {{ $lote->rotuloPecas() }}">
+          @foreach (\App\Models\Ferramentaria\LoteFerramentaria::ESTADOS as $chave => $rotulo)
+            <option value="{{ $chave }}" @selected($lote->estado === $chave)>{{ $rotulo }}</option>
+          @endforeach
+        </select>
+        <noscript><button class="botao secundario pequeno" type="submit">Mudar estado</button></noscript></form>
       @if ($lote->quantidade > 1 && $paraDividir->isNotEmpty())
         <button type="button" class="botao secundario pequeno" data-abrir-dialogo="dividir-{{ $lote->id }}">Dividir lote</button>
       @endif

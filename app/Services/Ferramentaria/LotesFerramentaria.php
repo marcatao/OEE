@@ -23,9 +23,12 @@ use Illuminate\Validation\ValidationException;
  *   atual: na mesma etapa elas se juntariam de novo);
  * - OK: conclui a etapa atual para as peças do lote e manda para a próxima etapa não concluída do roteiro (o mantenedor
  *   pode escolher outra ainda não feita); sem nenhuma pendente o lote fica concluído. Só sem OUTRA pessoa apontando no
- *   lote (o controlador encerra antes o apontamento de quem dá o OK);
+ *   lote (o controlador encerra antes o apontamento de quem dá o OK). "Passar peças para outra etapa" (Painel TV,
+ *   18/12/2026) = o mesmo OK com a quantidade: menos que o lote = só essas peças concluem a etapa e vão (o resto fica);
+ * - estado (LoteFerramentaria::ESTADOS): todo lote que CHEGA numa etapa nasce Pendente; o START do apontamento passa
+ *   para Andamento (`aoIniciarApontamento`); os outros estados são escolhidos à mão;
  * - lotes do mesmo componente na mesma etapa e com as mesmas etapas concluídas se JUNTAM sozinhos (o mais antigo fica,
- *   o outro é encerrado; os apontamentos abertos passam para o que ficou; Andamento se algum estava em andamento);
+ *   o outro é encerrado; os apontamentos abertos passam para o que ficou; estado pela LoteFerramentaria::PRECEDENCIA);
  * - status do componente = Σ etapas concluídas por peça ÷ (peças × etapas do roteiro) — ComponenteFerramentaria::percentual.
  * Tudo vai para o histórico da OS (quem, quando, de → para, quantidade).
  */
@@ -75,14 +78,14 @@ class LotesFerramentaria
         $primeira = $item->etapas->first();
 
         return LoteFerramentaria::create(['ferr_componente_id' => $item->id, 'quantidade' => max(1, (int) $item->quantidade),
-            'etapa_atual_id' => $primeira?->etapa_id, 'estado' => 'andamento', 'concluidas' => '']);
+            'etapa_atual_id' => $primeira?->etapa_id, 'estado' => 'pendente', 'concluidas' => '']);
     }
 
-    /** Estado Andamento/Parado do lote. */
+    /** Estado do lote: Andamento, Pendente, Parado ou Concluído (LoteFerramentaria::ESTADOS). */
     public function mudarEstado(LoteFerramentaria $lote, string $estado, Usuario $usuario): void
     {
-        if (! isset(ComponenteFerramentaria::ESTADOS[$estado])) {
-            throw ValidationException::withMessages(['estado' => 'Escolha Andamento ou Parado.']);
+        if (! isset(LoteFerramentaria::ESTADOS[$estado])) {
+            throw ValidationException::withMessages(['estado' => 'Escolha Andamento, Pendente, Parado ou Concluído.']);
         }
         $item = $this->itemAberto($lote);
         $this->exigirLoteEmAndamento($lote);
@@ -95,6 +98,23 @@ class LotesFerramentaria
             $this->registrar($item, 'lote_estado', "{$item->nome()}: estado do lote de {$lote->rotuloPecas()} em {$lote->etapaAtual?->nome} {$de} → {$lote->rotuloEstado()}.", $usuario);
             $this->atualizarComponente($item);
         });
+    }
+
+    /**
+     * START do apontamento num lote (FluxoOrdemServico::iniciarApontamento): o lote passa para Andamento (de Pendente,
+     * Parado ou Concluído), com a linha no histórico. Lote que não está mais em aberto: nada muda.
+     */
+    public function aoIniciarApontamento(int $loteId, Usuario $usuario): void
+    {
+        $lote = LoteFerramentaria::ativos()->whereNull('concluido_em')->with('etapaAtual')->find($loteId);
+        $item = $lote && $lote->estado !== 'andamento' ? ComponenteFerramentaria::validos()->with(['etapas', 'ordemServico'])->find($lote->ferr_componente_id) : null;
+        if (! $item) {
+            return;
+        }
+        $de = $lote->rotuloEstado();
+        $lote->forceFill(['estado' => 'andamento'])->save();
+        $this->registrar($item, 'lote_estado', "{$item->nome()}: estado do lote de {$lote->rotuloPecas()} em {$lote->etapaAtual?->nome} {$de} → Andamento (início do apontamento).", $usuario);
+        $this->atualizarComponente($item);
     }
 
     /** "Dividir lote": $quantidade peças vão para $etapaId (etapa do roteiro que elas não fizeram e que não é a atual). */
@@ -120,7 +140,7 @@ class LotesFerramentaria
             }
             $de = $lote->etapaAtual?->nome;
             $lote->forceFill(['quantidade' => $lote->quantidade - $quantidade])->save();
-            $novo = new LoteFerramentaria(['ferr_componente_id' => $item->id, 'quantidade' => $quantidade, 'etapa_atual_id' => $destino->etapa_id, 'estado' => 'andamento']);
+            $novo = new LoteFerramentaria(['ferr_componente_id' => $item->id, 'quantidade' => $quantidade, 'etapa_atual_id' => $destino->etapa_id, 'estado' => 'pendente']);
             $novo->definirConcluidas($lote->concluidasIds());
             $novo->save();
             $this->registrar($item, 'lote_dividido', "{$item->nome()}: lote dividido — {$quantidade} pç {$de} → {$destino->etapa?->nome} (ficaram {$lote->rotuloPecas()} em {$de}).", $usuario);
@@ -134,11 +154,18 @@ class LotesFerramentaria
     /**
      * OK: conclui a etapa atual para as peças do lote. Próxima = $proximaId (uma etapa do roteiro ainda não feita por
      * elas) ou a padrão (a seguinte do roteiro ainda não feita; depois as que ficaram para trás). Sem pendente = concluído.
+     * $quantidade menor que o lote ("Passar peças para outra etapa" do Painel TV) = só essas peças concluem a etapa e vão
+     * num lote novo; o resto fica na etapa atual (e quem aponta nele continua apontando).
      */
-    public function ok(LoteFerramentaria $lote, ?int $proximaId, Usuario $usuario): void
+    public function ok(LoteFerramentaria $lote, ?int $proximaId, Usuario $usuario, ?int $quantidade = null): void
     {
         $item = $this->itemAberto($lote);
         $this->exigirLoteEmAndamento($lote);
+        if ($quantidade !== null && $quantidade !== (int) $lote->quantidade) {
+            $this->okParcial($lote, $item, $quantidade, $proximaId, $usuario);
+
+            return;
+        }
         $outros = $this->apontando($lote, $item);
         if ($outros->isNotEmpty()) {
             throw ValidationException::withMessages(['ok' => $outros->map(fn ($a) => $a->mantenedor?->nomeExibicao() ?? 'Um mantenedor')->unique()->join(', ')
@@ -149,26 +176,58 @@ class LotesFerramentaria
             $atual = $lote->etapa_atual_id;
             $de = $lote->etapaAtual?->nome;
             $feitas = [...$lote->concluidasIds(), (int) $atual];
-            $pendentes = $item->etapas->filter(fn ($e) => ! in_array((int) $e->etapa_id, $feitas, true))->values();
-            if ($pendentes->isEmpty()) {
-                $proxima = null;
-            } elseif ($proximaId) {
-                $proxima = $pendentes->first(fn ($e) => (int) $e->etapa_id === $proximaId);
-                if (! $proxima) {
-                    throw ValidationException::withMessages(['proxima_etapa_id' => 'Escolha uma etapa do roteiro que essas peças ainda não fizeram.']);
-                }
-            } else {
-                $ordemAtual = (int) ($item->etapas->first(fn ($e) => (int) $e->etapa_id === (int) $atual)?->ordem ?? 0);
-                $proxima = $pendentes->first(fn ($e) => $e->ordem > $ordemAtual) ?? $pendentes->first();
-            }
+            $proxima = $this->proximaEtapa($item, $feitas, (int) $atual, $proximaId);
             $lote->definirConcluidas($feitas);
-            // Na etapa nova o lote começa em Andamento.
-            $lote->forceFill(['etapa_atual_id' => $proxima?->etapa_id, 'concluido_em' => $proxima ? null : now(), 'estado' => 'andamento'])->save();
+            // Na etapa nova o lote chega Pendente (o START passa para Andamento).
+            $lote->forceFill(['etapa_atual_id' => $proxima?->etapa_id, 'concluido_em' => $proxima ? null : now(), 'estado' => $proxima ? 'pendente' : 'andamento'])->save();
             $this->registrar($item, 'lote_ok', "{$item->nome()}: OK — {$lote->rotuloPecas()} concluíram {$de}"
                 .($proxima ? " → {$proxima->etapa?->nome}" : ' — todas as etapas do roteiro').'.', $usuario);
             $this->juntar($item, $usuario);
             $this->atualizarComponente($item);
         });
+    }
+
+    /** OK de só $quantidade peças do lote: elas concluem a etapa atual e vão num lote novo para a próxima. */
+    private function okParcial(LoteFerramentaria $lote, ComponenteFerramentaria $item, int $quantidade, ?int $proximaId, Usuario $usuario): void
+    {
+        if ($quantidade < 1 || $quantidade > $lote->quantidade) {
+            throw ValidationException::withMessages(['quantidade' => 'Informe de 1 a '.$lote->quantidade.' peça(s).']);
+        }
+        DB::transaction(function () use ($lote, $item, $quantidade, $proximaId, $usuario) {
+            $lote = $this->travar($lote);
+            if ($quantidade > $lote->quantidade - 1) {
+                throw ValidationException::withMessages(['quantidade' => 'O lote mudou: agora tem '.$lote->rotuloPecas().'.']);
+            }
+            $atual = (int) $lote->etapa_atual_id;
+            $de = $lote->etapaAtual?->nome;
+            $feitas = [...$lote->concluidasIds(), $atual];
+            $proxima = $this->proximaEtapa($item, $feitas, $atual, $proximaId);
+            $lote->forceFill(['quantidade' => $lote->quantidade - $quantidade])->save();
+            $novo = new LoteFerramentaria(['ferr_componente_id' => $item->id, 'quantidade' => $quantidade, 'etapa_atual_id' => $proxima?->etapa_id,
+                'estado' => $proxima ? 'pendente' : 'andamento', 'concluido_em' => $proxima ? null : now()]);
+            $novo->definirConcluidas($feitas);
+            $novo->save();
+            $this->registrar($item, 'lote_ok', "{$item->nome()}: OK de {$quantidade} pç — concluíram {$de}"
+                .($proxima ? " → {$proxima->etapa?->nome}" : ' — todas as etapas do roteiro')." (ficaram {$lote->rotuloPecas()} em {$de}).", $usuario);
+            $this->juntar($item, $usuario);
+            $this->atualizarComponente($item);
+        });
+    }
+
+    /** Próxima etapa depois de concluir a atual: a escolhida (ainda não feita) ou a padrão; null = não falta nenhuma. */
+    private function proximaEtapa(ComponenteFerramentaria $item, array $feitas, int $atual, ?int $proximaId): ?ComponenteEtapa
+    {
+        $pendentes = $item->etapas->filter(fn ($e) => ! in_array((int) $e->etapa_id, $feitas, true))->values();
+        if ($pendentes->isEmpty()) {
+            return null;
+        }
+        if ($proximaId) {
+            return $pendentes->first(fn ($e) => (int) $e->etapa_id === $proximaId)
+                ?? throw ValidationException::withMessages(['proxima_etapa_id' => 'Escolha uma etapa do roteiro que essas peças ainda não fizeram.']);
+        }
+        $ordemAtual = (int) ($item->etapas->first(fn ($e) => (int) $e->etapa_id === $atual)?->ordem ?? 0);
+
+        return $pendentes->first(fn ($e) => $e->ordem > $ordemAtual) ?? $pendentes->first();
     }
 
     /** Etapas do roteiro para onde o lote pode ir ao dividir: não feitas por ele e diferentes da atual. */
@@ -222,12 +281,12 @@ class LotesFerramentaria
             $fica = $grupo->first();
             $saem = $grupo->slice(1);
             $antes = $grupo->map(fn ($l) => $l->rotuloPecas())->join(' + ');
-            $andamento = $grupo->contains(fn ($l) => ! $l->parado());
+            $estado = collect(LoteFerramentaria::PRECEDENCIA)->first(fn ($e) => $grupo->contains('estado', $e)) ?? 'andamento';
             foreach ($saem as $l) {
                 ApontamentoHoras::where('ferr_lote_id', $l->id)->whereNull('fim')->update(['ferr_lote_id' => $fica->id]);
                 $l->forceFill(['encerrado_em' => now(), 'juntado_no_id' => $fica->id])->save();
             }
-            $fica->forceFill(['quantidade' => (int) $grupo->sum('quantidade'), 'estado' => $andamento ? 'andamento' : 'parado'])->save();
+            $fica->forceFill(['quantidade' => (int) $grupo->sum('quantidade'), 'estado' => $estado])->save();
             $onde = $fica->etapa_atual_id ? $fica->etapaAtual?->nome : 'concluídos';
             $this->registrar($item, 'lotes_juntados', "{$item->nome()}: lotes juntados em {$onde} — {$antes} = {$fica->rotuloPecas()}.", $usuario);
         }
