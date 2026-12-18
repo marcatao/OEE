@@ -205,6 +205,47 @@ class PedidosCompraProtheusTest extends TestCase
         $this->get('/oee/compras/centro-de-custo?cc=1001&mes=2026-12&lado=origem')->assertOk()->assertSee('000026');
     }
 
+    public function test_apelido_por_fornecedor_e_produto_em_todas_as_telas(): void
+    {
+        Fornecedor::create(['a2_filial' => '', 'a2_cod' => 'CLARO1', 'a2_loja' => '01', 'a2_nome' => 'CLARO S.A.', 'r_e_c_n_o_' => 50]);
+        DB::table('centros_custo')->insert(['ctt_filial' => '', 'ctt_custo' => '3003', 'ctt_desc01' => 'TECNOLOGIA', 'd_e_l_e_t_' => ' ', 'unidade' => 'manutencao']);
+        // Conta mensal: dois pedidos do mesmo fornecedor + produto, e outro produto do mesmo fornecedor.
+        $this->item('043669', ['c7_fornece' => 'CLARO1', 'c7_loja' => '01', 'c7_produto' => 'SRV0001', 'c7_descri' => 'SERVICO TELEFONIA',
+            'c7_cc' => '3003', 'c7_emissao' => '20261210', 'c7_quje' => 10]);
+        $this->item('043700', ['c7_fornece' => 'CLARO1', 'c7_loja' => '01', 'c7_produto' => 'SRV0001', 'c7_descri' => 'SERVICO TELEFONIA',
+            'c7_cc' => '3003', 'c7_emissao' => '20261211']);
+        $this->item('043701', ['c7_fornece' => 'CLARO1', 'c7_loja' => '01', 'c7_produto' => 'APAR001', 'c7_descri' => 'APARELHO']);
+        $ti = $this->usuario(['admin_tecnologia']);
+
+        $this->actingAs($ti)->from('/oee/compras/pedidos-de-compra?busca=0436')
+            ->post('/oee/compras/apelidos', ['itens' => [['fornecedor' => 'CLARO1', 'loja' => '01', 'produto' => 'SRV0001', 'apelido' => '  Linhas   de celular ']]])
+            ->assertRedirect('/oee/compras/pedidos-de-compra?busca=0436')->assertSessionHas('ok', 'Apelido salvo.');
+        $this->assertDatabaseHas('compras_apelidos', ['fornecedor_cod' => 'CLARO1', 'produto' => 'SRV0001', 'apelido' => 'Linhas de celular',
+            'ativo' => true, 'criado_por_id' => $ti->id]);
+
+        // Vale para todos os pedidos com o mesmo fornecedor + produto, e a busca acha pelo apelido.
+        $this->get('/oee/compras/pedidos-de-compra?busca=linhas+de+celular&parcial=1')->assertOk()
+            ->assertSee('<code>043700</code>', false)->assertDontSee('<code>043701</code>', false)->assertSee('Linhas de celular');
+        $this->get('/oee/compras/pedidos-de-compra?busca=linhas+de+celular&cartao=encerrados&parcial=1')->assertOk()
+            ->assertSee('<code>043669</code>', false)->assertSee('Linhas de celular');
+        $this->get('/oee/compras/pedidos-de-compra/pedido/043700')->assertOk()->assertSee('Linhas de celular')->assertSee('Salvar apelido');
+        $this->get('/oee/compras/centro-de-custo?cc=3003&mes=2026-12')->assertOk()->assertSee('Por apelido')->assertSee('Linhas de celular');
+        $this->get('/oee/compras/pedidos-de-compra/pedido/043701')->assertOk()->assertSee('✎ apelido');
+
+        // Alterar e, em branco, desativar (nunca apaga).
+        $this->post('/oee/compras/apelidos', ['itens' => [['fornecedor' => 'CLARO1', 'loja' => '01', 'produto' => 'SRV0001', 'apelido' => 'Telefonia móvel']]]);
+        $this->assertDatabaseHas('compras_apelidos', ['produto' => 'SRV0001', 'apelido' => 'Telefonia móvel', 'atualizado_por_id' => $ti->id]);
+        $this->post('/oee/compras/apelidos', ['itens' => [['fornecedor' => 'CLARO1', 'loja' => '01', 'produto' => 'SRV0001', 'apelido' => '']]]);
+        $this->assertDatabaseHas('compras_apelidos', ['produto' => 'SRV0001', 'ativo' => false]);
+        $this->assertDatabaseCount('compras_apelidos', 1);
+        $this->get('/oee/compras/pedidos-de-compra/pedido/043700')->assertOk()->assertDontSee('Telefonia móvel');
+
+        // Sem o perfil não grava.
+        $this->actingAs($this->usuario(['admin_producao'], 'p@empresa.com'))
+            ->post('/oee/compras/apelidos', ['itens' => [['fornecedor' => 'CLARO1', 'loja' => '01', 'produto' => 'SRV0001', 'apelido' => 'X']]])
+            ->assertForbidden();
+    }
+
     public function test_so_o_administrador_de_tecnologia_abre(): void
     {
         $outro = $this->usuario(['admin_producao'], 'producao@empresa.com');

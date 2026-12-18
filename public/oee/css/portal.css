@@ -4307,3 +4307,9 @@ body.tv-ferr { font-size:max(11px, .72vw); }
 .pcc-trilha { grid-column:1 / -1; height:.4rem; border-radius:999px; background:var(--trilha-medidor); overflow:hidden; }
 .pcc-trilha i { display:block; height:100%; background:var(--primaria); border-radius:999px; }
 .pc-cartoes div.tempo-cartao { border-top-width:4px; }
+/* Compras › apelidos dos pedidos (18/12/2026). */
+.pc-apelidos { display:inline-flex; flex-wrap:wrap; align-items:center; gap:.3rem; margin-top:.2rem; }
+.pc-apelido { display:inline-flex; font-size:.8rem; font-weight:600; padding:.05rem .55rem; border-radius:999px; color:var(--primaria); background:var(--primaria-suave); border:1px solid var(--primaria); }
+.pc-apelido-editar { font:inherit; font-size:.8rem; color:var(--primaria); background:none; border:1px dashed var(--borda-campo); border-radius:999px; padding:.05rem .5rem; cursor:pointer; }
+.pc-apelido-editar:hover, .pc-apelido-editar:focus-visible { border-style:solid; border-color:var(--primaria); }
+.pcc-sub { margin:1rem 0 .25rem; font-size:1rem; }

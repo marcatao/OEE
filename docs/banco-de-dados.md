@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **181** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **182** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -467,6 +467,18 @@ erDiagram
         nchar(1) a1_msblql
         int r_e_c_n_o_ UK
         datetime sincronizado_em
+    }
+    compras_apelidos {
+        bigint id PK
+        nvarchar(10) fornecedor_cod
+        nvarchar(4) fornecedor_loja
+        nvarchar(30) produto
+        nvarchar(80) apelido
+        bit ativo
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
     }
     consumos_materiais {
         bigint id PK
@@ -2938,6 +2950,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`cardapios`](#cardapios) | Sistema | `id` | 13 | 2 |
 | [`centros_custo`](#centros_custo) | Protheus | `id` | 16 | 2 |
 | [`clientes`](#clientes) | Protheus | `id` | 22 | 0 |
+| [`compras_apelidos`](#compras_apelidos) | Sistema | `id` | 10 | 2 |
 | [`consumos_materiais`](#consumos_materiais) | Sistema | `id` | 19 | 6 |
 | [`consumos_materiais_itens`](#consumos_materiais_itens) | Sistema | `id` | 12 | 1 |
 | [`dispositivos_iot`](#dispositivos_iot) | Sistema | `id` | 17 | 3 |
@@ -3814,6 +3827,25 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `sincronizado_em` | `datetime` | sim |  |  |
 
 **Índices:** `clientes_r_e_c_n_o__unique` único (r_e_c_n_o_) · `clientes_a1_cod_a1_loja_index` (a1_cod, a1_loja) · `clientes_a1_nome_index` (a1_nome)
+
+### compras_apelidos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `fornecedor_cod` | `nvarchar(10)` | não |  |  |
+| `fornecedor_loja` | `nvarchar(4)` | não |  |  |
+| `produto` | `nvarchar(30)` | não |  |  |
+| `apelido` | `nvarchar(80)` | não |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `compras_apelidos_fornecedor_cod_fornecedor_loja_produto_unique` único (fornecedor_cod, fornecedor_loja, produto) · `compras_apelidos_produto_index` (produto)
 
 ### consumos_materiais
 

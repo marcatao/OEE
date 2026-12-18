@@ -70,7 +70,7 @@ final class VisaoCentroCusto
     /**
      * Dados da tela: mês escolhido (cartões, fornecedores, pedidos) e a série dos 13 meses.
      *
-     * @return array{meses: list<array{mes: CarbonImmutable, valor: float, pedidos: int}>, resumo: array, fornecedores: list<array>, pedidos: list<object>}
+     * @return array{meses: list<array{mes: CarbonImmutable, valor: float, pedidos: int}>, resumo: array, fornecedores: list<array>, apelidos: list<array>, pedidos: list<object>}
      */
     public function dados(string $centro, CarbonImmutable $mes, string $lado = 'origem'): array
     {
@@ -81,7 +81,8 @@ final class VisaoCentroCusto
             ->whereBetween('c7_emissao', [$primeiro->format('Ymd'), $mes->endOfMonth()->format('Ymd')])
             ->where('c7_conapro', '<>', 'R')
             ->get(['c7_filial', 'c7_num', 'c7_item', 'c7_emissao', 'c7_quant', 'c7_quje', 'c7_preco', 'c7_total', 'c7_residuo',
-                'c7_encer', 'c7_conapro', 'c7_datprf', 'c7_fornece', 'c7_loja', 'fornecedor_id', 'c7_user', 'comprador_nome']);
+                'c7_encer', 'c7_conapro', 'c7_datprf', 'c7_fornece', 'c7_loja', 'fornecedor_id', 'c7_user', 'comprador_nome',
+                'c7_produto', 'c7_descri']);
 
         $porMes = $itens->groupBy(fn ($i) => substr((string) $i->c7_emissao, 0, 6));
         $meses = [];
@@ -108,9 +109,16 @@ final class VisaoCentroCusto
             'total_periodo' => (float) collect($meses)->sum('valor'),
         ];
 
+        // Apelidos (fornecedor + produto) dos itens do mês.
+        $mapa = (new ApelidosCompras)->mapa($doMes);
+        $porApelido = $doMes->groupBy(fn ($i) => ApelidosCompras::doItem($mapa, $i) ?? '')
+            ->map(fn ($g, $apelido) => ['apelido' => $apelido, 'valor' => (float) $g->sum(fn ($i) => self::valorComprado($i)),
+                'pedidos' => $g->map(fn ($i) => $i->c7_filial.'|'.$i->c7_num)->unique()->count()])
+            ->sortByDesc('valor')->values()->all();
+
         // Um pedido por linha (mês escolhido).
         $pedidos = $doMes->groupBy(fn ($i) => rtrim((string) $i->c7_filial).'|'.rtrim((string) $i->c7_num))
-            ->map(function (Collection $linhas) use ($hoje) {
+            ->map(function (Collection $linhas) use ($hoje, $mapa) {
                 $p = $linhas->first();
                 $situacoes = $linhas->map(fn ($i) => PainelPedidosCompra::situacaoItem($i, $hoje));
 
@@ -121,6 +129,7 @@ final class VisaoCentroCusto
                     'comprador' => trim((string) $linhas->pluck('comprador_nome')->filter()->first()) ?: trim((string) $p->c7_user),
                     'valor' => (float) $linhas->sum(fn ($i) => self::valorComprado($i)),
                     'itens' => $linhas->count(),
+                    'apelido_itens' => ApelidosCompras::itensParaEditar($linhas, $mapa),
                     'situacao' => match (true) {
                         $situacoes->contains('aprovacao') => 'aprovacao',
                         $situacoes->contains('atrasado') => 'atrasado',
@@ -139,6 +148,6 @@ final class VisaoCentroCusto
             ->map(fn ($g, $nome) => ['nome' => $nome, 'valor' => (float) $g->sum('valor'), 'pedidos' => $g->count()])
             ->sortByDesc('valor')->take(5)->values()->all();
 
-        return ['meses' => $meses, 'resumo' => $resumo, 'fornecedores' => $principais, 'pedidos' => $pedidos->all()];
+        return ['meses' => $meses, 'resumo' => $resumo, 'fornecedores' => $principais, 'apelidos' => $porApelido, 'pedidos' => $pedidos->all()];
     }
 }

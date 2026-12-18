@@ -345,6 +345,8 @@ Route::middleware('auth')->group(function () {
     });
     Route::get('compras/centro-de-custo', [PedidoCompraProtheusController::class, 'centroCusto'])
         ->middleware('permissao:compras_pedidos')->name('compras.centro-custo');
+    Route::post('compras/apelidos', [PedidoCompraProtheusController::class, 'salvarApelidos'])
+        ->middleware('permissao:compras_pedidos')->name('compras.apelidos.salvar');
     // Portaria (perfil Portaria: só entrada e saída). Relatórios por permissão própria; excluir NF só o Adm. de Tecnologia.
     Route::prefix('portaria')->name('portaria.')->group(function () {
         Route::middleware('permissao:portaria_visitas')->group(function () {

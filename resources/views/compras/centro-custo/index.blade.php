@@ -75,6 +75,18 @@
       @empty
         <p class="suave">Nenhuma compra neste mês.</p>
       @endforelse
+
+      @if (collect($dados['apelidos'])->contains(fn ($a) => $a['apelido'] !== ''))
+        <h3 class="pcc-sub">Por apelido</h3>
+        @foreach ($dados['apelidos'] as $a)
+          <div class="pcc-forn">
+            <span class="quebra">@if ($a['apelido'] !== '')<span class="pc-apelido">{{ $a['apelido'] }}</span>@else<span class="suave">Sem apelido</span>@endif
+              <small class="suave">{{ $a['pedidos'] }} {{ $a['pedidos'] === 1 ? 'pedido' : 'pedidos' }}</small></span>
+            <strong>{{ $moeda($a['valor']) }}</strong>
+            <span class="pcc-trilha"><i style="width: {{ $r['comprado'] > 0 ? max(2, round($a['valor'] / $r['comprado'] * 100)) : 0 }}%"></i></span>
+          </div>
+        @endforeach
+      @endif
     </section>
 
     <section class="cartao">
@@ -87,7 +99,8 @@
           <tr>
             <td><a href="{{ route('compras.pedidos.show', ['numero' => $p->c7_num, 'filial' => $p->c7_filial]) }}"><code>{{ $p->c7_num }}</code></a>
               @if ($p->comprador)<br><small class="suave">{{ $p->comprador }}</small>@endif</td>
-            <td class="quebra">{{ $p->fornecedor_nome }}</td>
+            <td class="quebra">{{ $p->fornecedor_nome }}
+              <br>@include('compras._apelidos', ['id' => 'apelido-'.$p->c7_filial.'-'.$p->c7_num, 'itens' => $p->apelido_itens, 'titulo' => 'pedido '.$p->c7_num.' · '.$p->fornecedor_nome])</td>
             <td>{{ $data($p->emissao) }}</td>
             <td class="num">{{ $moeda($p->valor) }}</td>
             <td><span class="pc-situacao pc-{{ $p->situacao }}">{{ $situacoes[$p->situacao]['rotulo'] }}</span></td>

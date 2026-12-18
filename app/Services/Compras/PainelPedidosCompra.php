@@ -107,6 +107,11 @@ final class PainelPedidosCompra
             $consulta->whereIn('c7_num', fn ($q) => $q->select('c7_num')->from('pedidos_compra_protheus')
                 ->where(fn ($w) => $w->where('c7_num', 'like', $termo)->orWhereRaw('UPPER(c7_produto) LIKE ?', [$termo])
                     ->orWhereRaw('UPPER(c7_descri) LIKE ?', [$termo])->orWhereRaw('UPPER(comprador_nome) LIKE ?', [$termo])
+                    ->orWhereExists(fn ($a) => $a->selectRaw('1')->from('compras_apelidos')->where('compras_apelidos.ativo', true)
+                        ->whereColumn('compras_apelidos.produto', 'pedidos_compra_protheus.c7_produto')
+                        ->whereColumn('compras_apelidos.fornecedor_cod', 'pedidos_compra_protheus.c7_fornece')
+                        ->whereColumn('compras_apelidos.fornecedor_loja', 'pedidos_compra_protheus.c7_loja')
+                        ->whereRaw('UPPER(compras_apelidos.apelido) LIKE ?', [$termo]))
                     ->orWhereIn('fornecedor_id', fn ($f) => $f->select('id')->from('fornecedores')
                         ->whereRaw('UPPER(a2_nome) LIKE ?', [$termo])->orWhereRaw('UPPER(a2_nreduz) LIKE ?', [$termo])
                         ->orWhere('a2_cgc', 'like', $termo))));
@@ -182,6 +187,12 @@ final class PainelPedidosCompra
             // C7_CC = origem; C7_CC_DES = destino (informado pelo usuário em 18/12/2026).
             $p->cc_origem = self::ccUnico($p->cco_min, $p->cco_max);
             $p->cc_destino = self::ccUnico($p->ccd_min, $p->ccd_max);
+        }
+        // Apelidos (fornecedor + produto) dos itens dos pedidos da página.
+        $linhas = $this->itensDosPedidos($itens);
+        $mapa = (new ApelidosCompras)->mapa($linhas->flatten(1));
+        foreach ($itens as $p) {
+            $p->apelido_itens = ApelidosCompras::itensParaEditar($linhas->get($p->c7_filial.'|'.$p->c7_num, []), $mapa);
         }
         $descricoes = $this->descricoesCc($itens->flatMap(fn ($p) => [$p->cc_destino, $p->cc_origem])->all());
         foreach ($itens as $p) {
@@ -272,6 +283,27 @@ final class PainelPedidosCompra
         return $min === $max || $min === '' ? $max : 'varios';
     }
 
+    /**
+     * Itens (fornecedor, loja, produto, descrição) dos pedidos dados, por "filial|número".
+     *
+     * @return Collection<string, Collection<int, object>>
+     */
+    public function itensDosPedidos(Collection $pedidos): Collection
+    {
+        if ($pedidos->isEmpty()) {
+            return collect();
+        }
+        $chaves = $pedidos->mapWithKeys(fn ($p) => [rtrim((string) $p->c7_filial).'|'.rtrim((string) $p->c7_num) => true]);
+        $linhas = collect();
+        foreach ($pedidos->pluck('c7_num')->unique()->chunk(500) as $bloco) {
+            $linhas = $linhas->merge(DB::table('pedidos_compra_protheus')->whereIn('c7_num', $bloco->values()->all())
+                ->orderBy('c7_item')->get(['c7_filial', 'c7_num', 'c7_fornece', 'c7_loja', 'c7_produto', 'c7_descri']));
+        }
+
+        return $linhas->groupBy(fn ($i) => rtrim((string) $i->c7_filial).'|'.rtrim((string) $i->c7_num))
+            ->filter(fn ($g, $chave) => $chaves->has($chave));
+    }
+
     /** @return array<string, string> código do CC => descrição (cadastro de centros de custo, cópia da CTT) */
     public function descricoesCc(array $codigos): array
     {
@@ -300,11 +332,13 @@ final class PainelPedidosCompra
             ->first(fn ($p) => $p->c7_filial === $filial && $p->c7_num === $numero);
         $fornecedor = $resumo ? ($this->fornecedoresDe(collect([$resumo]))[$filial.'|'.$numero] ?? null) : null;
         $ccs = $this->descricoesCc(array_merge($itens->pluck('c7_cc')->all(), $itens->pluck('c7_cc_des')->all()));
+        $apelidos = (new ApelidosCompras)->mapa($itens);
+        $apelidoItens = ApelidosCompras::itensParaEditar($itens, $apelidos);
         $aprovacoes = DB::table('pedidos_compra_aprovacoes')->where('cr_filial', $filial)->where('cr_num', $numero)
             ->orderBy('cr_nivel')->orderBy('cr_aprov')->get();
         $usuarios = $this->usuariosProtheus($aprovacoes->pluck('cr_user')->all());
 
-        return compact('itens', 'filial', 'fornecedor', 'aprovacoes', 'usuarios', 'resumo', 'ccs') + ['numero' => $numero];
+        return compact('itens', 'filial', 'fornecedor', 'aprovacoes', 'usuarios', 'resumo', 'ccs', 'apelidos', 'apelidoItens') + ['numero' => $numero];
     }
 
     /** Situação de um item (para a tabela de itens do pedido). */

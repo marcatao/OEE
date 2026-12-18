@@ -331,7 +331,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   CC da Tecnologia (`CC_PADRAO_TEXTO` na descrição); CC pela origem (padrão) ou destino; valor comprado = pedidos EMITIDOS
   no mês, sem rejeitados (C7_CONAPRO R), resíduo eliminado = só o entregue; cartões (comprado, média dos 12 meses
   anteriores com compra e variação, recebido, a receber, aguardando aprovação, total dos 13 meses), gráfico SVG do mês + 12
-  anteriores (barra clicável abre o mês), 5 principais fornecedores e os pedidos do mês. Testes: `PedidosCompraProtheusTest`.
+  anteriores (barra clicável abre o mês), 5 principais fornecedores, "Por apelido" e os pedidos do mês. **Apelidos**
+  (pedido do usuário em 18/12/2026; ex.: CLARO S.A. + produto da conta = "Linhas de celular"): tabela do portal
+  `compras_apelidos` (`App\Models\Compras\ApelidoCompra`, Auditavel) por FORNECEDOR + LOJA + PRODUTO (C7_FORNECE +
+  C7_LOJA + C7_PRODUTO) → vale para todos os pedidos dessa combinação; regra única `App\Services\Compras\ApelidosCompras`
+  (`mapa`, `doItem`, `itensParaEditar`, `salvar`: em branco = desativa, nunca apaga); partial `compras._apelidos`
+  (etiquetas + "✎" que abre o `<dialog>` com um campo por produto do pedido; rota `compras.apelidos.salvar`, mesma
+  permissão, volta para a tela de origem) na lista de pedidos, na página do pedido (topo + cada item) e na Visão por
+  centro de custo; a busca da lista procura também no apelido. Testes: `PedidosCompraProtheusTest`.
 - `estruturas_produto` (SG1) e `roteiros_operacao` (SG2) são cópias (só consulta). `ferramentas` (SH4) é **mista**:
   campos `h4_*` vêm do Protheus a cada sincronização; `h4_qtdcavativas` (nasce = `h4_qtdcav`, nunca maior, editável
   pelos administradores), `unidade` e `disponivel` (nasce true; filtro Disponíveis/Indisponíveis na lista) são do portal

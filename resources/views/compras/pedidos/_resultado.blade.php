@@ -66,6 +66,7 @@
           <br><small class="suave">filial {{ $p->c7_filial }} · {{ $p->itens }} {{ $p->itens === 1 ? 'item' : 'itens' }}</small>
           @if (trim((string) $p->comprador_nome) !== '' || trim((string) $p->comprador) !== '')<br><small class="suave">comprador {{ trim((string) $p->comprador_nome) ?: trim((string) $p->comprador) }}</small>@endif</td>
         <td class="quebra">{{ $p->fornecedor_nome }}
+          <br>@include('compras._apelidos', ['id' => 'apelido-'.$p->c7_filial.'-'.$p->c7_num, 'itens' => $p->apelido_itens, 'titulo' => 'pedido '.$p->c7_num.' · '.$p->fornecedor_nome])
           <br><small class="suave">{{ rtrim((string) $p->fornece) }} / {{ rtrim((string) $p->loja) }}@if ($p->fornecedor && trim((string) $p->fornecedor->a2_nreduz) !== '' && trim((string) $p->fornecedor->a2_nreduz) !== trim((string) $p->fornecedor->a2_nome)) · {{ trim($p->fornecedor->a2_nreduz) }}@endif</small></td>
         <td class="quebra pc-cc"><small class="suave">Origem</small> @include('compras.pedidos._cc', ['codigo' => $p->cc_origem, 'nome' => $p->cc_origem_nome])
           <br><small class="suave">Destino</small> @include('compras.pedidos._cc', ['codigo' => $p->cc_destino, 'nome' => $p->cc_destino_nome])</td>

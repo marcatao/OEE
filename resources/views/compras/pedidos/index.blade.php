@@ -14,7 +14,7 @@
     <label>Emissão de <input type="date" name="de" value="{{ $filtro->de->format('Y-m-d') }}" required></label>
     <label>até <input type="date" name="ate" value="{{ $filtro->ate->format('Y-m-d') }}" required></label>
     <label class="pc-busca">Buscar
-      <input type="search" name="busca" value="{{ $filtro->busca }}" maxlength="60" placeholder="Pedido, produto, descrição, fornecedor ou comprador"></label>
+      <input type="search" name="busca" value="{{ $filtro->busca }}" maxlength="60" placeholder="Pedido, produto, descrição, fornecedor, comprador ou apelido"></label>
     <button class="botao" type="submit">Filtrar</button>
   </form>
   <p class="suave"><small>Os pedidos em aberto (pendentes, faltam aprovação, aprovados e atrasados) aparecem sempre, de qualquer data; o

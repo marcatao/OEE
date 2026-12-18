@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Compras;
 
 use App\Http\Controllers\Controller;
 use App\Models\Sincronizacao;
+use App\Services\Compras\ApelidosCompras;
 use App\Services\Compras\FiltroPedidosCompra;
 use App\Services\Compras\PainelPedidosCompra;
 use App\Services\Compras\VisaoCentroCusto;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -57,6 +59,22 @@ class PedidoCompraController extends Controller
             'ultimaSincronizacao' => Sincronizacao::where('chave', 'pedidos_compra_protheus')->where('situacao', 'sucesso')
                 ->latest('iniciado_em')->value('iniciado_em'),
         ]);
+    }
+
+    /** Grava os apelidos (fornecedor + produto) do quadro e volta para a tela de onde veio. */
+    public function salvarApelidos(Request $request, ApelidosCompras $apelidos): RedirectResponse
+    {
+        $dados = $request->validate([
+            'itens' => ['required', 'array', 'max:200'],
+            'itens.*.fornecedor' => ['required', 'string', 'max:10'],
+            'itens.*.loja' => ['required', 'string', 'max:4'],
+            'itens.*.produto' => ['required', 'string', 'max:30'],
+            'itens.*.apelido' => ['nullable', 'string', 'max:'.ApelidosCompras::MAX],
+        ], ['itens.*.apelido.max' => 'O apelido pode ter até '.ApelidosCompras::MAX.' caracteres.']);
+        $mudaram = $apelidos->salvar(array_values($dados['itens']));
+
+        return redirect()->back(fallback: route('compras.pedidos.index'))
+            ->with('ok', $mudaram ? 'Apelido salvo.' : 'Nenhuma alteração no apelido.');
     }
 
     /** Página do pedido (filial opcional na URL; sem ela, o primeiro pedido com esse número). */

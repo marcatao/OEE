@@ -13,7 +13,8 @@
 <section class="cartao">
   <p class="trilha">Compras › <a href="{{ route('compras.pedidos.index') }}">Pedidos de compra</a></p>
   <div class="tl-topo">
-    <h1>Pedido de compra {{ $numero }} <small class="suave">filial {{ $filial }}</small></h1>
+    <h1>Pedido de compra {{ $numero }} <small class="suave">filial {{ $filial }}</small>
+      @include('compras._apelidos', ['id' => 'apelido-pedido', 'itens' => $apelidoItens, 'titulo' => 'pedido '.$numero])</h1>
     @if ($resumo)<span class="pc-situacao pc-{{ $resumo->situacao }}">{{ $situacoes[$resumo->situacao]['rotulo'] }}</span>@endif
   </div>
   <div class="kpis">
@@ -72,6 +73,7 @@
       <tr>
         <td>{{ $i->c7_item }}</td>
         <td class="quebra"><code>{{ rtrim($i->c7_produto) }}</code> {{ $i->c7_descri }}
+          @if ($ap = \App\Services\Compras\ApelidosCompras::doItem($apelidos, $i))<br><span class="pc-apelido">{{ $ap }}</span>@endif
           @if (trim($i->c7_numsc) !== '')<br><small class="suave">solicitação {{ $i->c7_numsc }}</small>@endif
           @if (trim($i->c7_obs) !== '')<br><small class="suave">{{ $i->c7_obs }}</small>@endif</td>
         <td class="num">{{ $qtd($i->c7_quant) }} {{ $i->c7_um }}</td>
