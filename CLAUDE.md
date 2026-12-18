@@ -321,10 +321,17 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   alçada e os itens. **Fornecedor e centros de custo** (18/12/2026): nome = RAZÃO SOCIAL do cadastro `fornecedores`
   (`PainelPedidosCompra::fornecedoresDe`: vínculo da procedure ou C7_FORNECE + C7_LOJA, prefere a filial do pedido,
   a compartilhada, a filial "pai" e, por último, qualquer uma — as procedures ligam na mesma ordem); sem cadastro =
-  "Fornecedor X (sem cadastro)". CC DESTINO = `C7_CC`; CC ORIGEM = `C7_XCCORI` (campo da SC7 do OEEPCJOB, lido só se
-  existir; coluna `c7_xccori`, NULL = ainda não lida → a procedure relê a SC7 inteira uma vez) ou, sem ele, o
-  `centro_custo_origem` do pedido gerado pelo portal (`pedidos_compra.numero_pedido`); descrição pelo cadastro
-  `centros_custo` (partial `compras.pedidos._cc`; vários CCs nos itens = "vários"). Testes: `PedidosCompraProtheusTest`.
+  "Fornecedor X (sem cadastro)". **Centros de custo** (informado pelo usuário em 18/12/2026): ORIGEM = `C7_CC`, DESTINO =
+  `C7_CC_DES` (coluna `c7_cc_des`, lida só se existir na SC7010; NULL = ainda não lida → a procedure relê a SC7 inteira uma
+  vez; a coluna antiga `c7_xccori` ficou sem uso), descrição pelo cadastro `centros_custo` (partial `compras.pedidos._cc`;
+  vários CCs nos itens = "vários"). **Comprador** = nome do usuário do `C7_USER` (`comprador_nome`: SYS_USR USR_ID →
+  USR_NOME, senão SY1 Y1_USER → Y1_NOME, cada uma só se existir; gravado só onde mudou), na lista, na busca e no pedido.
+  **Visão por centro de custo** (item do menu abaixo de Pedidos de compra, rota `compras.centro-custo`, mesma permissão;
+  regra única `App\Services\Compras\VisaoCentroCusto`, telas `compras.centro-custo.*`, CSS `.pcc-*`): abre no MÊS ATUAL e no
+  CC da Tecnologia (`CC_PADRAO_TEXTO` na descrição); CC pela origem (padrão) ou destino; valor comprado = pedidos EMITIDOS
+  no mês, sem rejeitados (C7_CONAPRO R), resíduo eliminado = só o entregue; cartões (comprado, média dos 12 meses
+  anteriores com compra e variação, recebido, a receber, aguardando aprovação, total dos 13 meses), gráfico SVG do mês + 12
+  anteriores (barra clicável abre o mês), 5 principais fornecedores e os pedidos do mês. Testes: `PedidosCompraProtheusTest`.
 - `estruturas_produto` (SG1) e `roteiros_operacao` (SG2) são cópias (só consulta). `ferramentas` (SH4) é **mista**:
   campos `h4_*` vêm do Protheus a cada sincronização; `h4_qtdcavativas` (nasce = `h4_qtdcav`, nunca maior, editável
   pelos administradores), `unidade` e `disponivel` (nasce true; filtro Disponíveis/Indisponíveis na lista) são do portal

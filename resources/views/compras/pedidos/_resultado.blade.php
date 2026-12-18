@@ -63,7 +63,8 @@
     @forelse ($lista as $p)
       <tr>
         <td><a href="{{ route('compras.pedidos.show', ['numero' => $p->c7_num, 'filial' => $p->c7_filial]) }}"><code>{{ $p->c7_num }}</code></a>
-          <br><small class="suave">filial {{ $p->c7_filial }} · {{ $p->itens }} {{ $p->itens === 1 ? 'item' : 'itens' }}</small></td>
+          <br><small class="suave">filial {{ $p->c7_filial }} · {{ $p->itens }} {{ $p->itens === 1 ? 'item' : 'itens' }}</small>
+          @if (trim((string) $p->comprador_nome) !== '' || trim((string) $p->comprador) !== '')<br><small class="suave">comprador {{ trim((string) $p->comprador_nome) ?: trim((string) $p->comprador) }}</small>@endif</td>
         <td class="quebra">{{ $p->fornecedor_nome }}
           <br><small class="suave">{{ rtrim((string) $p->fornece) }} / {{ rtrim((string) $p->loja) }}@if ($p->fornecedor && trim((string) $p->fornecedor->a2_nreduz) !== '' && trim((string) $p->fornecedor->a2_nreduz) !== trim((string) $p->fornecedor->a2_nome)) · {{ trim($p->fornecedor->a2_nreduz) }}@endif</small></td>
         <td class="quebra pc-cc"><small class="suave">Origem</small> @include('compras.pedidos._cc', ['codigo' => $p->cc_origem, 'nome' => $p->cc_origem_nome])

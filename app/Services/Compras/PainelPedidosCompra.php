@@ -95,8 +95,9 @@ final class PainelPedidosCompra
                 SUM(CASE WHEN NOT {$enc} AND c7_quant > c7_quje THEN (c7_quant - c7_quje) * c7_preco ELSE 0 END) AS saldo,
                 MAX(c7_fornece) AS fornece, MAX(c7_loja) AS loja, MAX(fornecedor_id) AS fornecedor_id,
                 MAX(c7_user) AS comprador, MAX(c7_aprov) AS grupo, MAX(c7_tipo) AS tipo,
-                MIN(c7_cc) AS cc_min, MAX(c7_cc) AS cc_max,
-                MIN(COALESCE(c7_xccori, '')) AS cco_min, MAX(COALESCE(c7_xccori, '')) AS cco_max", [$hoje])
+                MIN(c7_cc) AS cco_min, MAX(c7_cc) AS cco_max,
+                MIN(COALESCE(c7_cc_des, '')) AS ccd_min, MAX(COALESCE(c7_cc_des, '')) AS ccd_max,
+                MAX(COALESCE(comprador_nome, '')) AS comprador_nome", [$hoje])
             ->groupBy('c7_filial', 'c7_num')
             ->havingRaw("SUM(CASE WHEN {$enc} THEN 0 ELSE 1 END) > 0 OR MIN(c7_emissao) BETWEEN ? AND ?",
                 [$filtro->de->format('Ymd'), $filtro->ate->format('Ymd')]);
@@ -105,7 +106,7 @@ final class PainelPedidosCompra
             $termo = '%'.mb_strtoupper($filtro->busca).'%';
             $consulta->whereIn('c7_num', fn ($q) => $q->select('c7_num')->from('pedidos_compra_protheus')
                 ->where(fn ($w) => $w->where('c7_num', 'like', $termo)->orWhereRaw('UPPER(c7_produto) LIKE ?', [$termo])
-                    ->orWhereRaw('UPPER(c7_descri) LIKE ?', [$termo])
+                    ->orWhereRaw('UPPER(c7_descri) LIKE ?', [$termo])->orWhereRaw('UPPER(comprador_nome) LIKE ?', [$termo])
                     ->orWhereIn('fornecedor_id', fn ($f) => $f->select('id')->from('fornecedores')
                         ->whereRaw('UPPER(a2_nome) LIKE ?', [$termo])->orWhereRaw('UPPER(a2_nreduz) LIKE ?', [$termo])
                         ->orWhere('a2_cgc', 'like', $termo))));
@@ -173,14 +174,14 @@ final class PainelPedidosCompra
 
         $fornecedores = $this->fornecedoresDe($itens);
         $aguardando = $this->aguardandoPorPedido($itens->where('situacao', 'aprovacao'));
-        $origemPortal = $this->origemDoPortal($itens);
         foreach ($itens as $p) {
             $chave = $p->c7_filial.'|'.$p->c7_num;
             $p->fornecedor = $fornecedores[$chave] ?? null;
             $p->fornecedor_nome = $p->fornecedor ? trim((string) $p->fornecedor->a2_nome) : 'Fornecedor '.rtrim((string) $p->fornece).' (sem cadastro)';
             $p->aprovadores = $aguardando[$chave] ?? [];
-            $p->cc_destino = self::ccUnico($p->cc_min, $p->cc_max);
-            $p->cc_origem = self::ccUnico($p->cco_min, $p->cco_max) ?? ($origemPortal[$chave] ?? null);
+            // C7_CC = origem; C7_CC_DES = destino (informado pelo usuário em 18/12/2026).
+            $p->cc_origem = self::ccUnico($p->cco_min, $p->cco_max);
+            $p->cc_destino = self::ccUnico($p->ccd_min, $p->ccd_max);
         }
         $descricoes = $this->descricoesCc($itens->flatMap(fn ($p) => [$p->cc_destino, $p->cc_origem])->all());
         foreach ($itens as $p) {
@@ -271,28 +272,6 @@ final class PainelPedidosCompra
         return $min === $max || $min === '' ? $max : 'varios';
     }
 
-    /**
-     * CC de origem dos pedidos que o próprio portal gerou (Ordens de serviço → muro ZP1/ZP2), para quando o C7_XCCORI
-     * não existe no Protheus ("filial|número" => código).
-     *
-     * @return array<string, string>
-     */
-    private function origemDoPortal(Collection $pedidos): array
-    {
-        $mapa = [];
-        foreach ($pedidos->pluck('c7_num')->unique()->chunk(500) as $bloco) {
-            DB::table('pedidos_compra')->whereIn('numero_pedido', $bloco->values()->all())
-                ->get(['filial', 'numero_pedido', 'centro_custo_origem'])
-                ->each(function ($r) use (&$mapa) {
-                    if (trim((string) $r->centro_custo_origem) !== '') {
-                        $mapa[rtrim((string) $r->filial).'|'.trim((string) $r->numero_pedido)] = trim((string) $r->centro_custo_origem);
-                    }
-                });
-        }
-
-        return $mapa;
-    }
-
     /** @return array<string, string> código do CC => descrição (cadastro de centros de custo, cópia da CTT) */
     public function descricoesCc(array $codigos): array
     {
@@ -320,13 +299,12 @@ final class PainelPedidosCompra
         $resumo = $this->pedidos($filtro->com(['busca' => $numero, 'de' => CarbonImmutable::create(1900, 1, 1, 0, 0, 0, self::fuso())]))
             ->first(fn ($p) => $p->c7_filial === $filial && $p->c7_num === $numero);
         $fornecedor = $resumo ? ($this->fornecedoresDe(collect([$resumo]))[$filial.'|'.$numero] ?? null) : null;
-        $origemPortal = $this->origemDoPortal(collect([(object) ['c7_num' => $numero]]))[$filial.'|'.$numero] ?? null;
-        $ccs = $this->descricoesCc(array_merge($itens->pluck('c7_cc')->all(), $itens->pluck('c7_xccori')->all(), [$origemPortal]));
+        $ccs = $this->descricoesCc(array_merge($itens->pluck('c7_cc')->all(), $itens->pluck('c7_cc_des')->all()));
         $aprovacoes = DB::table('pedidos_compra_aprovacoes')->where('cr_filial', $filial)->where('cr_num', $numero)
             ->orderBy('cr_nivel')->orderBy('cr_aprov')->get();
         $usuarios = $this->usuariosProtheus($aprovacoes->pluck('cr_user')->all());
 
-        return compact('itens', 'filial', 'fornecedor', 'aprovacoes', 'usuarios', 'resumo', 'ccs', 'origemPortal') + ['numero' => $numero];
+        return compact('itens', 'filial', 'fornecedor', 'aprovacoes', 'usuarios', 'resumo', 'ccs') + ['numero' => $numero];
     }
 
     /** Situação de um item (para a tabela de itens do pedido). */

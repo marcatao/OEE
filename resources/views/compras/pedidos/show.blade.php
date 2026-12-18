@@ -19,17 +19,17 @@
   <div class="kpis">
     <div class="kpi"><div><span>Fornecedor</span><strong>{{ $fornecedor ? trim($fornecedor->a2_nome) : 'Fornecedor '.rtrim($primeiro->c7_fornece).' (sem cadastro)' }}</strong>
       <small>{{ rtrim($primeiro->c7_fornece) }} / {{ rtrim($primeiro->c7_loja) }}@if ($fornecedor && trim((string) $fornecedor->a2_nreduz) !== '') · {{ trim($fornecedor->a2_nreduz) }}@endif @if ($fornecedor?->a2_cgc) · CNPJ/CPF {{ $fornecedor->a2_cgc }}@endif @if ($fornecedor?->bloqueado()) · bloqueado no Protheus @endif</small></div></div>
-    @php($ccDestinos = $itens->pluck('c7_cc')->map(fn ($c) => trim((string) $c))->filter()->unique()->values())
-    @php($ccOrigens = $itens->pluck('c7_xccori')->map(fn ($c) => trim((string) $c))->filter()->unique()->values())
-    @php($ccOrigem = $ccOrigens->count() > 1 ? 'varios' : ($ccOrigens->first() ?? $origemPortal))
+    @php($ccOrigens = $itens->pluck('c7_cc')->map(fn ($c) => trim((string) $c))->filter()->unique()->values())
+    @php($ccDestinos = $itens->pluck('c7_cc_des')->map(fn ($c) => trim((string) $c))->filter()->unique()->values())
+    @php($ccOrigem = $ccOrigens->count() > 1 ? 'varios' : $ccOrigens->first())
     @php($ccDestino = $ccDestinos->count() > 1 ? 'varios' : $ccDestinos->first())
     <div class="kpi"><div><span>Centro de custo</span>
-      <strong class="pc-cc">@include('compras.pedidos._cc', ['codigo' => $ccDestino, 'nome' => $ccs[$ccDestino ?? ''] ?? null])</strong>
-      <small>destino (C7_CC) · origem: @include('compras.pedidos._cc', ['codigo' => $ccOrigem, 'nome' => $ccs[$ccOrigem ?? ''] ?? null])</small></div></div>
+      <strong class="pc-cc">@include('compras.pedidos._cc', ['codigo' => $ccOrigem, 'nome' => $ccs[$ccOrigem ?? ''] ?? null])</strong>
+      <small>origem (C7_CC) · destino (C7_CC_DES): @include('compras.pedidos._cc', ['codigo' => $ccDestino, 'nome' => $ccs[$ccDestino ?? ''] ?? null])</small></div></div>
     <div class="kpi"><div><span>Emissão</span><strong>{{ $data($primeiro->c7_emissao) }}</strong><small>entrega prevista {{ $data($resumo?->entrega) }}</small></div></div>
     <div class="kpi"><div><span>Total do pedido</span><strong>{{ $moeda($itens->sum('c7_total')) }}</strong>
       <small>a receber {{ $moeda($resumo?->saldo) }}</small></div></div>
-    <div class="kpi"><div><span>Comprador</span><strong>{{ rtrim($primeiro->c7_user) ?: '—' }}</strong>
+    <div class="kpi"><div><span>Comprador</span><strong>{{ trim((string) $itens->pluck('comprador_nome')->filter()->first()) ?: (rtrim($primeiro->c7_user) ?: '—') }}</strong>
       <small>condição {{ rtrim($primeiro->c7_cond) ?: '—' }} · grupo de aprovação {{ rtrim($primeiro->c7_aprov) ?: '—' }}</small></div></div>
   </div>
 </section>
@@ -79,9 +79,9 @@
         <td class="num">{{ $moeda($i->c7_preco) }}</td>
         <td class="num">{{ $moeda($i->c7_total) }}</td>
         <td>{{ $data($i->c7_datprf) }}</td>
-        @php($origemItem = trim((string) $i->c7_xccori) ?: $origemPortal)
-        <td class="quebra pc-cc">@include('compras.pedidos._cc', ['codigo' => $origemItem, 'nome' => $ccs[$origemItem ?? ''] ?? null])</td>
+
         <td class="quebra pc-cc">@include('compras.pedidos._cc', ['codigo' => trim((string) $i->c7_cc) ?: null, 'nome' => $ccs[trim((string) $i->c7_cc)] ?? null])</td>
+        <td class="quebra pc-cc">@include('compras.pedidos._cc', ['codigo' => trim((string) $i->c7_cc_des) ?: null, 'nome' => $ccs[trim((string) $i->c7_cc_des)] ?? null])</td>
         <td><span class="pc-situacao pc-{{ $s }}">{{ $situacoes[$s]['rotulo'] }}</span>
           @if (trim($i->c7_residuo) !== '')<br><small class="suave">resíduo eliminado</small>@endif</td>
       </tr>

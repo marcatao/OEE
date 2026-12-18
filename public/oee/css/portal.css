@@ -4289,3 +4289,21 @@ body.tv-ferr { font-size:max(11px, .72vw); }
 .pc-situacao.pc-encerrado, .pc-situacao.pc-aprov-03, .pc-situacao.pc-aprov-05 { color:var(--ok); background:var(--ok-suave); }
 .pc-cc .pc-cc-nome { font-size:.85rem; }
 .pc-cc strong, strong.pc-cc { font-size:1rem; }
+/* Compras › Visão por centro de custo (18/12/2026). */
+.pcc-centro { flex:1 1 20rem; }
+.pcc-grafico { width:100%; min-width:36rem; height:auto; display:block; }
+.pcc-eixo { stroke:var(--borda-forte); stroke-width:1; }
+.pcc-alvo { fill:transparent; }
+.pcc-grafico a:hover .pcc-alvo, .pcc-grafico a:focus .pcc-alvo { fill:var(--primaria-suave); }
+.pcc-barra { fill:var(--protheus); }
+.pcc-barra-atual { fill:var(--primaria); }
+.pcc-valor { font-size:11px; fill:var(--texto); font-weight:600; }
+.pcc-mes { font-size:11px; fill:var(--suave); }
+.pcc-mes-atual { fill:var(--texto); font-weight:700; }
+.pcc-ano { font-size:10px; fill:var(--suave); }
+.pcc-duas { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap:1rem; align-items:start; }
+.pcc-forn { display:grid; grid-template-columns:1fr auto; gap:.25rem .75rem; padding:.45rem 0; border-bottom:1px solid var(--borda); }
+.pcc-forn:last-child { border-bottom:0; }
+.pcc-trilha { grid-column:1 / -1; height:.4rem; border-radius:999px; background:var(--trilha-medidor); overflow:hidden; }
+.pcc-trilha i { display:block; height:100%; background:var(--primaria); border-radius:999px; }
+.pc-cartoes div.tempo-cartao { border-top-width:4px; }

@@ -1602,6 +1602,8 @@ erDiagram
         int r_e_c_n_o_ UK
         datetime sincronizado_em
         nvarchar(20) c7_xccori
+        nvarchar(20) c7_cc_des
+        nvarchar(60) comprador_nome
     }
     pedidos_venda {
         bigint id PK
@@ -3015,7 +3017,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`pedidos_compra`](#pedidos_compra) | Sistema | `id` | 22 | 4 |
 | [`pedidos_compra_aprovacoes`](#pedidos_compra_aprovacoes) | Sistema | `id` | 18 | 0 |
 | [`pedidos_compra_itens`](#pedidos_compra_itens) | Sistema | `id` | 17 | 4 |
-| [`pedidos_compra_protheus`](#pedidos_compra_protheus) | Protheus | `id` | 36 | 0 |
+| [`pedidos_compra_protheus`](#pedidos_compra_protheus) | Protheus | `id` | 38 | 0 |
 | [`pedidos_venda`](#pedidos_venda) | Protheus | `id` | 47 | 0 |
 | [`pedidos_venda_etapas`](#pedidos_venda_etapas) | Sistema | `id` | 25 | 0 |
 | [`pedidos_venda_etapas_vistas`](#pedidos_venda_etapas_vistas) | Sistema | `id` | 7 | 0 |
@@ -5571,8 +5573,10 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `r_e_c_n_o_` | `int` | não |  |  |
 | `sincronizado_em` | `datetime` | sim |  |  |
 | `c7_xccori` | `nvarchar(20)` | sim |  |  |
+| `c7_cc_des` | `nvarchar(20)` | sim |  |  |
+| `comprador_nome` | `nvarchar(60)` | sim |  |  |
 
-**Índices:** `pedidos_compra_protheus_r_e_c_n_o__unique` único (r_e_c_n_o_) · `pedidos_compra_protheus_c7_num_c7_filial_index` (c7_num, c7_filial) · `pedidos_compra_protheus_c7_emissao_index` (c7_emissao) · `pedidos_compra_protheus_c7_datprf_index` (c7_datprf) · `pedidos_compra_protheus_c7_fornece_c7_loja_index` (c7_fornece, c7_loja) · `pedidos_compra_protheus_fornecedor_id_index` (fornecedor_id)
+**Índices:** `pedidos_compra_protheus_r_e_c_n_o__unique` único (r_e_c_n_o_) · `pedidos_compra_protheus_c7_num_c7_filial_index` (c7_num, c7_filial) · `pedidos_compra_protheus_c7_emissao_index` (c7_emissao) · `pedidos_compra_protheus_c7_datprf_index` (c7_datprf) · `pedidos_compra_protheus_c7_fornece_c7_loja_index` (c7_fornece, c7_loja) · `pedidos_compra_protheus_fornecedor_id_index` (fornecedor_id) · `pedidos_compra_protheus_c7_cc_index` (c7_cc) · `pedidos_compra_protheus_c7_cc_des_index` (c7_cc_des)
 
 ### pedidos_venda
 

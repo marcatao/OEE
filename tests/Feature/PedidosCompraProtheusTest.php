@@ -7,6 +7,7 @@ use App\Models\Grupo;
 use App\Models\Usuario;
 use App\Services\Compras\FiltroPedidosCompra;
 use App\Services\Compras\PainelPedidosCompra;
+use App\Services\Compras\VisaoCentroCusto;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -151,19 +152,57 @@ class PedidosCompraProtheusTest extends TestCase
         // Fornecedor exclusivo da filial "pai" (01) e pedido da filial 0101, sem o vínculo gravado: acha pelo código + loja.
         Fornecedor::create(['a2_filial' => '01', 'a2_cod' => 'F00009', 'a2_loja' => '02', 'a2_nome' => 'METALURGICA SAO JOSE LTDA',
             'a2_nreduz' => 'SAO JOSE', 'r_e_c_n_o_' => 9]);
-        $this->item('000010', ['c7_filial' => '0101', 'c7_fornece' => 'F00009', 'c7_loja' => '02', 'c7_cc' => '2002', 'c7_xccori' => '1001']);
-        // Pedido gerado pelo portal (muro) sem C7_XCCORI: a origem vem do pedido do portal.
-        $this->item('000011', ['c7_cc' => '2002', 'c7_xccori' => '']);
-        DB::table('pedidos_compra')->insert(['unidade' => 'manutencao', 'filial' => '01', 'numero_pedido' => '000011',
-            'centro_custo_origem' => '1001', 'centro_custo_destino' => '2002', 'status' => 'concluido', 'tipo' => 'pedido']);
+        // C7_CC = origem, C7_CC_DES = destino; comprador pelo nome sincronizado.
+        $this->item('000010', ['c7_filial' => '0101', 'c7_fornece' => 'F00009', 'c7_loja' => '02', 'c7_cc' => '1001', 'c7_cc_des' => '2002',
+            'c7_user' => '000123', 'comprador_nome' => 'JOANA COMPRADORA']);
         $this->actingAs($this->usuario(['admin_tecnologia']));
 
         $this->get('/oee/compras/pedidos-de-compra?busca=000010&parcial=1')->assertOk()
-            ->assertSee('METALURGICA SAO JOSE LTDA')->assertSee('MANUTENCAO')->assertSee('INJETORAS')->assertDontSee('sem cadastro');
-        $this->get('/oee/compras/pedidos-de-compra?busca=000011&parcial=1')->assertOk()
-            ->assertSee('sem cadastro')->assertSee('<code>1001</code>', false)->assertSee('<code>2002</code>', false);
+            ->assertSee('METALURGICA SAO JOSE LTDA')->assertSee('MANUTENCAO')->assertSee('INJETORAS')->assertDontSee('sem cadastro')
+            ->assertSee('comprador JOANA COMPRADORA');
+        $this->get('/oee/compras/pedidos-de-compra?busca=joana&parcial=1')->assertOk()->assertSee('000010');
         $this->get('/oee/compras/pedidos-de-compra/pedido/000010?filial=0101')->assertOk()
-            ->assertSee('METALURGICA SAO JOSE LTDA')->assertSee('CC origem')->assertSee('MANUTENCAO')->assertSee('INJETORAS');
+            ->assertSee('METALURGICA SAO JOSE LTDA')->assertSee('CC origem')->assertSee('origem (C7_CC)')->assertSee('JOANA COMPRADORA');
+        $pedido = (new PainelPedidosCompra)->lista((new PainelPedidosCompra)->pedidos(FiltroPedidosCompra::padrao()->com(['busca' => '000010'])),
+            FiltroPedidosCompra::padrao(), 1, '/')->first();
+        $this->assertSame('1001', $pedido->cc_origem);
+        $this->assertSame('2002', $pedido->cc_destino);
+        $this->assertSame('MANUTENCAO', $pedido->cc_origem_nome);
+    }
+
+    public function test_visao_por_centro_de_custo_abre_no_mes_atual_e_na_tecnologia(): void
+    {
+        DB::table('centros_custo')->insert([
+            ['ctt_filial' => '', 'ctt_custo' => '1001', 'ctt_desc01' => 'MANUTENCAO', 'd_e_l_e_t_' => ' ', 'unidade' => 'manutencao'],
+            ['ctt_filial' => '', 'ctt_custo' => '3003', 'ctt_desc01' => 'TECNOLOGIA DA INFORMAÇÃO', 'd_e_l_e_t_' => ' ', 'unidade' => 'manutencao'],
+        ]);
+        $this->item('000020', ['c7_cc' => '3003', 'c7_emissao' => '20261205', 'c7_total' => 1000, 'c7_quant' => 10, 'c7_preco' => 100, 'c7_quje' => 4]);
+        $this->item('000021', ['c7_cc' => '3003', 'c7_emissao' => '20261210', 'c7_total' => 500, 'c7_conapro' => 'B']);
+        $this->item('000022', ['c7_cc' => '3003', 'c7_emissao' => '20261211', 'c7_total' => 900, 'c7_conapro' => 'R']);         // rejeitado: não conta
+        $this->item('000023', ['c7_cc' => '3003', 'c7_emissao' => '20261111', 'c7_total' => 800, 'c7_quant' => 10, 'c7_preco' => 80,
+            'c7_quje' => 5, 'c7_residuo' => 'S']);                                                                                   // resíduo: só o entregue
+        $this->item('000024', ['c7_cc' => '3003', 'c7_emissao' => '20251201', 'c7_total' => 300]);                              // 12 meses antes
+        $this->item('000025', ['c7_cc' => '3003', 'c7_emissao' => '20251130', 'c7_total' => 999]);                              // fora da janela
+        $this->item('000026', ['c7_cc' => '1001', 'c7_cc_des' => '3003', 'c7_emissao' => '20261201', 'c7_total' => 70]);      // destino TI
+        $this->actingAs($this->usuario(['admin_tecnologia']));
+
+        $this->get('/oee/compras/centro-de-custo')->assertOk()
+            ->assertSee('Visão por centro de custo')->assertSee('TECNOLOGIA DA INFORMAÇÃO')->assertSee('dezembro de 2026')
+            ->assertSee('000020')->assertSee('000021')->assertDontSee('<code>000022</code>', false);
+
+        $dados = app(VisaoCentroCusto::class)->dados('3003', Carbon::create(2026, 12, 1)->toImmutable());
+        $this->assertCount(13, $dados['meses']);
+        $this->assertEqualsWithDelta(1500.0, $dados['resumo']['comprado'], 0.001);
+        $this->assertSame(2, $dados['resumo']['pedidos']);
+        $this->assertEqualsWithDelta(400.0, $dados['resumo']['recebido'], 0.001);
+        $this->assertEqualsWithDelta(500.0, $dados['resumo']['aprovacao'], 0.001);
+        $this->assertEqualsWithDelta(400.0, $dados['meses'][11]['valor'], 0.001);   // novembro: resíduo = 5 × 80
+        $this->assertEqualsWithDelta(300.0, $dados['meses'][0]['valor'], 0.001);    // dezembro/2025
+        $this->assertEqualsWithDelta(2200.0, $dados['resumo']['total_periodo'], 0.001);
+
+        $destino = app(VisaoCentroCusto::class)->dados('3003', Carbon::create(2026, 12, 1)->toImmutable(), 'destino');
+        $this->assertEqualsWithDelta(70.0, $destino['resumo']['comprado'], 0.001);
+        $this->get('/oee/compras/centro-de-custo?cc=1001&mes=2026-12&lado=origem')->assertOk()->assertSee('000026');
     }
 
     public function test_so_o_administrador_de_tecnologia_abre(): void
@@ -189,7 +228,7 @@ class PedidosCompraProtheusTest extends TestCase
         $this->assertStringContainsString('I_N_S_D_T_ >', $filtro);
         $this->assertStringContainsString('INFORMATION_SCHEMA.COLUMNS', $filtro);
 
-        foreach (['sp_sincronizar_pedidos_compra' => ['SC7010', 'SCR010', 'SAK010', 'C7_XCCORI', 'WHERE c7_xccori IS NULL', 'MERGE dbo.pedidos_compra_protheus', 'MERGE dbo.pedidos_compra_aprovacoes'],
+        foreach (['sp_sincronizar_pedidos_compra' => ['SC7010', 'SCR010', 'SAK010', 'C7_CC_DES', 'WHERE c7_cc_des IS NULL', 'SYS_USR', 'SY1010', 'comprador_nome', 'MERGE dbo.pedidos_compra_protheus', 'MERGE dbo.pedidos_compra_aprovacoes'],
             'sp_sincronizar_fornecedores' => ['SA2010', 'MERGE dbo.fornecedores']] as $nome => $trechos) {
             $sql = file_get_contents(database_path("procedures/{$nome}.sql"));
             $this->assertMatchesRegularExpression("/ALTER PROCEDURE dbo\\.{$nome}\\s+@completa bit = 0\\s+AS/", $sql);

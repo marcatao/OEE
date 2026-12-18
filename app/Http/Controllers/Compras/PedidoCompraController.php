@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Sincronizacao;
 use App\Services\Compras\FiltroPedidosCompra;
 use App\Services\Compras\PainelPedidosCompra;
+use App\Services\Compras\VisaoCentroCusto;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -32,6 +34,29 @@ class PedidoCompraController extends Controller
         ];
 
         return view($request->boolean('parcial') ? 'compras.pedidos._resultado' : 'compras.pedidos.index', $dados);
+    }
+
+    /**
+     * Visão por centro de custo: abre no mês atual e no CC da Tecnologia; mês, CC e lado (origem/destino) pela URL.
+     */
+    public function centroCusto(Request $request, VisaoCentroCusto $visao): View
+    {
+        $centros = $visao->centros();
+        $centro = (string) $request->query('cc', '');
+        if (! array_key_exists($centro, $centros)) {
+            $centro = VisaoCentroCusto::centroPadrao($centros);
+        }
+        $fuso = PainelPedidosCompra::fuso();
+        $mesTexto = (string) $request->query('mes', '');
+        $mes = preg_match('/^\d{4}-\d{2}$/', $mesTexto) ? CarbonImmutable::createFromFormat('!Y-m', $mesTexto, $fuso) : CarbonImmutable::now($fuso)->startOfMonth();
+        $lado = array_key_exists((string) $request->query('lado'), VisaoCentroCusto::LADOS) ? (string) $request->query('lado') : 'origem';
+
+        return view('compras.centro-custo.index', [
+            'centros' => $centros, 'centro' => $centro, 'mes' => $mes, 'lado' => $lado,
+            'dados' => $centro !== null ? $visao->dados($centro, $mes, $lado) : null,
+            'ultimaSincronizacao' => Sincronizacao::where('chave', 'pedidos_compra_protheus')->where('situacao', 'sucesso')
+                ->latest('iniciado_em')->value('iniciado_em'),
+        ]);
     }
 
     /** Página do pedido (filial opcional na URL; sem ela, o primeiro pedido com esse número). */

@@ -18,9 +18,11 @@
  * encerrado, rejeitado) é calculada na TELA a partir dos campos (App\Services\Compras\PainelPedidosCompra).
  * No fim liga os itens novos/alterados e os ainda sem fornecedor ao cadastro de fornecedores (C7_FORNECE + C7_LOJA;
  * prefere a filial do pedido, depois a compartilhada, depois a filial "pai" e, por último, qualquer uma).
- * Centro de custo: DESTINO = C7_CC; ORIGEM = C7_XCCORI (campo da SC7 que o OEEPCJOB grava, parâmetro MV_XOEECCO), lido só
- * se existir na SC7010 (senão fica vazio). Itens do portal com c7_xccori NULL (gravados antes desse campo) = a execução
- * seguinte relê a SC7 inteira UMA vez (pedido do usuário em 18/12/2026: mostrar CC de origem e de destino).
+ * Centro de custo (informado pelo usuário em 18/12/2026): ORIGEM = C7_CC; DESTINO = C7_CC_DES (campo da SC7 da Alumbra,
+ * lido só se existir na SC7010; senão fica vazio). Itens do portal com c7_cc_des NULL (gravados antes desse campo) = a
+ * execução seguinte relê a SC7 inteira UMA vez. A antiga coluna c7_cc_des não é mais lida nem gravada.
+ * Comprador: nome do usuário do Protheus do C7_USER — SYS_USR (USR_ID → USR_NOME) e, sem ele, o cadastro de compradores
+ * SY1 (Y1_USER → Y1_NOME); cada tabela só se existir. Grava comprador_nome só onde mudou (não mexe nas marcas).
  * Devolve uma linha: lidos, novos, atualizados, excluidos, ignorados, ultimo_recno, modo, aprovacoes_lidas,
  * aprovacoes_novas, aprovacoes_atualizadas, aprovacoes_excluidas, modo_aprovacoes, fornecedores_ligados.
  */
@@ -36,7 +38,8 @@ BEGIN
     DECLARE @marca datetime, @filtro nvarchar(400), @modo nvarchar(12), @colunas nvarchar(200);
     DECLARE @marcaCr datetime, @filtroCr nvarchar(400), @modoCr nvarchar(12), @colunasCr nvarchar(200);
     DECLARE @lidos int, @ultimo int, @excluidos int = 0, @ignorados int = 0, @ligados int = 0;
-    DECLARE @lidosCr int = 0, @excluidosCr int = 0, @temCcOrig int = 0, @ccOrig nvarchar(60);
+    DECLARE @lidosCr int = 0, @excluidosCr int = 0, @temCcDes int = 0, @ccDes nvarchar(60);
+    DECLARE @temSysUsr int = 0, @temSy1 int = 0, @compradores int = 0;
     DECLARE @acoes TABLE (acao nvarchar(10), id bigint);
     DECLARE @acoesCr TABLE (acao nvarchar(10));
 
@@ -46,14 +49,14 @@ BEGIN
         RETURN;
     END;
 
-    -- Campo do CC de origem existe na SC7010?
-    SET @remota = N'SELECT COLUMN_NAME FROM CMT8F4_145045_PR_PD.INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = ''SC7010'' AND COLUMN_NAME = ''C7_XCCORI''';
+    -- Campo do CC de destino existe na SC7010?
+    SET @remota = N'SELECT COLUMN_NAME FROM CMT8F4_145045_PR_PD.INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = ''SC7010'' AND COLUMN_NAME = ''C7_CC_DES''';
     SET @sql = N'SELECT @n = COUNT(*) FROM OPENQUERY(ALUMBRAPRD, ''' + REPLACE(@remota, N'''', N'''''') + N''')';
-    EXEC sp_executesql @sql, N'@n int OUTPUT', @n = @temCcOrig OUTPUT;
-    SET @ccOrig = CASE WHEN ISNULL(@temCcOrig, 0) > 0 THEN N'C7_XCCORI' ELSE N''''' AS C7_XCCORI' END;
+    EXEC sp_executesql @sql, N'@n int OUTPUT', @n = @temCcDes OUTPUT;
+    SET @ccDes = CASE WHEN ISNULL(@temCcDes, 0) > 0 THEN N'C7_CC_DES' ELSE N''''' AS C7_CC_DES' END;
 
-    -- Itens gravados antes do CC de origem: relê tudo uma vez.
-    IF EXISTS (SELECT 1 FROM dbo.pedidos_compra_protheus WHERE c7_xccori IS NULL)
+    -- Itens gravados antes do CC de destino: relê tudo uma vez.
+    IF EXISTS (SELECT 1 FROM dbo.pedidos_compra_protheus WHERE c7_cc_des IS NULL)
         SET @completa = 1;
 
     -- 0) Desde quando ler cada tabela: a maior data de controle já gravada (NULL = carga completa).
@@ -84,7 +87,7 @@ BEGIN
         c7_loja nvarchar(4) COLLATE DATABASE_DEFAULT NOT NULL,
         c7_cond nvarchar(3) COLLATE DATABASE_DEFAULT NOT NULL,
         c7_cc nvarchar(20) COLLATE DATABASE_DEFAULT NOT NULL,
-        c7_xccori nvarchar(20) COLLATE DATABASE_DEFAULT NOT NULL,
+        c7_cc_des nvarchar(20) COLLATE DATABASE_DEFAULT NOT NULL,
         c7_local nvarchar(4) COLLATE DATABASE_DEFAULT NOT NULL,
         c7_obs nvarchar(120) COLLATE DATABASE_DEFAULT NOT NULL,
         c7_numsc nvarchar(10) COLLATE DATABASE_DEFAULT NOT NULL,
@@ -127,11 +130,11 @@ BEGIN
     --    instala mesmo onde o servidor vinculado não existe, e os filtros rodam no servidor do Protheus.
     SET @remota = N'SELECT C7_FILIAL, C7_TIPO, C7_NUM, C7_ITEM, C7_PRODUTO, C7_DESCRI, C7_UM, C7_QUANT, C7_PRECO, C7_TOTAL, '
         + N'C7_QUJE, C7_EMISSAO, C7_DATPRF, C7_FORNECE, C7_LOJA, C7_COND, C7_CC, C7_LOCAL, C7_OBS, C7_NUMSC, C7_CONAPRO, '
-        + N'C7_APROV, C7_RESIDUO, C7_ENCER, C7_USER, C7_CONTATO, C7_MOEDA, C7_VLDESC, C7_VALIPI, D_E_L_E_T_, ' + @ccOrig + N', '
+        + N'C7_APROV, C7_RESIDUO, C7_ENCER, C7_USER, C7_CONTATO, C7_MOEDA, C7_VLDESC, C7_VALIPI, D_E_L_E_T_, ' + @ccDes + N', '
         + @colunas + N', R_E_C_N_O_ FROM CMT8F4_145045_PR_PD.dbo.SC7010 WHERE '
         + CASE WHEN @modo = N'incremental' THEN N'1 = 1' + @filtro ELSE N'D_E_L_E_T_ = '' ''' END;
     SET @sql = N'INSERT INTO #sc7 (c7_filial, c7_tipo, c7_num, c7_item, c7_produto, c7_descri, c7_um, c7_quant, c7_preco, '
-        + N'c7_total, c7_quje, c7_emissao, c7_datprf, c7_fornece, c7_loja, c7_cond, c7_cc, c7_xccori, c7_local, c7_obs, c7_numsc, '
+        + N'c7_total, c7_quje, c7_emissao, c7_datprf, c7_fornece, c7_loja, c7_cond, c7_cc, c7_cc_des, c7_local, c7_obs, c7_numsc, '
         + N'c7_conapro, c7_aprov, c7_residuo, c7_encer, c7_user, c7_contato, c7_moeda, c7_vldesc, c7_valipi, d_e_l_e_t_, '
         + N's_t_a_m_p_, i_n_s_d_t_, r_e_c_n_o_) '
         + N'SELECT LEFT(RTRIM(ISNULL(C7_FILIAL, '''')), 8), LEFT(RTRIM(ISNULL(C7_TIPO, '''')), 1), LEFT(RTRIM(ISNULL(C7_NUM, '''')), 10), '
@@ -139,7 +142,7 @@ BEGIN
         + N'LEFT(RTRIM(ISNULL(C7_UM, '''')), 2), CAST(ISNULL(C7_QUANT, 0) AS float), CAST(ISNULL(C7_PRECO, 0) AS float), '
         + N'CAST(ISNULL(C7_TOTAL, 0) AS float), CAST(ISNULL(C7_QUJE, 0) AS float), LEFT(RTRIM(ISNULL(C7_EMISSAO, '''')), 8), '
         + N'LEFT(RTRIM(ISNULL(C7_DATPRF, '''')), 8), LEFT(RTRIM(ISNULL(C7_FORNECE, '''')), 10), LEFT(RTRIM(ISNULL(C7_LOJA, '''')), 4), '
-        + N'LEFT(RTRIM(ISNULL(C7_COND, '''')), 3), LEFT(RTRIM(ISNULL(C7_CC, '''')), 20), LEFT(RTRIM(ISNULL(C7_XCCORI, '''')), 20), LEFT(RTRIM(ISNULL(C7_LOCAL, '''')), 4), '
+        + N'LEFT(RTRIM(ISNULL(C7_COND, '''')), 3), LEFT(RTRIM(ISNULL(C7_CC, '''')), 20), LEFT(RTRIM(ISNULL(C7_CC_DES, '''')), 20), LEFT(RTRIM(ISNULL(C7_LOCAL, '''')), 4), '
         + N'LEFT(RTRIM(ISNULL(C7_OBS, '''')), 120), LEFT(RTRIM(ISNULL(C7_NUMSC, '''')), 10), LEFT(RTRIM(ISNULL(C7_CONAPRO, '''')), 1), '
         + N'LEFT(RTRIM(ISNULL(C7_APROV, '''')), 10), LEFT(RTRIM(ISNULL(C7_RESIDUO, '''')), 1), LEFT(RTRIM(ISNULL(C7_ENCER, '''')), 1), '
         + N'LEFT(RTRIM(ISNULL(C7_USER, '''')), 10), LEFT(RTRIM(ISNULL(C7_CONTATO, '''')), 30), CAST(ISNULL(C7_MOEDA, 1) AS int), '
@@ -187,6 +190,27 @@ BEGIN
     DELETE s FROM #scr s
     WHERE s.d_e_l_e_t_ = '*' AND NOT EXISTS (SELECT 1 FROM dbo.pedidos_compra_aprovacoes t WHERE t.r_e_c_n_o_ = s.r_e_c_n_o_);
 
+    -- Nome dos compradores (C7_USER): SYS_USR e SY1, cada uma só se existir no banco do Protheus.
+    CREATE TABLE #comp (codigo nvarchar(10) COLLATE DATABASE_DEFAULT NOT NULL, nome nvarchar(60) COLLATE DATABASE_DEFAULT NOT NULL, prioridade int NOT NULL);
+    SET @remota = N'SELECT TABLE_NAME FROM CMT8F4_145045_PR_PD.INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME IN (''SYS_USR'', ''SY1010'')';
+    SET @sql = N'SELECT @u = SUM(CASE WHEN TABLE_NAME = ''SYS_USR'' THEN 1 ELSE 0 END), '
+        + N'@y = SUM(CASE WHEN TABLE_NAME = ''SY1010'' THEN 1 ELSE 0 END) FROM OPENQUERY(ALUMBRAPRD, ''' + REPLACE(@remota, N'''', N'''''') + N''')';
+    EXEC sp_executesql @sql, N'@u int OUTPUT, @y int OUTPUT', @u = @temSysUsr OUTPUT, @y = @temSy1 OUTPUT;
+    IF ISNULL(@temSysUsr, 0) > 0
+    BEGIN
+        SET @remota = N'SELECT USR_ID, USR_NOME FROM CMT8F4_145045_PR_PD.dbo.SYS_USR WHERE D_E_L_E_T_ = '' ''';
+        SET @sql = N'INSERT INTO #comp (codigo, nome, prioridade) SELECT LEFT(RTRIM(USR_ID), 10), LEFT(RTRIM(USR_NOME), 60), 1 '
+            + N'FROM OPENQUERY(ALUMBRAPRD, ''' + REPLACE(@remota, N'''', N'''''') + N''') WHERE RTRIM(ISNULL(USR_NOME, '''')) <> ''''';
+        EXEC sp_executesql @sql;
+    END;
+    IF ISNULL(@temSy1, 0) > 0
+    BEGIN
+        SET @remota = N'SELECT Y1_USER, Y1_NOME FROM CMT8F4_145045_PR_PD.dbo.SY1010 WHERE D_E_L_E_T_ = '' ''';
+        SET @sql = N'INSERT INTO #comp (codigo, nome, prioridade) SELECT LEFT(RTRIM(Y1_USER), 10), LEFT(RTRIM(Y1_NOME), 60), 2 '
+            + N'FROM OPENQUERY(ALUMBRAPRD, ''' + REPLACE(@remota, N'''', N'''''') + N''') WHERE RTRIM(ISNULL(Y1_USER, '''')) <> '''' AND RTRIM(ISNULL(Y1_NOME, '''')) <> ''''';
+        EXEC sp_executesql @sql;
+    END;
+
     BEGIN TRANSACTION;
 
     -- 3) Saem do portal: os excluídos no Protheus e, na carga completa, os que não vieram.
@@ -207,31 +231,31 @@ BEGIN
     USING #sc7 AS s ON t.r_e_c_n_o_ = s.r_e_c_n_o_
     WHEN MATCHED AND EXISTS (
         SELECT s.c7_filial, s.c7_tipo, s.c7_num, s.c7_item, s.c7_produto, s.c7_descri, s.c7_um, s.c7_quant, s.c7_preco,
-               s.c7_total, s.c7_quje, s.c7_emissao, s.c7_datprf, s.c7_fornece, s.c7_loja, s.c7_cond, s.c7_cc, s.c7_xccori, s.c7_local,
+               s.c7_total, s.c7_quje, s.c7_emissao, s.c7_datprf, s.c7_fornece, s.c7_loja, s.c7_cond, s.c7_cc, s.c7_cc_des, s.c7_local,
                s.c7_obs, s.c7_numsc, s.c7_conapro, s.c7_aprov, s.c7_residuo, s.c7_encer, s.c7_user, s.c7_contato,
                s.c7_moeda, s.c7_vldesc, s.c7_valipi, s.s_t_a_m_p_, s.i_n_s_d_t_
         EXCEPT
         SELECT t.c7_filial, t.c7_tipo, t.c7_num, t.c7_item, t.c7_produto, t.c7_descri, t.c7_um, t.c7_quant, t.c7_preco,
-               t.c7_total, t.c7_quje, t.c7_emissao, t.c7_datprf, t.c7_fornece, t.c7_loja, t.c7_cond, t.c7_cc, t.c7_xccori, t.c7_local,
+               t.c7_total, t.c7_quje, t.c7_emissao, t.c7_datprf, t.c7_fornece, t.c7_loja, t.c7_cond, t.c7_cc, t.c7_cc_des, t.c7_local,
                t.c7_obs, t.c7_numsc, t.c7_conapro, t.c7_aprov, t.c7_residuo, t.c7_encer, t.c7_user, t.c7_contato,
                t.c7_moeda, t.c7_vldesc, t.c7_valipi, t.s_t_a_m_p_, t.i_n_s_d_t_
     ) THEN UPDATE SET
         c7_filial = s.c7_filial, c7_tipo = s.c7_tipo, c7_num = s.c7_num, c7_item = s.c7_item, c7_produto = s.c7_produto,
         c7_descri = s.c7_descri, c7_um = s.c7_um, c7_quant = s.c7_quant, c7_preco = s.c7_preco, c7_total = s.c7_total,
         c7_quje = s.c7_quje, c7_emissao = s.c7_emissao, c7_datprf = s.c7_datprf, c7_fornece = s.c7_fornece,
-        c7_loja = s.c7_loja, c7_cond = s.c7_cond, c7_cc = s.c7_cc, c7_xccori = s.c7_xccori, c7_local = s.c7_local, c7_obs = s.c7_obs,
+        c7_loja = s.c7_loja, c7_cond = s.c7_cond, c7_cc = s.c7_cc, c7_cc_des = s.c7_cc_des, c7_local = s.c7_local, c7_obs = s.c7_obs,
         c7_numsc = s.c7_numsc, c7_conapro = s.c7_conapro, c7_aprov = s.c7_aprov, c7_residuo = s.c7_residuo,
         c7_encer = s.c7_encer, c7_user = s.c7_user, c7_contato = s.c7_contato, c7_moeda = s.c7_moeda,
         c7_vldesc = s.c7_vldesc, c7_valipi = s.c7_valipi, s_t_a_m_p_ = s.s_t_a_m_p_, i_n_s_d_t_ = s.i_n_s_d_t_,
         sincronizado_em = @agora
     WHEN NOT MATCHED BY TARGET THEN INSERT (
         c7_filial, c7_tipo, c7_num, c7_item, c7_produto, c7_descri, c7_um, c7_quant, c7_preco, c7_total, c7_quje,
-        c7_emissao, c7_datprf, c7_fornece, c7_loja, c7_cond, c7_cc, c7_xccori, c7_local, c7_obs, c7_numsc, c7_conapro,
+        c7_emissao, c7_datprf, c7_fornece, c7_loja, c7_cond, c7_cc, c7_cc_des, c7_local, c7_obs, c7_numsc, c7_conapro,
         c7_aprov, c7_residuo, c7_encer, c7_user, c7_contato, c7_moeda, c7_vldesc, c7_valipi, s_t_a_m_p_, i_n_s_d_t_, r_e_c_n_o_,
         sincronizado_em
     ) VALUES (
         s.c7_filial, s.c7_tipo, s.c7_num, s.c7_item, s.c7_produto, s.c7_descri, s.c7_um, s.c7_quant, s.c7_preco,
-        s.c7_total, s.c7_quje, s.c7_emissao, s.c7_datprf, s.c7_fornece, s.c7_loja, s.c7_cond, s.c7_cc, s.c7_xccori, s.c7_local,
+        s.c7_total, s.c7_quje, s.c7_emissao, s.c7_datprf, s.c7_fornece, s.c7_loja, s.c7_cond, s.c7_cc, s.c7_cc_des, s.c7_local,
         s.c7_obs, s.c7_numsc, s.c7_conapro, s.c7_aprov, s.c7_residuo, s.c7_encer, s.c7_user, s.c7_contato, s.c7_moeda,
         s.c7_vldesc, s.c7_valipi, s.s_t_a_m_p_, s.i_n_s_d_t_, s.r_e_c_n_o_, @agora
     )
@@ -276,6 +300,15 @@ BEGIN
     WHERE ISNULL(v.fornecedor_id, 0) <> ISNULL(v.novo, 0);
     SET @ligados = @@ROWCOUNT;
 
+    -- 7) Nome do comprador (só onde mudou; um nome por código, SYS_USR antes da SY1).
+    WITH nomes AS (
+        SELECT codigo, nome, ROW_NUMBER() OVER (PARTITION BY codigo ORDER BY prioridade, nome) AS ordem FROM #comp
+    )
+    UPDATE p SET comprador_nome = n.nome
+    FROM dbo.pedidos_compra_protheus p JOIN nomes n ON n.ordem = 1 AND n.codigo = p.c7_user
+    WHERE ISNULL(p.comprador_nome, N'') <> n.nome;
+    SET @compradores = @@ROWCOUNT;
+
     COMMIT TRANSACTION;
 
     SELECT ISNULL(@lidos, 0) AS lidos,
@@ -290,5 +323,6 @@ BEGIN
            (SELECT COUNT(*) FROM @acoesCr WHERE acao = 'UPDATE') AS aprovacoes_atualizadas,
            @excluidosCr AS aprovacoes_excluidas,
            @modoCr AS modo_aprovacoes,
-           @ligados AS fornecedores_ligados;
+           @ligados AS fornecedores_ligados,
+           @compradores AS compradores_atualizados;
 END
