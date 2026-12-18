@@ -873,12 +873,14 @@ function montarAviso(a, { aoFechar } = {}) {
     if(window.__rotaFeita){ const hh=document.querySelector('[data-page="'+visivel+'"] [data-h1]'); if(hh){ if(!hh.hasAttribute('tabindex')) hh.setAttribute('tabindex','-1'); hh.focus({preventScroll:true}); } const an=document.getElementById('rotaAnuncio'); if(an) an.textContent=document.title; }
     window.__rotaFeita=true; }
   function prodPorSlug(s){ return P.concat(GROUPS).find(p=>slugify(semTags(p.name))===s); }
+  const DESC0={u:location.pathname,d:(document.querySelector('meta[name="description"]')||{}).content||''};
   function cabeca(ro){ const pg=ro.page; let t,d,u; if(pg==='documento') return;
     if(ro.produto){ const c=catPorSlug(ro.produto), p=prodPorSlug(ro.produto);
       if(c&&!(history.state&&history.state.janela)){ t=nomeCat(c)+' | Alumbra'; d=descCat(c).slice(0,158); u=BASE+'produtos/'+slugCat(c)+'/'; }
       else if(p){ t=semTags(p.name+' – '+(p.tag||p.cat))+' | Alumbra'; d=semTags(p.d).replace(/\s+/g,' ').slice(0,158); u=BASE+'produtos/'+slugify(semTags(p.name))+'/'; } }
     else if(pg==='representantes'&&ro.uf){ const U=ro.uf.toUpperCase(), N=UFNOME[U]||U; t='Representantes Alumbra em '+N+' ('+U+') | Materiais elétricos'; d='Encontre o representante Alumbra que atende a sua cidade em '+N+': interruptores e tomadas, automação, comando e proteção e materiais elétricos.'; u=BASE+'representantes/'+ro.uf.toLowerCase()+'/'; }
     if(!t){ t=seoTitulo(pg); const s=((siteCfg().seo||{}).paginas||{})[pg]; d=(s&&s.descricao)||''; u=(pg==='privacidade'&&ro.lang)?BASE+PRIVPATH[ro.lang]+'/':hrefDe(pg); }
+    if(u===DESC0.u&&DESC0.d) d=DESC0.d;   /* página aberta direto: vale a descrição escrita no HTML do servidor (SEO) */
     document.title=t; const m=document.querySelector('meta[name="description"]'); if(m&&d) m.setAttribute('content',d);
     let c=document.querySelector('link[rel=canonical]'); if(!c){ c=document.createElement('link'); c.rel='canonical'; document.head.append(c); } c.href=location.origin+u;
     [['og:title',t],['og:description',d],['og:url',location.origin+u]].forEach(([k,v])=>{ const e=document.querySelector('meta[property="'+k+'"]'); if(e&&v) e.setAttribute('content',v); }); }

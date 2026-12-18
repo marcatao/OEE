@@ -1531,6 +1531,12 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `ContatosSite::receber` (ver **Webmaster**); o `ContatoSiteController` saiu. Busca por
   código: `public/dados/codigos-catalogo.json` (Ref. + EAN + página, tirados do Catálogo Geral; abre o PDF na página).
   CSS novo no FIM de `public/css/site.css` (bloco "Ajustes de dez/2026").
+  **SEO** (revisão de 18/12/2026): toda página do site tem título, descrição única (≥ 50 caracteres), canônica, Open
+  Graph com imagem 1200×630 que EXISTE (`public/img/compartilhar.jpg`; produto = `public/img/og/<foto>.jpg`, gerada da
+  foto do produto), logotipo dos dados estruturados `/img/logo.webp`, ícones (`favicon.ico`, `img/icone-180|192.png`,
+  `theme-color`) e entrada no `public/sitemap.xml`; políticas em inglês/espanhol com `lang` e `hreflang` próprios.
+  `SitePublicoTest::test_seo_...` confere tudo: página nova = sitemap + esses itens. O JavaScript (`cabeca` no
+  `04-extras.js`) mantém a descrição do HTML na página aberta direto (`DESC0`) e só troca ao navegar.
   **Selos oficiais** (15/12/2026, artes do Marketing em `public/img/selos/`): o selo de garantia é a ARTE para o prazo
   (`SELO_ARTE` no `seloSVG`: 12, 24, 60 e 60 + eletrônicos 12) e os extras (UV, antichama, IP40, 2 anos para canaletas)
   são `badges`; a regra por linha é `SELOS_REGRA` + `aplicarSelosOficiais` (fim do `applyProducts`, vale por cima do

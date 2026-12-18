@@ -133,4 +133,39 @@ class SitePublicoTest extends TestCase
         $this->assertStringContainsString('const SELOS_REGRA=', $js);
         $this->assertStringContainsString('r.evcharger={g:24', $js);
     }
+
+    /**
+     * SEO (revisão de 18/12/2026): toda página tem título, descrição e canônica; a imagem de compartilhamento, o
+     * logotipo dos dados estruturados e os ícones apontam para arquivos que existem; o sitemap tem todas as páginas.
+     */
+    public function test_seo_imagens_e_icones_existem_e_sitemap_completo(): void
+    {
+        $raiz = 'https://www.alumbra.com.br';
+        $sitemap = (string) file_get_contents(public_path('sitemap.xml'));
+        $descricoes = [];
+        $arquivos = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(resource_path('site')));
+        foreach ($arquivos as $f) {
+            if ($f->getFilename() !== 'index.html') {
+                continue;
+            }
+            $html = (string) file_get_contents($f->getPathname());
+            $caminho = str_replace('\\', '/', substr($f->getPath(), strlen(resource_path('site'))));
+            $endereco = $raiz.($caminho === '' ? '' : $caminho).'/';
+            $this->assertMatchesRegularExpression('~<title>[^<]{10,}</title>~', $html, $endereco);
+            $this->assertMatchesRegularExpression('~<link rel="canonical" href="'.preg_quote($endereco, '~').'">~', $html, $endereco);
+            $this->assertStringContainsString('<loc>'.$endereco.'</loc>', $sitemap, "Falta no sitemap: {$endereco}");
+            $this->assertStringNotContainsString('/cms/midia/', $html, $endereco);
+            preg_match('~<meta name="description" content="([^"]{50,})"~', $html, $d);
+            $this->assertNotEmpty($d, "Descrição curta ou ausente: {$endereco}");
+            $descricoes[$d[1]][] = $endereco;
+            preg_match_all('~(?:property="og:image" content="|"logo":"|<link rel="(?:icon|apple-touch-icon)"[^>]*? href=")(?:'.preg_quote($raiz, '~').')?(/[^"]+)"~', $html, $m);
+            $this->assertGreaterThanOrEqual(4, count($m[1]), $endereco);
+            foreach ($m[1] as $arquivo) {
+                $this->assertFileExists(public_path(ltrim($arquivo, '/')), "{$endereco}: {$arquivo}");
+            }
+        }
+        $repetidas = array_filter($descricoes, fn ($l) => count($l) > 1);
+        $this->assertSame([], $repetidas, 'Descrições repetidas');
+        $this->assertGreaterThan(1000, filesize(public_path('favicon.ico')));
+    }
 }

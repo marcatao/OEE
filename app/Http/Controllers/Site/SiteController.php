@@ -41,7 +41,7 @@ class SiteController extends Controller
     public function robots(): Response
     {
         $texto = config('site.indexavel')
-            ? "User-agent: *\nDisallow: /oee/\n\nSitemap: ".config('site.url')."/sitemap.xml\n"
+            ? "User-agent: *\nDisallow: /oee/\nDisallow: /site-api/\n\nSitemap: ".config('site.url')."/sitemap.xml\n"
             : "# Cópia de teste: não indexar.\nUser-agent: *\nDisallow: /\n";
 
         return response($texto, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
