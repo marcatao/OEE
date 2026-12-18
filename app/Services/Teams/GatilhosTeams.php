@@ -5,9 +5,11 @@ namespace App\Services\Teams;
 use App\Models\Biblioteca\Emprestimo;
 use App\Models\Biblioteca\Reserva;
 use App\Models\FaltaProduto;
+use App\Models\Manutencao\OrdemServico;
 use App\Models\ProdutoProtheus;
 use App\Models\Teams\AvisoGatilhoTeams;
 use App\Models\Teams\GatilhoTeams;
+use App\Models\Teams\MensagemTeams;
 use App\Models\Usuario;
 use App\Services\Biblioteca\GestaoBiblioteca;
 use App\Support\Formato;
@@ -404,12 +406,23 @@ class GatilhosTeams
     /** Aviso com destino próprio (o solicitante do chamado): uma pessoa só, sem a lista do gatilho. */
     private function enviarAoUsuario(AvisoGatilhoTeams $aviso): bool
     {
+        // Conclusão e lembrete da avaliação: com o bot configurado, vai o cartão com os botões (18/12/2026). Se o bot
+        // falhar, o erro fica no histórico e a mensagem segue com os links, como antes.
+        if ($this->enviarPeloBot($aviso)) {
+            return $this->marcarEnvio($aviso, null);
+        }
         try {
             $msg = $aviso->usuario ? $this->mensageiro->paraUsuario($aviso->usuario, $aviso->texto, null, (int) $aviso->gatilho_id) : null;
             $erro = $msg ? ($msg->status === 'enviada' ? null : (string) $msg->erro) : 'Destinatário não encontrado.';
         } catch (Throwable $e) {
             $erro = $e->getMessage();
         }
+
+        return $this->marcarEnvio($aviso, $erro);
+    }
+
+    private function marcarEnvio(AvisoGatilhoTeams $aviso, ?string $erro): bool
+    {
         $aviso->fill([
             'tentativas' => $aviso->tentativas + 1,
             'situacao' => $erro ? 'erro' : 'enviado',
@@ -418,6 +431,34 @@ class GatilhosTeams
         ])->save();
 
         return $erro === null;
+    }
+
+    /** true = o cartão com os botões Ótimo · Bom · Ruim foi entregue pelo bot (`BotTeams`, `AvaliacaoPeloTeams`). */
+    private function enviarPeloBot(AvisoGatilhoTeams $aviso): bool
+    {
+        $chave = $aviso->gatilho?->chave;
+        if (! BotTeams::configurado() || ! $aviso->usuario
+            || ! in_array($chave, ['ss_os_concluida', GatilhosChamadosTeams::LEMBRETE], true)) {
+            return false;
+        }
+        $os = OrdemServico::withoutGlobalScopes()->find((int) $aviso->registro_id);
+        if (! $os || $os->status !== 'concluida') {
+            return false;
+        }
+        $msg = new MensagemTeams(['destino_tipo' => 'usuario', 'usuario_id' => $aviso->usuario->id, 'destino_nome' => $aviso->usuario->nome,
+            'texto' => Str::limit(trim($aviso->texto), MensageiroTeams::TEXTO_MAX, ''), 'remetente_email' => 'Bot do Teams',
+            'gatilho_id' => (int) $aviso->gatilho_id]);
+        try {
+            $id = app(BotTeams::class)->enviarCartao($aviso->usuario, app(AvaliacaoPeloTeams::class)->cartaoDoAviso($os, $aviso->texto),
+                MensageiroTeams::resumo($aviso->texto));
+            $msg->fill(['status' => 'enviada', 'mensagem_id' => $id])->save();
+
+            return true;
+        } catch (Throwable $e) {
+            $msg->fill(['status' => 'erro', 'erro' => Str::limit('Bot do Teams: '.$e->getMessage(), 990)])->save();
+
+            return false;
+        }
     }
 
     /**

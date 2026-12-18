@@ -770,6 +770,8 @@ Route::middleware('auth')->group(function () {
         Route::get('teams/grupos', [TeamsController::class, 'grupos'])->name('teams.grupos');
         Route::post('teams/enviar', [TeamsController::class, 'enviar'])->middleware('throttle:30,1')->name('teams.enviar');
         Route::put('teams/gatilhos/{gatilho}', [TeamsController::class, 'salvarGatilho'])->whereNumber('gatilho')->name('teams.gatilhos.salvar');
+        // Bot do Teams (18/12/2026): pacote do app (manifest + ícones) para o Centro de administração do Teams.
+        Route::get('teams/bot/pacote', [TeamsController::class, 'pacoteBot'])->name('teams.bot.pacote');
         // Servidor de e-mail (SMTP) do portal (14/12/2026): só o Administrador de Tecnologia.
         Route::get('smtp', [SmtpController::class, 'index'])->name('smtp');
         // Sincronização com o Entra ID (18/12/2026): agenda, espelho da situação, execuções e histórico.

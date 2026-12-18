@@ -7,6 +7,7 @@ use App\Http\Controllers\Aplicativo\MaquinasAplicativoController;
 use App\Http\Controllers\Aplicativo\OrdensServicoAplicativoController as OsApp;
 use App\Http\Controllers\Aplicativo\PerdasAplicativoController;
 use App\Http\Controllers\IntegradorIotController;
+use App\Http\Controllers\TeamsBotController;
 use App\Services\Aplicativo\OrdensServicoAplicativo;
 use Illuminate\Support\Facades\Route;
 
@@ -125,3 +126,6 @@ Route::prefix('app')->name('api.app.')->group(function () {
 Route::post('iot/apontamentos/processar', [IntegradorIotController::class, 'processar'])
     // limite antes do token: tentativas com token errado também contam
     ->middleware(['throttle:120,1', 'integrador'])->name('api.iot.processar');
+
+// Bot do Teams (avaliação da SS com botões, 18/12/2026): a Microsoft chama com o token dela (conferido no controlador).
+Route::post('teams/bot', [TeamsBotController::class, 'receber'])->middleware('throttle:240,1')->name('api.teams.bot');

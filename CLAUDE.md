@@ -153,6 +153,17 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `?avaliacao=…&origem=teams#avaliar`, que SÓ marca a nota — grava o botão "Enviar avaliação" (o Safe Links do Defender
   abre os links sozinho; GET nunca avalia); `FluxoOrdemServico::avaliar(..., 'teams')` = histórico "(pelo Teams)". O
   sistema de avaliação não mudou (Ruim exige motivo e devolve a OS).
+  **Bot do Teams = botões na avaliação** (pedido do usuário em 18/12/2026): com `services.teams_bot` configurado
+  (`TEAMS_BOT_APP_ID|SEGREDO|CATALOGO_ID`; registro de aplicativo PRÓPRIO, locatário único, permissão de APLICATIVO
+  `TeamsAppInstallation.ReadWriteSelfForUser.All` + recurso "Azure Bot" F0 com o canal Teams, ponto de extremidade
+  `/oee/api/teams/bot`), a conclusão e o lembrete vão como CARTÃO do bot (`GatilhosTeams::enviarPeloBot`; falha do bot =
+  erro no histórico e segue com os links): Ótimo/Bom (`Action.Execute`) gravam e encerram; Ruim abre a justificativa
+  OBRIGATÓRIA no próprio cartão e devolve a OS — a mesma `FluxoOrdemServico::avaliar(..., 'teams')`, só quem
+  `AcessoOs::podeAvaliar` (pelo `aadObjectId`), o cartão vira o resultado. Regras únicas: `App\Services\Teams\BotTeams`
+  (token da Microsoft conferido — chaves publicadas, emissor, público, serviceUrl, endosso, locatário —, token do bot,
+  instalação pelo Graph, `teams_bot_conversas`) e `AvaliacaoPeloTeams` (cartões e clique); rota `TeamsBotController`
+  (sem login, 401 sem token válido); pacote do app (manifest + ícones) em `admin.teams.bot.pacote` (`PacoteBotTeams`),
+  passo a passo no "Bot de avaliação" da tela. Teste `TeamsBotTest` (chave só de teste em `tests/fixtures`).
 - Todo cadastro tem **unidade** (`manutencao` | `tecnologia` | `ferramentaria` | `ambos` = "Todas", trait
   `App\Models\Concerns\TemUnidade`): escopo global mostra ao usuário logado só as unidades dele + "ambos" (quem tem
   perfis das três unidades vê tudo; sem usuário logado, sem filtro). No formulário use `@include('partials.campo-unidade')` e

@@ -54,6 +54,36 @@
         renovado sozinho; se a senha mudar ou o acesso for revogado, conecte de novo.</li>
     </ol>
   </details>
+
+  {{-- Bot do Teams (18/12/2026): avaliação da OS com os botões Ótimo · Bom · Ruim dentro do Teams. --}}
+  <details class="teams-config" id="bot-teams">
+    <summary>Bot de avaliação (botões no Teams)
+      @if ($bot['configurado'])<span class="etiqueta situacao-online">Configurado</span>@else<span class="etiqueta situacao-inativo">Desligado</span>@endif
+    </summary>
+    <p class="suave">Com o bot configurado, os gatilhos "Gatilho Teams SS – OS concluída" e o lembrete da avaliação mandam um
+      cartão com <strong>Ótimo</strong>, <strong>Bom</strong> e <strong>Ruim</strong>: Ótimo e Bom registram a avaliação e
+      encerram a OS; Ruim pede a justificativa no próprio Teams e a OS volta para a manutenção. Desligado (ou se o bot
+      falhar), a mensagem segue com os links, pela conta remetente.</p>
+    <ol>
+      <li><strong>Entra ID › Registros de aplicativo › Novo registro</strong>: "OEE Alumbra – Bot Teams", <strong>somente
+        este diretório</strong>. Crie um <strong>segredo do cliente</strong>. Em <strong>Permissões de API › Microsoft Graph ›
+        Permissões de aplicativo</strong>, acrescente <code>TeamsAppInstallation.ReadWriteSelfForUser.All</code> e conceda o
+        consentimento do administrador.</li>
+      <li><strong>Portal do Azure › Criar recurso › Azure Bot</strong>: plano <strong>F0 (gratuito)</strong>, tipo
+        <strong>Locatário único</strong>, "Usar registro existente" com o ID do aplicativo do passo 1. Em
+        <strong>Configuração</strong>, ponto de extremidade de mensagens:<br><code>{{ $bot['endpoint'] }}</code>.
+        Em <strong>Canais</strong>, ative o <strong>Microsoft Teams</strong>.</li>
+      <li>No <code>.env</code> do servidor: <code>TEAMS_BOT_APP_ID</code> e <code>TEAMS_BOT_SEGREDO</code>
+        @if ($bot['app_id'] !== '')<span class="suave">(atual: {{ $bot['app_id'] }})</span>@endif.</li>
+      <li>Baixe o pacote do app abaixo e carregue em <strong>Centro de administração do Teams › Aplicativos do Teams ›
+        Gerenciar aplicativos › Carregar novo aplicativo</strong>; libere-o na política de permissões de aplicativos. Copie o
+        <strong>ID do aplicativo</strong> que o Centro de administração mostrar para <code>TEAMS_BOT_CATALOGO_ID</code>
+        @if ($bot['catalogo'])<span class="etiqueta situacao-online">Informado</span>@else<span class="etiqueta situacao-inativo">Falta</span>@endif.</li>
+    </ol>
+    @if ($bot['app_id'] !== '')
+      <p><a class="botao pequeno secundario" href="{{ route('admin.teams.bot.pacote') }}">Baixar pacote do app do Teams (.zip)</a></p>
+    @endif
+  </details>
 </section>
 
 {{-- Enviar mensagem, Últimos avisos e Mensagens enviadas começam RECOLHIDOS (pedido do usuário em 16/12/2026); abrem

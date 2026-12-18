@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **177** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **178** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -2202,6 +2202,14 @@ erDiagram
         datetime atualizado_em
         bigint atualizado_por_id FK
     }
+    teams_bot_conversas {
+        bigint id PK
+        bigint usuario_id FK, UK
+        nvarchar(400) conversa_id
+        nvarchar(300) service_url
+        datetime criado_em
+        datetime atualizado_em
+    }
     teams_conta {
         bigint id PK
         nvarchar(36) conta_oid
@@ -2713,6 +2721,7 @@ erDiagram
     usuarios |o--o{ ss_anexos : "usuario_id"
     usuarios ||--o{ sugestoes : "usuario_id"
     usuarios |o--o{ sugestoes : "respondido_por_id"
+    usuarios ||--o{ teams_bot_conversas : "usuario_id"
     usuarios |o--o{ teams_conta : "conectado_por_id"
     teams_gatilhos ||--o{ teams_gatilho_avisos : "gatilho_id"
     usuarios |o--o{ teams_gatilho_avisos : "usuario_id"
@@ -2966,6 +2975,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`solicitacoes_servico`](#solicitacoes_servico) | Sistema | `id` | 35 | 15 |
 | [`ss_anexos`](#ss_anexos) | Sistema | `id` | 8 | 2 |
 | [`sugestoes`](#sugestoes) | Sistema | `id` | 18 | 4 |
+| [`teams_bot_conversas`](#teams_bot_conversas) | Sistema | `id` | 6 | 1 |
 | [`teams_conta`](#teams_conta) | Sistema | `id` | 14 | 1 |
 | [`teams_gatilho_avisos`](#teams_gatilho_avisos) | Sistema | `id` | 12 | 2 |
 | [`teams_gatilho_destinos`](#teams_gatilho_destinos) | Sistema | `id` | 7 | 2 |
@@ -6386,6 +6396,21 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 **Índices:** `sugestoes_situacao_index` (situacao) · `sugestoes_usuario_id_respondido_em_index` (usuario_id, respondido_em)
+
+### teams_bot_conversas
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `usuario_id` | `bigint` | não |  | FK → `usuarios.id` |
+| `conversa_id` | `nvarchar(400)` | não |  |  |
+| `service_url` | `nvarchar(300)` | não |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `atualizado_em` | `datetime` | sim |  |  |
+
+**Índices:** `teams_bot_conversas_usuario_id_unique` único (usuario_id)
 
 ### teams_conta
 

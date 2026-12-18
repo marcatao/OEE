@@ -50,4 +50,18 @@ return [
         'atualizar_foto' => (bool) env('ENTRA_ATUALIZAR_FOTO', true),
     ],
 
+    // Bot do Teams (avaliação da SS com botões no Teams, 18/12/2026; `App\Services\Teams\BotTeams`). Registro de
+    // aplicativo PRÓPRIO (locatário único) + recurso "Azure Bot" (plano F0, canal Microsoft Teams) com o ponto de
+    // extremidade https://www.alumbra.com.br/oee/api/teams/bot. Sem app_id/segredo o bot fica desligado e os gatilhos
+    // continuam mandando os links pela conta remetente.
+    'teams_bot' => [
+        'app_id' => env('TEAMS_BOT_APP_ID'),
+        'segredo' => env('TEAMS_BOT_SEGREDO'),
+        'tenant' => env('TEAMS_BOT_TENANT_ID', env('ENTRA_TENANT_ID')),
+        // ID do app no catálogo da organização (Centro de administração do Teams › Gerenciar aplicativos › o app ›
+        // "ID do aplicativo"). Usado para instalar o bot no Teams de quem vai receber o cartão.
+        'catalogo_id' => env('TEAMS_BOT_CATALOGO_ID'),
+        'service_url' => env('TEAMS_BOT_SERVICE_URL', 'https://smba.trafficmanager.net/teams/'),
+    ],
+
 ];

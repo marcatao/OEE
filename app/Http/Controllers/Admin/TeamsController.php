@@ -7,9 +7,11 @@ use App\Models\Teams\AvisoGatilhoTeams;
 use App\Models\Teams\GatilhoTeams;
 use App\Models\Teams\MensagemTeams;
 use App\Models\Usuario;
+use App\Services\Teams\BotTeams;
 use App\Services\Teams\ContaRemetenteTeams;
 use App\Services\Teams\GatilhosTeams;
 use App\Services\Teams\MensageiroTeams;
+use App\Services\Teams\PacoteBotTeams;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,6 +19,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Segurança › Parâmetros do Teams (pedido do usuário em 09/12/2026; só o Administrador de Tecnologia): conecta a conta
@@ -48,7 +51,25 @@ class TeamsController extends Controller
             'gruposTeams' => $this->conta->conectada() ? rescue(fn () => $this->mensageiro->gruposDoTeams(), [], false) : [],
             'ultimosAvisos' => AvisoGatilhoTeams::with('usuario:id,nome')->whereIn('gatilho_id', $gatilhos->pluck('id'))->orderByDesc('id')
                 ->paginate(self::POR_PAGINA, ['*'], 'avisos')->withQueryString()->fragment('ultimos-avisos'),
+            'bot' => [
+                'configurado' => BotTeams::configurado(),
+                'app_id' => BotTeams::appId(),
+                'catalogo' => filled(config('services.teams_bot.catalogo_id')),
+                'endpoint' => rescue(fn () => route('api.teams.bot'), '', false),
+            ],
         ]);
+    }
+
+    /** Pacote do app do Teams do bot (manifest + ícones) para carregar no Centro de administração do Teams. */
+    public function pacoteBot(PacoteBotTeams $pacote): BinaryFileResponse|RedirectResponse
+    {
+        try {
+            $arquivo = $pacote->zip();
+        } catch (RuntimeException $e) {
+            return redirect()->route('admin.teams')->with('erro', $e->getMessage());
+        }
+
+        return response()->download($arquivo, 'oee-alumbra-bot-teams.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
     }
 
     public function conectar(Request $request): RedirectResponse
