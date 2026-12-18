@@ -13,7 +13,7 @@
  * segurança, leitura completa vazia com fornecedores no portal = erro e nada é apagado).
  * MERGE pelo R_E_C_N_O_ (só grava o que mudou). Fornecedor que sai solta antes os pedidos de compra ligados a ele.
  * No fim liga os pedidos de compra ainda sem fornecedor (pedidos_compra_protheus.fornecedor_id) pelo C7_FORNECE +
- * C7_LOJA, na filial do pedido ou compartilhada (A2_FILIAL em branco).
+ * C7_LOJA: prefere a filial do pedido, depois a compartilhada (A2_FILIAL em branco), a filial "pai" e, por último, qualquer uma.
  * Devolve uma linha: lidos, novos, atualizados, excluidos, ignorados, ultimo_recno, modo, pedidos_ligados.
  */
 ALTER PROCEDURE dbo.sp_sincronizar_fornecedores
@@ -144,8 +144,9 @@ BEGIN
     FROM dbo.pedidos_compra_protheus p
     CROSS APPLY (
         SELECT TOP 1 f.id FROM dbo.fornecedores f
-        WHERE f.a2_cod = p.c7_fornece AND f.a2_loja = p.c7_loja AND (f.a2_filial = p.c7_filial OR f.a2_filial = '')
-        ORDER BY f.a2_filial DESC
+        WHERE f.a2_cod = p.c7_fornece AND f.a2_loja = p.c7_loja
+        ORDER BY CASE WHEN f.a2_filial = p.c7_filial THEN 0 WHEN f.a2_filial = '' THEN 1
+                      WHEN p.c7_filial LIKE f.a2_filial + '%' THEN 2 ELSE 3 END, f.a2_filial
     ) f
     WHERE p.fornecedor_id IS NULL;
     SET @ligados = @@ROWCOUNT;

@@ -142,6 +142,30 @@ class PedidosCompraProtheusTest extends TestCase
         $this->get('/oee/compras/pedidos-de-compra/pedido/999999')->assertNotFound();
     }
 
+    public function test_fornecedor_pelo_cadastro_e_centros_de_custo_de_origem_e_destino(): void
+    {
+        DB::table('centros_custo')->insert([
+            ['ctt_filial' => '', 'ctt_custo' => '1001', 'ctt_desc01' => 'MANUTENCAO', 'd_e_l_e_t_' => ' ', 'unidade' => 'manutencao'],
+            ['ctt_filial' => '', 'ctt_custo' => '2002', 'ctt_desc01' => 'INJETORAS', 'd_e_l_e_t_' => ' ', 'unidade' => 'manutencao'],
+        ]);
+        // Fornecedor exclusivo da filial "pai" (01) e pedido da filial 0101, sem o vínculo gravado: acha pelo código + loja.
+        Fornecedor::create(['a2_filial' => '01', 'a2_cod' => 'F00009', 'a2_loja' => '02', 'a2_nome' => 'METALURGICA SAO JOSE LTDA',
+            'a2_nreduz' => 'SAO JOSE', 'r_e_c_n_o_' => 9]);
+        $this->item('000010', ['c7_filial' => '0101', 'c7_fornece' => 'F00009', 'c7_loja' => '02', 'c7_cc' => '2002', 'c7_xccori' => '1001']);
+        // Pedido gerado pelo portal (muro) sem C7_XCCORI: a origem vem do pedido do portal.
+        $this->item('000011', ['c7_cc' => '2002', 'c7_xccori' => '']);
+        DB::table('pedidos_compra')->insert(['unidade' => 'manutencao', 'filial' => '01', 'numero_pedido' => '000011',
+            'centro_custo_origem' => '1001', 'centro_custo_destino' => '2002', 'status' => 'concluido', 'tipo' => 'pedido']);
+        $this->actingAs($this->usuario(['admin_tecnologia']));
+
+        $this->get('/oee/compras/pedidos-de-compra?busca=000010&parcial=1')->assertOk()
+            ->assertSee('METALURGICA SAO JOSE LTDA')->assertSee('MANUTENCAO')->assertSee('INJETORAS')->assertDontSee('sem cadastro');
+        $this->get('/oee/compras/pedidos-de-compra?busca=000011&parcial=1')->assertOk()
+            ->assertSee('sem cadastro')->assertSee('<code>1001</code>', false)->assertSee('<code>2002</code>', false);
+        $this->get('/oee/compras/pedidos-de-compra/pedido/000010?filial=0101')->assertOk()
+            ->assertSee('METALURGICA SAO JOSE LTDA')->assertSee('CC origem')->assertSee('MANUTENCAO')->assertSee('INJETORAS');
+    }
+
     public function test_so_o_administrador_de_tecnologia_abre(): void
     {
         $outro = $this->usuario(['admin_producao'], 'producao@empresa.com');
@@ -165,13 +189,14 @@ class PedidosCompraProtheusTest extends TestCase
         $this->assertStringContainsString('I_N_S_D_T_ >', $filtro);
         $this->assertStringContainsString('INFORMATION_SCHEMA.COLUMNS', $filtro);
 
-        foreach (['sp_sincronizar_pedidos_compra' => ['SC7010', 'SCR010', 'SAK010', 'MERGE dbo.pedidos_compra_protheus', 'MERGE dbo.pedidos_compra_aprovacoes'],
+        foreach (['sp_sincronizar_pedidos_compra' => ['SC7010', 'SCR010', 'SAK010', 'C7_XCCORI', 'WHERE c7_xccori IS NULL', 'MERGE dbo.pedidos_compra_protheus', 'MERGE dbo.pedidos_compra_aprovacoes'],
             'sp_sincronizar_fornecedores' => ['SA2010', 'MERGE dbo.fornecedores']] as $nome => $trechos) {
             $sql = file_get_contents(database_path("procedures/{$nome}.sql"));
             $this->assertMatchesRegularExpression("/ALTER PROCEDURE dbo\\.{$nome}\\s+@completa bit = 0\\s+AS/", $sql);
             $this->assertStringContainsString('EXEC dbo.sp_protheus_filtro_alterados', $sql);
             $this->assertStringContainsString('OPENQUERY(ALUMBRAPRD', $sql);
             $this->assertStringContainsString('t.r_e_c_n_o_ = s.r_e_c_n_o_', $sql);
+            $this->assertStringContainsString("WHEN p.c7_filial LIKE f.a2_filial + '%'", $sql, $nome);
             foreach ($trechos as $t) {
                 $this->assertStringContainsString($t, $sql, "{$nome}: {$t}");
             }

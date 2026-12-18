@@ -94,7 +94,9 @@ final class PainelPedidosCompra
                 SUM(c7_total) AS total,
                 SUM(CASE WHEN NOT {$enc} AND c7_quant > c7_quje THEN (c7_quant - c7_quje) * c7_preco ELSE 0 END) AS saldo,
                 MAX(c7_fornece) AS fornece, MAX(c7_loja) AS loja, MAX(fornecedor_id) AS fornecedor_id,
-                MAX(c7_user) AS comprador, MAX(c7_aprov) AS grupo, MAX(c7_tipo) AS tipo", [$hoje])
+                MAX(c7_user) AS comprador, MAX(c7_aprov) AS grupo, MAX(c7_tipo) AS tipo,
+                MIN(c7_cc) AS cc_min, MAX(c7_cc) AS cc_max,
+                MIN(COALESCE(c7_xccori, '')) AS cco_min, MAX(COALESCE(c7_xccori, '')) AS cco_max", [$hoje])
             ->groupBy('c7_filial', 'c7_num')
             ->havingRaw("SUM(CASE WHEN {$enc} THEN 0 ELSE 1 END) > 0 OR MIN(c7_emissao) BETWEEN ? AND ?",
                 [$filtro->de->format('Ymd'), $filtro->ate->format('Ymd')]);
@@ -169,13 +171,21 @@ final class PainelPedidosCompra
         $pagina = max(1, $pagina);
         $itens = $lista->forPage($pagina, self::POR_PAGINA)->values();
 
-        $fornecedores = Fornecedor::whereIntegerInRaw('id', $itens->pluck('fornecedor_id')->filter()->map(fn ($i) => (int) $i)->all())
-            ->get()->keyBy(fn ($f) => (int) $f->id);
+        $fornecedores = $this->fornecedoresDe($itens);
         $aguardando = $this->aguardandoPorPedido($itens->where('situacao', 'aprovacao'));
+        $origemPortal = $this->origemDoPortal($itens);
         foreach ($itens as $p) {
-            $f = $p->fornecedor_id ? $fornecedores->get((int) $p->fornecedor_id) : null;
-            $p->fornecedor_nome = $f?->nomeCurto() ?: 'Fornecedor '.rtrim((string) $p->fornece);
-            $p->aprovadores = $aguardando[$p->c7_filial.'|'.$p->c7_num] ?? [];
+            $chave = $p->c7_filial.'|'.$p->c7_num;
+            $p->fornecedor = $fornecedores[$chave] ?? null;
+            $p->fornecedor_nome = $p->fornecedor ? trim((string) $p->fornecedor->a2_nome) : 'Fornecedor '.rtrim((string) $p->fornece).' (sem cadastro)';
+            $p->aprovadores = $aguardando[$chave] ?? [];
+            $p->cc_destino = self::ccUnico($p->cc_min, $p->cc_max);
+            $p->cc_origem = self::ccUnico($p->cco_min, $p->cco_max) ?? ($origemPortal[$chave] ?? null);
+        }
+        $descricoes = $this->descricoesCc($itens->flatMap(fn ($p) => [$p->cc_destino, $p->cc_origem])->all());
+        foreach ($itens as $p) {
+            $p->cc_destino_nome = $descricoes[$p->cc_destino ?? ''] ?? null;
+            $p->cc_origem_nome = $descricoes[$p->cc_origem ?? ''] ?? null;
         }
 
         return new LengthAwarePaginator($itens, $lista->count(), self::POR_PAGINA, $pagina, ['path' => $caminho, 'query' => $filtro->parametros()]);
@@ -214,6 +224,88 @@ final class PainelPedidosCompra
             })->sortByDesc('pedidos')->values()->all();
     }
 
+    /**
+     * Fornecedor (cadastro sincronizado da SA2) de cada pedido ("filial|número" => Fornecedor): pelo vínculo gravado
+     * pela procedure ou, sem ele, pelo C7_FORNECE + C7_LOJA (prefere a filial do pedido, depois a compartilhada).
+     *
+     * @return array<string, Fornecedor>
+     */
+    public function fornecedoresDe(Collection $pedidos): array
+    {
+        $porId = Fornecedor::whereIntegerInRaw('id', $pedidos->pluck('fornecedor_id')->filter()->map(fn ($i) => (int) $i)->unique()->all())
+            ->get()->keyBy(fn ($f) => (int) $f->id);
+        $semVinculo = $pedidos->filter(fn ($p) => ! $p->fornecedor_id || ! $porId->has((int) $p->fornecedor_id));
+        $porCodigo = $semVinculo->isEmpty() ? collect() : Fornecedor::whereIn('a2_cod', $semVinculo->map(fn ($p) => rtrim((string) $p->fornece))->unique()->values()->all())
+            ->get()->groupBy(fn ($f) => rtrim((string) $f->a2_cod).'|'.rtrim((string) $f->a2_loja));
+
+        $mapa = [];
+        foreach ($pedidos as $p) {
+            $f = $p->fornecedor_id ? $porId->get((int) $p->fornecedor_id) : null;
+            if (! $f) {
+                $f = ($porCodigo->get(rtrim((string) $p->fornece).'|'.rtrim((string) $p->loja)) ?? collect())
+                    ->sortBy(fn ($c) => match (true) {
+                        rtrim((string) $c->a2_filial) === $p->c7_filial => 0,
+                        rtrim((string) $c->a2_filial) === '' => 1,
+                        str_starts_with($p->c7_filial, rtrim((string) $c->a2_filial)) => 2,
+                        default => 3,
+                    })->first();
+            }
+            if ($f) {
+                $mapa[$p->c7_filial.'|'.$p->c7_num] = $f;
+            }
+        }
+
+        return $mapa;
+    }
+
+    /** Um só centro de custo nos itens = o código; vários = "varios"; nenhum = null. */
+    private static function ccUnico(?string $min, ?string $max): ?string
+    {
+        $min = trim((string) $min);
+        $max = trim((string) $max);
+        if ($max === '') {
+            return null;
+        }
+
+        // Itens sem CC não contam como "outro" centro de custo.
+        return $min === $max || $min === '' ? $max : 'varios';
+    }
+
+    /**
+     * CC de origem dos pedidos que o próprio portal gerou (Ordens de serviço → muro ZP1/ZP2), para quando o C7_XCCORI
+     * não existe no Protheus ("filial|número" => código).
+     *
+     * @return array<string, string>
+     */
+    private function origemDoPortal(Collection $pedidos): array
+    {
+        $mapa = [];
+        foreach ($pedidos->pluck('c7_num')->unique()->chunk(500) as $bloco) {
+            DB::table('pedidos_compra')->whereIn('numero_pedido', $bloco->values()->all())
+                ->get(['filial', 'numero_pedido', 'centro_custo_origem'])
+                ->each(function ($r) use (&$mapa) {
+                    if (trim((string) $r->centro_custo_origem) !== '') {
+                        $mapa[rtrim((string) $r->filial).'|'.trim((string) $r->numero_pedido)] = trim((string) $r->centro_custo_origem);
+                    }
+                });
+        }
+
+        return $mapa;
+    }
+
+    /** @return array<string, string> código do CC => descrição (cadastro de centros de custo, cópia da CTT) */
+    public function descricoesCc(array $codigos): array
+    {
+        $codigos = array_values(array_unique(array_filter(array_map(fn ($c) => trim((string) $c), $codigos), fn ($c) => $c !== '' && $c !== 'varios')));
+        if ($codigos === []) {
+            return [];
+        }
+
+        return DB::table('centros_custo')->whereIn('ctt_custo', $codigos)->where('d_e_l_e_t_', '<>', '*')
+            ->get(['ctt_custo', 'ctt_desc01'])
+            ->mapWithKeys(fn ($c) => [rtrim((string) $c->ctt_custo) => rtrim((string) $c->ctt_desc01)])->all();
+    }
+
     /** Pedido (filial opcional): itens, fornecedor, aprovações (alçada) e situação. */
     public function pedido(string $filial, string $numero): ?array
     {
@@ -227,12 +319,14 @@ final class PainelPedidosCompra
         $filtro = FiltroPedidosCompra::padrao();
         $resumo = $this->pedidos($filtro->com(['busca' => $numero, 'de' => CarbonImmutable::create(1900, 1, 1, 0, 0, 0, self::fuso())]))
             ->first(fn ($p) => $p->c7_filial === $filial && $p->c7_num === $numero);
-        $fornecedor = ($id = $itens->pluck('fornecedor_id')->filter()->first()) ? Fornecedor::find((int) $id) : null;
+        $fornecedor = $resumo ? ($this->fornecedoresDe(collect([$resumo]))[$filial.'|'.$numero] ?? null) : null;
+        $origemPortal = $this->origemDoPortal(collect([(object) ['c7_num' => $numero]]))[$filial.'|'.$numero] ?? null;
+        $ccs = $this->descricoesCc(array_merge($itens->pluck('c7_cc')->all(), $itens->pluck('c7_xccori')->all(), [$origemPortal]));
         $aprovacoes = DB::table('pedidos_compra_aprovacoes')->where('cr_filial', $filial)->where('cr_num', $numero)
             ->orderBy('cr_nivel')->orderBy('cr_aprov')->get();
         $usuarios = $this->usuariosProtheus($aprovacoes->pluck('cr_user')->all());
 
-        return compact('itens', 'filial', 'fornecedor', 'aprovacoes', 'usuarios', 'resumo') + ['numero' => $numero];
+        return compact('itens', 'filial', 'fornecedor', 'aprovacoes', 'usuarios', 'resumo', 'ccs', 'origemPortal') + ['numero' => $numero];
     }
 
     /** Situação de um item (para a tabela de itens do pedido). */

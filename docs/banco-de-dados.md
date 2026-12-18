@@ -1601,6 +1601,7 @@ erDiagram
         datetime i_n_s_d_t_
         int r_e_c_n_o_ UK
         datetime sincronizado_em
+        nvarchar(20) c7_xccori
     }
     pedidos_venda {
         bigint id PK
@@ -3014,7 +3015,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`pedidos_compra`](#pedidos_compra) | Sistema | `id` | 22 | 4 |
 | [`pedidos_compra_aprovacoes`](#pedidos_compra_aprovacoes) | Sistema | `id` | 18 | 0 |
 | [`pedidos_compra_itens`](#pedidos_compra_itens) | Sistema | `id` | 17 | 4 |
-| [`pedidos_compra_protheus`](#pedidos_compra_protheus) | Protheus | `id` | 35 | 0 |
+| [`pedidos_compra_protheus`](#pedidos_compra_protheus) | Protheus | `id` | 36 | 0 |
 | [`pedidos_venda`](#pedidos_venda) | Protheus | `id` | 47 | 0 |
 | [`pedidos_venda_etapas`](#pedidos_venda_etapas) | Sistema | `id` | 25 | 0 |
 | [`pedidos_venda_etapas_vistas`](#pedidos_venda_etapas_vistas) | Sistema | `id` | 7 | 0 |
@@ -5569,6 +5570,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `i_n_s_d_t_` | `datetime` | sim |  |  |
 | `r_e_c_n_o_` | `int` | não |  |  |
 | `sincronizado_em` | `datetime` | sim |  |  |
+| `c7_xccori` | `nvarchar(20)` | sim |  |  |
 
 **Índices:** `pedidos_compra_protheus_r_e_c_n_o__unique` único (r_e_c_n_o_) · `pedidos_compra_protheus_c7_num_c7_filial_index` (c7_num, c7_filial) · `pedidos_compra_protheus_c7_emissao_index` (c7_emissao) · `pedidos_compra_protheus_c7_datprf_index` (c7_datprf) · `pedidos_compra_protheus_c7_fornece_c7_loja_index` (c7_fornece, c7_loja) · `pedidos_compra_protheus_fornecedor_id_index` (fornecedor_id)
 

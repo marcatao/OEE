@@ -58,13 +58,16 @@
     <small class="suave">{{ $lista->total() }} {{ $lista->total() === 1 ? 'pedido' : 'pedidos' }} · clique no pedido para ver os itens e a alçada</small></h2>
   <div class="rolagem" tabindex="0" role="region" aria-label="Pedidos de compra">
   <table class="tabela">
-    <thead><tr><th>Pedido</th><th>Fornecedor</th><th>Emissão</th><th>Entrega prevista</th><th class="num">Total</th><th class="num">A receber</th><th>Situação</th></tr></thead>
+    <thead><tr><th>Pedido</th><th>Fornecedor</th><th>Centro de custo</th><th>Emissão</th><th>Entrega prevista</th><th class="num">Total</th><th class="num">A receber</th><th>Situação</th></tr></thead>
     <tbody>
     @forelse ($lista as $p)
       <tr>
         <td><a href="{{ route('compras.pedidos.show', ['numero' => $p->c7_num, 'filial' => $p->c7_filial]) }}"><code>{{ $p->c7_num }}</code></a>
           <br><small class="suave">filial {{ $p->c7_filial }} · {{ $p->itens }} {{ $p->itens === 1 ? 'item' : 'itens' }}</small></td>
-        <td class="quebra">{{ $p->fornecedor_nome }}<br><small class="suave">{{ rtrim((string) $p->fornece) }} / {{ rtrim((string) $p->loja) }}</small></td>
+        <td class="quebra">{{ $p->fornecedor_nome }}
+          <br><small class="suave">{{ rtrim((string) $p->fornece) }} / {{ rtrim((string) $p->loja) }}@if ($p->fornecedor && trim((string) $p->fornecedor->a2_nreduz) !== '' && trim((string) $p->fornecedor->a2_nreduz) !== trim((string) $p->fornecedor->a2_nome)) · {{ trim($p->fornecedor->a2_nreduz) }}@endif</small></td>
+        <td class="quebra pc-cc"><small class="suave">Origem</small> @include('compras.pedidos._cc', ['codigo' => $p->cc_origem, 'nome' => $p->cc_origem_nome])
+          <br><small class="suave">Destino</small> @include('compras.pedidos._cc', ['codigo' => $p->cc_destino, 'nome' => $p->cc_destino_nome])</td>
         <td>{{ $data($p->emissao) }}</td>
         <td>{{ $data($p->entrega) }}</td>
         <td class="num">{{ $moeda($p->total) }}</td>
@@ -73,7 +76,7 @@
           @if ($p->aprovadores)<br><small class="suave">com {{ implode(', ', $p->aprovadores) }}</small>@endif</td>
       </tr>
     @empty
-      <tr><td colspan="7" class="suave">Nenhum pedido neste cartão. Os pedidos vêm do Protheus pela procedure: sincronize "Pedidos de compra" em Segurança › Banco de dados.</td></tr>
+      <tr><td colspan="8" class="suave">Nenhum pedido neste cartão. Os pedidos vêm do Protheus pela procedure: sincronize "Pedidos de compra" em Segurança › Banco de dados.</td></tr>
     @endforelse
     </tbody>
   </table>

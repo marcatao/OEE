@@ -4262,3 +4262,5 @@ body.tv-ferr { font-size:max(11px, .72vw); }
 .pc-situacao.pc-atrasado, .pc-situacao.pc-aprov-04 { color:var(--erro); background:var(--erro-suave); }
 .pc-situacao.pc-rejeitado, .pc-situacao.pc-aprov-06 { color:var(--aud-restrita); background:var(--aud-restrita-suave); }
 .pc-situacao.pc-encerrado, .pc-situacao.pc-aprov-03, .pc-situacao.pc-aprov-05 { color:var(--ok); background:var(--ok-suave); }
+.pc-cc .pc-cc-nome { font-size:.85rem; }
+.pc-cc strong, strong.pc-cc { font-size:1rem; }

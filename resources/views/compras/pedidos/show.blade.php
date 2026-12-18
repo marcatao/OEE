@@ -17,8 +17,15 @@
     @if ($resumo)<span class="pc-situacao pc-{{ $resumo->situacao }}">{{ $situacoes[$resumo->situacao]['rotulo'] }}</span>@endif
   </div>
   <div class="kpis">
-    <div class="kpi"><div><span>Fornecedor</span><strong>{{ $fornecedor?->nomeCurto() ?: 'Fornecedor '.rtrim($primeiro->c7_fornece) }}</strong>
-      <small>{{ rtrim($primeiro->c7_fornece) }} / {{ rtrim($primeiro->c7_loja) }}@if ($fornecedor?->a2_cgc) · CNPJ/CPF {{ $fornecedor->a2_cgc }}@endif @if ($fornecedor?->bloqueado()) · bloqueado no Protheus @endif</small></div></div>
+    <div class="kpi"><div><span>Fornecedor</span><strong>{{ $fornecedor ? trim($fornecedor->a2_nome) : 'Fornecedor '.rtrim($primeiro->c7_fornece).' (sem cadastro)' }}</strong>
+      <small>{{ rtrim($primeiro->c7_fornece) }} / {{ rtrim($primeiro->c7_loja) }}@if ($fornecedor && trim((string) $fornecedor->a2_nreduz) !== '') · {{ trim($fornecedor->a2_nreduz) }}@endif @if ($fornecedor?->a2_cgc) · CNPJ/CPF {{ $fornecedor->a2_cgc }}@endif @if ($fornecedor?->bloqueado()) · bloqueado no Protheus @endif</small></div></div>
+    @php($ccDestinos = $itens->pluck('c7_cc')->map(fn ($c) => trim((string) $c))->filter()->unique()->values())
+    @php($ccOrigens = $itens->pluck('c7_xccori')->map(fn ($c) => trim((string) $c))->filter()->unique()->values())
+    @php($ccOrigem = $ccOrigens->count() > 1 ? 'varios' : ($ccOrigens->first() ?? $origemPortal))
+    @php($ccDestino = $ccDestinos->count() > 1 ? 'varios' : $ccDestinos->first())
+    <div class="kpi"><div><span>Centro de custo</span>
+      <strong class="pc-cc">@include('compras.pedidos._cc', ['codigo' => $ccDestino, 'nome' => $ccs[$ccDestino ?? ''] ?? null])</strong>
+      <small>destino (C7_CC) · origem: @include('compras.pedidos._cc', ['codigo' => $ccOrigem, 'nome' => $ccs[$ccOrigem ?? ''] ?? null])</small></div></div>
     <div class="kpi"><div><span>Emissão</span><strong>{{ $data($primeiro->c7_emissao) }}</strong><small>entrega prevista {{ $data($resumo?->entrega) }}</small></div></div>
     <div class="kpi"><div><span>Total do pedido</span><strong>{{ $moeda($itens->sum('c7_total')) }}</strong>
       <small>a receber {{ $moeda($resumo?->saldo) }}</small></div></div>
@@ -58,7 +65,7 @@
   <h2 style="margin-top:0">Itens</h2>
   <div class="rolagem" tabindex="0" role="region" aria-label="Itens do pedido">
   <table class="tabela">
-    <thead><tr><th>Item</th><th>Produto</th><th class="num">Quantidade</th><th class="num">Entregue</th><th class="num">Preço</th><th class="num">Total</th><th>Entrega</th><th>Centro de custo</th><th>Situação</th></tr></thead>
+    <thead><tr><th>Item</th><th>Produto</th><th class="num">Quantidade</th><th class="num">Entregue</th><th class="num">Preço</th><th class="num">Total</th><th>Entrega</th><th>CC origem</th><th>CC destino</th><th>Situação</th></tr></thead>
     <tbody>
     @foreach ($itens as $i)
       @php($s = \App\Services\Compras\PainelPedidosCompra::situacaoItem($i))
@@ -72,7 +79,9 @@
         <td class="num">{{ $moeda($i->c7_preco) }}</td>
         <td class="num">{{ $moeda($i->c7_total) }}</td>
         <td>{{ $data($i->c7_datprf) }}</td>
-        <td>{{ trim($i->c7_cc) ?: '—' }}</td>
+        @php($origemItem = trim((string) $i->c7_xccori) ?: $origemPortal)
+        <td class="quebra pc-cc">@include('compras.pedidos._cc', ['codigo' => $origemItem, 'nome' => $ccs[$origemItem ?? ''] ?? null])</td>
+        <td class="quebra pc-cc">@include('compras.pedidos._cc', ['codigo' => trim((string) $i->c7_cc) ?: null, 'nome' => $ccs[trim((string) $i->c7_cc)] ?? null])</td>
         <td><span class="pc-situacao pc-{{ $s }}">{{ $situacoes[$s]['rotulo'] }}</span>
           @if (trim($i->c7_residuo) !== '')<br><small class="suave">resíduo eliminado</small>@endif</td>
       </tr>

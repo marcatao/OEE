@@ -314,7 +314,13 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   Pendentes, Faltam aprovação, Aprovados, Atrasados (em aberto de qualquer data, valor = saldo a receber), Encerrados e
   Rejeitados (emitidos no período, `FiltroPedidosCompra`, padrão 90 dias); "Quem pode aprovar" = SCR CR_STATUS 02 dos
   pedidos aguardando, por aprovador (usuário do portal pelo `usuarios.id_protheus` = CR_USER); página do pedido com a
-  alçada e os itens. Testes: `PedidosCompraProtheusTest`.
+  alçada e os itens. **Fornecedor e centros de custo** (18/12/2026): nome = RAZÃO SOCIAL do cadastro `fornecedores`
+  (`PainelPedidosCompra::fornecedoresDe`: vínculo da procedure ou C7_FORNECE + C7_LOJA, prefere a filial do pedido,
+  a compartilhada, a filial "pai" e, por último, qualquer uma — as procedures ligam na mesma ordem); sem cadastro =
+  "Fornecedor X (sem cadastro)". CC DESTINO = `C7_CC`; CC ORIGEM = `C7_XCCORI` (campo da SC7 do OEEPCJOB, lido só se
+  existir; coluna `c7_xccori`, NULL = ainda não lida → a procedure relê a SC7 inteira uma vez) ou, sem ele, o
+  `centro_custo_origem` do pedido gerado pelo portal (`pedidos_compra.numero_pedido`); descrição pelo cadastro
+  `centros_custo` (partial `compras.pedidos._cc`; vários CCs nos itens = "vários"). Testes: `PedidosCompraProtheusTest`.
 - `estruturas_produto` (SG1) e `roteiros_operacao` (SG2) são cópias (só consulta). `ferramentas` (SH4) é **mista**:
   campos `h4_*` vêm do Protheus a cada sincronização; `h4_qtdcavativas` (nasce = `h4_qtdcav`, nunca maior, editável
   pelos administradores), `unidade` e `disponivel` (nasce true; filtro Disponíveis/Indisponíveis na lista) são do portal
