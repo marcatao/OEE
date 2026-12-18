@@ -38,7 +38,7 @@
   @endif
 
   <details class="teams-config">
-    <summary>Como funciona e configuração no Entra ID (uma vez, pelo administrador do Microsoft 365)</summary>
+    <summary>Como funciona a conta remetente e configuração no Entra ID (uma vez, pelo administrador do Microsoft 365)</summary>
     <p class="suave">O portal envia mensagens no Microsoft Teams em nome de uma <strong>conta remetente</strong> do Office 365
       (a Microsoft não deixa um sistema mandar chat sozinho). Conecte a conta uma vez; daqui saem os testes, os avisos dos
       gatilhos e as mensagens agendadas.</p>
@@ -54,31 +54,77 @@
         renovado sozinho; se a senha mudar ou o acesso for revogado, conecte de novo.</li>
     </ol>
   </details>
+</section>
 
-  {{-- Bot do Teams (18/12/2026): avaliação da OS com os botões Ótimo · Bom · Ruim dentro do Teams. --}}
-  <details class="teams-config" id="bot-teams">
-    <summary>Bot de avaliação (botões no Teams)
-      @if ($bot['configurado'])<span class="etiqueta situacao-online">Configurado</span>@else<span class="etiqueta situacao-inativo">Desligado</span>@endif
-    </summary>
-    <p class="suave">Com o bot configurado, os gatilhos "Gatilho Teams SS – OS concluída" e o lembrete da avaliação mandam um
-      cartão com <strong>Ótimo</strong>, <strong>Bom</strong> e <strong>Ruim</strong>: Ótimo e Bom registram a avaliação e
-      encerram a OS; Ruim pede a justificativa no próprio Teams e a OS volta para a manutenção. Desligado (ou se o bot
-      falhar), a mensagem segue com os links, pela conta remetente.</p>
+{{-- Bot Intranet Alumbra (18/12/2026, decisão do usuário: UM bot para todos os serviços da Intranet no Teams). Cada serviço
+     vem de BotTeams::SERVICOS; os gatilhos que ele usa ganham a etiqueta "Bot" na lista de Gatilhos. --}}
+<section class="cartao teams-bot" id="bot-intranet">
+  <div class="teams-bot-cabecalho">
+    <h2>{{ $bot['nome'] }}</h2>
+    @if ($bot['configurado'])<span class="etiqueta situacao-online">Configurado</span>@else<span class="etiqueta situacao-inativo">Desligado</span>@endif
+  </div>
+  <p class="suave teams-bot-explica">Um só bot no Teams para todos os serviços da Intranet: cada serviço manda cartões com botões e
+    grava no portal o que a pessoa responder. Bot desligado ou com falha = os gatilhos seguem mandando a mensagem com links,
+    pela conta remetente.</p>
+  <ul class="teams-bot-fatos">
+    <li><span class="suave">App no Teams</span> <strong>{{ $bot['nome'] }}</strong> <span class="suave">· pacote {{ $bot['versao'] }}</span></li>
+    <li><span class="suave">ID do bot</span> <code>{{ $bot['app_id'] !== '' ? $bot['app_id'] : '—' }}</code></li>
+    <li><span class="suave">Catálogo do Teams</span>
+      @if ($bot['catalogo'])<span class="etiqueta situacao-online">Informado</span>@else<span class="etiqueta situacao-inativo">Falta</span>@endif</li>
+    <li><span class="suave">Serviços</span> <strong>{{ count($bot['servicos']) }}</strong>
+      <span class="suave">· {{ collect($bot['servicos'])->where('situacao', 'ativo')->count() }} em uso</span></li>
+  </ul>
+
+  <h3 class="teams-bot-subtitulo">Serviços do bot</h3>
+  <div class="teams-bot-lista">
+    @foreach ($bot['servicos'] as $sv)
+      <article class="teams-bot-servico" id="bot-servico-{{ $sv['servico']->chave() }}">
+        <header class="teams-bot-servico-topo">
+          <h4>{{ $sv['servico']->nome() }}</h4>
+          @if ($sv['situacao'] === 'ativo')<span class="etiqueta situacao-online">Em uso</span>
+          @elseif ($sv['situacao'] === 'gatilhos_desligados')<span class="etiqueta situacao-inativo">Gatilhos desligados</span>
+          @else<span class="etiqueta situacao-inativo">Bot desligado</span>@endif
+        </header>
+        <p class="teams-bot-servico-descricao">{{ $sv['servico']->descricao() }}</p>
+        <dl class="teams-bot-servico-dados">
+          <div><dt>No Teams</dt><dd>{{ $sv['servico']->interacao() }}</dd></div>
+          <div><dt>Quem recebe</dt><dd>{{ $sv['servico']->destinatarios() }}</dd></div>
+          <div><dt>Gatilhos</dt><dd>
+            <ul class="teams-bot-gatilhos">
+              @foreach ($sv['gatilhos'] as $g)
+                <li><a href="#gatilho-{{ $g->id }}">{{ $catalogo[$g->chave]['nome'] ?? $g->chave }}</a>
+                  @if ($g->ativo)<span class="etiqueta situacao-online">Ligado</span>@else<span class="etiqueta situacao-inativo">Desligado</span>@endif</li>
+              @endforeach
+            </ul>
+          </dd></div>
+          <div><dt>Últimos 30 dias</dt><dd>
+            <ul class="teams-bot-numeros">
+              @foreach ($sv['indicadores'] as $rotulo => $n)<li><span>{{ $rotulo }}</span> <strong>{{ number_format($n, 0, ',', '.') }}</strong></li>@endforeach
+            </ul>
+          </dd></div>
+        </dl>
+      </article>
+    @endforeach
+  </div>
+  <p class="suave teams-bot-nota">Serviço novo no bot = acrescentado pela TI no portal (<code>BotTeams::SERVICOS</code>); ele aparece
+    aqui com os seus gatilhos.</p>
+
+  <details class="teams-config" id="bot-configuracao">
+    <summary>Configuração no Entra ID, Azure e Teams (uma vez, pelo administrador do Microsoft 365)</summary>
     <ol>
-      <li><strong>Entra ID › Registros de aplicativo › Novo registro</strong>: "OEE Alumbra – Bot Teams", <strong>somente
-        este diretório</strong>. Crie um <strong>segredo do cliente</strong>. Em <strong>Permissões de API › Microsoft Graph ›
-        Permissões de aplicativo</strong>, acrescente <code>TeamsAppInstallation.ReadWriteSelfForUser.All</code> e conceda o
-        consentimento do administrador.</li>
       <li><strong>Portal do Azure › Criar recurso › Azure Bot</strong>: plano <strong>F0 (gratuito)</strong>, tipo
-        <strong>Locatário único</strong>, "Usar registro existente" com o ID do aplicativo do passo 1. Em
-        <strong>Configuração</strong>, ponto de extremidade de mensagens:<br><code>{{ $bot['endpoint'] }}</code>.
-        Em <strong>Canais</strong>, ative o <strong>Microsoft Teams</strong>.</li>
-      <li>No <code>.env</code> do servidor: <code>TEAMS_BOT_APP_ID</code> e <code>TEAMS_BOT_SEGREDO</code>
-        @if ($bot['app_id'] !== '')<span class="suave">(atual: {{ $bot['app_id'] }})</span>@endif.</li>
-      <li>Baixe o pacote do app abaixo e carregue em <strong>Centro de administração do Teams › Aplicativos do Teams ›
-        Gerenciar aplicativos › Carregar novo aplicativo</strong>; libere-o na política de permissões de aplicativos. Copie o
-        <strong>ID do aplicativo</strong> que o Centro de administração mostrar para <code>TEAMS_BOT_CATALOGO_ID</code>
-        @if ($bot['catalogo'])<span class="etiqueta situacao-online">Informado</span>@else<span class="etiqueta situacao-inativo">Falta</span>@endif.</li>
+        <strong>Locatário único</strong>, "Criar ID de Aplicativo Microsoft". Em <strong>Configuração</strong>, ponto de
+        extremidade de mensagens:<br><code>{{ $bot['endpoint'] }}</code>. Em <strong>Canais</strong>, ative o
+        <strong>Microsoft Teams</strong> (Direct Line e Web Chat sem sites: o portal só aceita o Teams).</li>
+      <li>No registro do aplicativo do bot (<strong>Configuração › Gerenciar senha</strong>): <strong>segredo do cliente</strong>
+        (anote a data de vencimento; vencido, o bot para e os avisos voltam aos links). Em <strong>Permissões de API ›
+        Microsoft Graph › Permissões de aplicativo</strong>: <code>TeamsAppInstallation.ReadWriteSelfForUser.All</code>, com o
+        consentimento do administrador.</li>
+      <li>No <code>.env</code> do servidor: <code>TEAMS_BOT_APP_ID</code> e <code>TEAMS_BOT_SEGREDO</code>; depois
+        <code>php artisan config:cache</code>.</li>
+      <li>Baixe o pacote do app e carregue em <strong>Centro de administração do Teams › Aplicativos do Teams › Gerenciar
+        aplicativos</strong> (app já carregado: <strong>Upload file</strong> na página dele). O <strong>ID do aplicativo</strong>
+        de lá vai em <code>TEAMS_BOT_CATALOGO_ID</code>.</li>
     </ol>
     @if ($bot['app_id'] !== '')
       <p><a class="botao pequeno secundario" href="{{ route('admin.teams.bot.pacote') }}">Baixar pacote do app do Teams (.zip)</a></p>
@@ -153,7 +199,7 @@
     </label>
     <label>Situação
       <select data-teams-gt-situacao aria-label="Filtrar pela situação">
-        <option value="">Todos</option><option value="1">Ligados</option><option value="0">Desligados</option>
+        <option value="">Todos</option><option value="1">Ligados</option><option value="0">Desligados</option><option value="bot">Usam o bot</option>
       </select>
     </label>
     <span class="suave" data-teams-gt-contagem aria-live="polite">{{ $gatilhos->count() }} gatilhos</span>
@@ -171,13 +217,15 @@
         $gruposMarcados = $g->destinos->where('tipo', 'grupo')->pluck('grupo_nome', 'grupo_ref')->all();
         $gruposLista = collect($gruposTeams)->pluck('nome', 'valor')->all() + $gruposMarcados;
         $doSolicitante = \App\Services\Teams\GatilhosTeams::paraSolicitante($g->chave);
-        $textoBusca = mb_strtolower($info['nome'].' '.$info['descricao'].' '.($doSolicitante ? 'solicitante ' : '').$g->destinos->map(fn ($d) => $d->nome())->implode(' '));
+        $servicoBot = $bot['gatilhos'][$g->chave] ?? null;
+        $textoBusca = mb_strtolower($info['nome'].' '.$info['descricao'].' '.($doSolicitante ? 'solicitante ' : '').($servicoBot ? 'bot '.$bot['nome'].' '.$servicoBot.' ' : '').$g->destinos->map(fn ($d) => $d->nome())->implode(' '));
       @endphp
       <form method="post" action="{{ route('admin.teams.gatilhos.salvar', $g) }}" class="teams-gt-linha" role="row" id="gatilho-{{ $g->id }}"
-            data-teams-gt data-busca-texto="{{ $textoBusca }}" data-ativo="{{ $g->ativo ? 1 : 0 }}">
+            data-teams-gt data-busca-texto="{{ $textoBusca }}" data-ativo="{{ $g->ativo ? 1 : 0 }}" data-bot="{{ $servicoBot ? 1 : 0 }}">
         @csrf @method('put')
         <div class="teams-gt-info" role="cell">
           <strong>{{ $info['nome'] }}</strong>
+          @if ($servicoBot)<a class="etiqueta teams-etq-bot" href="#bot-intranet" title="Com o bot configurado, este gatilho manda pelo {{ $bot['nome'] }} (serviço {{ $servicoBot }})">Bot · {{ $servicoBot }}</a>@endif
           <small class="suave">{{ $info['descricao'] }}</small>
           @if ($g->ativo && $g->ativado_em)
             <small class="suave">Ligado em @dataHora($g->ativado_em)@if ($g->verificado_em) · verificado @dataHora($g->verificado_em)@endif</small>
@@ -303,7 +351,8 @@
             <td class="teams-uma-linha" title="{{ $m->erro }}">
               @if ($m->status === 'enviada')<span class="etiqueta situacao-online">Enviada</span>@else<span class="etiqueta teams-erro">Erro</span>@endif
             </td>
-            <td class="teams-uma-linha" title="{{ $m->enviadoPor?->nome ?? 'Automático (gatilho)' }}">{{ $m->enviadoPor?->nome ?? '—' }}</td>
+            @php($peloBot = in_array($m->remetente_email, array_merge([$bot['nome']], \App\Services\Teams\BotTeams::REMETENTES_ANTIGOS), true))
+            <td class="teams-uma-linha" title="{{ $peloBot ? $bot['nome'] : ($m->enviadoPor?->nome ?? 'Automático (gatilho)') }}">@if ($peloBot)<span class="etiqueta teams-etq-bot">{{ $bot['nome'] }}</span>@else{{ $m->enviadoPor?->nome ?? '—' }}@endif</td>
           </tr>
         @endforeach
         </tbody>
@@ -380,7 +429,7 @@
       var termos = semAcento(busca.value).split(/\s+/).filter(Boolean), sit = situacao.value, vistos = 0;
       linhas.forEach(function (l) {
         var texto = semAcento(l.dataset.buscaTexto);
-        var ok = termos.every(function (t) { return texto.indexOf(t) >= 0; }) && (sit === '' || l.dataset.ativo === sit);
+        var ok = termos.every(function (t) { return texto.indexOf(t) >= 0; }) && (sit === '' || (sit === 'bot' ? l.dataset.bot === '1' : l.dataset.ativo === sit));
         l.hidden = !ok; if (ok) vistos++;
       });
       contagem.textContent = vistos === linhas.length ? linhas.length + ' gatilhos' : vistos + ' de ' + linhas.length + ' gatilhos';

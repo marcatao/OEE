@@ -168,7 +168,7 @@ class TeamsBotTest extends TestCase
         $gatilhos->verificar();
 
         $this->assertSame('enviado', AvisoGatilhoTeams::where('gatilho_id', $g->id)->value('situacao'));
-        $this->assertSame('Bot do Teams', MensagemTeams::latest('id')->value('remetente_email'));
+        $this->assertSame('Bot Intranet Alumbra', MensagemTeams::latest('id')->value('remetente_email'));
         Http::assertSent(function (Request $r) {
             $cartao = $r['attachments'][0]['content'] ?? null;
 
@@ -190,7 +190,7 @@ class TeamsBotTest extends TestCase
     {
         $admin = Usuario::create(['entra_oid' => 'oid-admin', 'nome' => 'Admin TI', 'email' => 'ti@empresa.com']);
         $admin->definirPerfis(['admin_tecnologia']);
-        $this->actingAs($admin->fresh())->get(route('admin.teams'))->assertOk()->assertSee('Bot de avaliação')
+        $this->actingAs($admin->fresh())->get(route('admin.teams'))->assertOk()->assertSee('Serviços do bot')->assertSee('Avaliação da OS')->assertSee('Bot · Avaliação da OS')
             ->assertSee('/oee/api/teams/bot');
         $r = $this->get(route('admin.teams.bot.pacote'))->assertOk();
         $zip = new \ZipArchive;

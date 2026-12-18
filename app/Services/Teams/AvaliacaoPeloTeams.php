@@ -2,9 +2,11 @@
 
 namespace App\Services\Teams;
 
+use App\Models\Manutencao\HistoricoOs;
 use App\Models\Manutencao\OrdemServico;
 use App\Services\Manutencao\FluxoOrdemServico;
 use App\Support\AcessoOs;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -17,7 +19,7 @@ use Illuminate\Validation\ValidationException;
  *   reconhecido pelo id do Entra ID de quem clicou. OS já avaliada ou fora de "Concluída" = o cartão só informa.
  * - Depois do clique o cartão é trocado pelo resultado (sem botões), para ninguém clicar de novo.
  */
-class AvaliacaoPeloTeams
+class AvaliacaoPeloTeams implements ServicoBotTeams
 {
     /** Botão => nota gravada (as mesmas do portal: Ótimo = excelente, Bom = boa). */
     public const NOTAS = ['excelente' => 'Ótimo', 'boa' => 'Bom', 'ruim' => 'Ruim'];
@@ -28,6 +30,52 @@ class AvaliacaoPeloTeams
     public const JUSTIFICATIVA_MIN = 15;
 
     public function __construct(private readonly FluxoOrdemServico $fluxo) {}
+
+    public function chave(): string
+    {
+        return 'avaliacao_os';
+    }
+
+    public function nome(): string
+    {
+        return 'Avaliação da OS';
+    }
+
+    public function descricao(): string
+    {
+        return 'Quando a OS é concluída (e no lembrete, '.GatilhosChamadosTeams::DIAS_LEMBRETE.' dias depois), o solicitante '
+            .'avalia o atendimento no próprio Teams. Ótimo e Bom encerram a OS; Ruim exige a justificativa e devolve a OS '
+            .'para a manutenção.';
+    }
+
+    public function interacao(): string
+    {
+        return 'Botões Ótimo · Bom · Ruim (justificativa obrigatória, mínimo '.self::JUSTIFICATIVA_MIN.' caracteres) e Abrir a OS';
+    }
+
+    public function destinatarios(): string
+    {
+        return 'Solicitante do chamado';
+    }
+
+    public function gatilhos(): array
+    {
+        return ['ss_os_concluida', GatilhosChamadosTeams::LEMBRETE];
+    }
+
+    public function verbos(): array
+    {
+        return [self::VERBO];
+    }
+
+    /** Avaliações registradas pelo Teams (cartão do bot ou link) no período. */
+    public function indicadores(CarbonInterface $desde): array
+    {
+        $base = fn () => HistoricoOs::whereIn('acao', ['avaliada', 'avaliada_ruim'])->where('criado_em', '>=', $desde)
+            ->where('observacao', 'like', '%(pelo Teams)%');
+
+        return ['Avaliações pelo Teams' => $base()->count(), 'Avaliadas como Ruim' => $base()->where('acao', 'avaliada_ruim')->count()];
+    }
 
     /**
      * Cartão do aviso de conclusão/lembrete, montado do texto do gatilho (`GatilhosChamadosTeams::texto`): a 1ª linha

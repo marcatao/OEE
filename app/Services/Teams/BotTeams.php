@@ -3,10 +3,13 @@
 namespace App\Services\Teams;
 
 use App\Models\Teams\ConversaBotTeams;
+use App\Models\Teams\GatilhoTeams;
+use App\Models\Teams\MensagemTeams;
 use App\Models\Usuario;
 use Firebase\JWT\JWK;
 use Firebase\JWT\JWT;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -36,6 +39,64 @@ class BotTeams
     public const ESCOPO_BOT = 'https://api.botframework.com/.default';
 
     public const CARTAO = 'application/vnd.microsoft.card.adaptive';
+
+    /** Nome do app no Teams (pedido do usuário em 18/12/2026: UM bot para todos os serviços da Intranet). */
+    public const NOME = 'Bot Intranet Alumbra';
+
+    /** Remetente gravado em `teams_mensagens` antes do nome atual (só leitura, para contar o que já saiu pelo bot). */
+    public const REMETENTES_ANTIGOS = ['Bot do Teams'];
+
+    /**
+     * Serviços do bot, na ordem da tela (cada um implementa `ServicoBotTeams`). Serviço novo = acrescente aqui.
+     *
+     * @var list<class-string<ServicoBotTeams>>
+     */
+    public const SERVICOS = [AvaliacaoPeloTeams::class];
+
+    /** @return list<ServicoBotTeams> */
+    public static function servicos(): array
+    {
+        return array_map(fn (string $c) => app($c), self::SERVICOS);
+    }
+
+    public static function servicoDoVerbo(string $verbo): ?ServicoBotTeams
+    {
+        return collect(self::servicos())->first(fn (ServicoBotTeams $s) => in_array($verbo, $s->verbos(), true));
+    }
+
+    public static function servicoDoGatilho(string $chave): ?ServicoBotTeams
+    {
+        return collect(self::servicos())->first(fn (ServicoBotTeams $s) => in_array($chave, $s->gatilhos(), true));
+    }
+
+    /**
+     * Situação de cada serviço para a tela Parâmetros do Teams: gatilhos (ligados ou não), cartões que o bot entregou e
+     * falhas nos últimos `$dias` dias e os números próprios do serviço.
+     *
+     * @param  Collection<int, GatilhoTeams>  $gatilhos
+     */
+    public static function panorama($gatilhos, int $dias = 30): array
+    {
+        $desde = now()->subDays($dias);
+        $remetentes = array_merge([self::NOME], self::REMETENTES_ANTIGOS);
+
+        return array_map(function (ServicoBotTeams $s) use ($gatilhos, $desde, $remetentes) {
+            $seus = $gatilhos->whereIn('chave', $s->gatilhos())->values();
+            $ids = $seus->pluck('id')->all();
+            $msgs = fn () => MensagemTeams::whereIn('gatilho_id', $ids)->where('criado_em', '>=', $desde);
+            $ligados = $seus->where('ativo', true)->count();
+
+            return [
+                'servico' => $s,
+                'gatilhos' => $seus,
+                'situacao' => ! self::configurado() ? 'bot_desligado' : ($ligados > 0 ? 'ativo' : 'gatilhos_desligados'),
+                'indicadores' => ['Cartões entregues' => $msgs()->whereIn('remetente_email', $remetentes)->where('status', 'enviada')->count()]
+                    + $s->indicadores($desde)
+                    + ['Falhas do bot (seguiram com link)' => $msgs()->where('status', 'erro')
+                        ->where(fn ($q) => collect($remetentes)->each(fn ($r) => $q->orWhere('erro', 'like', $r.':%')))->count()],
+            ];
+        }, self::servicos());
+    }
 
     public static function configurado(): bool
     {

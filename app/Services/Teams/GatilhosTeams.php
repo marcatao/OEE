@@ -69,7 +69,7 @@ class GatilhosTeams
         ],
         'ss_os_concluida' => [
             'nome' => 'Gatilho Teams SS – OS concluída (pedir avaliação)',
-            'descricao' => 'Avisa o solicitante da conclusão, com os links Ruim · Bom · Ótimo para avaliar.',
+            'descricao' => 'Avisa o solicitante da conclusão e pede a avaliação: botões no bot (ou links, sem o bot).',
             'destino' => 'solicitante',
         ],
         'ss_os_cancelada' => [
@@ -438,7 +438,7 @@ class GatilhosTeams
     {
         $chave = $aviso->gatilho?->chave;
         if (! BotTeams::configurado() || ! $aviso->usuario
-            || ! in_array($chave, ['ss_os_concluida', GatilhosChamadosTeams::LEMBRETE], true)) {
+            || ! BotTeams::servicoDoGatilho((string) $chave) instanceof AvaliacaoPeloTeams) {
             return false;
         }
         $os = OrdemServico::withoutGlobalScopes()->find((int) $aviso->registro_id);
@@ -446,7 +446,7 @@ class GatilhosTeams
             return false;
         }
         $msg = new MensagemTeams(['destino_tipo' => 'usuario', 'usuario_id' => $aviso->usuario->id, 'destino_nome' => $aviso->usuario->nome,
-            'texto' => Str::limit(trim($aviso->texto), MensageiroTeams::TEXTO_MAX, ''), 'remetente_email' => 'Bot do Teams',
+            'texto' => Str::limit(trim($aviso->texto), MensageiroTeams::TEXTO_MAX, ''), 'remetente_email' => BotTeams::NOME,
             'gatilho_id' => (int) $aviso->gatilho_id]);
         try {
             $id = app(BotTeams::class)->enviarCartao($aviso->usuario, app(AvaliacaoPeloTeams::class)->cartaoDoAviso($os, $aviso->texto),
@@ -455,7 +455,7 @@ class GatilhosTeams
 
             return true;
         } catch (Throwable $e) {
-            $msg->fill(['status' => 'erro', 'erro' => Str::limit('Bot do Teams: '.$e->getMessage(), 990)])->save();
+            $msg->fill(['status' => 'erro', 'erro' => Str::limit(BotTeams::NOME.': '.$e->getMessage(), 990)])->save();
 
             return false;
         }

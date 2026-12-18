@@ -163,7 +163,11 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   (token da Microsoft conferido — chaves publicadas, emissor, público, serviceUrl, endosso, SÓ o canal `msteams` (Direct Line/Web Chat recusados: o "from" é de quem chama), locatário —, token do bot,
   instalação pelo Graph, `teams_bot_conversas`) e `AvaliacaoPeloTeams` (cartões e clique); rota `TeamsBotController`
   (sem login, 401 sem token válido); pacote do app (manifest + ícones) em `admin.teams.bot.pacote` (`PacoteBotTeams`),
-  passo a passo no "Bot de avaliação" da tela. Teste `TeamsBotTest` (chave só de teste em `tests/fixtures`).
+  tela: seção "Bot Intranet Alumbra" (UM bot para todos os serviços, decisão do usuário em 18/12/2026) com um cartão por
+  serviço (`BotTeams::SERVICOS`, cada um implementa `ServicoBotTeams`: nome, descrição, interação, quem recebe, gatilhos,
+  verbos, `responder`, indicadores de 30 dias via `BotTeams::panorama`); o clique vai ao serviço dono do verbo; gatilhos
+  do bot com a etiqueta "Bot · serviço" e o filtro "Usam o bot"; remetente `BotTeams::NOME`. Serviço novo = classe +
+  entrada em `SERVICOS`. Teste `TeamsBotTest` (chave só de teste em `tests/fixtures`).
 - Todo cadastro tem **unidade** (`manutencao` | `tecnologia` | `ferramentaria` | `ambos` = "Todas", trait
   `App\Models\Concerns\TemUnidade`): escopo global mostra ao usuário logado só as unidades dele + "ambos" (quem tem
   perfis das três unidades vê tudo; sem usuário logado, sem filtro). No formulário use `@include('partials.campo-unidade')` e

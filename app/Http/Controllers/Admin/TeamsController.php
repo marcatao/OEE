@@ -56,6 +56,11 @@ class TeamsController extends Controller
                 'app_id' => BotTeams::appId(),
                 'catalogo' => filled(config('services.teams_bot.catalogo_id')),
                 'endpoint' => rescue(fn () => route('api.teams.bot'), '', false),
+                'nome' => BotTeams::NOME,
+                'versao' => PacoteBotTeams::VERSAO,
+                // Serviços do Bot Intranet Alumbra (18/12/2026): o que cada um faz, gatilhos e números dos últimos 30 dias.
+                'servicos' => BotTeams::panorama($gatilhos),
+                'gatilhos' => collect(BotTeams::servicos())->flatMap(fn ($s) => array_fill_keys($s->gatilhos(), $s->nome()))->all(),
             ],
         ]);
     }

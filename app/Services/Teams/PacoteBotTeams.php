@@ -17,7 +17,7 @@ class PacoteBotTeams
     public const VERSAO = '1.0.1';
 
     /** Nome do app no Teams (pedido do usuário em 18/12/2026; até 30 caracteres). */
-    public const NOME = 'Bot Intranet Alumbra';
+    public const NOME = BotTeams::NOME;
 
     public function manifesto(): array
     {

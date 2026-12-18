@@ -2841,6 +2841,31 @@ dialog.ampliar img { max-width:100%; max-height:calc(100vh - 4rem); object-fit:c
 .teams-msg[open] > summary { font-weight:600; }
 .teams-msg-corpo { margin-top:.5rem; padding:.6rem .75rem; border:1px solid var(--borda); border-radius:8px; font-size:.88rem; }
 .teams-msg-corpo p { margin:.4rem 0 0; }
+/* Bot Intranet Alumbra (18/12/2026): um bot para todos os serviços; tabela dos serviços e etiqueta "Bot" nos gatilhos. */
+.teams-bot { margin-top:1.25rem; }
+.teams-bot-cabecalho { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem .75rem; }
+.teams-bot-cabecalho h2 { margin:0; }
+.teams-bot-explica { margin:.35rem 0 0; max-width:62rem; font-size:.9rem; }
+.teams-bot-fatos { list-style:none; display:flex; flex-wrap:wrap; gap:.4rem 1.5rem; margin:.85rem 0 0; padding:.6rem .8rem; border:1px solid var(--borda); border-radius:10px; background:var(--fundo); font-size:.88rem; }
+.teams-bot-fatos li { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; }
+.teams-bot-fatos code { word-break:break-all; }
+.teams-bot-subtitulo { margin:1.1rem 0 .5rem; font-size:1rem; }
+.teams-bot-lista { display:grid; gap:.75rem; }
+.teams-bot-servico { border:1px solid var(--borda); border-left:4px solid var(--primaria); border-radius:10px; padding:.8rem 1rem; }
+.teams-bot-servico-topo { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .75rem; }
+.teams-bot-servico-topo h4 { margin:0; font-size:.98rem; }
+.teams-bot-servico-descricao { margin:.35rem 0 0; font-size:.88rem; color:var(--suave); max-width:62rem; }
+.teams-bot-servico-dados { display:grid; grid-template-columns:repeat(auto-fit, minmax(13rem, 1fr)); gap:.75rem 1.25rem; margin:.75rem 0 0; }
+.teams-bot-servico-dados dt { font-size:.72rem; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--suave); margin-bottom:.25rem; }
+.teams-bot-servico-dados dd { margin:0; font-size:.88rem; }
+.teams-bot-gatilhos, .teams-bot-numeros { list-style:none; margin:0; padding:0; display:grid; gap:.3rem; }
+.teams-bot-gatilhos li { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; }
+.teams-bot-numeros li { display:flex; justify-content:space-between; gap:.75rem; }
+.teams-bot-numeros span { color:var(--suave); }
+.teams-bot-numeros strong { font-variant-numeric:tabular-nums; }
+.teams-bot-nota { margin:.6rem 0 0; font-size:.8rem; }
+.etiqueta.teams-etq-bot { color:var(--primaria); background:var(--primaria-suave); border-color:transparent; text-decoration:none; font-size:.72rem; align-self:flex-start; }
+a.etiqueta.teams-etq-bot:hover, a.etiqueta.teams-etq-bot:focus-visible { text-decoration:underline; }
 @media (max-width: 62rem) {
   .teams-gt-cabecalho { display:none; }
   .teams-gt-linha { grid-template-columns:1fr; gap:.5rem; }
