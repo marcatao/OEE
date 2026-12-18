@@ -4355,16 +4355,38 @@ body.tv-ferr { font-size:max(11px, .72vw); }
 .pc-apelido-editar:hover, .pc-apelido-editar:focus-visible { border-style:solid; border-color:var(--primaria); }
 .pcc-sub { margin:1rem 0 .25rem; font-size:1rem; }
 
-/* Compras › Visão por centro de custo: pedido em duas linhas (dados + detalhe com solicitante, itens, CC destino,
-   aprovado por e os botões de observação e títulos). */
-.pcc-pedidos tbody.pcc-pedido + tbody.pcc-pedido tr:first-child td { border-top:2px solid var(--borda-forte); }
-.pcc-pedidos tr.pcc-detalhe td { padding-top:.1rem; background:var(--fundo); }
-.pcc-info { display:grid; grid-template-columns:minmax(10rem, 1fr) minmax(16rem, 3fr) minmax(12rem, 1.5fr) minmax(12rem, 1.5fr); gap:.5rem 1.25rem; margin:.25rem 0 .5rem; }
-.pcc-info dt { font-size:.78rem; color:var(--suave); font-weight:600; }
-.pcc-info dd { margin:0; }
-.pcc-item { display:block; }
-.pcc-botoes { display:flex; flex-wrap:wrap; gap:.5rem; }
+/* Compras › Visão por centro de custo: um cartão por pedido (cabeçalho, valores com rótulo, dados, itens e ações). */
+.pcc-legenda { display:flex; flex-wrap:wrap; gap:.35rem 1.25rem; font-size:.85rem; color:var(--suave); margin:.25rem 0 .75rem; }
+.pcc-legenda strong { color:var(--texto); margin-right:.25rem; }
+.pcc-barra-lista { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:.5rem 1rem; margin-bottom:.75rem; }
+.pcc-filtro { display:flex; flex-direction:column; gap:.25rem; flex:1 1 22rem; max-width:32rem; font-size:.9rem; }
+.pcc-lista { display:flex; flex-direction:column; gap:1rem; }
+.pcc-ped { border:1px solid var(--borda-forte); border-left:4px solid var(--primaria); border-radius:.6rem; padding:1rem 1.1rem; background:var(--cartao); display:flex; flex-direction:column; gap:.85rem; }
+.pcc-ped[hidden] { display:none; }
+.pcc-ped-cab { display:grid; grid-template-columns:auto 1fr auto; gap:.25rem 1.25rem; align-items:start; }
+.pcc-ped-id { display:flex; flex-direction:column; }
+.pcc-ped-num { font-size:1.15rem; font-weight:700; white-space:nowrap; }
+.pcc-ped-forn { display:flex; flex-direction:column; gap:.2rem; min-width:0; }
+.pcc-ped-forn strong { font-size:1.05rem; }
+.pcc-ped-valores { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:.6rem; }
+.pcc-ped-valores > div { background:var(--fundo); border:1px solid var(--borda); border-radius:.5rem; padding:.55rem .75rem; display:flex; flex-direction:column; }
+.pcc-ped-valores > div > span { font-size:.8rem; font-weight:600; color:var(--suave); }
+.pcc-ped-valores > div > strong { font-size:1.15rem; }
+.pcc-ped-valores > div > small { color:var(--suave); }
+.pcc-ped-valores > .pcc-ped-aberto { border-color:var(--alerta); }
+.pcc-ped-valores > .pcc-ped-aberto > strong { color:var(--alerta); }
+.pcc-ped-valores > .pcc-ped-progresso { grid-column:1 / -1; background:none; border:0; padding:0; gap:.25rem; }
+.pcc-ped-dados { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:.5rem 1.25rem; margin:0; }
+.pcc-ped-dados dt { font-size:.8rem; font-weight:600; color:var(--suave); }
+.pcc-ped-dados dd { margin:0; }
+.pcc-linha { display:block; }
+.pcc-ped-itens { margin:0; }
+.pcc-ped-acoes { display:flex; flex-wrap:wrap; gap:.5rem; border-top:1px solid var(--borda); padding-top:.75rem; }
 .pcc-dialogo-largo { width:min(60rem, 94vw); }
 .pcc-obs { white-space:pre-wrap; margin:.5rem 0; }
-@media (max-width: 900px) { .pcc-info { grid-template-columns:1fr 1fr; } }
-@media (max-width: 560px) { .pcc-info { grid-template-columns:1fr; } }
+@media (max-width: 900px) {
+  .pcc-ped-cab { grid-template-columns:1fr auto; }
+  .pcc-ped-forn { grid-column:1 / -1; grid-row:2; }
+  .pcc-ped-valores { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .pcc-ped-dados { grid-template-columns:1fr; }
+}

@@ -42,108 +42,169 @@
 @else
   @php($r = $dados['resumo'])
   <section class="cartao">
-    <h2 style="margin-top:0">Pedidos do mês <small class="suave">{{ $centros[$centro] ?? $centro }} · {{ $rotuloMes }} · {{ count($dados['pedidos']) }} {{ count($dados['pedidos']) === 1 ? 'pedido' : 'pedidos' }}</small></h2>
-    <p class="suave"><small>Valor = valor do pedido · NF lançada = notas de entrada com este pedido (SD1) · Pago = baixas dos
-      títulos que as notas geraram (SE2); nota com mais de um pedido = parte deste pedido.</small></p>
-    <div class="rolagem" tabindex="0" role="region" aria-label="Pedidos do mês">
-    <table class="tabela pcc-pedidos">
-      <thead><tr><th>Pedido</th><th>Fornecedor</th><th>Emissão</th><th class="num">Valor</th><th class="num">NF lançada</th><th class="num">Pago</th><th>Situação</th></tr></thead>
-      @forelse ($dados['pedidos'] as $p)
-        @php($idp = $p->c7_filial.'-'.$p->c7_num)
-        @php($n = $p->notas)
-        <tbody class="pcc-pedido">
-          <tr>
-            <td><a href="{{ route('compras.pedidos.show', ['numero' => $p->c7_num, 'filial' => $p->c7_filial]) }}"><code>{{ $p->c7_num }}</code></a></td>
-            <td class="quebra">{{ $p->fornecedor_nome }}
-              <br>@include('compras._apelidos', ['id' => 'apelido-'.$idp, 'itens' => $p->apelido_itens, 'titulo' => 'pedido '.$p->c7_num.' · '.$p->fornecedor_nome])</td>
-            <td>{{ $data($p->emissao) }}</td>
-            <td class="num">{{ $moeda($p->valor) }}</td>
-            <td class="num">{{ $n ? $moeda($n['valor_nf']) : '—' }}</td>
-            <td class="num">@if ($n && $n['titulos'] !== []){{ $moeda($n['pago']) }}@if ($n['a_pagar'] > 0.005)<br><small class="suave">a pagar {{ $moeda($n['a_pagar']) }}</small>@endif @else — @endif</td>
-            <td><span class="pc-situacao pc-{{ $p->situacao }}">{{ $situacoes[$p->situacao]['rotulo'] }}</span></td>
-          </tr>
-          <tr class="pcc-detalhe">
-            <td colspan="7">
-              <dl class="pcc-info">
-                <div><dt>Solicitante</dt><dd>{{ $p->comprador ?: '—' }}</dd></div>
-                <div class="pcc-info-itens"><dt>{{ count($p->lista_itens) === 1 ? 'Item' : 'Itens' }}</dt><dd>
-                  @foreach ($p->lista_itens as $i)
-                    <span class="pcc-item"><code>{{ $i->produto }}</code> {{ $i->descricao }}
-                      <small class="suave">{{ \App\Support\Formato::quantidade($i->quantidade) }} {{ $i->um }} · {{ $moeda($i->valor) }}</small></span>
-                  @endforeach</dd></div>
-                <div><dt>Centro de custo destino</dt><dd>
-                  @forelse ($p->cc_destino_nomes as $c){{ $c['codigo'] }}@if ($c['nome'] !== '') — {{ $c['nome'] }}@endif @if (! $loop->last)<br>@endif
-                  @empty — @endforelse</dd></div>
-                <div><dt>Aprovado por</dt><dd>
-                  @forelse ($p->aprovado_por as $a){{ $a['nome'] }} <small class="suave">{{ $data($a['data']) }}</small>@if (! $loop->last)<br>@endif
-                  @empty <span class="suave">{{ $p->situacao === 'aprovacao' ? 'aguardando aprovação' : 'sem alçada registrada' }}</span>@endforelse</dd></div>
-              </dl>
-              <div class="pcc-botoes">
-                <button type="button" class="botao secundario pequeno" data-abrir-dialogo="obs-{{ $idp }}" @disabled($p->observacoes === [])>
-                  Ver observação{{ $p->observacoes === [] ? ' (sem)' : '' }}</button>
-                <button type="button" class="botao secundario pequeno" data-abrir-dialogo="tit-{{ $idp }}" @disabled(! $n)>
-                  Ver títulos{{ $n ? ' ('.count($n['titulos']).')' : ' (sem NF)' }}</button>
-              </div>
-              @if ($p->observacoes !== [])
-                <dialog class="dialogo" id="obs-{{ $idp }}">
-                  <h2>Observação — pedido {{ $p->c7_num }}</h2>
-                  @foreach ($p->observacoes as $o)
-                    <p class="pcc-obs">@if (count($p->observacoes) > 1)<small class="suave">Item {{ $o['item'] }}</small><br>@endif{{ $o['texto'] }}</p>
-                  @endforeach
-                  <div class="acoes"><button class="botao secundario" type="button" data-fechar-dialogo>Fechar</button></div>
-                </dialog>
-              @endif
-              @if ($n)
-                <dialog class="dialogo pcc-dialogo-largo" id="tit-{{ $idp }}">
-                  <h2>Notas e títulos — pedido {{ $p->c7_num }}</h2>
-                  <p class="suave"><small>{{ $p->fornecedor_nome }} · NF lançada {{ $moeda($n['valor_nf']) }} · pago {{ $moeda($n['pago']) }}
-                    @if ($n['a_pagar'] > 0.005) · a pagar {{ $moeda($n['a_pagar']) }}@endif</small></p>
-                  <h3 class="pcc-sub">Notas de entrada</h3>
-                  <div class="rolagem" tabindex="0" role="region" aria-label="Notas do pedido {{ $p->c7_num }}">
-                  <table class="tabela">
-                    <thead><tr><th>Nota</th><th>Emissão</th><th>Lançada</th><th class="num">Valor do pedido</th><th class="num">Total da nota</th></tr></thead>
-                    <tbody>
-                    @foreach ($n['notas'] as $nf)
-                      <tr><td><code>{{ $nf['doc'] }}</code>@if ($nf['serie'] !== '')/{{ $nf['serie'] }}@endif
-                          @if ($nf['sem_titulo'])<br><small class="suave">não gerou título</small>@endif</td>
-                        <td>{{ $data($nf['emissao']) }}</td><td>{{ $data($nf['lancamento']) }}</td>
-                        <td class="num">{{ $moeda($nf['valor']) }}</td>
-                        <td class="num">{{ $moeda($nf['total_nota']) }}@if ($nf['compartilhada'])<br><small class="suave">nota com outros pedidos</small>@endif</td></tr>
-                    @endforeach
-                    </tbody>
-                  </table>
-                  </div>
-                  <h3 class="pcc-sub">Títulos a pagar</h3>
-                  @if ($n['titulos'] === [])
-                    <p class="suave">Nenhum título encontrado para as notas deste pedido.</p>
-                  @else
-                  <div class="rolagem" tabindex="0" role="region" aria-label="Títulos do pedido {{ $p->c7_num }}">
-                  <table class="tabela">
-                    <thead><tr><th>Título</th><th>Nota</th><th>Vencimento</th><th>Baixa</th><th class="num">Valor</th><th class="num">Pago</th><th class="num">Saldo</th></tr></thead>
-                    <tbody>
-                    @foreach ($n['titulos'] as $t)
-                      <tr><td><code>{{ $t['prefixo'] }} {{ $t['numero'] }}{{ $t['parcela'] !== '' ? ' / '.$t['parcela'] : '' }}</code> <small class="suave">{{ $t['tipo'] }}</small>
-                          @if ($t['historico'] !== '')<br><small class="suave">{{ $t['historico'] }}</small>@endif</td>
-                        <td>{{ $t['nota'] }}</td><td>{{ $data($t['vencimento']) }}</td><td>{{ $data($t['baixa']) }}</td>
-                        <td class="num">{{ $moeda($t['valor']) }}</td><td class="num">{{ $moeda($t['pago']) }}</td>
-                        <td class="num">@if ($t['saldo'] > 0.005)<strong>{{ $moeda($t['saldo']) }}</strong>@else<span class="pc-situacao pc-encerrado">Pago</span>@endif</td></tr>
-                    @endforeach
-                    </tbody>
-                  </table>
-                  </div>
-                  @endif
-                  <div class="acoes"><button class="botao secundario" type="button" data-fechar-dialogo>Fechar</button></div>
-                </dialog>
-              @endif
-            </td>
-          </tr>
-        </tbody>
-      @empty
-        <tbody><tr><td colspan="7" class="suave">Nenhum pedido neste mês.</td></tr></tbody>
-      @endforelse
-    </table>
+    <h2 style="margin-top:0">Pedidos do mês <small class="suave">{{ $centros[$centro] ?? $centro }} · {{ $rotuloMes }}</small></h2>
+    <div class="pcc-legenda" role="note">
+      <span><strong>Valor do pedido</strong> o que foi comprado</span>
+      <span><strong>NF lançada</strong> notas de entrada já registradas para o pedido</span>
+      <span><strong>Pago</strong> parte dos títulos dessas notas que já foi baixada</span>
+      <span><strong>A pagar</strong> saldo dos títulos ainda em aberto</span>
+    </div>
+
+    @if ($dados['pedidos'] !== [])
+      <div class="pcc-barra-lista">
+        <label class="pcc-filtro">Procurar nos pedidos
+          <input type="search" placeholder="Nº, fornecedor, item, solicitante…" data-pcc-filtro autocomplete="off"></label>
+        <span class="suave" data-pcc-contagem>{{ count($dados['pedidos']) }} {{ count($dados['pedidos']) === 1 ? 'pedido' : 'pedidos' }}, do maior para o menor valor</span>
+      </div>
+    @endif
+
+    <div class="pcc-lista">
+    @forelse ($dados['pedidos'] as $p)
+      @php($idp = $p->c7_filial.'-'.$p->c7_num)
+      @php($n = $p->notas)
+      @php($temTitulos = $n && $n['titulos'] !== [])
+      @php($pctPago = $p->valor > 0 && $temTitulos ? min(100, round($n['pago'] / $p->valor * 100)) : 0)
+      <article class="pcc-ped" data-pcc-texto="{{ \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii(implode(' ', array_merge(
+          [$p->c7_num, $p->fornecedor_nome, $p->comprador], collect($p->lista_itens)->flatMap(fn ($i) => [$i->produto, $i->descricao])->all(),
+          collect($p->apelido_itens)->pluck('apelido')->all())))) }}">
+        <header class="pcc-ped-cab">
+          <div class="pcc-ped-id">
+            <a class="pcc-ped-num" href="{{ route('compras.pedidos.show', ['numero' => $p->c7_num, 'filial' => $p->c7_filial]) }}">Pedido {{ $p->c7_num }}</a>
+            <span class="suave">emitido em {{ $data($p->emissao) }}</span>
+          </div>
+          <div class="pcc-ped-forn">
+            <strong class="quebra">{{ $p->fornecedor_nome }}</strong>
+            @include('compras._apelidos', ['id' => 'apelido-'.$idp, 'itens' => $p->apelido_itens, 'titulo' => 'pedido '.$p->c7_num.' · '.$p->fornecedor_nome])
+          </div>
+          <span class="pc-situacao pc-{{ $p->situacao }}">{{ $situacoes[$p->situacao]['rotulo'] }}</span>
+        </header>
+
+        <div class="pcc-ped-valores">
+          <div><span>Valor do pedido</span><strong>{{ $moeda($p->valor) }}</strong>
+            <small>{{ count($p->lista_itens) }} {{ count($p->lista_itens) === 1 ? 'item' : 'itens' }}</small></div>
+          <div><span>NF lançada</span><strong>{{ $n ? $moeda($n['valor_nf']) : '—' }}</strong>
+            <small>@if ($n){{ count($n['notas']) }} {{ count($n['notas']) === 1 ? 'nota' : 'notas' }}@else nenhuma nota ainda @endif</small></div>
+          <div><span>Pago</span><strong>{{ $temTitulos ? $moeda($n['pago']) : '—' }}</strong>
+            <small>@if ($temTitulos){{ count($n['titulos']) }} {{ count($n['titulos']) === 1 ? 'título' : 'títulos' }}@elseif ($n) nota sem título @else sem nota, sem título @endif</small></div>
+          <div class="{{ $temTitulos && $n['a_pagar'] > 0.005 ? 'pcc-ped-aberto' : '' }}"><span>A pagar</span>
+            <strong>{{ $temTitulos ? $moeda($n['a_pagar']) : '—' }}</strong>
+            <small>@if ($temTitulos && $n['a_pagar'] <= 0.005) tudo pago @elseif ($temTitulos) em aberto @else — @endif</small></div>
+          <div class="pcc-ped-progresso" role="img" aria-label="{{ $pctPago }}% do valor do pedido já pago">
+            <span class="pcc-trilha"><i style="width: {{ $pctPago }}%"></i></span>
+            <small>{{ $pctPago }}% do valor do pedido já pago</small>
+          </div>
+        </div>
+
+        <dl class="pcc-ped-dados">
+          <div><dt>Solicitante</dt><dd>{{ $p->comprador ?: '—' }}</dd></div>
+          <div><dt>Aprovado por</dt><dd>
+            @forelse ($p->aprovado_por as $a)<span class="pcc-linha">{{ $a['nome'] }} <small class="suave">em {{ $data($a['data']) }}</small></span>
+            @empty <span class="suave">{{ $p->situacao === 'aprovacao' ? 'Ainda aguardando aprovação' : 'Sem alçada registrada' }}</span>@endforelse</dd></div>
+          <div><dt>Centro de custo destino</dt><dd>
+            @forelse ($p->cc_destino_nomes as $c)<span class="pcc-linha">{{ $c['nome'] !== '' ? $c['nome'] : 'CC '.$c['codigo'] }} <small class="suave">{{ $c['codigo'] }}</small></span>
+            @empty <span class="suave">Não informado</span>@endforelse</dd></div>
+        </dl>
+
+        <div class="rolagem" tabindex="0" role="region" aria-label="Itens do pedido {{ $p->c7_num }}">
+        <table class="tabela pcc-ped-itens">
+          <thead><tr><th>Item comprado</th><th class="num">Quantidade</th><th class="num">Valor</th><th>CC destino</th></tr></thead>
+          <tbody>
+          @foreach ($p->lista_itens as $i)
+            <tr><td class="quebra">{{ $i->descricao !== '' ? $i->descricao : $i->produto }} <small class="suave">{{ $i->produto }}</small></td>
+              <td class="num">{{ \App\Support\Formato::quantidade($i->quantidade) }} {{ $i->um }}</td>
+              <td class="num">{{ $moeda($i->valor) }}</td>
+              <td>{{ $i->cc_destino !== '' ? $i->cc_destino : '—' }}</td></tr>
+          @endforeach
+          </tbody>
+        </table>
+        </div>
+
+        <footer class="pcc-ped-acoes">
+          <button type="button" class="botao secundario pequeno" data-abrir-dialogo="obs-{{ $idp }}" @disabled($p->observacoes === [])>
+            {{ $p->observacoes === [] ? 'Sem observação' : 'Ver observação' }}</button>
+          <button type="button" class="botao secundario pequeno" data-abrir-dialogo="tit-{{ $idp }}" @disabled(! $n)>
+            {{ $n ? 'Ver notas e títulos ('.count($n['titulos']).')' : 'Sem nota lançada' }}</button>
+          <a class="botao secundario pequeno" href="{{ route('compras.pedidos.show', ['numero' => $p->c7_num, 'filial' => $p->c7_filial]) }}">Abrir o pedido completo</a>
+        </footer>
+      @if ($p->observacoes !== [])
+        <dialog class="dialogo" id="obs-{{ $idp }}">
+          <h2>Observação — pedido {{ $p->c7_num }}</h2>
+          @foreach ($p->observacoes as $o)
+            <p class="pcc-obs">@if (count($p->observacoes) > 1)<small class="suave">Item {{ $o['item'] }}</small><br>@endif{{ $o['texto'] }}</p>
+          @endforeach
+          <div class="acoes"><button class="botao secundario" type="button" data-fechar-dialogo>Fechar</button></div>
+        </dialog>
+      @endif
+      @if ($n)
+        <dialog class="dialogo pcc-dialogo-largo" id="tit-{{ $idp }}">
+          <h2>Notas e títulos — pedido {{ $p->c7_num }}</h2>
+          <p class="suave"><small>{{ $p->fornecedor_nome }} · NF lançada {{ $moeda($n['valor_nf']) }} · pago {{ $moeda($n['pago']) }}
+            @if ($n['a_pagar'] > 0.005) · a pagar {{ $moeda($n['a_pagar']) }}@endif</small></p>
+          <h3 class="pcc-sub">Notas de entrada</h3>
+          <div class="rolagem" tabindex="0" role="region" aria-label="Notas do pedido {{ $p->c7_num }}">
+          <table class="tabela">
+            <thead><tr><th>Nota</th><th>Emissão</th><th>Lançada</th><th class="num">Valor do pedido</th><th class="num">Total da nota</th></tr></thead>
+            <tbody>
+            @foreach ($n['notas'] as $nf)
+              <tr><td><code>{{ $nf['doc'] }}</code>@if ($nf['serie'] !== '')/{{ $nf['serie'] }}@endif
+                  @if ($nf['sem_titulo'])<br><small class="suave">não gerou título</small>@endif</td>
+                <td>{{ $data($nf['emissao']) }}</td><td>{{ $data($nf['lancamento']) }}</td>
+                <td class="num">{{ $moeda($nf['valor']) }}</td>
+                <td class="num">{{ $moeda($nf['total_nota']) }}@if ($nf['compartilhada'])<br><small class="suave">nota com outros pedidos</small>@endif</td></tr>
+            @endforeach
+            </tbody>
+          </table>
+          </div>
+          <h3 class="pcc-sub">Títulos a pagar</h3>
+          @if ($n['titulos'] === [])
+            <p class="suave">Nenhum título encontrado para as notas deste pedido.</p>
+          @else
+          <div class="rolagem" tabindex="0" role="region" aria-label="Títulos do pedido {{ $p->c7_num }}">
+          <table class="tabela">
+            <thead><tr><th>Título</th><th>Nota</th><th>Vencimento</th><th>Baixa</th><th class="num">Valor</th><th class="num">Pago</th><th class="num">Saldo</th></tr></thead>
+            <tbody>
+            @foreach ($n['titulos'] as $t)
+              <tr><td><code>{{ $t['prefixo'] }} {{ $t['numero'] }}{{ $t['parcela'] !== '' ? ' / '.$t['parcela'] : '' }}</code> <small class="suave">{{ $t['tipo'] }}</small>
+                  @if ($t['historico'] !== '')<br><small class="suave">{{ $t['historico'] }}</small>@endif</td>
+                <td>{{ $t['nota'] }}</td><td>{{ $data($t['vencimento']) }}</td><td>{{ $data($t['baixa']) }}</td>
+                <td class="num">{{ $moeda($t['valor']) }}</td><td class="num">{{ $moeda($t['pago']) }}</td>
+                <td class="num">@if ($t['saldo'] > 0.005)<strong>{{ $moeda($t['saldo']) }}</strong>@else<span class="pc-situacao pc-encerrado">Pago</span>@endif</td></tr>
+            @endforeach
+            </tbody>
+          </table>
+          </div>
+          @endif
+          <div class="acoes"><button class="botao secundario" type="button" data-fechar-dialogo>Fechar</button></div>
+        </dialog>
+      @endif
+      </article>
+    @empty
+      <p class="suave">Nenhum pedido neste mês.</p>
+    @endforelse
+    <p class="suave" data-pcc-vazio hidden>Nenhum pedido encontrado com esse texto.</p>
     </div>
   </section>
+  <script>
+    (function () {
+      var campo = document.querySelector('[data-pcc-filtro]');
+      if (!campo) return;
+      var pedidos = Array.prototype.slice.call(document.querySelectorAll('.pcc-ped'));
+      var contagem = document.querySelector('[data-pcc-contagem]');
+      var vazio = document.querySelector('[data-pcc-vazio]');
+      var texto = contagem.textContent;
+      campo.addEventListener('input', function () {
+        var termos = campo.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/).filter(Boolean);
+        var vistos = 0;
+        pedidos.forEach(function (p) {
+          var ok = termos.every(function (t) { return p.dataset.pccTexto.indexOf(t) !== -1; });
+          p.hidden = !ok;
+          if (ok) vistos++;
+        });
+        contagem.textContent = termos.length ? vistos + ' de ' + pedidos.length + ' pedidos' : texto;
+        vazio.hidden = vistos !== 0;
+      });
+    })();
+  </script>
 
   <section class="cartao">
     <h2 style="margin-top:0">Resumo do mês <small class="suave">{{ $rotuloMes }}</small></h2>

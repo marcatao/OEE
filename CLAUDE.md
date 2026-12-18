@@ -344,8 +344,11 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   permissão, volta para a tela de origem) na lista de pedidos, na página do pedido (topo + cada item) e na Visão por
   centro de custo; a busca da lista procura também no apelido. **Visão por CC refeita** (pedido do usuário em 18/12/2026):
   cada quadro na largura inteira e "Pedidos do mês" PRIMEIRO (depois Resumo, Mês a mês, Principais fornecedores, Por
-  apelido); cada pedido em duas linhas (Valor · NF lançada · Pago; embaixo Solicitante = `comprador_nome`, itens, CC
-  destino, "Aprovado por" = SCR CR_STATUS 03, botões "Ver observação" = C7_OBS e "Ver títulos" em `<dialog>`). Notas e
+  apelido); cada pedido num CARTÃO (`.pcc-ped`, refeito no mesmo dia: "a tabela ficou confusa"): cabeçalho (nº, emissão,
+  fornecedor + apelido, situação), quatro valores com rótulo (Valor do pedido · NF lançada · Pago · A pagar) + barra "% já
+  pago", Solicitante = `comprador_nome`, "Aprovado por" = SCR CR_STATUS 03, CC destino, tabela dos itens e as ações "Ver
+  observação" = C7_OBS, "Ver notas e títulos" (`<dialog>`) e "Abrir o pedido completo"; legenda dos valores no topo e
+  busca no navegador (`[data-pcc-filtro]`). Notas e
   títulos = cópias NOVAS pela procedure `dbo.sp_sincronizar_notas_pedidos_compra` (item `notas_pedidos_compra`, depois dos
   pedidos; só o que mudou como as outras): `notas_entrada_compra` = SD1010 com D1_PEDIDO + F1_PREFIXO/F1_DUPL da SF1010,
   `titulos_pagar_compra` = SE2010 com E2_ORIGEM MATA100/MATA103. Regra única `App\Services\Compras\NotasTitulosPedidos`:

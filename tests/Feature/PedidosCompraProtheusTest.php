@@ -248,7 +248,7 @@ class PedidosCompraProtheusTest extends TestCase
         $this->actingAs($this->usuario(['admin_tecnologia']));
         $html = $this->get('/oee/compras/centro-de-custo?cc=3003&mes=2026-12')->assertOk()
             ->assertSee('ANA COMPRADORA')->assertSee('NOTEBOOK')->assertSee('ALMOXARIFADO GERAL')->assertSee('JOAO DIRETOR')
-            ->assertSee('ENTREGAR NA PORTARIA 2')->assertSee('Ver títulos (2)')->assertSee('000123456')->getContent();
+            ->assertSee('ENTREGAR NA PORTARIA 2')->assertSee('Ver notas e títulos (2)')->assertSee('000123456')->getContent();
         // Pedidos do mês vêm antes do resumo e do gráfico.
         $this->assertLessThan(strpos($html, 'Resumo do mês'), strpos($html, 'Pedidos do mês'));
         $this->assertLessThan(strpos($html, 'Mês a mês'), strpos($html, 'Resumo do mês'));
