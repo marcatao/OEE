@@ -112,6 +112,10 @@ final class PainelPedidosCompra
                         ->whereColumn('compras_apelidos.fornecedor_cod', 'pedidos_compra_protheus.c7_fornece')
                         ->whereColumn('compras_apelidos.fornecedor_loja', 'pedidos_compra_protheus.c7_loja')
                         ->whereRaw('UPPER(compras_apelidos.apelido) LIKE ?', [$termo]))
+                    ->orWhereExists(fn ($t) => $t->selectRaw('1')->from('compras_pedido_tags')->whereNull('compras_pedido_tags.removido_em')
+                        ->whereColumn('compras_pedido_tags.c7_num', 'pedidos_compra_protheus.c7_num')
+                        ->whereColumn('compras_pedido_tags.c7_filial', 'pedidos_compra_protheus.c7_filial')
+                        ->whereRaw('UPPER(compras_pedido_tags.tag) LIKE ?', [$termo]))
                     ->orWhereIn('fornecedor_id', fn ($f) => $f->select('id')->from('fornecedores')
                         ->whereRaw('UPPER(a2_nome) LIKE ?', [$termo])->orWhereRaw('UPPER(a2_nreduz) LIKE ?', [$termo])
                         ->orWhere('a2_cgc', 'like', $termo))));
@@ -191,8 +195,10 @@ final class PainelPedidosCompra
         // Apelidos (fornecedor + produto) dos itens dos pedidos da página.
         $linhas = $this->itensDosPedidos($itens);
         $mapa = (new ApelidosCompras)->mapa($linhas->flatten(1));
+        $tags = (new TagsPedidosCompra)->dosPedidos($itens);
         foreach ($itens as $p) {
             $p->apelido_itens = ApelidosCompras::itensParaEditar($linhas->get($p->c7_filial.'|'.$p->c7_num, []), $mapa);
+            $p->tags = $tags[TagsPedidosCompra::chave($p->c7_filial, $p->c7_num)] ?? [];
         }
         $descricoes = $this->descricoesCc($itens->flatMap(fn ($p) => [$p->cc_destino, $p->cc_origem])->all());
         foreach ($itens as $p) {
@@ -338,7 +344,9 @@ final class PainelPedidosCompra
             ->orderBy('cr_nivel')->orderBy('cr_aprov')->get();
         $usuarios = $this->usuariosProtheus($aprovacoes->pluck('cr_user')->all());
 
-        return compact('itens', 'filial', 'fornecedor', 'aprovacoes', 'usuarios', 'resumo', 'ccs', 'apelidos', 'apelidoItens') + ['numero' => $numero];
+        $tags = (new TagsPedidosCompra)->dosPedidos([(object) ['c7_filial' => $filial, 'c7_num' => $numero]])[TagsPedidosCompra::chave($filial, $numero)] ?? [];
+
+        return compact('itens', 'filial', 'fornecedor', 'aprovacoes', 'usuarios', 'resumo', 'ccs', 'apelidos', 'apelidoItens', 'tags') + ['numero' => $numero];
     }
 
     /** Situação de um item (para a tabela de itens do pedido). */

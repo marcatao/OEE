@@ -13,10 +13,11 @@
 <section class="cartao">
   <p class="trilha">Compras › <a href="{{ route('compras.pedidos.index') }}">Pedidos de compra</a></p>
   <div class="tl-topo">
-    <h1>Pedido de compra {{ $numero }} <small class="suave">filial {{ $filial }}</small>
-      @include('compras._apelidos', ['id' => 'apelido-pedido', 'itens' => $apelidoItens, 'titulo' => 'pedido '.$numero])</h1>
+    <h1>Pedido de compra {{ $numero }} <small class="suave">filial {{ $filial }}</small></h1>
     @if ($resumo)<span class="pc-situacao pc-{{ $resumo->situacao }}">{{ $situacoes[$resumo->situacao]['rotulo'] }}</span>@endif
   </div>
+  <div class="pc-tags-pedido"><span class="suave">Tags do pedido</span>
+    @include('compras._tags', ['filial' => $filial, 'numero' => $numero, 'tags' => $tags])</div>
   <div class="kpis">
     <div class="kpi"><div><span>Fornecedor</span><strong>{{ $fornecedor ? trim($fornecedor->a2_nome) : 'Fornecedor '.rtrim($primeiro->c7_fornece).' (sem cadastro)' }}</strong>
       <small>{{ rtrim($primeiro->c7_fornece) }} / {{ rtrim($primeiro->c7_loja) }}@if ($fornecedor && trim((string) $fornecedor->a2_nreduz) !== '') · {{ trim($fornecedor->a2_nreduz) }}@endif @if ($fornecedor?->a2_cgc) · CNPJ/CPF {{ $fornecedor->a2_cgc }}@endif @if ($fornecedor?->bloqueado()) · bloqueado no Protheus @endif</small></div></div>
@@ -73,7 +74,7 @@
       <tr>
         <td>{{ $i->c7_item }}</td>
         <td class="quebra"><code>{{ rtrim($i->c7_produto) }}</code> {{ $i->c7_descri }}
-          @if ($ap = \App\Services\Compras\ApelidosCompras::doItem($apelidos, $i))<br><span class="pc-apelido">{{ $ap }}</span>@endif
+          <br>@include('compras._apelido-item', ['id' => 'apelido-item-'.$loop->index, 'editar' => \App\Services\Compras\ApelidosCompras::itensParaEditar([$i], $apelidos)[0], 'titulo' => trim($i->c7_descri) ?: rtrim($i->c7_produto)])
           @if (trim($i->c7_numsc) !== '')<br><small class="suave">solicitação {{ $i->c7_numsc }}</small>@endif
           @if (trim($i->c7_obs) !== '')<br><small class="suave">{{ $i->c7_obs }}</small>@endif</td>
         <td class="num">{{ $qtd($i->c7_quant) }} {{ $i->c7_um }}</td>
@@ -92,4 +93,5 @@
   </table>
   </div>
 </section>
+@include('compras._tags-sugestoes')
 @endsection

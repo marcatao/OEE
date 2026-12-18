@@ -248,7 +248,7 @@ class PedidosCompraProtheusTest extends TestCase
         $this->actingAs($this->usuario(['admin_tecnologia']));
         $html = $this->get('/oee/compras/centro-de-custo?cc=3003&mes=2026-12')->assertOk()
             ->assertSee('ANA COMPRADORA')->assertSee('NOTEBOOK')->assertSee('ALMOXARIFADO GERAL')->assertSee('JOAO DIRETOR')
-            ->assertSee('ENTREGAR NA PORTARIA 2')->assertSee('Ver notas e títulos (2)')->assertSee('000123456')->getContent();
+            ->assertSee('ENTREGAR NA PORTARIA 2')->assertSee('Notas e títulos (2)')->assertSee('000123456')->getContent();
         // Pedidos do mês vêm antes do resumo e do gráfico.
         $this->assertLessThan(strpos($html, 'Resumo do mês'), strpos($html, 'Pedidos do mês'));
         $this->assertLessThan(strpos($html, 'Mês a mês'), strpos($html, 'Resumo do mês'));
@@ -278,7 +278,7 @@ class PedidosCompraProtheusTest extends TestCase
         $this->get('/oee/compras/pedidos-de-compra?busca=linhas+de+celular&cartao=encerrados&parcial=1')->assertOk()
             ->assertSee('<code>043669</code>', false)->assertSee('Linhas de celular');
         $this->get('/oee/compras/pedidos-de-compra/pedido/043700')->assertOk()->assertSee('Linhas de celular')->assertSee('Salvar apelido');
-        $this->get('/oee/compras/centro-de-custo?cc=3003&mes=2026-12')->assertOk()->assertSee('Por apelido')->assertSee('Linhas de celular');
+        $this->get('/oee/compras/centro-de-custo?cc=3003&mes=2026-12')->assertOk()->assertSee('Por apelido dos itens')->assertSee('Linhas de celular');
         $this->get('/oee/compras/pedidos-de-compra/pedido/043701')->assertOk()->assertSee('✎ apelido');
 
         // Alterar e, em branco, desativar (nunca apaga).
@@ -293,6 +293,45 @@ class PedidosCompraProtheusTest extends TestCase
         $this->actingAs($this->usuario(['admin_producao'], 'p@empresa.com'))
             ->post('/oee/compras/apelidos', ['itens' => [['fornecedor' => 'CLARO1', 'loja' => '01', 'produto' => 'SRV0001', 'apelido' => 'X']]])
             ->assertForbidden();
+    }
+
+    public function test_tags_nos_pedidos_uma_a_uma_e_apelido_no_item(): void
+    {
+        DB::table('centros_custo')->insert(['ctt_filial' => '', 'ctt_custo' => '3003', 'ctt_desc01' => 'TECNOLOGIA', 'd_e_l_e_t_' => ' ', 'unidade' => 'manutencao']);
+        $this->item('050001', ['c7_cc' => '3003', 'c7_emissao' => '20261210', 'c7_total' => 300, 'c7_descri' => 'CHIP 5G']);
+        $this->item('050002', ['c7_cc' => '3003', 'c7_emissao' => '20261211', 'c7_total' => 200]);
+        $ti = $this->usuario(['admin_tecnologia']);
+        $this->actingAs($ti);
+
+        // Uma por vez; a mesma tag (maiúsculas/acentos) não repete no pedido; a grafia já usada é reaproveitada.
+        $this->postJson('/oee/compras/tags', ['filial' => '01', 'numero' => '050001', 'tag' => ' Telefonia  '])
+            ->assertOk()->assertJsonPath('ok', 'Tag incluída.')->assertJsonPath('tags.0.tag', 'Telefonia');
+        $this->postJson('/oee/compras/tags', ['filial' => '01', 'numero' => '050001', 'tag' => 'Contrato anual'])->assertJsonCount(2, 'tags');
+        $this->postJson('/oee/compras/tags', ['filial' => '01', 'numero' => '050001', 'tag' => 'TELEFONIA'])
+            ->assertJsonPath('ok', 'O pedido já tem essa tag.')->assertJsonCount(2, 'tags');
+        $this->postJson('/oee/compras/tags', ['filial' => '01', 'numero' => '050002', 'tag' => 'telefonia'])->assertJsonPath('tags.0.tag', 'Telefonia');
+        $this->postJson('/oee/compras/tags', ['filial' => '01', 'numero' => '999999', 'tag' => 'X'])->assertStatus(422);
+        $this->assertDatabaseHas('compras_pedido_tags', ['c7_num' => '050001', 'tag' => 'Telefonia', 'criado_por_id' => $ti->id]);
+
+        // Aparece nas três telas; a busca da lista acha pela tag; "Por tag" na Visão por CC.
+        $this->get('/oee/compras/pedidos-de-compra?busca=contrato&parcial=1')->assertOk()
+            ->assertSee('<code>050001</code>', false)->assertDontSee('<code>050002</code>', false)->assertSee('Contrato anual');
+        $this->get('/oee/compras/pedidos-de-compra/pedido/050001')->assertOk()->assertSee('Tags do pedido')->assertSee('Contrato anual');
+        $this->get('/oee/compras/centro-de-custo?cc=3003&mes=2026-12')->assertOk()->assertSee('Por tag')->assertSee('Contrato anual')
+            ->assertSee('Apelido do item');
+
+        // Remover = fica guardada como removida.
+        $id = (int) DB::table('compras_pedido_tags')->where('c7_num', '050001')->where('tag', 'Contrato anual')->value('id');
+        $this->postJson("/oee/compras/tags/{$id}/remover")->assertOk()->assertJsonCount(1, 'tags');
+        $this->assertDatabaseHas('compras_pedido_tags', ['id' => $id, 'removido_por_id' => $ti->id]);
+        $this->get('/oee/compras/pedidos-de-compra/pedido/050001')->assertDontSee('Contrato anual');
+
+        // Sem JavaScript: volta para a tela de onde veio.
+        $this->from('/oee/compras/pedidos-de-compra/pedido/050002')->post('/oee/compras/tags', ['filial' => '01', 'numero' => '050002', 'tag' => 'Urgente'])
+            ->assertRedirect('/oee/compras/pedidos-de-compra/pedido/050002');
+
+        $this->actingAs($this->usuario(['admin_producao'], 'p@empresa.com'))
+            ->post('/oee/compras/tags', ['filial' => '01', 'numero' => '050001', 'tag' => 'X'])->assertForbidden();
     }
 
     public function test_so_o_administrador_de_tecnologia_abre(): void

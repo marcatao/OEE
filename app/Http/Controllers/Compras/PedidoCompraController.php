@@ -7,8 +7,10 @@ use App\Models\Sincronizacao;
 use App\Services\Compras\ApelidosCompras;
 use App\Services\Compras\FiltroPedidosCompra;
 use App\Services\Compras\PainelPedidosCompra;
+use App\Services\Compras\TagsPedidosCompra;
 use App\Services\Compras\VisaoCentroCusto;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -75,6 +77,46 @@ class PedidoCompraController extends Controller
 
         return redirect()->back(fallback: route('compras.pedidos.index'))
             ->with('ok', $mudaram ? 'Apelido salvo.' : 'Nenhuma alteração no apelido.');
+    }
+
+    /** Inclui UMA tag no pedido (JSON para a tela; sem JavaScript, volta para a tela de onde veio). */
+    public function incluirTag(Request $request, TagsPedidosCompra $tags): JsonResponse|RedirectResponse
+    {
+        $dados = $request->validate([
+            'filial' => ['required', 'string', 'max:8'],
+            'numero' => ['required', 'string', 'max:10'],
+            'tag' => ['required', 'string', 'max:'.TagsPedidosCompra::MAX],
+        ], ['tag.required' => 'Informe a tag.', 'tag.max' => 'A tag pode ter até '.TagsPedidosCompra::MAX.' caracteres.']);
+        try {
+            $nova = $tags->incluir($dados['filial'], $dados['numero'], $dados['tag']);
+        } catch (\InvalidArgumentException $e) {
+            return $request->expectsJson() ? response()->json(['erro' => $e->getMessage()], 422) : back()->with('erro', $e->getMessage());
+        }
+        $mensagem = $nova ? 'Tag incluída.' : 'O pedido já tem essa tag.';
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => $mensagem, 'tags' => $this->tagsJson($tags, $dados['filial'], $dados['numero'])]);
+        }
+
+        return redirect()->back(fallback: route('compras.pedidos.index'))->with('ok', $mensagem);
+    }
+
+    /** Remove uma tag do pedido (fica guardada como removida). */
+    public function removerTag(Request $request, int $tag, TagsPedidosCompra $tags): JsonResponse|RedirectResponse
+    {
+        $removida = $tags->remover($tag);
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => 'Tag removida.',
+                'tags' => $removida ? $this->tagsJson($tags, $removida->c7_filial, $removida->c7_num) : []]);
+        }
+
+        return redirect()->back(fallback: route('compras.pedidos.index'))->with('ok', 'Tag removida.');
+    }
+
+    private function tagsJson(TagsPedidosCompra $tags, string $filial, string $numero): array
+    {
+        $lista = $tags->dosPedidos([(object) ['c7_filial' => $filial, 'c7_num' => $numero]])[TagsPedidosCompra::chave($filial, $numero)] ?? [];
+
+        return array_map(fn ($t) => $t + ['remover' => route('compras.tags.remover', $t['id'])], $lista);
     }
 
     /** Página do pedido (filial opcional na URL; sem ela, o primeiro pedido com esse número). */

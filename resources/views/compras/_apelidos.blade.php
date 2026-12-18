@@ -1,16 +1,17 @@
-{{-- Apelidos de um pedido (fornecedor + produto; App\Services\Compras\ApelidosCompras): etiquetas + "✎" que abre o quadro
-     para criar ou alterar. Variáveis: $id (único na página), $itens (ApelidosCompras::itensParaEditar) e $titulo. --}}
+{{-- Apelido do ITEM (fornecedor + produto; App\Services\Compras\ApelidosCompras): etiqueta + "✎" que abre o quadro para
+     criar ou alterar. Use pelo compras._apelido-item (um item). Variáveis: $id (único na página), $itens
+     (ApelidosCompras::itensParaEditar) e $titulo. --}}
 @php($apelidos = collect($itens)->pluck('apelido')->filter()->unique()->values())
 <span class="pc-apelidos">
   @foreach ($apelidos as $a)<span class="pc-apelido">{{ $a }}</span>@endforeach
   <button type="button" class="pc-apelido-editar" data-abrir-dialogo="{{ $id }}"
-          title="{{ $apelidos->isEmpty() ? 'Dar um apelido' : 'Alterar o apelido' }}" aria-label="{{ $apelidos->isEmpty() ? 'Dar um apelido' : 'Alterar o apelido' }} — {{ $titulo }}">✎{{ $apelidos->isEmpty() ? ' apelido' : '' }}</button>
+          title="{{ $apelidos->isEmpty() ? 'Dar um apelido ao item' : 'Alterar o apelido do item' }}" aria-label="{{ $apelidos->isEmpty() ? 'Dar um apelido' : 'Alterar o apelido' }} — {{ $titulo }}">✎{{ $apelidos->isEmpty() ? ' apelido' : '' }}</button>
 </span>
 <dialog class="dialogo" id="{{ $id }}">
   <form method="post" action="{{ route('compras.apelidos.salvar') }}">@csrf
-    <h2>Apelido — {{ $titulo }}</h2>
-    <p class="suave"><small>O apelido vale para o fornecedor + produto: todos os pedidos desse fornecedor com esse produto
-      aparecem com ele. Em branco = sem apelido.</small></p>
+    <h2>Apelido do item — {{ $titulo }}</h2>
+    <p class="suave"><small>O apelido é do item: vale para este produto deste fornecedor e aparece nele em todos os pedidos.
+      Para marcar o pedido inteiro, use as tags. Em branco = sem apelido.</small></p>
     @foreach ($itens as $n => $i)
       <input type="hidden" name="itens[{{ $n }}][fornecedor]" value="{{ $i['fornecedor'] }}">
       <input type="hidden" name="itens[{{ $n }}][loja]" value="{{ $i['loja'] }}">

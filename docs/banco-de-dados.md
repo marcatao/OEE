@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **184** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **185** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -479,6 +479,18 @@ erDiagram
         bigint criado_por_id FK
         datetime atualizado_em
         bigint atualizado_por_id FK
+    }
+    compras_pedido_tags {
+        bigint id PK
+        nvarchar(8) c7_filial
+        nvarchar(10) c7_num
+        nvarchar(40) tag
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+        datetime removido_em
+        bigint removido_por_id FK
     }
     consumos_materiais {
         bigint id PK
@@ -2690,6 +2702,7 @@ erDiagram
     usuarios |o--o{ cardapio_opcoes_light : "excluido_por_id"
     usuarios ||--o{ cardapio_pedidos_light : "usuario_id"
     cardapio_opcoes_light ||--o{ cardapio_pedidos_light : "opcao_id"
+    usuarios |o--o{ compras_pedido_tags : "removido_por_id"
     maquinas ||--o{ consumos_materiais : "maquina_id"
     ordens_producao ||--o{ consumos_materiais : "ordem_producao_id"
     usuarios |o--o{ consumos_materiais : "excluido_por_id"
@@ -2996,6 +3009,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`centros_custo`](#centros_custo) | Protheus | `id` | 16 | 2 |
 | [`clientes`](#clientes) | Protheus | `id` | 22 | 0 |
 | [`compras_apelidos`](#compras_apelidos) | Sistema | `id` | 10 | 2 |
+| [`compras_pedido_tags`](#compras_pedido_tags) | Sistema | `id` | 10 | 3 |
 | [`consumos_materiais`](#consumos_materiais) | Sistema | `id` | 19 | 6 |
 | [`consumos_materiais_itens`](#consumos_materiais_itens) | Sistema | `id` | 12 | 1 |
 | [`dispositivos_iot`](#dispositivos_iot) | Sistema | `id` | 17 | 3 |
@@ -3893,6 +3907,25 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 **Índices:** `compras_apelidos_fornecedor_cod_fornecedor_loja_produto_unique` único (fornecedor_cod, fornecedor_loja, produto) · `compras_apelidos_produto_index` (produto)
+
+### compras_pedido_tags
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `c7_filial` | `nvarchar(8)` | não |  |  |
+| `c7_num` | `nvarchar(10)` | não |  |  |
+| `tag` | `nvarchar(40)` | não |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `removido_em` | `datetime` | sim |  |  |
+| `removido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `compras_pedido_tags_c7_num_c7_filial_index` (c7_num, c7_filial) · `compras_pedido_tags_tag_index` (tag)
 
 ### consumos_materiais
 

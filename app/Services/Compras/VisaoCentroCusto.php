@@ -134,6 +134,8 @@ final class VisaoCentroCusto
                         'descricao' => trim((string) $i->c7_descri), 'quantidade' => (float) $i->c7_quant,
                         'um' => trim((string) $i->c7_um), 'valor' => self::valorComprado($i),
                         'cc_destino' => trim((string) $i->c7_cc_des),
+                        'apelido' => ApelidosCompras::doItem($mapa, $i),
+                        'editar' => ApelidosCompras::itensParaEditar([$i], $mapa)[0],
                     ])->values()->all(),
                     'cc_destino' => $linhas->pluck('c7_cc_des')->map(fn ($c) => trim((string) $c))->filter()->unique()->values()->all(),
                     'observacoes' => $linhas->sortBy('c7_item')->map(fn ($i) => ['item' => trim((string) $i->c7_item), 'texto' => trim((string) $i->c7_obs)])
@@ -160,6 +162,20 @@ final class VisaoCentroCusto
             $p->aprovado_por = $aprovadores[$chave] ?? [];
             $p->cc_destino_nomes = array_map(fn ($c) => ['codigo' => $c, 'nome' => $ccs[$c] ?? ''], $p->cc_destino);
         }
+        $tags = (new TagsPedidosCompra)->dosPedidos($pedidos);
+        foreach ($pedidos as $p) {
+            $p->tags = $tags[TagsPedidosCompra::chave($p->c7_filial, $p->c7_num)] ?? [];
+        }
+        // Por tag: um pedido com várias tags entra em cada uma (o total das tags pode passar do comprado).
+        $porTag = [];
+        foreach ($pedidos as $p) {
+            foreach ($p->tags as $t) {
+                $porTag[$t['tag']] ??= ['tag' => $t['tag'], 'valor' => 0.0, 'pedidos' => 0];
+                $porTag[$t['tag']]['valor'] += $p->valor;
+                $porTag[$t['tag']]['pedidos']++;
+            }
+        }
+        $porTag = collect($porTag)->sortByDesc('valor')->values()->all();
         $resumo['nf'] = (float) $pedidos->sum(fn ($p) => $p->notas['valor_nf'] ?? 0);
         $resumo['pago'] = (float) $pedidos->sum(fn ($p) => $p->notas['pago'] ?? 0);
         $resumo['a_pagar'] = (float) $pedidos->sum(fn ($p) => $p->notas['a_pagar'] ?? 0);
@@ -167,7 +183,7 @@ final class VisaoCentroCusto
             ->map(fn ($g, $nome) => ['nome' => $nome, 'valor' => (float) $g->sum('valor'), 'pedidos' => $g->count()])
             ->sortByDesc('valor')->take(5)->values()->all();
 
-        return ['meses' => $meses, 'resumo' => $resumo, 'fornecedores' => $principais, 'apelidos' => $porApelido, 'pedidos' => $pedidos->all()];
+        return ['meses' => $meses, 'resumo' => $resumo, 'fornecedores' => $principais, 'apelidos' => $porApelido, 'tags' => $porTag, 'pedidos' => $pedidos->all()];
     }
 
     /**
