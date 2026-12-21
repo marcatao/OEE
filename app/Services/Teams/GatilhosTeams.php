@@ -8,6 +8,7 @@ use App\Models\FaltaProduto;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\ProdutoProtheus;
 use App\Models\Teams\AvisoGatilhoTeams;
+use App\Models\Teams\EstadoFaltaTeams;
 use App\Models\Teams\GatilhoTeams;
 use App\Models\Teams\MensagemTeams;
 use App\Models\Usuario;
@@ -17,6 +18,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -48,8 +50,8 @@ class GatilhosTeams
             'descricao' => 'Biblioteca: toda segunda às 08:00, a lista dos livros com devolução atrasada.',
         ],
         'falta_produto_atendida' => [
-            'nome' => 'Falta de produto atendida',
-            'descricao' => 'Falta de produtos (ZB5): avisa quando a falta é atendida total ou parcialmente.',
+            'nome' => 'Falta de produto atendida ou alterada',
+            'descricao' => 'Falta de produtos (ZB5): avisa cada alteração (atendida, cancelada, reaberta, quantidade, pedido…).',
         ],
         // Gatilhos Teams SS (16/12/2026): destino = o SOLICITANTE de cada chamado (GatilhosChamadosTeams).
         'ss_aprovada' => [
@@ -187,9 +189,10 @@ class GatilhosTeams
         $novos = 0;
         $faltas = FaltaProduto::validas()->where('id', '>', (int) $g->ultimo_id)->orderBy('id')->limit(500)->get();
         $descricoes = $this->descricoes($faltas);
+        $clientes = $this->clientesDasFaltas($faltas);
         foreach ($faltas as $f) {
             if ($f->emAberto()) {
-                $novos += $this->criarAviso($g, 'falta-'.$f->id, (int) $f->id, $this->textoFaltaNova($f, $descricoes[$f->produto()] ?? null));
+                $novos += $this->criarAviso($g, 'falta-'.$f->id, (int) $f->id, $this->textoFaltaNova($f, $descricoes[$f->produto()] ?? null, $clientes[$f->id] ?? null));
             }
             $g->ultimo_id = max((int) $g->ultimo_id, (int) $f->id);
         }
@@ -198,44 +201,221 @@ class GatilhosTeams
         return $novos;
     }
 
-    /** Gatilho 2: faltas parciais ou concluídas que a sincronização mudou depois de ligar (situação + quantidade atendida). */
+    /**
+     * Gatilho 2 (refeito em 21/12/2026, pedido do usuário: "sempre que houver qualquer alteração na ZB5, alertar o grupo
+     * de acordo com a alteração"). Compara cada falta sincronizada com o último estado que o gatilho viu
+     * (`teams_faltas_estado`): atendida parcial/total (mesma chave de antes: nunca repete o que já foi avisado),
+     * cancelada, reaberta, excluída no Protheus ou alterada (quantidade solicitada, produto, pedido), com o "de → para".
+     * Só lê as que ainda não batem com o estado guardado: cada execução avança, nunca fica presa nas mesmas 500
+     * (antes eram as 500 mais ANTIGAS da janela, e as novas não eram vistas quando passava disso).
+     */
     private function detectarFaltaAtendida(GatilhoTeams $g): int
     {
+        if (! EstadoFaltaTeams::query()->exists()) {
+            $this->fotografarFaltas(); // 1ª vez: guarda o estado de todas, sem avisar o passado
+
+            return 0;
+        }
         $desde = $g->ativado_em && $g->ativado_em->gt(now()->subDays(self::DIAS_JANELA)) ? $g->ativado_em : now()->subDays(self::DIAS_JANELA);
-        $faltas = FaltaProduto::validas()->whereIn('zb5_status', ['A', 'C'])->where('sincronizado_em', '>=', $desde)
-            ->orderBy('sincronizado_em')->orderBy('id')->limit(500)->get();
+        $faltas = FaltaProduto::query()->from('faltas_produto as f')
+            ->leftJoin('teams_faltas_estado as e', 'e.falta_id', '=', 'f.id')
+            ->where('f.sincronizado_em', '>=', $desde)
+            ->where(fn ($q) => $q->whereNull('e.falta_id')
+                ->orWhereColumn('e.zb5_status', '<>', 'f.zb5_status')
+                ->orWhereColumn('e.zb5_qtdsol', '<>', 'f.zb5_qtdsol')
+                ->orWhereColumn('e.zb5_qtdate', '<>', 'f.zb5_qtdate')
+                ->orWhereColumn('e.zb5_produt', '<>', 'f.zb5_produt')
+                ->orWhereColumn('e.zb5_pedido', '<>', 'f.zb5_pedido')
+                ->orWhereRaw("e.excluida <> CASE WHEN f.d_e_l_e_t_ = '*' THEN 1 ELSE 0 END"))
+            ->orderBy('f.id')->limit(500)
+            ->select('f.*', 'e.falta_id as e_id', 'e.zb5_status as e_status', 'e.zb5_qtdsol as e_qtdsol',
+                'e.zb5_qtdate as e_qtdate', 'e.zb5_produt as e_produt', 'e.zb5_pedido as e_pedido', 'e.excluida as e_excluida')
+            ->get();
         $descricoes = $this->descricoes($faltas);
+        $clientes = $this->clientesDasFaltas($faltas);
         $novos = 0;
         foreach ($faltas as $f) {
-            $chave = 'atendida-'.$f->id.'-'.$f->status().'-'.rtrim(rtrim(number_format((float) $f->zb5_qtdate, 4, '.', ''), '0'), '.');
-            $novos += $this->criarAviso($g, $chave, (int) $f->id, $this->textoFaltaAtendida($f, $descricoes[$f->produto()] ?? null));
+            $evento = $this->eventoDaFalta($f);
+            if ($evento) {
+                [$chave, $texto] = $evento === 'atendida'
+                    ? [$this->chaveAtendida($f), $this->textoFaltaAtendida($f, $descricoes[$f->produto()] ?? null, $clientes[$f->id] ?? null)]
+                    : [$evento.'-'.$f->id.'-'.substr(md5(json_encode($this->estadoDa($f))), 0, 12),
+                        $this->textoFaltaAlterada($f, $evento, $descricoes[$f->produto()] ?? null, $clientes[$f->id] ?? null)];
+                $novos += $this->criarAviso($g, $chave, (int) $f->id, $texto);
+            }
+            EstadoFaltaTeams::updateOrCreate(['falta_id' => (int) $f->id], $this->estadoDa($f) + ['visto_em' => now()]);
         }
 
         return $novos;
     }
 
+    /** atendida | cancelada | reaberta | excluida | alterada | null (só guardar o estado: falta nova ou nunca vista). */
+    private function eventoDaFalta(FaltaProduto $f): ?string
+    {
+        $excluida = $f->d_e_l_e_t_ === '*';
+        $status = $f->status();
+        if ($f->e_id === null) {
+            // Nunca vista (entrou depois da 1ª fotografia): a "Falta de produto incluída" avisa a pendente; aqui só a
+            // que já chegou atendida.
+            return ! $excluida && in_array($status, ['A', 'C'], true) ? 'atendida' : null;
+        }
+        $antes = strtoupper(trim((string) $f->e_status));
+        if ($excluida !== (bool) $f->e_excluida) {
+            return $excluida ? 'excluida' : 'alterada';
+        }
+        if ($excluida) {
+            return null;
+        }
+        if ($status !== $antes || abs((float) $f->zb5_qtdate - (float) $f->e_qtdate) > 0.00001) {
+            return match ($status) {
+                'A', 'C' => 'atendida',
+                'D' => 'cancelada',
+                default => in_array($antes, ['A', 'C', 'D'], true) ? 'reaberta' : 'alterada',
+            };
+        }
+
+        return 'alterada';
+    }
+
+    /** @return array<string, mixed> */
+    private function estadoDa(FaltaProduto $f): array
+    {
+        return ['zb5_status' => (string) $f->zb5_status, 'zb5_qtdsol' => (float) $f->zb5_qtdsol, 'zb5_qtdate' => (float) $f->zb5_qtdate,
+            'zb5_produt' => (string) $f->zb5_produt, 'zb5_pedido' => (string) $f->zb5_pedido, 'excluida' => $f->d_e_l_e_t_ === '*'];
+    }
+
+    /** A mesma chave de antes de 21/12/2026: o que já foi avisado não volta. */
+    private function chaveAtendida(FaltaProduto $f): string
+    {
+        return 'atendida-'.$f->id.'-'.$f->status().'-'.rtrim(rtrim(number_format((float) $f->zb5_qtdate, 4, '.', ''), '0'), '.');
+    }
+
+    /** Guarda o estado de TODAS as faltas (1ª execução do gatilho alterado), em blocos (limite de 2.100 parâmetros do SQL Server). */
+    private function fotografarFaltas(): void
+    {
+        FaltaProduto::query()->orderBy('id')->chunkById(200, function ($bloco) {
+            EstadoFaltaTeams::insert($bloco->map(fn (FaltaProduto $f) => ['falta_id' => (int) $f->id] + $this->estadoDa($f)
+                + ['visto_em' => now()])->all());
+        });
+    }
+
+    /** O que mudou desde o último aviso, uma linha "de → para" por campo. @return list<string> */
+    private function mudancas(FaltaProduto $f): array
+    {
+        if ($f->e_id === null) {
+            return [];
+        }
+        $rotulo = fn (?string $s) => FaltaProduto::STATUS[strtoupper(trim((string) $s))]['curto'] ?? trim((string) $s);
+        $vazio = fn (?string $t) => trim((string) $t) !== '' ? trim((string) $t) : '(vazio)';
+        $linhas = [];
+        if (strtoupper(trim((string) $f->e_status)) !== $f->status()) {
+            $linhas[] = 'Situação: '.$rotulo($f->e_status).' → '.$rotulo($f->zb5_status);
+        }
+        foreach (['qtdsol' => 'Quantidade solicitada', 'qtdate' => 'Quantidade atendida'] as $campo => $nome) {
+            if (abs((float) $f->{'zb5_'.$campo} - (float) $f->{'e_'.$campo}) > 0.00001) {
+                $linhas[] = $nome.': '.Formato::quantidade((float) $f->{'e_'.$campo}).' → '.Formato::quantidade((float) $f->{'zb5_'.$campo});
+            }
+        }
+        if (trim((string) $f->e_produt) !== trim((string) $f->zb5_produt)) {
+            $linhas[] = 'Produto: '.$vazio($f->e_produt).' → '.$vazio($f->zb5_produt);
+        }
+        if (trim((string) $f->e_pedido) !== trim((string) $f->zb5_pedido)) {
+            $linhas[] = 'Pedido: '.$vazio($f->e_pedido).' → '.$vazio($f->zb5_pedido);
+        }
+
+        return $linhas;
+    }
+
     /** Mensagem formal, uma informação por linha (o MensageiroTeams converte **negrito** e as quebras). */
-    public function textoFaltaNova(FaltaProduto $f, ?string $descricao): string
+    public function textoFaltaNova(FaltaProduto $f, ?string $descricao, ?string $cliente = null): string
     {
         return $this->mensagem('Aviso de falta de produto', [
             '**Produto:** '.$this->produto($f, $descricao),
+            ...$this->identificacao($f, $cliente),
             '**Quantidade solicitada:** '.Formato::quantidade($f->zb5_qtdsol),
             '**Solicitado por:** '.$this->nome($f->zb5_solici),
             '**Data da solicitação:** '.($f->solicitado_em ? $this->quando($f->solicitado_em) : 'não informada'),
         ], $this->linkFaltaProdutos());
     }
 
-    public function textoFaltaAtendida(FaltaProduto $f, ?string $descricao): string
+    public function textoFaltaAtendida(FaltaProduto $f, ?string $descricao, ?string $cliente = null): string
     {
         $total = $f->status() === 'C';
 
         return $this->mensagem($total ? 'Falta de produto atendida totalmente' : 'Falta de produto atendida parcialmente', [
             '**Produto:** '.$this->produto($f, $descricao),
+            ...$this->identificacao($f, $cliente),
             '**Quantidade atendida:** '.Formato::quantidade($f->zb5_qtdate).' de '.Formato::quantidade($f->zb5_qtdsol)
                 .($total ? '' : ' (faltam '.Formato::quantidade(max(0, $f->zb5_qtdsol - $f->zb5_qtdate)).')'),
             '**Atendido por:** '.$this->nome($f->zb5_atendi),
             '**Data do atendimento:** '.($f->atendido_em ? $this->quando($f->atendido_em) : 'não informada'),
         ], $this->linkFaltaProdutos());
+    }
+
+    /** Cancelada, reaberta, excluída no Protheus ou alterada: o que mudou (de → para) e a situação atual. */
+    public function textoFaltaAlterada(FaltaProduto $f, string $evento, ?string $descricao, ?string $cliente = null): string
+    {
+        $titulo = match ($evento) {
+            'cancelada' => 'Falta de produto cancelada',
+            'reaberta' => 'Falta de produto reaberta',
+            'excluida' => 'Falta de produto excluída no Protheus',
+            default => 'Falta de produto alterada',
+        };
+        $mudou = $this->mudancas($f);
+
+        return $this->mensagem($titulo, array_values(array_filter([
+            '**Produto:** '.$this->produto($f, $descricao),
+            ...$this->identificacao($f, $cliente),
+            $mudou ? '**Alterações:** '.implode(' · ', $mudou) : null,
+            '**Situação atual:** '.(FaltaProduto::STATUS[$f->status()]['rotulo'] ?? $f->status()),
+            '**Quantidade atendida:** '.Formato::quantidade($f->zb5_qtdate).' de '.Formato::quantidade($f->zb5_qtdsol),
+            '**Solicitado por:** '.$this->nome($f->zb5_solici),
+            trim((string) $f->zb5_atendi) !== '' ? '**Atendido por:** '.trim((string) $f->zb5_atendi) : null,
+        ])), $this->linkFaltaProdutos());
+    }
+
+    /** Número da falta (ZB5_DOC) e pedido com o cliente: avisos do mesmo produto não parecem repetidos. @return list<string> */
+    private function identificacao(FaltaProduto $f, ?string $cliente): array
+    {
+        $doc = trim((string) $f->zb5_doc);
+        $pedido = trim((string) $f->zb5_pedido);
+
+        return array_values(array_filter([
+            $doc !== '' ? '**Falta nº:** '.$doc : null,
+            $pedido !== '' ? '**Pedido:** '.$pedido.($cliente ? ' – '.$cliente : '') : null,
+        ]));
+    }
+
+    /**
+     * Nome do cliente de cada falta (id => nome) pelo C5_CLIENTE + C5_LOJACLI gravado na falta e o cadastro "clientes".
+     *
+     * @return array<int, string>
+     */
+    private function clientesDasFaltas($faltas): array
+    {
+        $codigos = [];
+        foreach ($faltas as $f) {
+            $cod = trim((string) $f->getAttribute('c5_cliente'));
+            if ($cod !== '') {
+                $codigos[(int) $f->id] = [$cod, trim((string) $f->getAttribute('c5_lojacli'))];
+            }
+        }
+        if (! $codigos || ! Schema::hasTable('clientes')) {
+            return [];
+        }
+        $nomes = [];
+        DB::table('clientes')->whereIn('a1_cod', collect($codigos)->pluck(0)->unique()->values()->all())
+            ->orderByRaw("CASE WHEN a1_filial = '' THEN 0 ELSE 1 END")->orderBy('id')
+            ->get(['a1_cod', 'a1_loja', 'a1_nome', 'a1_nreduz'])
+            ->each(function ($c) use (&$nomes) {
+                $nome = trim((string) $c->a1_nome) ?: trim((string) $c->a1_nreduz);
+                if ($nome !== '') {
+                    $nomes[trim((string) $c->a1_cod).'|'.trim((string) $c->a1_loja)] ??= $nome;
+                    $nomes[trim((string) $c->a1_cod).'|*'] ??= $nome;
+                }
+            });
+
+        return collect($codigos)->map(fn ($c) => $nomes[$c[0].'|'.$c[1]] ?? $nomes[$c[0].'|*'] ?? null)->filter()->all();
     }
 
     // ---------------------------------------------------------------- Biblioteca (15/12/2026, pedido do usuário)

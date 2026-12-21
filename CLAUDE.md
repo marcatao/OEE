@@ -123,9 +123,13 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   ao LIGAR, o que já existia não vira mensagem (`ultimo_id` / `ativado_em`); `teams_mensagens.gatilho_id` no histórico.
   `falta_produto_nova`: faltas (`faltas_produto`) com id > `ultimo_id` ainda em falta (P/A) — "O produto COD - DESC está
   em falta (N solicitadas), solicitada por ZB5_SOLICI em dd/mm/aaaa às HH:MM." (`solicitado_em` local).
-  `falta_produto_atendida`: faltas A ou C com `sincronizado_em` (a procedure só muda quando a linha mudou) desde o ligar
-  (no máx. `DIAS_JANELA`), chave = id + situação + quantidade atendida (parcial várias vezes e depois total = um aviso
-  cada) — "A falta do produto … foi atendida parcialmente|totalmente (atendida de solicitada) por ZB5_ATENDI em …".
+  `falta_produto_atendida` ("Falta de produto atendida ou alterada"; refeito em 21/12/2026, pedido do usuário: TODA
+  alteração da ZB5 vira aviso no grupo): compara cada falta com `sincronizado_em` desde o ligar (no máx. `DIAS_JANELA`)
+  com o último estado visto (`teams_faltas_estado`, `EstadoFaltaTeams`: situação, quantidades, produto, pedido,
+  excluída; a 1ª execução fotografa todas sem avisar) e lê SÓ as que não batem (antes pegava as 500 mais ANTIGAS da
+  janela e as novas se perdiam): atendida parcial/total (chave antiga id + situação + quantidade atendida), cancelada,
+  reaberta, excluída no Protheus ou alterada (quantidade solicitada, produto, pedido), com "**Alterações:** de → para".
+  Todo aviso de falta traz "Falta nº" (ZB5_DOC) e "Pedido – cliente" (`c5_cliente` + cadastro `clientes`).
   Texto das mensagens (09/12/2026, "mais formal e bem formatado"; 10/12/2026 sem frase de abertura e sem rodapé, pedido
   do usuário): título em `**negrito**`, uma informação por linha com o rótulo em negrito (Produto, Quantidade,
   Solicitado/Atendido por, Data) e, por último, "**Mais informações:** <link da tela>" (gatilhos de falta =

@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **190** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **191** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -2397,6 +2397,16 @@ erDiagram
         datetime criado_em
         datetime atualizado_em
     }
+    teams_faltas_estado {
+        bigint falta_id PK
+        nchar(1) zb5_status
+        float(53) zb5_qtdsol
+        float(53) zb5_qtdate
+        nvarchar(16) zb5_produt
+        nvarchar(6) zb5_pedido
+        bit excluida
+        datetime visto_em
+    }
     teams_gatilho_avisos {
         bigint id PK
         bigint gatilho_id FK
@@ -3194,6 +3204,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`sugestoes`](#sugestoes) | Sistema | `id` | 18 | 4 |
 | [`teams_bot_conversas`](#teams_bot_conversas) | Sistema | `id` | 6 | 1 |
 | [`teams_conta`](#teams_conta) | Sistema | `id` | 14 | 1 |
+| [`teams_faltas_estado`](#teams_faltas_estado) | Sistema | `falta_id` | 8 | 0 |
 | [`teams_gatilho_avisos`](#teams_gatilho_avisos) | Sistema | `id` | 12 | 2 |
 | [`teams_gatilho_destinos`](#teams_gatilho_destinos) | Sistema | `id` | 7 | 2 |
 | [`teams_gatilhos`](#teams_gatilhos) | Sistema | `id` | 9 | 1 |
@@ -6892,6 +6903,21 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `ultimo_erro` | `nvarchar(1000)` | sim |  |  |
 | `criado_em` | `datetime` | sim |  |  |
 | `atualizado_em` | `datetime` | sim |  |  |
+
+### teams_faltas_estado
+
+**Origem:** Sistema OEE · **Chave primária:** `falta_id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `falta_id` | `bigint` | não |  | PK |
+| `zb5_status` | `nchar(1)` | não | `'P'` |  |
+| `zb5_qtdsol` | `float(53)` | não | `'0'` |  |
+| `zb5_qtdate` | `float(53)` | não | `'0'` |  |
+| `zb5_produt` | `nvarchar(16)` | não | `''` |  |
+| `zb5_pedido` | `nvarchar(6)` | não | `''` |  |
+| `excluida` | `bit` | não | `'0'` |  |
+| `visto_em` | `datetime` | sim |  |  |
 
 ### teams_gatilho_avisos
 

@@ -13,6 +13,7 @@ use App\Services\Teams\GatilhosTeams;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -80,7 +81,7 @@ class GatilhosTeamsTest extends TestCase
         $avisos = AvisoGatilhoTeams::where('gatilho_id', $g->id)->get();
         $this->assertCount(1, $avisos);
         $this->assertSame("**Aviso de falta de produto**\n\n"
-            ."**Produto:** PA100 – TAMPA 28MM\n**Quantidade solicitada:** 1.200\n**Solicitado por:** Carlos Vendas\n"
+            ."**Produto:** PA100 – TAMPA 28MM\n**Falta nº:** 000002\n**Quantidade solicitada:** 1.200\n**Solicitado por:** Carlos Vendas\n"
             ."**Data da solicitação:** 09/12/2026 às 10:05\n\n"
             .'**Mais informações:** '.route('falta-produtos.index'), $avisos[0]->texto);
         $this->assertSame('enviado', $avisos[0]->situacao);
@@ -121,6 +122,52 @@ class GatilhosTeamsTest extends TestCase
         $this->assertStringContainsString("**Quantidade atendida:** 500 de 500\n**Atendido por:** Rui Produção\n**Data do atendimento:** 10/12/2026 às 09:00", $textos[1]);
         $this->assertSame(2, MensagemTeams::where('destino_tipo', 'canal')->where('status', 'enviada')->count());
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/teams/eq1/channels/19%3Ageral/messages'));
+    }
+
+    public function test_toda_alteracao_da_zb5_vira_aviso_com_o_de_para(): void
+    {
+        $this->teamsOk();
+        DB::table('clientes')->insert(['a1_filial' => '', 'a1_cod' => 'C001', 'a1_loja' => '01',
+            'a1_nome' => 'LOJAS EXEMPLO LTDA', 'a1_nreduz' => 'EXEMPLO', 'r_e_c_n_o_' => 1]);
+        $f = $this->falta(['zb5_pedido' => '095319', 'c5_cliente' => 'C001', 'c5_lojacli' => '01']);
+        $outra = $this->falta();
+        $this->ligar('falta_produto_atendida', [], ['chat:19:grupo'], ['chat:19:grupo' => 'Falta de produtos']);
+        $this->artisan('teams:gatilhos');                                   // 1ª vez: só guarda o estado
+        $this->assertSame(0, AvisoGatilhoTeams::count());
+
+        $f->update(['zb5_qtdsol' => 800, 'sincronizado_em' => now()->addSecond()]);
+        $this->artisan('teams:gatilhos');
+        $f->update(['zb5_status' => 'D', 'sincronizado_em' => now()->addSeconds(2)]);
+        $outra->update(['d_e_l_e_t_' => '*', 'sincronizado_em' => now()->addSeconds(2)]);
+        $this->artisan('teams:gatilhos');
+        $f->update(['zb5_status' => 'P', 'sincronizado_em' => now()->addSeconds(3)]);
+        $this->artisan('teams:gatilhos');
+        $this->artisan('teams:gatilhos');                                   // nada mudou: nada novo
+
+        $textos = AvisoGatilhoTeams::orderBy('id')->pluck('texto')->all();
+        $this->assertCount(4, $textos);
+        $this->assertStringStartsWith('**Falta de produto alterada**', $textos[0]);
+        $this->assertStringContainsString('**Pedido:** 095319 – LOJAS EXEMPLO LTDA', $textos[0]);
+        $this->assertStringContainsString('**Alterações:** Quantidade solicitada: 500 → 800', $textos[0]);
+        $this->assertStringStartsWith('**Falta de produto cancelada**', $textos[1]);
+        $this->assertStringContainsString('Situação: Pendente → Cancelada', $textos[1]);
+        $this->assertStringStartsWith('**Falta de produto excluída no Protheus**', $textos[2]);
+        $this->assertStringStartsWith('**Falta de produto reaberta**', $textos[3]);
+        $this->assertSame(4, MensagemTeams::where('status', 'enviada')->count());
+    }
+
+    public function test_alteracoes_nao_ficam_presas_nas_500_mais_antigas(): void
+    {
+        $this->teamsOk();
+        foreach (range(1, 505) as $i) {
+            $this->falta();
+        }
+        $this->ligar('falta_produto_atendida', [], ['chat:19:grupo'], ['chat:19:grupo' => 'Falta de produtos']);
+        $this->artisan('teams:gatilhos');
+        FaltaProduto::query()->update(['zb5_status' => 'C', 'zb5_qtdate' => 500, 'sincronizado_em' => now()->addSecond()]);
+        $this->artisan('teams:gatilhos');
+        $this->artisan('teams:gatilhos');
+        $this->assertSame(505, AvisoGatilhoTeams::count());
     }
 
     public function test_erro_tenta_de_novo_so_quem_faltou_e_desligado_nao_envia(): void
