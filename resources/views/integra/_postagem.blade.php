@@ -25,6 +25,14 @@
   $diaAniversario = app(\App\Services\RecursosHumanos\Aniversariantes::class)->diaDaPostagem((int) $post->ID_POST);
   // Postagem automática "Livro novo na biblioteca" (16/12/2026): cartão com a capa na estante no lugar da galeria.
   $livroNovo = $diaAniversario ? null : app(\App\Services\Biblioteca\PostagensLivro::class)->livroDaPostagem((int) $post->ID_POST);
+  // Postagem "Cegonha" (21/12/2026): cartão animado com a foto do bebê (a 1ª imagem) no lugar da galeria; as outras
+  // imagens continuam na galeria e o texto de quem publicou continua visível.
+  $cegonha = ($diaAniversario || $livroNovo) ? null : app(\App\Services\Integra\CegonhaIntegra::class)->daPostagem((int) $post->ID_POST);
+  $fotoCegonha = null;
+  if ($cegonha) {
+      $fotoCegonha = $imagens[0]['src'] ?? null;
+      $imagens = array_values(array_slice($imagens, 1));
+  }
   if ($diaAniversario || $livroNovo) {
       $imagens = [];
       $longo = false;
@@ -55,6 +63,8 @@
     @include('aniversariantes._postagem-integra', ['dia' => $diaAniversario, 'post' => $post])
   @elseif ($livroNovo)
     @include('biblioteca._postagem-integra', ['livro' => $livroNovo, 'post' => $post])
+  @elseif ($cegonha)
+    @include('integra._cegonha', ['cegonha' => $cegonha, 'foto' => $fotoCegonha, 'post' => $post])
   @endif
 
   @if ($imagens !== [])

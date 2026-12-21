@@ -183,6 +183,33 @@
   botaoTag.addEventListener('click', criarTag);
   campoTag.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); criarTag(); } });
 
+  // ---- Cegonha (21/12/2026): tipo da postagem; os campos do bebê só aparecem (e só são obrigatórios) nela ----
+  var camposCegonha = form.querySelector('[data-cegonha-campos]');
+  function mostrarCegonha() {
+    var tipo = form.querySelector('[data-tipo-postagem]:checked');
+    var cegonha = !!tipo && tipo.value === 'cegonha';
+    if (!camposCegonha) return;
+    camposCegonha.hidden = !cegonha;
+    camposCegonha.querySelectorAll('[data-cegonha-obrigatorio]').forEach(function (c) { c.required = cegonha; });
+  }
+  form.addEventListener('change', function (ev) {
+    if (ev.target.matches('[data-tipo-postagem]')) {
+      mostrarCegonha();
+      if (ev.target.value === 'cegonha') { var nome = form.querySelector('[name="cegonha_nome"]'); if (nome && !nome.value) nome.focus(); }
+    }
+    // Colaborador escolhido: o setor vem do cadastro dele (só se o campo estiver vazio ou com o setor do anterior).
+    if (ev.target.matches('[data-cegonha-colaborador]')) {
+      var op = ev.target.selectedOptions[0];
+      var setor = form.querySelector('[data-cegonha-setor]');
+      if (setor && (!setor.value || setor.dataset.automatico === '1')) {
+        setor.value = (op && op.dataset.setor) || '';
+        setor.dataset.automatico = '1';
+      }
+    }
+    if (ev.target.matches('[data-cegonha-setor]')) ev.target.dataset.automatico = '0';
+  });
+  mostrarCegonha();
+
   // ---- Pré-visualização ----
   var previa = document.querySelector('[data-previa-area]');
   form.querySelector('[data-ver-previa]').addEventListener('click', function () {

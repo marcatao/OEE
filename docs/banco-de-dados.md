@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **204** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **205** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -876,6 +876,20 @@ erDiagram
         nvarchar(60) bm_desc
         int r_e_c_n_o_ UK
         datetime sincronizado_em
+    }
+    integra_cegonhas {
+        bigint id PK
+        bigint id_post UK
+        nvarchar(80) nome_bebe
+        date nascimento
+        nvarchar(10) sexo
+        bigint usuario_id FK
+        nvarchar(20) parentesco
+        nvarchar(100) setor
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
     }
     integra_comentarios {
         int id_comentario PK
@@ -2982,6 +2996,7 @@ erDiagram
     grupos ||--o{ grupo_permissoes : "grupo_id"
     grupos ||--o{ grupo_usuario : "grupo_id"
     usuarios ||--o{ grupo_usuario : "usuario_id"
+    usuarios |o--o{ integra_cegonhas : "usuario_id"
     usuarios |o--o{ integra_comentarios : "excluido_por_id"
     grupos |o--o{ integra_de_para_grupos : "grupo_id"
     usuarios |o--o{ integra_eventos : "usuario_id"
@@ -3301,6 +3316,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`grupo_usuario`](#grupo_usuario) | Sistema | `grupo_id, usuario_id` | 2 | 2 |
 | [`grupos`](#grupos) | Sistema | `id` | 12 | 2 |
 | [`grupos_produto`](#grupos_produto) | Protheus | `id` | 6 | 0 |
+| [`integra_cegonhas`](#integra_cegonhas) | Sistema | `id` | 12 | 3 |
 | [`integra_comentarios`](#integra_comentarios) | Sistema | `id_comentario` | 4 | 1 |
 | [`integra_de_para_grupos`](#integra_de_para_grupos) | Sistema | `id` | 9 | 3 |
 | [`integra_eventos`](#integra_eventos) | Sistema | `id` | 9 | 1 |
@@ -4816,6 +4832,27 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `sincronizado_em` | `datetime` | sim |  |  |
 
 **Índices:** `grupos_produto_r_e_c_n_o__unique` único (r_e_c_n_o_) · `grupos_produto_bm_grupo_index` (bm_grupo)
+
+### integra_cegonhas
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `id_post` | `bigint` | não |  |  |
+| `nome_bebe` | `nvarchar(80)` | sim |  |  |
+| `nascimento` | `date` | sim |  |  |
+| `sexo` | `nvarchar(10)` | não | `'menino'` |  |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `parentesco` | `nvarchar(20)` | não | `'pai'` |  |
+| `setor` | `nvarchar(100)` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `integra_cegonhas_id_post_unique` único (id_post) · `integra_cegonhas_usuario_id_index` (usuario_id)
 
 ### integra_comentarios
 

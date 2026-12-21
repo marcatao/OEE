@@ -248,7 +248,8 @@ class MuralIntegra
      */
     public function homenageadoEm(Usuario $u): array
     {
-        return app(Aniversariantes::class)->postagensDe($u);
+        // Cegonha (21/12/2026): o colaborador ligado à postagem do bebê também acompanha.
+        return array_values(array_unique([...app(Aniversariantes::class)->postagensDe($u), ...app(CegonhaIntegra::class)->postagensDe($u)]));
     }
 
     /** O usuário recebe no sino as curtidas desta postagem (autor ou aniversariante dela)? */

@@ -8,7 +8,9 @@ use App\Models\Integra\PostagemPortal;
 use App\Models\Integra\Tag;
 use App\Models\Integra\TagDesativada;
 use App\Models\Integra\Visualizacao;
+use App\Models\Usuario;
 use App\Services\Integra\AcessoIntegra;
+use App\Services\Integra\CegonhaIntegra;
 use App\Services\Integra\DeParaIntegra;
 use App\Services\Integra\HtmlPostagem;
 use App\Services\Integra\MuralIntegra;
@@ -87,6 +89,8 @@ class PublicacaoIntegraController extends Controller
             'pendencias' => $this->publicacao->pendencias($p),
             'podeFixar' => $this->acesso->podeFixar($request->user(), $p),
             'fuso' => config('oee.fuso_exibicao', 'America/Sao_Paulo'),
+            'cegonha' => app(CegonhaIntegra::class)->daPostagem((int) $p->ID_POST),
+            'colaboradores' => Usuario::query()->where('ativo', true)->orderBy('nome')->get(['id', 'nome', 'setor', 'departamento']),
         ]);
     }
 
@@ -167,6 +171,7 @@ class PublicacaoIntegraController extends Controller
             'titulo' => trim((string) ($dados['titulo'] ?? '')),
             'html' => app(HtmlPostagem::class)->limpar((string) ($dados['mensagem'] ?? '')),
             'tag' => ($dados['tag'] ?? null) ? Tag::find($dados['tag']) : null,
+            'cegonha' => app(CegonhaIntegra::class)->previa($dados['cegonha']),
         ]);
     }
 
@@ -248,7 +253,11 @@ class PublicacaoIntegraController extends Controller
             'publico' => ['nullable', 'in:todos,grupos'],
             'grupos' => ['nullable', 'array', 'max:500'],
             'grupos.*' => ['integer'],
-        ], ['titulo.max' => 'O título passa de '.PublicacaoIntegra::TITULO_MAX.' caracteres.']);
+        ] + app(CegonhaIntegra::class)->regras(), [
+            'titulo.max' => 'O título passa de '.PublicacaoIntegra::TITULO_MAX.' caracteres.',
+            'cegonha_nome.max' => 'O nome do bebê passa de '.CegonhaIntegra::NOME_MAX.' caracteres.',
+            'cegonha_nascimento.date_format' => 'Data de nascimento inválida.',
+        ]);
 
         return [
             'titulo' => $d['titulo'] ?? null,
@@ -256,6 +265,8 @@ class PublicacaoIntegraController extends Controller
             'tag' => isset($d['tag']) ? (int) $d['tag'] : null,
             'todos' => ($d['publico'] ?? 'todos') === 'todos',
             'grupos' => array_map('intval', $d['grupos'] ?? []),
+            // Cegonha (21/12/2026): tipo de postagem do mesmo editor; null = postagem comum.
+            'cegonha' => app(CegonhaIntegra::class)->doEditor($d),
         ];
     }
 }

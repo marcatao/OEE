@@ -118,8 +118,16 @@ class PublicacaoIntegra
         }
         $publico = $this->publicoValido($dados);
         $publicada = (int) $p->STATUS === Postagem::PUBLICADA;
+        // Cegonha (21/12/2026): assunto "Cegonha" e título "Bem-vindo, Fulano!" quando quem publica não escolhe.
+        $cegonha = array_key_exists('cegonha', $dados) ? $dados['cegonha'] : false;
+        if (is_array($cegonha)) {
+            $tag ??= (int) $this->tagDoAssunto($u, CegonhaIntegra::ASSUNTO, $ip)->ID_TAG;
+            if ($titulo === '') {
+                $titulo = (string) app(CegonhaIntegra::class)->tituloPadrao($cegonha);
+            }
+        }
 
-        DB::transaction(function () use ($u, $p, $mensagem, $titulo, $tag, $publico, $publicada, $ip) {
+        DB::transaction(function () use ($u, $p, $mensagem, $titulo, $tag, $publico, $publicada, $ip, $cegonha) {
             $antes = ['titulo' => $p->portal?->titulo, 'tag' => $p->TAG, 'mensagem' => $p->MENSAGEM];
             $p->fill(['MENSAGEM' => $mensagem, 'TAG' => $tag]);
             if (! $publicada) {
@@ -136,6 +144,9 @@ class PublicacaoIntegra
             }
             $portal->save();
             $this->gravarPublico($p, $publico);
+            if ($cegonha !== false) {
+                app(CegonhaIntegra::class)->gravar($p, $cegonha);
+            }
         });
 
         return $p->fresh(['portal', 'publicos']);
@@ -252,7 +263,7 @@ class PublicacaoIntegra
             $erros['publico'] = 'Escolha quem vê a postagem: Todos ou pelo menos um grupo.';
         }
 
-        return $erros;
+        return $erros + app(CegonhaIntegra::class)->pendencias($p);
     }
 
     /**

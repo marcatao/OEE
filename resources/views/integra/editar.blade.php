@@ -27,6 +27,53 @@
         data-publico="{{ route('integra.publico') }}" data-tags="{{ route('integra.tags.criar') }}">
     @csrf
 
+    {{-- Tipo da postagem (21/12/2026): comum ou Cegonha (o antigo post da Intranet com a foto do bebê de um colaborador). --}}
+    @php($ehCegonha = old('tipo', $cegonha ? 'cegonha' : 'comum') === 'cegonha')
+    <fieldset class="integra-tipo">
+      <legend>Tipo da postagem</legend>
+      <label class="integra-tipo-opcao"><input type="radio" name="tipo" value="comum" @checked(! $ehCegonha) data-tipo-postagem>
+        <span>@include('layouts.partials.icone', ['nome' => 'mensagem']) <strong>Postagem</strong><small>Texto, imagens e avisos</small></span></label>
+      <label class="integra-tipo-opcao cegonha"><input type="radio" name="tipo" value="cegonha" @checked($ehCegonha) data-tipo-postagem>
+        <span><span class="integra-tipo-emoji" aria-hidden="true">👶</span> <strong>Cegonha</strong><small>Chegou o bebê de um colaborador</small></span></label>
+    </fieldset>
+
+    <fieldset class="integra-cegonha-campos" data-cegonha-campos @unless ($ehCegonha) hidden @endunless>
+      <legend>Dados da Cegonha</legend>
+      <p class="suave integra-cegonha-ajuda">Vira o cartão animado da Cegonha no mural. A <strong>foto do bebê</strong> entra pelo botão
+        <strong>Imagem</strong> do texto (a primeira imagem é a foto do cartão). O colaborador escolhido recebe no sino as
+        curtidas e os comentários.</p>
+      <div class="integra-cegonha-grade">
+        <label>Nome do bebê
+          <input type="text" name="cegonha_nome" maxlength="{{ \App\Services\Integra\CegonhaIntegra::NOME_MAX }}" data-rotulo="Nome do bebê"
+                 value="{{ old('cegonha_nome', $cegonha?->nome_bebe) }}" placeholder="Ex.: Joaquim" @if ($ehCegonha) required @endif data-cegonha-obrigatorio></label>
+        <label>Nascimento
+          <input type="date" name="cegonha_nascimento" max="{{ $agora->format('Y-m-d') }}" data-rotulo="Nascimento"
+                 value="{{ old('cegonha_nascimento', $cegonha?->nascimento?->format('Y-m-d')) }}" @if ($ehCegonha) required @endif data-cegonha-obrigatorio></label>
+        <fieldset class="integra-cegonha-sexo">
+          <legend>É</legend>
+          @foreach (\App\Services\Integra\CegonhaIntegra::SEXOS as $valor => $rotulo)
+            <label class="integra-opcao"><input type="radio" name="cegonha_sexo" value="{{ $valor }}" @checked(old('cegonha_sexo', $cegonha?->sexo ?? 'menino') === $valor)> {{ $rotulo }}</label>
+          @endforeach
+        </fieldset>
+        <label class="integra-cegonha-colaborador">Colaborador (pai ou mãe)
+          <select name="cegonha_usuario" data-busca data-rotulo="Colaborador" @if ($ehCegonha) required @endif data-cegonha-obrigatorio data-cegonha-colaborador>
+            <option value="">Escolha…</option>
+            @foreach ($colaboradores as $c)
+              <option value="{{ $c->id }}" data-setor="{{ $c->setor ?: $c->departamento }}" @selected((int) old('cegonha_usuario', $cegonha?->usuario_id) === (int) $c->id)>
+                {{ $c->nome }}{{ ($c->setor ?: $c->departamento) ? ' — '.($c->setor ?: $c->departamento) : '' }}</option>
+            @endforeach
+          </select></label>
+        <fieldset class="integra-cegonha-sexo">
+          <legend>O colaborador é</legend>
+          @foreach (\App\Services\Integra\CegonhaIntegra::PARENTESCOS as $valor => $rotulo)
+            <label class="integra-opcao"><input type="radio" name="cegonha_parentesco" value="{{ $valor }}" @checked(old('cegonha_parentesco', $cegonha?->parentesco ?? 'pai') === $valor)> {{ $rotulo }}</label>
+          @endforeach
+        </fieldset>
+        <label>Setor <small class="suave">(vem do cadastro do colaborador)</small>
+          <input type="text" name="cegonha_setor" maxlength="100" value="{{ old('cegonha_setor', $cegonha?->setor) }}" placeholder="Ex.: Vendas" data-cegonha-setor></label>
+      </div>
+    </fieldset>
+
     <label class="integra-campo">Título <small class="suave">(opcional, aparece em destaque no cartão)</small>
       <input type="text" name="titulo" maxlength="{{ \App\Services\Integra\PublicacaoIntegra::TITULO_MAX }}" value="{{ old('titulo', $post->portal?->titulo) }}"
              placeholder="Ex.: Confraternização de fim de ano"></label>

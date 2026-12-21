@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Services\Assistente\ClienteClaude;
 use App\Services\Assistente\ClienteClaudeAnthropic;
 use App\Services\Biblioteca\PostagensLivro;
+use App\Services\Integra\CegonhaIntegra;
 use App\Services\Menu\FavoritosMenu;
 use App\Services\MetaProducao;
 use App\Services\Portaria\NomesFornecedores;
@@ -34,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(NomesFornecedores::class); // nome atual do fornecedor das notas, lido uma vez por requisição
         $this->app->scoped(PostagensLivro::class); // postagens "Livro novo" lidas uma vez por requisição
         $this->app->scoped(Aniversariantes::class); // postagens de aniversário lidas uma vez por requisição
+        $this->app->scoped(CegonhaIntegra::class); // postagens Cegonha lidas uma vez por requisição
     }
 
     public function boot(): void

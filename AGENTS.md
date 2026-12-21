@@ -1133,6 +1133,17 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   as postagens publicadas que ela vê HOJE na Intranet (mesma regra: autor, `ID_GRUPO = '33'` ou membro pela PRT017 de
   um grupo da REP001_) × as do portal (`noMural`, só as vindas da Intranet), com o motivo de cada diferença. Roteiro de
   backup COPY_ONLY + conferência pós-importação + volta atrás em `Claude outputs/integra-backup-e-conferencia.sql`.
+  **Cegonha** (pedido do usuário em 21/12/2026; o antigo post da Intranet com a foto do bebê de um colaborador): TIPO de
+  postagem do MESMO editor do Integra (`integra.editar`, campo `tipo` comum|cegonha), para quem já publica
+  (`integra_publicar`/`integra_moderar`; sem perfil novo). Regra única `App\Services\Integra\CegonhaIntegra` (scoped):
+  `integra_cegonhas` (`App\Models\Integra\Cegonha`, 1 por `id_post`: nome do bebê, nascimento — nunca no futuro —,
+  menino|menina, colaborador ATIVO = `usuario_id` pai|mãe, setor do cadastro dele); a FOTO é a 1ª imagem do texto (botão
+  "Imagem"); assunto "Cegonha" e título "Bem-vindo(a), Fulano!" automáticos quando vazios; publicar exige nome,
+  nascimento, colaborador e foto (`pendencias`); voltar a "Postagem" tira a linha. Mural/prévia: cartão animado
+  `integra._cegonha` (cegonha batendo as asas com a trouxinha, nuvens, corações; faixa "Olá, eu sou o/a…", foto,
+  quadros Nascimento e Pai/Mãe + setor; cores `--cegonha-*`, lilás menino / rosa menina; para com reduzir movimento)
+  no lugar da 1ª imagem. O colaborador recebe no sino curtidas e comentários como o autor
+  (`MuralIntegra::homenageadoEm` = aniversariantes + `CegonhaIntegra::postagensDe`).
   **Integra = página inicial do portal** (pedido do usuário em 10/12/2026): o 1º item do menu é "Integra" com o ícone
   da casa; `/` (rota `inicio`) leva quem está logado para `integra.index` (visitante vê a entrada). A tela tem a caixa de
   boas-vindas (`.heroi`: data, saudação, cargo/setor, "Nova postagem" e "Minhas postagens" SÓ para quem publica,
