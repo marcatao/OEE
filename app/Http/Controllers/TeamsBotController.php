@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Seguranca\ControleApis;
 use App\Services\Teams\BotTeams;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,8 @@ class TeamsBotController extends Controller
             $this->bot->validar($request->header('Authorization'), $atividade);
         } catch (RuntimeException $e) {
             Log::warning('Bot do Teams: pedido recusado. '.$e->getMessage());
+            // O motivo vai para a aba Erros do Controle de APIs, nunca para quem chamou (a resposta continua vazia).
+            $request->attributes->set(ControleApis::ATRIBUTO_MOTIVO, 'Recusado: '.$e->getMessage());
 
             return response('', 401);
         }

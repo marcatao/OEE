@@ -87,6 +87,12 @@ class ControleApis
         ]])->all();
     }
 
+    /**
+     * Atributo do pedido com o motivo de uma recusa que a API não devolve a quem chamou (ex.: token do Bot do Teams):
+     * vale como mensagem do erro quando a resposta não traz uma.
+     */
+    public const ATRIBUTO_MOTIVO = 'controle_api.motivo';
+
     /** Conta a chamada no contador da hora e, se a resposta for 4xx/5xx, grava o detalhe do erro. */
     public function registrar(Request $request, Response $resposta, string $api, int $ms): void
     {
@@ -112,7 +118,7 @@ class ControleApis
             DB::table('erros_apis')->insert([
                 'data_hora' => now(), 'api' => $api, 'rota' => $chave['rota'], 'metodo' => $metodo,
                 'caminho' => Str::limit('/'.ltrim($request->path(), '/'), 297), 'status' => $status, 'duracao_ms' => $ms,
-                'usuario_id' => $request->user()?->id, 'ip' => $request->ip(), 'mensagem' => self::mensagemDe($resposta),
+                'usuario_id' => $request->user()?->id, 'ip' => $request->ip(), 'mensagem' => self::mensagemDe($resposta) ?? self::motivoInterno($request),
             ]);
         }
     }
@@ -122,6 +128,13 @@ class ControleApis
     {
         $json = json_decode((string) $resposta->getContent(), true);
         $texto = is_array($json) ? ($json['mensagem'] ?? $json['message'] ?? $json['erro'] ?? null) : null;
+
+        return is_string($texto) && $texto !== '' ? Str::limit($texto, 297) : null;
+    }
+
+    private static function motivoInterno(Request $request): ?string
+    {
+        $texto = $request->attributes->get(self::ATRIBUTO_MOTIVO);
 
         return is_string($texto) && $texto !== '' ? Str::limit($texto, 297) : null;
     }

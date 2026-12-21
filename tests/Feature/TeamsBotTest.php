@@ -16,6 +16,7 @@ use App\Services\Teams\GatilhosTeams;
 use Firebase\JWT\JWT;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -147,7 +148,10 @@ class TeamsBotTest extends TestCase
         $this->clique($os, 'excelente', tenant: '99999999-0000-0000-0000-000000000000')->assertStatus(401);
         // Direct Line / Web Chat: o token é válido, mas o "from" é montado por quem chama → recusado.
         $this->clique($os, 'excelente', canal: 'directline')->assertStatus(401);
-        $this->clique($os, 'excelente', canal: 'webchat')->assertStatus(401);
+        $this->clique($os, 'excelente', canal: 'webchat')->assertStatus(401)->assertContent('');
+        // O motivo fica só na aba Erros do Controle de APIs (quem chamou recebe a resposta vazia).
+        $this->assertSame('Recusado: Canal não aceito: webchat',
+            DB::table('erros_apis')->orderByDesc('id')->value('mensagem'));
         $this->postJson('/oee/api/teams/bot', ['type' => 'message'])->assertStatus(401);
         config(['services.teams_bot.app_id' => null]);
         $this->clique($os, 'excelente')->assertStatus(401);
