@@ -61,6 +61,10 @@ data class MantenedorOs(
     val principal: Boolean = false,
     val podeRemover: Boolean = false,
     val apontando: Boolean = false,
+    /** 0.33.0+: por que não pode sair da OS (apontando agora / já tem apontamento). */
+    val motivoNaoRemover: String? = null,
+    /** 0.33.0+: áreas do mantenedor (busca por nome ou área no "Adicionar mantenedor"). */
+    val areas: String? = null,
 )
 
 data class OsApp(
@@ -98,6 +102,8 @@ data class OsApp(
     val checklistAviso: String? = null,
     val mantenedores: List<MantenedorOs> = emptyList(),
     val mantenedoresDisponiveis: List<MantenedorOs> = emptyList(),
+    /** 0.33.0+: "Data/hora da conclusão" não pode ser antes disto (abertura da OS ou fim do último apontamento), ISO. */
+    val conclusaoMinimo: String? = null,
     /** O que ainda impede concluir (apontamento aberto de outro, mantenedor sem apontamento); vazio = pode. */
     val impedimentosConcluir: List<String> = emptyList(),
     // Só na lista "Minhas OS" (0.22.0+): data de emissão e os nomes dos mantenedores da OS.
@@ -155,6 +161,8 @@ data class ApontarComo(
     val opcoes: List<Opcao>,
     val situacoes: List<Opcao>,
     val responsavel: List<Opcao>,
+    /** 0.33.0+: áreas executantes do escolhido (check "Todas as OS das minhas áreas executantes"). */
+    val areas: List<String> = emptyList(),
 )
 
 /** Filtros da lista "Minhas OS" (vazios = a lista de sempre). Datas em "aaaa-mm-dd". */
@@ -163,6 +171,8 @@ data class FiltroFila(
     val ate: String? = null,
     val situacoes: Set<String> = emptySet(),
     val responsavel: String = "todas",
+    /** 0.33.0+: "Todas as OS das minhas áreas executantes" (todas as OS das áreas do mantenedor escolhido). */
+    val areas: Boolean = false,
 ) {
     val ativo: Boolean get() = de != null || ate != null || situacoes.isNotEmpty() || responsavel != "todas"
 }
@@ -175,6 +185,35 @@ fun apontarComoDe(j: JSONObject?): ApontarComo? = j?.let {
         opcoes = it.optJSONArray("opcoes").lista { o -> Opcao(o.optInt("id").toString(), o.optString("nome")) },
         situacoes = it.optJSONArray("situacoes").lista { o -> Opcao(o.optString("valor"), o.optString("rotulo")) },
         responsavel = it.optJSONArray("responsavel").lista { o -> Opcao(o.optString("valor"), o.optString("rotulo")) },
+        areas = e?.optJSONArray("areas")?.let { a -> List(a.length()) { i -> a.getString(i) } }.orEmpty(),
+    )
+}
+
+/** 0.33.0+: detalhe da SS só para leitura ("Minhas solicitações" e "Meus chamados"). */
+data class DetalheSs(
+    val ss: SsApp,
+    val unidade: String?,
+    val centroCusto: String?,
+    val local: String?,
+    val anexos: List<AnexoRemoto>,
+    val historico: List<Pair<String?, String>>,
+    val osId: Int?,
+    val osNumero: String?,
+    val osStatus: String?,
+    val osConcluidaEm: String?,
+    val osMantenedores: List<String>,
+)
+
+fun detalheSsDe(j: JSONObject): DetalheSs {
+    val o = j.optJSONObject("ordem")
+    return DetalheSs(
+        ss = ssDe(j),
+        unidade = j.texto("unidade"), centroCusto = j.texto("centro_custo"), local = j.texto("local"),
+        anexos = j.optJSONArray("anexos").lista(::anexoInteracaoDe),
+        historico = j.optJSONArray("historico").lista { it.texto("quando") to it.optString("texto") },
+        osId = o?.takeIf { !it.isNull("id") }?.optInt("id"), osNumero = o?.texto("numero"), osStatus = o?.texto("status_rotulo"),
+        osConcluidaEm = o?.texto("concluida_em"),
+        osMantenedores = o?.optJSONArray("mantenedores")?.let { a -> List(a.length()) { i -> a.getString(i) } }.orEmpty(),
     )
 }
 
@@ -250,9 +289,13 @@ fun osDe(j: JSONObject) = OsApp(
     plano = j.texto("plano"),
     checklistAviso = j.texto("checklist_aviso"),
     mantenedores = j.optJSONArray("mantenedores").lista {
-        MantenedorOs(it.optInt("id"), it.optString("nome"), it.optBoolean("principal"), it.optBoolean("pode_remover"), it.optBoolean("apontando"))
+        MantenedorOs(it.optInt("id"), it.optString("nome"), it.optBoolean("principal"), it.optBoolean("pode_remover"), it.optBoolean("apontando"),
+            motivoNaoRemover = it.texto("motivo_nao_remover"))
     },
-    mantenedoresDisponiveis = j.optJSONArray("mantenedores_disponiveis").lista { MantenedorOs(it.optInt("id"), it.optString("nome")) },
+    mantenedoresDisponiveis = j.optJSONArray("mantenedores_disponiveis").lista {
+        MantenedorOs(it.optInt("id"), it.optString("nome"), areas = it.texto("areas")?.takeIf { a -> a.isNotBlank() })
+    },
+    conclusaoMinimo = j.texto("conclusao_minimo"),
     impedimentosConcluir = j.optJSONArray("impedimentos_concluir")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
     emitidaEm = j.texto("emitida_em"),
     imagens = j.optInt("imagens"),

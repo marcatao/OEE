@@ -882,6 +882,8 @@ body.rel-pdf { background:var(--fundo); color:var(--papel-tinta); margin:0; padd
 .ap-chips legend { font-size:.88rem; color:var(--suave); padding:0; margin-bottom:.3rem; }
 .filtros .ap-chip, .ap-chip { display:inline-flex; flex-direction:row; align-items:center; gap:.35rem; padding:.3rem .75rem; border-radius:999px; border:1px solid var(--borda-forte); cursor:pointer; font-size:.85rem; color:var(--texto); }
 .ap-chip input { margin:0; accent-color:var(--primaria); }
+.ap-escopo { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem 1rem; margin:.2rem 0 .6rem; }
+.ap-escopo p { margin:0; }
 .ap-chip:has(input:checked) { background:var(--primaria-suave); border-color:var(--primaria); color:var(--primaria); font-weight:600; }
 .ap-cartao-rodape { display:flex; flex-wrap:wrap; gap:.4rem .9rem; align-items:center; justify-content:space-between; }
 .ap-equipe { display:inline-flex; flex-wrap:wrap; align-items:center; gap:.3rem; }
@@ -3039,6 +3041,8 @@ a.etiqueta.teams-etq-bot:hover, a.etiqueta.teams-etq-bot:focus-visible { text-de
 .os-quadro-corpo { margin-top:.9rem; }
 .os-acoes-bloco .os-acoes.os-acoes-grade { display:flex; flex-direction:column; align-items:stretch; gap:.6rem; }
 .os-acoes-linha { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-end; }
+.os-conclusao-data { align-items:center; gap:.3rem 1rem; }
+.os-conclusao-data label { min-width:15rem; }
 .os-acoes-bloco .os-acoes-linha > .os-acoes-obs { display:flex; flex-direction:column; gap:.3rem; flex:1 1 18rem; color:var(--suave); font-size:.88rem; }
 .os-acoes-linha > .os-acoes-obs input { width:100%; }
 .os-area-atendeu h3 label { cursor:pointer; }
@@ -3380,6 +3384,8 @@ body.tv-ti .tv-avatar-mini { width:1.8em; height:1.8em; font-size:.7em; }
 /* Edição do usuário (14/12/2026): Situação no topo e listas recolhidas de Grupos e Páginas ([data-selecao]). */
 .dados-curtos .usuario-situacao dd { display:flex; flex-wrap:wrap; gap:.25rem 1rem; }
 .dados-curtos .usuario-situacao .opcao { padding:.15rem 0; }
+.dados-curtos .usuario-logoff dd { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem .8rem; }
+.dados-curtos .usuario-logoff input { width:auto; }
 .selecao { border:1px solid var(--borda); border-radius:10px; padding:.2rem 1rem; background:var(--cartao); }
 .selecao[open] { padding-bottom:1rem; }
 .selecao > summary { cursor:pointer; padding:.7rem 0; list-style-position:inside; }

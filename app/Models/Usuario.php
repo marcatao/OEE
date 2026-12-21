@@ -31,7 +31,7 @@ class Usuario extends Authenticatable
     protected $table = 'usuarios';
 
     protected $fillable = [
-        'entra_oid', 'entra_tenant_id', 'nome', 'email', 'perfil', 'ativo', 'permite_app', 'ultimo_login_em',
+        'entra_oid', 'entra_tenant_id', 'nome', 'email', 'perfil', 'ativo', 'permite_app', 'logoff_automatico', 'ultimo_login_em',
         'setor', 'cargo', 'email_contato', 'celular', 'matricula',
         'departamento', 'local_escritorio', 'gerente_nome', 'gerente_email',
         'usuario_protheus', 'id_protheus',

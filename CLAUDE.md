@@ -1421,6 +1421,25 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   item já vem com a unidade Tecnologia; "OS abertas" = `OrdemServico::STATUS_ABERTOS` (sem a concluída aguardando
   avaliação), item na OS ou só na SS de origem; o link abre a lista com `status=abertas` (mesma regra; o filtro
   `item_ti` da lista também acha pela SS). Testes: `FerramentariaTest`, `InventarioTiTest`, `CentroCustoManualTest`.
+- **Pedido de 21/12/2026 (2º; prévia aprovada `Claude outputs/previa-21-12-2026-b.html`)**: SS com "Local (opcional)" +
+  dica (portal e app). **Toque no celular**: `OrdensServicoAplicativo::pendentesParaCelular` (resumo `alerta` e
+  `os/alerta`) = `pendentesParaAlerta` SEM as SS da Manutenção para Gestor de Manutenção/Diretor Industrial (para eles só
+  o escalonamento toca; o sino do portal continua com tudo). **"Apontar como"** (`FilaApontamento::opcoes`): mantenedores
+  ativos de TODAS as áreas das unidades do usuário (`unidadesDo`), ainda só para quem aprova OS; filtro `areas`
+  ("Todas as OS das minhas áreas executantes", portal e app `?areas=1`) = todas as OS das áreas do mantenedor escolhido.
+  **Mantenedores da OS**: incluir = `AcessoOs::mantenedoresDaUnidade` (qualquer área da unidade; área da OS não muda;
+  "Salvar mantenedores", `adicionarMantenedor` e app); não sai quem aponta agora ou já apontou —
+  `FluxoOrdemServico::motivoNaoRemover` (mensagem, botão apagado com o motivo, app `motivo_nao_remover`).
+  **Data/hora da conclusão** (portal `concluida_em` datetime-local, app ISO): `executarAcao(..., $concluidaEm)` +
+  `conferirDataConclusao` (nunca futuro, nem antes da abertura da OS ou do fim do último apontamento); null (cronômetro,
+  apps antigos) = como antes; histórico "Concluída por …; conclusão informada …; lançada em …". **Logoff automático**
+  (`usuarios.logoff_automatico` "HH:MM" local, Segurança › Usuários): regra ÚNICA `App\Services\Seguranca\LogoffAutomatico`
+  — sessão do portal (`sessao_desde`, middleware `UsuarioAtivo`; o layout recarrega no horário) e token do app
+  (`AutenticaAplicativo`, 401 `logoff_automatico`) abertos antes do último horário que passou saem; entrar de novo vale
+  até o dia seguinte; `registros_login.evento` = `logoff_automatico` (fora das contas de entradas/recusas; filtro "Logoff
+  automático" no Histórico). **App 0.33.0**: detalhe da SS só leitura `GET os/solicitacoes/{id}`
+  (`OrdensServicoAplicativo::detalheSs`: a própria ou uma que o usuário vê; anexos, histórico, OS gerada) aberto de
+  "Minhas solicitações" e "Meus chamados" (que agora lista todas as situações). Testes: `ChamadosApontamentoLogoffTest`.
 - **Pedido de 10/12/2026 (blocos 1–12, feitos um por vez)**: **Preventivas** com VÁRIOS responsáveis
   (`os_plano_preventiva_responsaveis`, `PlanoPreventiva::responsaveis|definirResponsaveis`; `responsavel_id` = o
   principal; só mantenedores ativos da área, `AcessoOs::mantenedorAtendeArea`) e `centro_custo` (com máquina = o dela;

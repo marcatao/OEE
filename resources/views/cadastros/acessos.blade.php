@@ -25,6 +25,7 @@
         <option value="">Todos</option>
         <option value="entrou" @selected($resultado === 'entrou')>Entrou</option>
         <option value="recusado" @selected($resultado === 'recusado')>Recusado</option>
+        <option value="logoff" @selected($resultado === 'logoff')>Logoff automático</option>
       </select>
     </label>
     <label>Motivo
@@ -51,7 +52,11 @@
         <td>@dataHora($l->data_hora)</td>
         <td>@include('partials.usuario-seguranca', ['usuario' => $l->usuario])</td>
         <td>{{ $l->email ?? '-' }}</td>
-        <td class="{{ $l->sucesso ? '' : 'erro' }}">{{ $l->sucesso ? 'Entrou' : 'Recusado' }}{{ $l->motivo ? ': '.$l->motivo : '' }}</td>
+        @if ($l->evento === 'logoff_automatico')
+          <td>{{ $l->motivo ?: 'Logoff automático' }}</td>
+        @else
+          <td class="{{ $l->sucesso ? '' : 'erro' }}">{{ $l->sucesso ? 'Entrou' : 'Recusado' }}{{ $l->motivo ? ': '.$l->motivo : '' }}</td>
+        @endif
         <td>{{ $l->ip }}</td>
         <td title="{{ $l->navegador }}">{{ \App\Services\Seguranca\SessoesAtivas::descreverNavegador($l->navegador) }}</td>
       </tr>

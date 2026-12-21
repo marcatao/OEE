@@ -128,14 +128,18 @@ class AplicativoOrdensServicoTest extends TestCase
         $semNinguem = $os('aguardando_material', [], '2026-12-08 12:00:00');
         $soJoao = $os('aberta', [$this->mJoao->id], '2026-12-08 12:00:00');
 
-        // Portal: João (mantenedor, aprova OS) vê Pedro (mesma área) no "Apontar como"; Zeca (outra área) não.
+        // Portal: João (mantenedor, aprova OS) vê Pedro e Zeca (outra área, MESMA unidade; 21/12/2026) no "Apontar como";
+        // um mantenedor da Tecnologia não aparece.
+        $ti = AreaExecutante::create(['codigo' => 'TI', 'nome' => 'Suporte', 'unidade' => 'tecnologia']);
+        $mTi = Mantenedor::create(['nome' => 'Tito TI', 'unidade' => 'tecnologia'] + $this->jornadaGravada());
+        $mTi->areas()->attach($ti->id);
         $pagina = $this->actingAs($this->joao)->get('/oee/ordens-de-servico/minhas');
         $pagina->assertOk()->assertSee('Apontar como:')->assertSee('Eu (Joao)');
         // Card "Apontar horas" (17/12/2026): ao entrar pelo menu, a escolha de quem aponta com jornada e horas de hoje.
         $pagina->assertSee('id="ap-escolha"', false)->assertSee('Confirmar apontamento')->assertSee('Usuário atual • Apontamento pessoal')
             ->assertSee('Mantenedor • Apontar por ele')->assertSee('apontadas');
         $this->get('/oee/ordens-de-servico/minhas?mantenedor=')->assertOk()->assertDontSee('id="ap-escolha"', false);
-        $this->assertSame(['João', 'Pedro'], $pagina->viewData('opcoes')->pluck('nome')->all());
+        $this->assertSame(['João', 'Pedro', 'Zeca Elétrica'], $pagina->viewData('opcoes')->pluck('nome')->all());
         $ids = fn ($r) => $r->viewData('ordens')->pluck('id')->map(fn ($i) => (int) $i)->sort()->values()->all();
         // Padrão (comportamento antigo): as dele + as sem responsável.
         $this->assertSame([$pedroEJoao->id, $semNinguem->id, $soJoao->id], $ids($pagina));
@@ -156,7 +160,7 @@ class AplicativoOrdensServicoTest extends TestCase
             ->assertSee('Concluir a OS também')->assertSee('Encerrar apontamento');
         $rodando->delete();
         // Mantenedor de fora das opções na URL: volta para o próprio usuário.
-        $this->assertSame('João', $this->get('/oee/ordens-de-servico/minhas?mantenedor='.$mOutraArea->id)->viewData('mantenedor')->nome);
+        $this->assertSame('João', $this->get('/oee/ordens-de-servico/minhas?mantenedor='.$mTi->id)->viewData('mantenedor')->nome);
 
         // Iniciar por Pedro: o apontamento é dele e o "lançado por" é João.
         $this->post("/oee/ordens-de-servico/ordens/{$soPedro->id}/apontamentos/iniciar", ['mantenedor_id' => $this->mPedro->id]);
@@ -168,7 +172,7 @@ class AplicativoOrdensServicoTest extends TestCase
         $r = $this->api($this->joao, 'GET', 'ordens?mantenedor_id='.$this->mPedro->id.'&responsavel=minhas')->assertOk();
         $this->assertSame([$soPedro->id], collect($r->json('ordens'))->pluck('id')->all());
         $this->assertSame('Pedro', $r->json('apontar_como.escolhido.nome'));
-        $this->assertSame(['Eu (Joao)', 'Pedro'], collect($r->json('apontar_como.opcoes'))->pluck('nome')->all());
+        $this->assertSame(['Eu (Joao)', 'Pedro', 'Zeca Elétrica'], collect($r->json('apontar_como.opcoes'))->pluck('nome')->all());
         $this->assertSame(['Pedro'], $r->json('ordens.0.mantenedores_nomes'));
         $this->assertNotNull($r->json('ordens.0.emitida_em'));
         // Sem parâmetros (apps antigos): a lista de sempre do próprio usuário.
@@ -717,7 +721,8 @@ class AplicativoOrdensServicoTest extends TestCase
         $bia = $this->api($colega, 'GET', 'chamados')->assertOk();
         $this->assertSame([$osAna->id], array_column($bia->json('os'), 'id'));
         $this->assertFalse($bia->json('os.0.minha'));
-        $this->assertSame([], $bia->json('ss'));
+        // 21/12/2026 (app 0.33.0): "Meus chamados" lista as SS em todas as situações (a aprovada da Ana também).
+        $this->assertSame([[$osAna->solicitacao_id, false]], array_map(fn ($s) => [$s['id'], $s['minha']], $bia->json('ss')));
         $caio = $this->api($outroCc, 'GET', 'chamados')->assertOk();
         $this->assertSame([], $caio->json('os'));
         $this->assertSame([[$doCaio->id, true]], array_map(fn ($s) => [$s['id'], $s['minha']], $caio->json('ss')));

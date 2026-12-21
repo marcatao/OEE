@@ -15,8 +15,10 @@ use Illuminate\Support\Collection;
 /**
  * "Apontar horas" (portal /ordens-de-servico/minhas e "Minhas OS" do app) — regra ÚNICA de:
  * - "Apontar como": quem pode ser escolhido (o próprio mantenedor e, para quem APROVA OS — a mesma permissão do
- *   select "Apontar como" da tela da OS —, os mantenedores ativos das mesmas áreas executantes do usuário logado);
- * - filtros da lista "OS para atender" (emitida de/até, situações e responsável), sempre do mantenedor escolhido.
+ *   select "Apontar como" da tela da OS —, os mantenedores ativos de TODAS as áreas das mesmas UNIDADES do usuário
+ *   logado; 21/12/2026, antes só das mesmas áreas);
+ * - filtros da lista "OS para atender" (emitida de/até, situações, responsável e, desde 21/12/2026, "Todas as OS das
+ *   minhas áreas executantes" = `areas`), sempre do mantenedor escolhido.
  * Iniciar o apontamento para outro continua conferido por OS em ApontamentoHorasController::mantenedor (podeAprovar).
  */
 final class FilaApontamento
@@ -44,7 +46,8 @@ final class FilaApontamento
 
     /**
      * Opções do "Apontar como": o próprio mantenedor (primeiro) e, para quem pode escolher outro, os mantenedores ATIVOS
-     * que atendem alguma das mesmas áreas executantes do usuário (sem cadastro de áreas: as áreas que ele administra).
+     * de qualquer área executante das UNIDADES do usuário (as unidades das áreas dele; sem cadastro de áreas: as unidades
+     * que ele administra). Pedido do usuário em 21/12/2026 (antes: só as mesmas áreas).
      *
      * @return Collection<int, Mantenedor>
      */
@@ -55,16 +58,28 @@ final class FilaApontamento
         if (! self::podeEscolherOutro($u)) {
             return $lista;
         }
-        $areas = AcessoOs::areasDo($u);
-        if ($areas === []) {
-            $areas = AcessoOs::areas()->filter(fn ($a) => AcessoOs::ehAdminDa($u, $a->unidade))->pluck('id')->map(fn ($i) => (int) $i)->all();
-        }
         $outros = Mantenedor::withoutGlobalScopes()->with(['areas', 'usuario'])->where('ativo', true)
-            ->whereHas('areas', fn ($q) => $q->whereIn('os_areas_executantes.id', $areas ?: [0]))
+            ->whereHas('areas', fn ($q) => $q->whereIn('os_areas_executantes.unidade', self::unidadesDo($u) ?: ['-']))
             ->orderBy('nome')->get()
             ->reject(fn ($m) => $eu && (int) $m->id === (int) $eu->id);
 
         return $lista->concat($outros)->values();
+    }
+
+    /**
+     * Unidades do "Apontar como": as das áreas executantes do mantenedor do usuário; sem áreas, as que ele administra.
+     * Área "Todas" (ambos) não abre todas as unidades: só conta a unidade real. @return list<string>
+     */
+    public static function unidadesDo(Usuario $u): array
+    {
+        $m = AcessoOs::mantenedorDo($u);
+        $reais = fn (array $l) => array_values(array_unique(array_filter(array_map('strval', $l), fn ($x) => in_array($x, Unidades::areas(), true))));
+        $unidades = $reais($m ? $m->areas()->pluck('os_areas_executantes.unidade')->all() : []);
+        if ($unidades === []) {
+            $unidades = $reais([...array_filter(Unidades::areas(), fn ($un) => AcessoOs::ehAdminDa($u, $un)), ...($m ? [$m->unidade] : [])]);
+        }
+
+        return $unidades;
     }
 
     /** O mantenedor escolhido (vazio ou fora das opções = o próprio usuário). */
@@ -79,7 +94,7 @@ final class FilaApontamento
     /**
      * Filtros normalizados (vazios = comportamento antigo: todas as situações em aberto, as do mantenedor + as sem ninguém).
      *
-     * @return array{de: ?string, ate: ?string, situacoes: list<string>, responsavel: string}
+     * @return array{de: ?string, ate: ?string, situacoes: list<string>, responsavel: string, unidade: ?string, areas: bool}
      */
     public static function filtros(array $entrada): array
     {
@@ -92,6 +107,8 @@ final class FilaApontamento
             'ate' => $data($entrada['ate'] ?? null),
             'situacoes' => $situacoes,
             'responsavel' => array_key_exists($responsavel, self::RESPONSAVEL) ? $responsavel : 'todas',
+            // "Todas as OS das minhas áreas executantes" (21/12/2026): todas as OS das áreas do mantenedor escolhido.
+            'areas' => filter_var($entrada['areas'] ?? false, FILTER_VALIDATE_BOOLEAN),
             // Unidade (18/12/2026): o menu de cada unidade (Manutenção, Ferramentaria, Tecnologia) abre a tela já filtrada.
             'unidade' => in_array($entrada['unidade'] ?? null, Unidades::areas(), true) ? (string) $entrada['unidade'] : null,
         ];
@@ -108,7 +125,13 @@ final class FilaApontamento
             ->orWhereHas('mantenedores', fn ($w) => $w->where('os_mantenedores.id', '<>', $id));
 
         $consulta->whereIn('ordens_servico.status', $f['situacoes'] ?: array_keys(self::SITUACOES));
-        match ($m ? $f['responsavel'] : 'todas') {
+        if ($m && ($f['areas'] ?? false)) {
+            // Todas as OS das áreas em que o mantenedor está cadastrado, de qualquer responsável (sem áreas = as dele).
+            $areas = $m->areas()->pluck('os_areas_executantes.id')->map(fn ($i) => (int) $i)->all();
+            $consulta->where(fn ($q) => $q->whereIn('ordens_servico.area_executante_id', $areas ?: [0])->orWhere($temEle));
+        }
+        match ($m ? ($f['areas'] ?? false ? 'areas' : $f['responsavel']) : 'todas') {
+            'areas' => null,
             'minhas' => $consulta->where($temEle)->whereNot($temOutro),
             'sem' => $consulta->where($semNinguem),
             'compartilhadas' => $consulta->where($temEle)->where($temOutro),

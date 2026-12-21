@@ -142,13 +142,15 @@
              acima (ex.: projetor da sala de reunião). Lista os ativos da unidade escolhida e os de "Todas". --}}
       </div>
       <div class="campos ss-campos alinhar-topo ss-onde-dupla">
-        <label class="largo-2" id="ss-local-campo"><span class="ss-rotulo-icone">@include('layouts.partials.icone', ['nome' => 'pin']) Local</span>
+        <label class="largo-2" id="ss-local-campo"><span class="ss-rotulo-icone">@include('layouts.partials.icone', ['nome' => 'pin']) Local (opcional)</span>
           <select name="local_id" id="ss-local" data-busca="Buscar local por código, nome, tipo ou edificação…" data-rotulo="Local">
             <option value="" data-cc="">Sem local específico</option>
             @foreach ($locais as $lo)
               <option value="{{ $lo->id }}" data-unidade="{{ $lo->unidade }}" data-cc="{{ trim((string) $lo->centro_custo) }}" @selected((int) old('local_id', $ss->local_id) === (int) $lo->id)>{{ $lo->rotulo() }}{{ $lo->ativo ? '' : ' (inativo)' }}</option>
             @endforeach
           </select>
+          {{-- 21/12/2026 (pedido do usuário): o Local não é obrigatório; a dica diz isso. --}}
+          <small class="suave">Não é obrigatório: preencha só se o serviço for num lugar específico (sala, banheiro, escritório…).</small>
           <small id="ss-local-info" class="suave"></small>
         </label>
         <label class="largo-2"><span class="ss-rotulo-icone">@include('layouts.partials.icone', ['nome' => 'banco']) Centro de custo</span>

@@ -224,6 +224,8 @@ class OrdemServicoController extends Controller
             'impedimentosConcluir' => $os->estaAberta() ? $this->fluxo->impedimentosConcluir($os) : [],
             'avisosConcluir' => $os->estaAberta() ? $this->fluxo->avisosConcluir($os) : [],
             'mantenedores' => AcessoOs::mantenedoresDaArea($os),
+            // "Mantenedores da área" (Salvar mantenedores): todos os ativos da unidade da OS (21/12/2026).
+            'mantenedoresParaIncluir' => AcessoOs::mantenedoresDaUnidade($os),
             'meuMantenedor' => AcessoOs::mantenedorDo($u),
             'podeAprovar' => AcessoOs::podeAprovar($u, $os),
             'podeExecutar' => AcessoOs::podeExecutar($u, $os),
@@ -304,8 +306,15 @@ class OrdemServicoController extends Controller
         $ficam = array_map('intval', $dados['mantenedores'] ?? []);
         $comApontamento = $os->apontamentos()->pluck('mantenedor_id')->map(fn ($i) => (int) $i)->unique()->all();
         if ($saem = array_diff($comApontamento, $ficam)) {
-            $nomes = Mantenedor::withoutGlobalScopes()->whereIn('id', $saem)->get()->map->nomeExibicao()->join(', ');
-            throw ValidationException::withMessages(['mantenedores' => "{$nomes} já apontou horas nesta OS e não pode ser removido."]);
+            $motivos = Mantenedor::withoutGlobalScopes()->whereIn('id', $saem)->get()
+                ->map(fn ($m) => $m->nomeExibicao().' '.FluxoOrdemServico::motivoNaoRemover($os, (int) $m->id))->join(' ');
+            throw ValidationException::withMessages(['mantenedores' => $motivos]);
+        }
+        // 21/12/2026: quem ENTRA precisa ser mantenedor ativo da unidade da OS (de qualquer área).
+        $jaNaOs = $os->mantenedores()->pluck('os_mantenedores.id')->map(fn ($i) => (int) $i)->all();
+        $podem = AcessoOs::mantenedoresDaUnidade($os)->pluck('id')->map(fn ($i) => (int) $i)->all();
+        if (array_diff($ficam, $jaNaOs, $podem)) {
+            throw ValidationException::withMessages(['mantenedores' => 'Escolha mantenedores ativos da unidade desta OS.']);
         }
         $os->atribuirMantenedores($dados['mantenedores'] ?? []);
         $nomes = $os->mantenedores()->with('usuario')->get()->map->nomeExibicao()->join(', ');
@@ -331,7 +340,10 @@ class OrdemServicoController extends Controller
         $os = $this->buscar($request, $ordem);
         // "iniciar" não vem da tela: a OS entra em atendimento no primeiro apontamento de horas (FluxoOrdemServico::iniciarApontamento).
         $dados = $request->validate(['acao' => ['required', Rule::in(array_diff(array_keys(FluxoOrdemServico::ACOES), ['iniciar']))],
-            'observacao' => ['nullable', 'string', 'max:2000']]);
+            'observacao' => ['nullable', 'string', 'max:2000'],
+            // "Data/hora da conclusão" (21/12/2026): hora LOCAL do campo; as regras ficam em FluxoOrdemServico::conferirDataConclusao.
+            'concluida_em' => ['nullable', 'date_format:Y-m-d\TH:i']],
+            ['concluida_em.date_format' => 'Informe a data e a hora da conclusão.']);
         if ($dados['acao'] !== 'reabrir') {
             AcessoOs::exigirAberta($os);
         }
@@ -343,7 +355,9 @@ class OrdemServicoController extends Controller
         if ($dados['acao'] === 'concluir') {
             $this->definirAreaNaConclusao($request, $os);
         }
-        $this->fluxo->executarAcao($os, $dados['acao'], $request->user(), $dados['observacao'] ?? null);
+        $concluidaEm = $dados['acao'] === 'concluir' && ! empty($dados['concluida_em'])
+            ? CarbonImmutable::createFromFormat('Y-m-d\TH:i', $dados['concluida_em'], config('oee.fuso_exibicao'))->utc() : null;
+        $this->fluxo->executarAcao($os, $dados['acao'], $request->user(), $dados['observacao'] ?? null, $concluidaEm);
 
         return redirect()->route('os.ordens.show', $os)->with('ok', 'OS '.mb_strtolower(OrdemServico::STATUS[$os->status]).'.');
     }

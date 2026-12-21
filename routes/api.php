@@ -89,6 +89,8 @@ Route::prefix('app')->name('api.app.')->group(function () {
                 // app 0.30.0+: "Meus chamados" (SS e OS que o usuário vê: as dele e as do centro de custo).
                 Route::get('chamados', [OsApp::class, 'chamados'])->name('chamados');
                 Route::get('solicitacoes', [OsApp::class, 'solicitacoes'])->name('solicitacoes');
+                // app 0.33.0+: detalhe da SS só para leitura (a própria ou uma que o usuário vê).
+                Route::get('solicitacoes/{solicitacao}', [OsApp::class, 'detalheSs'])->whereNumber('solicitacao')->name('solicitacoes.detalhe');
                 Route::get('formulario', [OsApp::class, 'formulario'])->name('formulario');
                 Route::post('solicitacoes', [OsApp::class, 'abrir'])->name('abrir');
                 Route::get('solicitantes', [OsApp::class, 'solicitantes'])->name('solicitantes');

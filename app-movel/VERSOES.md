@@ -1,5 +1,18 @@
 # Versões do aplicativo
 
+## 0.33.0 (build 54)
+
+- NOVO — **Detalhes da SS em qualquer situação**: em "Minhas solicitações" e em "Meus chamados", toque em qualquer SS
+  (pendente, aprovada, concluída, rejeitada ou cancelada) para ver os dados, as fotos e vídeos, o histórico e a OS gerada,
+  só para leitura. "Meus chamados" agora lista todas as solicitações.
+- NOVO — **Concluir OS com data/hora**: ao concluir, o campo "Data/hora da conclusão" vem com agora e aceita uma data no
+  passado (nunca no futuro, nem antes da abertura da OS ou do último apontamento).
+- NOVO — **Minhas OS: "Todas as OS das minhas áreas executantes"**: mostra todas as OS das áreas em que o mantenedor
+  está cadastrado.
+- MUDANÇA — **Adicionar mantenedor**: lista os mantenedores de todas as áreas da unidade da OS, com busca por nome ou
+  área. "Remover" de quem já apontou (ou está apontando) mostra o motivo.
+- MUDANÇA — **Abrir SS**: o campo "Local" passa a "Local (opcional)", com a dica de que não é obrigatório.
+
 ## 0.32.1 (build 53)
 
 - CORREÇÃO — **Sessão vencida com o app fechado**: quando o portal recusa o acesso (sessão vencida, desconectada,

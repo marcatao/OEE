@@ -15,6 +15,7 @@ use App\Models\Usuario;
 use App\Services\Estoque\EstoqueOrdemServico;
 use App\Services\Ferramentaria\LotesFerramentaria;
 use App\Support\AcessoOs;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -106,8 +107,9 @@ final class FluxoOrdemServico
         if ($os->mantenedores()->where('os_mantenedores.id', $mantenedor->id)->exists()) {
             throw ValidationException::withMessages(['mantenedor_id' => $mantenedor->nomeExibicao().' já está nesta OS.']);
         }
-        if (! $mantenedor->ativo || ! AcessoOs::mantenedoresDaArea($os)->contains('id', (int) $mantenedor->id)) {
-            throw ValidationException::withMessages(['mantenedor_id' => 'Escolha um mantenedor ativo que atende a área executante desta OS.']);
+        // 21/12/2026: qualquer mantenedor ativo da UNIDADE da OS (de qualquer área); a área executante da OS não muda.
+        if (! $mantenedor->ativo || ! AcessoOs::mantenedoresDaUnidade($os)->contains('id', (int) $mantenedor->id)) {
+            throw ValidationException::withMessages(['mantenedor_id' => 'Escolha um mantenedor ativo da unidade desta OS.']);
         }
         $os->incluirMantenedor((int) $mantenedor->id);
         $this->registrar($os, null, 'distribuida', $os->status, $os->status,
@@ -118,6 +120,23 @@ final class FluxoOrdemServico
      * Tira da OS um mantenedor que NÃO tem apontamento nela (pedido do usuário em 03/12/2026; portal e app): quem já
      * apontou fica (as horas dele são da OS). Se era o principal, o próximo da lista assume. Histórico com quem tirou.
      */
+    /**
+     * Por que o mantenedor NÃO pode sair da OS (pedido do usuário em 21/12/2026; portal, "Salvar mantenedores" e app):
+     * apontando agora nesta OS ou já com apontamento nela. Null = pode remover. Texto sem o nome (quem chama põe).
+     */
+    public static function motivoNaoRemover(OrdemServico $os, int $mantenedorId): ?string
+    {
+        $aps = $os->apontamentos()->where('mantenedor_id', $mantenedorId)->get();
+        if ($aps->isEmpty()) {
+            return null;
+        }
+        if ($aps->contains(fn ($a) => $a->fim === null)) {
+            return 'está apontando nesta OS agora e não pode ser removido. Encerre o apontamento antes.';
+        }
+
+        return 'já tem apontamento nesta OS ('.HorasManutencao::hhmm((int) $aps->sum(fn ($a) => $a->minutosTotais())).') e não pode ser removido.';
+    }
+
     public function removerMantenedor(OrdemServico $os, Mantenedor $mantenedor, Usuario $usuario, string $origem = 'portal'): void
     {
         $id = (int) $mantenedor->id;
@@ -125,8 +144,8 @@ final class FluxoOrdemServico
         if (! in_array($id, $naOs, true) && (int) $os->responsavel_id !== $id) {
             throw ValidationException::withMessages(['mantenedor_id' => $mantenedor->nomeExibicao().' não está nesta OS.']);
         }
-        if ($os->apontamentos()->where('mantenedor_id', $id)->exists()) {
-            throw ValidationException::withMessages(['mantenedor_id' => $mantenedor->nomeExibicao().' já tem apontamento nesta OS e não pode ser removido.']);
+        if ($motivo = self::motivoNaoRemover($os, $id)) {
+            throw ValidationException::withMessages(['mantenedor_id' => $mantenedor->nomeExibicao().' '.$motivo]);
         }
         DB::transaction(function () use ($os, $id, $naOs, $mantenedor, $usuario, $origem) {
             $os->mantenedores()->detach($id);
@@ -295,7 +314,13 @@ final class FluxoOrdemServico
         return $acoes;
     }
 
-    public function executarAcao(OrdemServico $os, string $acao, Usuario $usuario, ?string $obs = null): void
+    /**
+     * $concluidaEm (só "concluir"; pedido do usuário em 21/12/2026, campo "Data/hora da conclusão" do portal e do app):
+     * a data da conclusão escolhida (padrão da tela = agora); nunca no futuro, nem antes da abertura da OS ou do fim do
+     * último apontamento (`conferirDataConclusao`). Null (cronômetro, apps antigos) = como antes: fim do último
+     * apontamento ou agora. O histórico registra quem concluiu, a data informada e quando lançou.
+     */
+    public function executarAcao(OrdemServico $os, string $acao, Usuario $usuario, ?string $obs = null, ?\DateTimeInterface $concluidaEm = null): void
     {
         if (! isset(self::ACOES[$acao])) {
             throw ValidationException::withMessages(['acao' => 'Ação desconhecida.']);
@@ -319,9 +344,12 @@ final class FluxoOrdemServico
         // Concluir só sem apontamento aberto e com todo mantenedor da OS tendo apontado (03/12/2026).
         if ($acao === 'concluir') {
             $this->exigirPodeConcluir($os);
+            if ($concluidaEm !== null) {
+                $concluidaEm = self::conferirDataConclusao($os, $concluidaEm);
+            }
         }
 
-        DB::transaction(function () use ($os, $acao, $para, $usuario, $obs) {
+        DB::transaction(function () use ($os, $acao, $para, $usuario, $obs, $concluidaEm) {
             $anterior = $os->status;
             $dados = ['status' => $para];
             if ($para === 'em_execucao' && $os->iniciada_em === null) {
@@ -340,7 +368,7 @@ final class FluxoOrdemServico
             }
             if ($acao === 'concluir') {
                 $ultimo = $os->apontamentos()->max('fim');
-                $dados['concluida_em'] = $ultimo ?? now();
+                $dados['concluida_em'] = $concluidaEm ?? $ultimo ?? now();
                 if ($obs !== null && trim($obs) !== '' && trim((string) $os->solucao) === '') {
                     $dados['solucao'] = mb_substr($obs, 0, 2000);
                 }
@@ -352,8 +380,38 @@ final class FluxoOrdemServico
                 $dados += ['concluida_em' => null, 'aceite_por_id' => null, 'aceite_em' => null, 'avaliacao' => null];
             }
             $os->forceFill($dados)->save();
+            if ($acao === 'concluir' && $concluidaEm !== null) {
+                $fuso = config('oee.fuso_exibicao');
+                $obs = trim(($obs ?? '').' (Concluída por '.$usuario->nome.'; conclusão informada: '
+                    .CarbonImmutable::instance($concluidaEm)->setTimezone($fuso)->format('d/m/Y H:i')
+                    .'; lançada em '.now($fuso)->format('d/m/Y H:i').'.)');
+            }
             $this->registrar($os, null, $acao, $anterior, $para, $obs, $usuario);
         });
+    }
+
+    /**
+     * Confere a "Data/hora da conclusão" (21/12/2026): não no futuro (1 min de folga para o relógio), não antes da
+     * abertura da OS nem do fim do último apontamento. Devolve a data em UTC, sem segundos.
+     */
+    public static function conferirDataConclusao(OrdemServico $os, \DateTimeInterface $quando): CarbonImmutable
+    {
+        $fuso = config('oee.fuso_exibicao');
+        $data = CarbonImmutable::instance($quando)->utc()->startOfMinute();
+        $mostrar = fn ($d) => CarbonImmutable::instance($d)->setTimezone($fuso)->format('d/m/Y H:i');
+        if ($data->greaterThan(now()->addMinute())) {
+            throw ValidationException::withMessages(['concluida_em' => 'A data/hora da conclusão não pode ser no futuro.']);
+        }
+        $abertura = $os->criado_em ? CarbonImmutable::instance($os->criado_em)->startOfMinute() : null;
+        if ($abertura && $data->lessThan($abertura)) {
+            throw ValidationException::withMessages(['concluida_em' => 'A data/hora da conclusão não pode ser antes da abertura da OS ('.$mostrar($os->criado_em).').']);
+        }
+        $ultimo = $os->apontamentos()->max('fim');
+        if ($ultimo && $data->lessThan(CarbonImmutable::parse($ultimo, 'UTC')->startOfMinute())) {
+            throw ValidationException::withMessages(['concluida_em' => 'A data/hora da conclusão não pode ser antes do fim do último apontamento ('.$mostrar(CarbonImmutable::parse($ultimo, 'UTC')).').']);
+        }
+
+        return $data;
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Services\Aplicativo\HorarioAcessoApp;
 use App\Services\Aplicativo\LoginAplicativo;
+use App\Services\Seguranca\LogoffAutomatico;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -32,6 +33,15 @@ class AutenticaAplicativo
 
             return response()->json(['erro' => $horario['erro'] ?? 'fora_do_horario', 'mensagem' => $horario['mensagem'],
                 'libera_em' => $horario['libera_em']?->toIso8601String()], 401);
+        }
+        // Logoff automático (21/12/2026, LogoffAutomatico): token criado antes do horário que já passou = revogado; o app
+        // volta para o login e a pessoa pode entrar de novo.
+        if (LogoffAutomatico::venceu($registro->usuario, $registro->criado_em)) {
+            $registro->forceFill(['revogado_em' => now()])->save();
+            LogoffAutomatico::registrar($registro->usuario, 'aplicativo', $request);
+
+            return response()->json(['erro' => 'logoff_automatico', 'mensagem' => 'Sessão encerrada pelo logoff automático ('
+                .$registro->usuario->logoff_automatico.'). Entre de novo.'], 401);
         }
         Auth::setUser($registro->usuario);
         $request->attributes->set('token_aplicativo', $registro);

@@ -69,6 +69,17 @@ fun CabecalhoFila(
                 }
             }
 
+            // 0.33.0+: "Todas as OS das minhas áreas executantes" (todas as OS das áreas do mantenedor escolhido, de
+            // qualquer responsável); desmarcado = as dele e as sem responsável, como antes.
+            if (como?.escolhidoNome != null) {
+                val de = if (como.eu) "minhas áreas executantes" else "áreas executantes de ${como.escolhidoNome}"
+                FilterChip(
+                    selected = filtro.areas, onClick = { aoFiltrar(filtro.copy(areas = !filtro.areas)) },
+                    label = { Text("Todas as OS das $de" + (como.areas.takeIf { it.isNotEmpty() }?.joinToString(", ", " (", ")") ?: "")) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
             Text("EMITIDA", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { dataAberta = "de" }, modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.medium) {
@@ -100,7 +111,7 @@ fun CabecalhoFila(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(quantidade?.let { if (it == 1) "1 OS encontrada" else "$it OS encontradas" } ?: "Carregando…",
                     style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (filtro.ativo) TextButton(onClick = { aoFiltrar(FiltroFila()) }) { Text("Limpar filtros") }
+                if (filtro.ativo) TextButton(onClick = { aoFiltrar(FiltroFila(areas = filtro.areas)) }) { Text("Limpar filtros") }
             }
         }
     }

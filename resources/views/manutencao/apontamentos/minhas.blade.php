@@ -161,10 +161,18 @@
     <h2>OS para atender</h2>
     <span class="suave">{{ $ordens->count() }} {{ $ordens->count() === 1 ? 'OS encontrada' : 'OS encontradas' }}</span>
   </div>
-  <p class="suave">{{ $outro ? 'As de '.$mantenedor->nome : 'As suas' }} e as ainda sem responsável, por prioridade.</p>
+  {{-- "Todas as OS das minhas áreas executantes" (pedido do usuário em 21/12/2026; FilaApontamento `areas`): marcado =
+       todas as OS das áreas em que o mantenedor escolhido está cadastrado; desmarcado = como antes. --}}
+  <div class="ap-escopo">
+    <p class="suave">{{ $outro ? 'As de '.$mantenedor->nome : 'As suas' }} e as ainda sem responsável, por prioridade.</p>
+    @if ($mantenedor)
+      <label class="ap-chip"><input type="checkbox" name="areas" value="1" form="ap-filtros" data-auto-enviar @checked($filtros['areas'])>
+        <span>Todas as OS das {{ $outro ? 'áreas executantes de '.$mantenedor->nome : 'minhas áreas executantes' }}@if ($mantenedor->areas->isNotEmpty()) ({{ $mantenedor->areas->pluck('nome')->join(', ') }})@endif</span></label>
+    @endif
+  </div>
 
   {{-- Filtros (valem para o mantenedor escolhido acima; ficam na URL). --}}
-  <form method="get" class="filtros ap-filtros">
+  <form method="get" class="filtros ap-filtros" id="ap-filtros">
     @if ($como)<input type="hidden" name="mantenedor" value="{{ $como }}">@endif
     @if ($filtros['unidade'])<input type="hidden" name="unidade" value="{{ $filtros['unidade'] }}">@endif
     <label>Emitida de <input type="date" name="de" value="{{ $filtros['de'] }}"></label>

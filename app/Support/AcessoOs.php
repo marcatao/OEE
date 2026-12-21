@@ -197,6 +197,20 @@ final class AcessoOs
         return $m ? $m->areas()->pluck('os_areas_executantes.id')->map(fn ($i) => (int) $i)->all() : [];
     }
 
+    /**
+     * Mantenedores ATIVOS de QUALQUER área executante da unidade da SS/OS (pedido do usuário em 21/12/2026: "Mantenedores
+     * da área" da OS aceita os das outras áreas da mesma unidade; a área executante da OS não muda). Quem não tem áreas
+     * cadastradas entra pela unidade do cadastro; área ou cadastro "Todas" vale em qualquer unidade.
+     */
+    public static function mantenedoresDaUnidade(object $registro): Collection
+    {
+        $na = fn (?string $un) => in_array((string) $un, [(string) $registro->unidade, 'ambos'], true) || $registro->unidade === 'ambos';
+
+        return self::mantenedores()->filter(fn ($m) => $m->areas->isNotEmpty()
+            ? $m->areas->contains(fn ($a) => $na($a->unidade))
+            : $na($m->unidade))->values();
+    }
+
     /** Mantenedores que atendem a área executante da SS/OS (os sem áreas cadastradas entram pela unidade). */
     public static function mantenedoresDaArea(object $registro): Collection
     {

@@ -329,8 +329,9 @@ fun ConteudoAbrirSs(
             // Local (sala, banheiro…): sozinho ou junto do recurso escolhido acima.
             if (e.unidade != null && (e.locais.isNotEmpty() || e.local != null)) {
                 val l = e.local
-                CampoEscolha("Local", l?.let { "${it.codigo} — ${it.nome}" }, { aberto = "local" },
-                    detalhe = l?.detalhe, vazio = "Sem local específico")
+                CampoEscolha("Local (opcional)", l?.let { "${it.codigo} — ${it.nome}" }, { aberto = "local" },
+                    detalhe = l?.detalhe ?: "Não é obrigatório: preencha só se o serviço for num lugar específico.",
+                    vazio = "Sem local específico")
             }
             val travado = e.ccTravado != null
             CampoEscolha(
@@ -477,7 +478,7 @@ fun ConteudoAbrirSs(
             opcaoVazia = "Sem componente",
         )
         "local" -> SeletorBusca(
-            "Local",
+            "Local (opcional)",
             e.locais.map { ItemBusca(it.id.toString(), "${it.codigo} — ${it.nome}", it.detalhe) },
             e.local?.id?.toString(),
             aoEscolher = { i -> e.escolherLocal(e.locais.firstOrNull { it.id.toString() == i?.id }); aberto = null },

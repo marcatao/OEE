@@ -68,7 +68,7 @@ class OrdensServicoAplicativo
             'pode_solicitar' => AcessoOs::podeSolicitar($u),
             'pendentes' => $this->comRecusa($pendentes, $u),
             // app 0.30.0+: as que TOCAM (só com cadastro de mantenedor ativo, da unidade dele; pendentesParaAlerta).
-            'alerta' => $this->comRecusa($this->pendentesParaAlerta($u), $u),
+            'alerta' => $this->comRecusa($this->pendentesParaCelular($u), $u),
             // app 0.30.0+: sem perfil de mantenedor = só solicitante (vê as SS/OS dele e do centro de custo e abre SS).
             'so_solicitante' => self::soSolicitante($u),
             'minhas_abertas' => $m ? $this->minhasOrdens($u, $m)->count() : 0,
@@ -85,7 +85,7 @@ class OrdensServicoAplicativo
     {
         $recusadas = $this->recusadas($u);
 
-        return $this->pendentesParaAlerta($u)->reject(fn ($ss) => in_array((int) $ss->id, $recusadas, true))
+        return $this->pendentesParaCelular($u)->reject(fn ($ss) => in_array((int) $ss->id, $recusadas, true))
             ->map(fn ($ss) => ['id' => $ss->id, 'maquina_parada' => (bool) $ss->maquina_parada, 'titulo' => $ss->titulo,
                 'maquina' => $ss->maquina ? trim(rtrim((string) $ss->maquina->codigo).' · '.$ss->maquina->nome) : null])
             ->values()->all();
@@ -166,6 +166,18 @@ class OrdensServicoAplicativo
     }
 
     /**
+     * SS que TOCAM no celular (pedido do usuário em 21/12/2026): as de `pendentesParaAlerta`, menos as da Manutenção para
+     * o Gestor de Manutenção e o Diretor Industrial — para eles só o ESCALONAMENTO toca (passada a meta da área). O sino
+     * do portal continua com todas.
+     */
+    public function pendentesParaCelular(Usuario $u): Collection
+    {
+        $lista = $this->pendentesParaAlerta($u);
+
+        return AcessoOs::ehGestaoManutencao($u) ? $lista->reject(fn ($ss) => (string) $ss->unidade === 'manutencao')->values() : $lista;
+    }
+
+    /**
      * Perfis que abrem a função Ordens de serviço no app: os de mantenedor e os que "solicitam" em alguma unidade
      * (regra única das rotas da API e do `funcoes.ordens_servico` do /eu). @return list<string>
      */
@@ -194,8 +206,9 @@ class OrdensServicoAplicativo
      */
     public function chamados(Usuario $u): array
     {
-        $ss = $this->visiveis(SolicitacaoServico::query(), $u)->whereIn('status', ['pendente', 'rejeitada'])
-            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante'])
+        // 21/12/2026 (app 0.33.0+): todas as situações (pendentes primeiro); cada uma abre o detalhe só leitura (detalheSs).
+        $ss = $this->visiveis(SolicitacaoServico::query(), $u)
+            ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante', 'ordemServico'])
             ->orderByRaw("CASE status WHEN 'pendente' THEN 0 ELSE 1 END")->orderByDesc('id')->limit(40)->get();
         $abertos = OrdemServico::STATUS_ABERTOS;
         $os = $this->visiveis(OrdemServico::query(), $u)->with([...$this->relacoes(), 'mantenedores'])
@@ -210,6 +223,38 @@ class OrdensServicoAplicativo
                 'mantenedores_nomes' => $o->mantenedoresAtribuidos()->map(fn ($mt) => $mt->nomeExibicao())->values()->all(),
                 'minha' => (int) $o->solicitante_id === (int) $u->id,
             ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Detalhe da SS SÓ PARA LEITURA (app 0.33.0+, pedido do usuário em 21/12/2026: "Minhas solicitações" e "Meus
+     * chamados" abrem qualquer SS, inclusive concluída, rejeitada e cancelada): dados, fotos/vídeos da abertura, histórico
+     * e a OS gerada (com `ordem_id` só se o usuário vê a OS). Vale a SS do próprio usuário ou uma que ele vê (AcessoOs).
+     */
+    public function detalheSs(Usuario $u, int $id): array
+    {
+        $ss = SolicitacaoServico::where('solicitante_id', $u->id)->find($id) ?? $this->visiveis(SolicitacaoServico::query(), $u)->findOrFail($id);
+        $ss->load(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(), 'solicitante',
+            'ordemServico', 'anexos', 'local', 'historico.usuario']);
+        $fuso = HorarioApontamento::fuso();
+        $os = $ss->ordemServico;
+        $osVisivel = $os && $this->visiveis(OrdemServico::query(), $u)->whereKey($os->id)->exists();
+
+        return $this->ss($ss) + [
+            'unidade' => config('oee.unidades')[$ss->unidade] ?? $ss->unidade,
+            'anexos' => $ss->anexos->map(fn ($a) => ['id' => (int) $a->id, 'nome' => $a->nome, 'mime' => $a->mime,
+                'video' => $a->ehVideo(), 'tamanho' => (int) $a->tamanho, 'tamanho_texto' => $a->tamanhoLegivel()])->values()->all(),
+            'historico' => $ss->historico->sortBy('id')->map(fn ($h) => [
+                'quando' => $this->hora($h->criado_em, $fuso),
+                'texto' => trim($h->rotuloAcao().($h->usuario ? ' — '.$h->usuario->nome : '').($h->observacao ? ': '.$h->observacao : '')),
+            ])->values()->all(),
+            'ordem' => $os ? [
+                'id' => $osVisivel ? (int) $os->id : null,
+                'numero' => $os->numeroFormatado(),
+                'status_rotulo' => $os->rotuloStatus(),
+                'concluida_em' => $this->hora($os->concluida_em, $fuso),
+                'mantenedores' => $os->mantenedoresAtribuidos()->map(fn ($mt) => $mt->nomeExibicao())->values()->all(),
+            ] : null,
         ];
     }
 
@@ -493,7 +538,9 @@ class OrdensServicoAplicativo
         $eu = AcessoOs::mantenedorDo($u);
 
         return [
-            'escolhido' => $m ? ['id' => (int) $m->id, 'nome' => $m->nomeExibicao(), 'eu' => $eu && (int) $eu->id === (int) $m->id]
+            // app 0.33.0+: `areas` = nomes das áreas do escolhido (check "Todas as OS das minhas áreas executantes").
+            'escolhido' => $m ? ['id' => (int) $m->id, 'nome' => $m->nomeExibicao(), 'eu' => $eu && (int) $eu->id === (int) $m->id,
+                'areas' => $m->areas()->orderBy('nome')->pluck('nome')->values()->all()]
                 + FilaApontamento::cabecalho($m) : null,
             'opcoes' => FilaApontamento::opcoes($u)->map(fn ($mt) => ['id' => (int) $mt->id, 'nome' => FilaApontamento::rotulo($mt, $u)])->values()->all(),
             'situacoes' => $this->opcoes(FilaApontamento::SITUACOES),
@@ -539,7 +586,7 @@ class OrdensServicoAplicativo
         $plano = $os->plano_preventiva_id ? $os->plano()->first() : null;
         $naOs = $os->mantenedoresAtribuidos();
         $disponiveis = $aberta && $podeExecutar
-            ? AcessoOs::mantenedoresDaArea($os)->reject(fn ($mt) => $naOs->contains('id', (int) $mt->id))->values() : collect();
+            ? AcessoOs::mantenedoresDaUnidade($os)->reject(fn ($mt) => $naOs->contains('id', (int) $mt->id))->values() : collect();
 
         return $this->osResumo($os) + [
             'servidor_agora' => now()->toIso8601String(),
@@ -548,6 +595,8 @@ class OrdensServicoAplicativo
             'tipo' => $os->rotuloTipo(),
             'abertura' => $this->hora($os->solicitacao?->criado_em ?? $os->criado_em, $fuso),
             'concluida_em' => $this->hora($os->concluida_em, $fuso),
+            // app 0.33.0+: limite inferior do campo "Data/hora da conclusão" (abertura da OS ou fim do último apontamento), ISO.
+            'conclusao_minimo' => collect([$os->criado_em, $os->apontamentos->max('fim')])->filter()->max()?->toIso8601String(),
             'total_minutos' => (int) $os->total_minutos,
             'pode_executar' => $podeExecutar,
             'pode_avaliar' => $os->status === 'concluida' && $podeExecutar && $os->solicitante_id !== null,
@@ -572,11 +621,15 @@ class OrdensServicoAplicativo
                 'principal' => (int) $mt->id === (int) $os->responsavel_id,
                 'apontando' => $os->apontamentos->contains(fn ($a) => (int) $a->mantenedor_id === (int) $mt->id && $a->fim === null),
                 'pode_remover' => $aberta && $podeExecutar && ! $os->apontamentos->contains(fn ($a) => (int) $a->mantenedor_id === (int) $mt->id),
+                // app 0.33.0+: por que não pode sair (apontando agora / já tem apontamento), FluxoOrdemServico::motivoNaoRemover.
+                'motivo_nao_remover' => $aberta && $podeExecutar ? FluxoOrdemServico::motivoNaoRemover($os, (int) $mt->id) : null,
             ])->values()->all(),
             // O que ainda impede concluir (apontamento aberto de outro, mantenedor sem apontamento): o app avisa antes.
             'impedimentos_concluir' => $aberta ? $this->fluxo->impedimentosConcluir($os, $meu?->id) : [],
             'pode_adicionar_mantenedor' => $disponiveis->isNotEmpty(),
-            'mantenedores_disponiveis' => $disponiveis->map(fn ($mt) => ['id' => (int) $mt->id, 'nome' => $mt->nomeExibicao()])->values()->all(),
+            // 21/12/2026: os ativos de QUALQUER área da unidade da OS, com as áreas (app 0.33.0+ busca por nome ou área).
+            'mantenedores_disponiveis' => $disponiveis->map(fn ($mt) => ['id' => (int) $mt->id, 'nome' => $mt->nomeExibicao(),
+                'areas' => $mt->areas->pluck('nome')->join(', ')])->values()->all(),
             // "Apontar como" (app 0.25.0+; a MESMA regra do select da OS no portal): quem aprova OS da área inicia o
             // cronômetro e lança horas à mão por qualquer mantenedor da área; "lançado por" = quem está logado.
             'apontar_como' => $this->apontarComoNaOs($u, $os, $m),
@@ -806,7 +859,7 @@ class OrdensServicoAplicativo
         return $os->fresh();
     }
 
-    public function acao(Usuario $u, int $osId, string $acao, ?string $obs): void
+    public function acao(Usuario $u, int $osId, string $acao, ?string $obs, ?\DateTimeInterface $concluidaEm = null): void
     {
         $os = $this->buscarOs($u, $osId);
         if (! in_array($acao, ['aguardar_material', 'aguardar_solicitante', 'retomar', 'concluir'], true)) {
@@ -814,7 +867,7 @@ class OrdensServicoAplicativo
         }
         AcessoOs::exigirAberta($os);
         abort_unless(AcessoOs::podeExecutar($u, $os), 403, 'Esta OS não é de uma área executante que você atende.');
-        $this->fluxo->executarAcao($os, $acao, $u, $obs);
+        $this->fluxo->executarAcao($os, $acao, $u, $obs, $acao === 'concluir' ? $concluidaEm : null);
     }
 
     /**

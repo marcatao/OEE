@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Cadastros;
 use App\Http\Controllers\Controller;
 use App\Models\RegistroLogin;
 use App\Models\Usuario;
+use App\Services\Seguranca\LogoffAutomatico;
 use App\Services\Seguranca\PainelAcessos;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -22,7 +23,7 @@ class AcessoController extends Controller
             'ate' => (string) $request->query('ate'),
             'usuario' => (int) $request->query('usuario') ?: null,
             'email' => trim((string) $request->query('email')),
-            'resultado' => in_array($request->query('resultado'), ['entrou', 'recusado'], true) ? $request->query('resultado') : null,
+            'resultado' => in_array($request->query('resultado'), ['entrou', 'recusado', 'logoff'], true) ? $request->query('resultado') : null,
             'motivo' => trim((string) $request->query('motivo')),
             'ip' => trim((string) $request->query('ip')),
         ];
@@ -33,8 +34,10 @@ class AcessoController extends Controller
             ->when($fim, fn ($q) => $q->where('data_hora', '<', $fim))
             ->when($f['usuario'], fn ($q) => $q->where('usuario_id', $f['usuario']))
             ->when($f['email'] !== '', fn ($q) => $q->where('email', 'like', '%'.$f['email'].'%'))
-            ->when($f['resultado'] === 'entrou', fn ($q) => $q->where('sucesso', true))
-            ->when($f['resultado'] === 'recusado', fn ($q) => $q->where('sucesso', false))
+            ->when($f['resultado'] === 'entrou', fn ($q) => $q->where('sucesso', true)->whereNull('evento'))
+            ->when($f['resultado'] === 'recusado', fn ($q) => $q->where('sucesso', false)->whereNull('evento'))
+            // Logoff automático (21/12/2026).
+            ->when($f['resultado'] === 'logoff', fn ($q) => $q->where('evento', LogoffAutomatico::EVENTO))
             ->when($f['motivo'] !== '', fn ($q) => $f['motivo'] === '-' ? $q->whereNull('motivo') : $q->where('motivo', $f['motivo']))
             ->when($f['ip'] !== '', fn ($q) => $q->where('ip', 'like', $f['ip'].'%'))
             ->latest('data_hora')

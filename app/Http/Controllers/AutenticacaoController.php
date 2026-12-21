@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\EntraId;
 use App\Services\PerfilEntra;
 use App\Services\RegistroDeLogin;
+use App\Services\Seguranca\LogoffAutomatico;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use Illuminate\Http\RedirectResponse;
@@ -99,6 +100,7 @@ class AutenticacaoController extends Controller
 
         Auth::login($usuario);
         $request->session()->regenerate(); // nova sessão após autenticar (evita fixação de sessão)
+        $request->session()->put(LogoffAutomatico::SESSAO_DESDE, now()->getTimestamp()); // logoff automático
 
         // Preenche setor, cargo, celular, matrícula e foto com o que o Entra ID tiver (só campos vazios).
         // O token fica na sessão, criptografado, para o botão "Atualizar com o Entra ID" do perfil.

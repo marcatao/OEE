@@ -10,6 +10,7 @@ use App\Models\UsuarioDocumentos;
 use App\Services\Entra\SincronizacaoEntra;
 use App\Services\ImportadorUsuariosEntra;
 use App\Services\InventarioTi\TermosResponsabilidade;
+use App\Services\Seguranca\LogoffAutomatico;
 use App\Support\AcessoOs;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -115,6 +116,8 @@ class UsuarioController extends Controller
             'ativo' => ['required', 'boolean'],
             // "Permite mobile": só quem tem a marca entra e usa o aplicativo Android.
             'permite_app' => ['nullable', 'boolean'],
+            // Logoff automático (21/12/2026): "HH:MM" local; vazio = sem.
+            'logoff_automatico' => ['nullable', 'date_format:H:i'],
             'grupos' => ['array'],
             'grupos.*' => ['integer', Rule::exists('grupos', 'id')],
             // Páginas liberadas direto para o usuário (além dos perfis e dos grupos).
@@ -161,6 +164,7 @@ class UsuarioController extends Controller
             $usuario->update([
                 'ativo' => $dados['ativo'],
                 'permite_app' => (bool) ($dados['permite_app'] ?? false),
+                'logoff_automatico' => LogoffAutomatico::normalizar($dados['logoff_automatico'] ?? null),
                 // Login do Protheus em maiúsculas, como ele grava; vazio = sem ligação.
                 'usuario_protheus' => ($v = strtoupper(trim((string) ($dados['usuario_protheus'] ?? '')))) !== '' ? $v : null,
                 'id_protheus' => ($v = trim((string) ($dados['id_protheus'] ?? ''))) !== '' ? $v : null,

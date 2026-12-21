@@ -11,7 +11,7 @@ class RegistroLogin extends Model
 
     protected $table = 'registros_login';
 
-    protected $fillable = ['usuario_id', 'email', 'data_hora', 'sucesso', 'motivo', 'ip', 'navegador'];
+    protected $fillable = ['usuario_id', 'email', 'data_hora', 'sucesso', 'motivo', 'ip', 'navegador', 'evento'];
 
     protected function casts(): array
     {

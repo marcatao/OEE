@@ -175,6 +175,7 @@ fun TelaDetalheOs(
 
     acaoConfirmar?.let { (acao, rotulo) ->
         var obs by remember(acao) { mutableStateOf("") }
+        var concluidaEm by remember(acao) { mutableStateOf<java.time.ZonedDateTime?>(null) }
         AlertDialog(
             onDismissRequest = { acaoConfirmar = null },
             title = { Text(rotulo) },
@@ -185,6 +186,7 @@ fun TelaDetalheOs(
                     if (acao == "concluir") os?.impedimentosConcluir?.takeIf { it.isNotEmpty() }?.let {
                         Aviso(it.joinToString("\n"), Situacao.ALERTA, Modifier.padding(top = 8.dp), titulo = "Ainda não dá para concluir")
                     }
+                    if (acao == "concluir") CampoDataConclusao(concluidaEm, os?.conclusaoMinimo) { concluidaEm = it }
                     Spacer(Modifier.width(8.dp))
                     OutlinedTextField(obs, { obs = it }, label = { Text(when (acao) { "concluir" -> "Solução (o que foi feito)"; "aguardar_solicitante" -> "O que você espera do solicitante (opcional)"; else -> "Observação" }) },
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 2)
@@ -193,7 +195,10 @@ fun TelaDetalheOs(
             confirmButton = {
                 TextButton(onClick = {
                     acaoConfirmar = null
-                    executar({ repositorio.acao(osId, acao, obs.ifBlank { null }) })
+                    // "Data/hora da conclusão" (0.33.0+): "Agora" = a hora do envio.
+                    val quando = if (acao == "concluir") (concluidaEm ?: java.time.ZonedDateTime.now()).withSecond(0).withNano(0)
+                        .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME) else null
+                    executar({ repositorio.acao(osId, acao, obs.ifBlank { null }, quando) })
                 }) { Text("Confirmar") }
             },
             dismissButton = { TextButton(onClick = { acaoConfirmar = null }) { Text("Cancelar") } },

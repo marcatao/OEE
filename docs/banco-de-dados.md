@@ -2255,6 +2255,7 @@ erDiagram
         nvarchar(200) motivo
         nvarchar(45) ip
         nvarchar(400) navegador
+        nvarchar(30) evento
     }
     regras_etapa_pedido {
         bigint id PK
@@ -2899,6 +2900,7 @@ erDiagram
         nvarchar(20) centro_custo_manual
         datetime centro_custo_manual_em
         bigint centro_custo_manual_por_id
+        nvarchar(5) logoff_automatico
     }
     usuarios_protheus {
         bigint id PK
@@ -3408,7 +3410,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`portaria_notas_em_maos`](#portaria_notas_em_maos) | Sistema | `nota_id` | 3 | 1 |
 | [`produtos`](#produtos) | Sistema | `id` | 8 | 2 |
 | [`produtos_protheus`](#produtos_protheus) | Protheus | `id` | 16 | 0 |
-| [`registros_login`](#registros_login) | Sistema | `id` | 8 | 1 |
+| [`registros_login`](#registros_login) | Sistema | `id` | 9 | 1 |
 | [`regras_etapa_pedido`](#regras_etapa_pedido) | Sistema | `id` | 11 | 2 |
 | [`rh_aniversariantes`](#rh_aniversariantes) | Sistema | `id` | 12 | 4 |
 | [`rh_aniversariantes_listas`](#rh_aniversariantes_listas) | Sistema | `id` | 9 | 2 |
@@ -3453,7 +3455,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`usuario_favoritos`](#usuario_favoritos) | Sistema | `id` | 5 | 1 |
 | [`usuario_perfis`](#usuario_perfis) | Sistema | `id` | 5 | 2 |
 | [`usuario_permissoes`](#usuario_permissoes) | Sistema | `usuario_id, permissao` | 4 | 2 |
-| [`usuarios`](#usuarios) | Sistema | `id` | 35 | 0 |
+| [`usuarios`](#usuarios) | Sistema | `id` | 36 | 0 |
 | [`usuarios_protheus`](#usuarios_protheus) | Sistema | `id` | 7 | 0 |
 | [`versoes_aplicativo`](#versoes_aplicativo) | Sistema | `id` | 16 | 3 |
 
@@ -6911,6 +6913,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `motivo` | `nvarchar(200)` | sim |  |  |
 | `ip` | `nvarchar(45)` | sim |  |  |
 | `navegador` | `nvarchar(400)` | sim |  |  |
+| `evento` | `nvarchar(30)` | sim |  |  |
 
 **Índices:** `registros_login_data_hora_index` (data_hora) · `registros_login_usuario_id_data_hora_index` (usuario_id, data_hora)
 
@@ -7878,6 +7881,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `centro_custo_manual` | `nvarchar(20)` | sim |  |  |
 | `centro_custo_manual_em` | `datetime` | sim |  |  |
 | `centro_custo_manual_por_id` | `bigint` | sim |  |  |
+| `logoff_automatico` | `nvarchar(5)` | sim |  |  |
 
 **Índices:** `usuarios_entra_oid_unique` único (entra_oid) · `usuarios_email_index` (email) · `usuarios_usuario_protheus_index` (usuario_protheus) · `usuarios_id_protheus_index` (id_protheus)
 

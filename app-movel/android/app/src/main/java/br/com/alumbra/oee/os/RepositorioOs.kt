@@ -26,6 +26,7 @@ class RepositorioOs(private val token: () -> String?) {
         filtro.ate?.let { p += "ate" to it }
         filtro.situacoes.forEach { p += "situacoes[]" to it }
         if (filtro.responsavel != "todas") p += "responsavel" to filtro.responsavel
+        if (filtro.areas) p += "areas" to "1"
         val consulta = p.joinToString("&") { (k, v) -> URLEncoder.encode(k, "UTF-8") + "=" + URLEncoder.encode(v, "UTF-8") }
         val j = ApiPortal.get("os/ordens" + if (consulta.isEmpty()) "" else "?$consulta", token())
         return listaOsDe(j) to apontarComoDe(j.optJSONObject("apontar_como"))
@@ -33,6 +34,9 @@ class RepositorioOs(private val token: () -> String?) {
 
     /** 0.30.0+: "Meus chamados" (as SS e OS do usuário e as do centro de custo dele). */
     suspend fun chamados(): ChamadosOs = chamadosDe(ApiPortal.get("os/chamados", token()))
+
+    /** 0.33.0+: detalhe da SS só para leitura (qualquer situação). */
+    suspend fun detalheSs(ssId: Int): DetalheSs = detalheSsDe(ApiPortal.get("os/solicitacoes/$ssId", token()))
 
     suspend fun avaliacoes(): List<OsApp> = listaOsDe(ApiPortal.get("os/avaliacoes", token()))
 
@@ -166,8 +170,10 @@ class RepositorioOs(private val token: () -> String?) {
     /** Quadro Estoque: remove o item da OS (volta para o estoque) e devolve a OS atualizada. */
     suspend fun removerEstoque(itemId: Int): OsApp = osDe(ApiPortal.post("os/estoque/$itemId/remover", token()))
 
-    suspend fun acao(osId: Int, acao: String, obs: String?): OsApp =
-        osDe(ApiPortal.post("os/ordens/$osId/acao", token(), JSONObject().put("acao", acao).put("observacao", obs ?: JSONObject.NULL)))
+    /** [concluidaEm] (0.33.0+, ISO com fuso): "Data/hora da conclusão" ao concluir; null = como antes. */
+    suspend fun acao(osId: Int, acao: String, obs: String?, concluidaEm: String? = null): OsApp =
+        osDe(ApiPortal.post("os/ordens/$osId/acao", token(), JSONObject().put("acao", acao).put("observacao", obs ?: JSONObject.NULL)
+            .put("concluida_em", concluidaEm ?: JSONObject.NULL)))
 
     /** Grava as respostas do checklist (só os itens enviados). Devolve a OS atualizada. */
     suspend fun responderChecklist(osId: Int, itens: List<ItemChecklist>): OsApp {

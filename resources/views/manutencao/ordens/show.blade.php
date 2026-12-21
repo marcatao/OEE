@@ -173,6 +173,19 @@
           @php($secundarias = collect($ordemSecundarias)->filter(fn ($a) => $acoesVisiveis->has($a))->mapWithKeys(fn ($a) => [$a => $acoesVisiveis[$a]]))
           <form method="post" action="{{ route('os.ordens.acao', $os) }}" class="os-acoes os-acoes-grade" id="os-acoes">
             @csrf
+            @if (isset($acoesVisiveis['concluir']))
+              {{-- "Data/hora da conclusão" (pedido do usuário em 21/12/2026): padrão = agora; pode ser no passado, nunca no
+                   futuro, nem antes da abertura da OS ou do fim do último apontamento (FluxoOrdemServico::conferirDataConclusao). --}}
+              @php($fusoOs = config('oee.fuso_exibicao'))
+              @php($minConclusao = collect([$os->criado_em, $apontamentos->max('fim')])->filter()->max())
+              <div class="os-acoes-linha os-conclusao-data">
+                <label>Data/hora da conclusão
+                  <input type="datetime-local" name="concluida_em" value="{{ old('concluida_em', now($fusoOs)->format('Y-m-d\TH:i')) }}"
+                    max="{{ now($fusoOs)->format('Y-m-d\TH:i') }}" @if ($minConclusao) min="{{ \Carbon\CarbonImmutable::parse($minConclusao, 'UTC')->setTimezone($fusoOs)->format('Y-m-d\TH:i') }}" @endif
+                    data-rotulo="Data/hora da conclusão"></label>
+                <small class="suave">Padrão = agora. Pode ser no passado (não antes da abertura da OS@if ($apontamentos->max('fim')) nem do fim do último apontamento@endif); nunca no futuro.</small>
+              </div>
+            @endif
             <div class="os-acoes-linha">
               <label class="os-acoes-obs">Observação <input name="observacao" maxlength="2000" placeholder="{{ isset($acoesVisiveis['aguardar_solicitante']) ? 'opcional (obrigatória para cancelar; em "Aguardando solicitante", o que você espera dele)' : 'opcional (obrigatória para cancelar)' }}"></label>
               @foreach ($principal as $acao => $rotulo)
@@ -201,7 +214,9 @@
         @if ($podeAprovar && $aberta)
           <form method="post" action="{{ route('os.ordens.distribuir', $os) }}" class="ss-analise-bloco">
             @csrf
-            @include('manutencao._escolher-mantenedores', ['area' => $os->areaExecutante?->nome, 'mantenedores' => $mantenedores, 'marcados' => $atribuidos->pluck('id')->all()])
+            {{-- 21/12/2026: todos os mantenedores ativos da UNIDADE da OS (busca por nome ou área); a área da OS não muda. --}}
+            @include('manutencao._escolher-mantenedores', ['area' => $os->areaExecutante?->nome, 'mantenedores' => $mantenedoresParaIncluir, 'marcados' => $atribuidos->pluck('id')->all(),
+              'titulo' => 'Mantenedores (todas as áreas da '.(config('oee.unidades')[$os->unidade] ?? $os->unidade).')'])
             <div class="acoes"><button class="botao secundario" type="submit">Salvar mantenedores</button></div>
           </form>
         @endif
@@ -260,6 +275,10 @@
                 @csrf
                 <button type="submit" class="botao secundario pequeno" title="Tirar da OS (ainda não apontou horas)">Remover</button>
               </form>
+            @elseif ($aberta && $podeExecutar)
+              {{-- 21/12/2026: com apontamento (ou apontando agora) não sai; o botão fica apagado com o motivo. --}}
+              @php($motivoFica = \App\Services\Manutencao\FluxoOrdemServico::motivoNaoRemover($os, (int) $mt->id))
+              <button type="button" class="botao secundario pequeno" disabled style="margin-left:.35rem" title="{{ $mt->nomeExibicao() }} {{ $motivoFica }}" aria-label="Remover (indisponível: {{ $motivoFica }})">Remover</button>
             @endif
           </span>@empty<span class="suave">definir depois</span>@endforelse</dd>
           <dt>Horas apontadas</dt><dd><strong>{{ \App\Services\Manutencao\HorasManutencao::hhmm($os->total_minutos) }}</strong></dd>

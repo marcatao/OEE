@@ -1,8 +1,9 @@
 {{-- Escolha de vários mantenedores com busca. Variáveis: $mantenedores, $marcados (ids), $fixo (mantenedor logado: sempre
-     marcado), $area (nome da área executante) e $todosMarcados (opcional: "Selecionar todos" já marcado — Ferramentaria). --}}
+     marcado), $area (nome da área executante), $todosMarcados (opcional: "Selecionar todos" já marcado — Ferramentaria) e
+     $titulo (opcional: título no lugar de "Mantenedores da área …"; tela da OS, 21/12/2026). --}}
 @include('partials.escolha-multipla', [
   'nome' => 'mantenedores[]',
-  'titulo' => 'Mantenedores'.(! empty($area) ? ' da área '.$area : ''),
+  'titulo' => $titulo ?? 'Mantenedores'.(! empty($area) ? ' da área '.$area : ''),
   'vazio' => 'Definir depois',
   'busca' => 'Buscar mantenedor por nome ou área…',
   'semItens' => 'Nenhum mantenedor cadastrado nesta área executante.',

@@ -56,7 +56,8 @@ class PainelAcessos
         $inicio = self::inicioDosDias($dias);
         $hoje = self::inicioDosDias(1);
 
-        $logins = RegistroLogin::where('data_hora', '>=', $inicio)->get(['data_hora', 'sucesso', 'usuario_id', 'motivo']);
+        // Logoff automático (evento, 21/12/2026) não é entrada nem recusa.
+        $logins = RegistroLogin::whereNull('evento')->where('data_hora', '>=', $inicio)->get(['data_hora', 'sucesso', 'usuario_id', 'motivo']);
 
         // Entradas, recusas e usuários por dia (todos os dias do período, mesmo sem login).
         $porDia = [];
@@ -168,7 +169,7 @@ class PainelAcessos
         $termo = $normalizar(trim($busca));
 
         return RegistroLogin::with('usuario:id,nome,email,ativo')
-            ->where('sucesso', false)
+            ->where('sucesso', false)->whereNull('evento')
             ->where('data_hora', '>=', $inicio)
             ->when($fim, fn ($q) => $q->where('data_hora', '<', $fim))
             ->when($motivo !== '', fn ($q) => $motivo === '-' ? $q->whereNull('motivo') : $q->where('motivo', $motivo))

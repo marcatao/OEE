@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
         data class Avaliacao(val id: Int) : Tela
         /** "Avaliar SS": aprovar gerando a OS ou cancelar (pela lista ou pelo alerta "Visualizar"). */
         data class AvaliarSs(val id: Int) : Tela
+        data class SsDetalhe(val id: Int) : Tela
         /** Meu perfil: foto (com recorte), contato e sair (0.27.0+). */
         data object Perfil : Tela
         /** Postagem do Integra aberta pelo início. */
@@ -121,7 +122,7 @@ class MainActivity : ComponentActivity() {
         is Tela.Perdas -> Tela.Maquina(maquinaId, maquinaNome)
         is Tela.Consumo -> Tela.Maquina(maquinaId, maquinaNome)
         is Tela.OsChat -> Tela.OsDetalhe(id)
-        is Tela.OsDetalhe, Tela.AbrirSs, is Tela.Avaliacao, is Tela.AvaliarSs -> Tela.Os
+        is Tela.OsDetalhe, Tela.AbrirSs, is Tela.Avaliacao, is Tela.AvaliarSs, is Tela.SsDetalhe -> Tela.Os
         else -> Tela.Principal
     }
 
@@ -367,7 +368,15 @@ class MainActivity : ComponentActivity() {
                 aoAbrirSs = { tela = Tela.AbrirSs },
                 aoAvaliarSs = { tela = Tela.AvaliarSs(it) },
                 aoAvaliar = { tela = Tela.Avaliacao(it) },
+                aoVerSs = { tela = Tela.SsDetalhe(it) },
                 aoAtualizarResumo = { atualizarResumo++ },
+                aoPerderAcesso = ::perderAcesso,
+            )
+            is Tela.SsDetalhe -> br.com.alumbra.oee.os.TelaDetalheSs(
+                repositorio = repositorioOs,
+                ssId = atual.id,
+                aoVoltar = { tela = Tela.Os },
+                aoAbrirOs = { tela = Tela.OsDetalhe(it) },
                 aoPerderAcesso = ::perderAcesso,
             )
             is Tela.OsDetalhe -> TelaDetalheOs(

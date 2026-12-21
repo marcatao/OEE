@@ -205,5 +205,9 @@
   <script type="application/json" id="erros-campos">@json(collect($errors->getMessages())->map(fn ($m) => $m[0]))</script>
 @endif
 @include('layouts.partials.boas-vindas')
+@if (auth()->user()?->logoff_automatico && ($proxLogoff = \App\Services\Seguranca\LogoffAutomatico::proximoHorario(auth()->user())))
+  {{-- Logoff automático (21/12/2026): no horário a página recarrega e o servidor (UsuarioAtivo) encerra a sessão. --}}
+  <script>setTimeout(function () { location.reload(); }, Math.max(1000, {{ $proxLogoff->getTimestamp() * 1000 }} - Date.now() + 2000));</script>
+@endif
 </body>
 </html>

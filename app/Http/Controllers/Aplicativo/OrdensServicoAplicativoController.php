@@ -9,6 +9,7 @@ use App\Models\Manutencao\ChecklistOs;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Usuario;
 use App\Services\Aplicativo\OrdensServicoAplicativo;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -38,6 +39,12 @@ class OrdensServicoAplicativoController extends Controller
             'pendentes' => $this->os->pendentesComRecusa($u),
             'minhas' => $this->os->minhasSolicitacoes($u)->map(fn ($ss) => $this->os->ssPublica($ss))->values(),
         ]);
+    }
+
+    /** Detalhe da SS só para leitura (app 0.33.0+): "Minhas solicitações" e "Meus chamados". */
+    public function detalheSs(Request $request, int $solicitacao): JsonResponse
+    {
+        return response()->json($this->os->detalheSs($request->user(), $solicitacao));
     }
 
     public function formulario(Request $request): JsonResponse
@@ -159,7 +166,7 @@ class OrdensServicoAplicativoController extends Controller
     {
         // Parâmetros (app 0.22.0+): mantenedor_id ("Apontar como"), de, ate, situacoes[] e responsavel — a mesma fila e
         // os mesmos filtros da página "Apontar horas" do portal. Apps antigos não mandam nada: a lista de sempre.
-        $parametros = $request->only(['mantenedor_id', 'de', 'ate', 'situacoes', 'responsavel']);
+        $parametros = $request->only(['mantenedor_id', 'de', 'ate', 'situacoes', 'responsavel', 'areas']); // areas: app 0.33.0+
 
         return response()->json([
             'ordens' => $this->os->listaOrdens($request->user(), $parametros),
@@ -261,8 +268,11 @@ class OrdensServicoAplicativoController extends Controller
 
     public function acao(Request $request, int $ordem): JsonResponse
     {
-        $dados = $request->validate(['acao' => ['required', 'string'], 'observacao' => ['nullable', 'string', 'max:2000']]);
-        $this->os->acao($request->user(), $ordem, $dados['acao'], $dados['observacao'] ?? null);
+        // app 0.33.0+: `concluida_em` (ISO 8601, com fuso) = "Data/hora da conclusão"; sem ele = como antes.
+        $dados = $request->validate(['acao' => ['required', 'string'], 'observacao' => ['nullable', 'string', 'max:2000'],
+            'concluida_em' => ['nullable', 'date']]);
+        $this->os->acao($request->user(), $ordem, $dados['acao'], $dados['observacao'] ?? null,
+            ! empty($dados['concluida_em']) ? CarbonImmutable::parse($dados['concluida_em'])->utc() : null);
 
         return $this->show($request, $ordem);
     }

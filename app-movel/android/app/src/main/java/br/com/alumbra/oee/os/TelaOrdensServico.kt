@@ -62,11 +62,13 @@ fun TelaOrdensServico(
     /** "Visualizar" uma SS pendente: abre "Avaliar SS" (aprovar gerando a OS ou cancelar). */
     aoAvaliarSs: (Int) -> Unit,
     aoAvaliar: (Int) -> Unit,
+    /** 0.33.0+: detalhe da SS só para leitura (qualquer situação). */
+    aoVerSs: (Int) -> Unit,
     aoAtualizarResumo: () -> Unit,
     aoPerderAcesso: (String) -> Unit,
 ) {
     if (resumo?.soSolicitante == true) {
-        MeusChamados(repositorio, resumo, aoVoltar, aoAbrirOs, aoAbrirSs, aoAtualizarResumo, aoPerderAcesso)
+        MeusChamados(repositorio, resumo, aoVoltar, aoAbrirOs, aoAbrirSs, aoVerSs, aoAtualizarResumo, aoPerderAcesso)
         return
     }
     var aba by rememberSaveable { mutableIntStateOf(0) }
@@ -131,13 +133,13 @@ fun TelaOrdensServico(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             if (lista != null && lista.isEmpty()) item { Vazio("Nenhuma solicitação aguardando.") }
                             items(lista.orEmpty(), key = { "p${it.id}" }) { ss ->
-                                CartaoSs(ss, assumindo = false) { aoAvaliarSs(ss.id) }
+                                CartaoSs(ss, assumindo = false, aoAssumir = { aoAvaliarSs(ss.id) })
                             }
                         }
                         if (minhasSs.isNotEmpty()) {
                             item { Text("MINHAS SOLICITAÇÕES", style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
-                            items(minhasSs, key = { "m${it.id}" }) { CartaoSs(it, assumindo = false, aoAssumir = null) }
+                            items(minhasSs, key = { "m${it.id}" }) { CartaoSs(it, assumindo = false, aoAssumir = null, aoTocar = { aoVerSs(it.id) }) }
                         }
                     }
                     1 -> {
@@ -202,6 +204,7 @@ private fun MeusChamados(
     aoVoltar: () -> Unit,
     aoAbrirOs: (Int) -> Unit,
     aoAbrirSs: () -> Unit,
+    aoVerSs: (Int) -> Unit,
     aoAtualizarResumo: () -> Unit,
     aoPerderAcesso: (String) -> Unit,
 ) {
@@ -238,10 +241,10 @@ private fun MeusChamados(
                 modifier = Modifier.navigationBarsPadding(),
             ) {
                 if (aba == 0) {
-                    item { Text("SS AGUARDANDO AVALIAÇÃO E RECUSADAS", style = MaterialTheme.typography.labelSmall,
+                    item { Text("SOLICITAÇÕES (TOQUE PARA VER OS DETALHES)", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    if (d != null && d.ss.isEmpty()) item { Vazio("Nenhuma solicitação aguardando. As aprovadas viram OS na outra aba.") }
-                    items(d?.ss.orEmpty(), key = { "s${it.id}" }) { CartaoSs(it, assumindo = false, aoAssumir = null) }
+                    if (d != null && d.ss.isEmpty()) item { Vazio("Nenhuma solicitação.") }
+                    items(d?.ss.orEmpty(), key = { "s${it.id}" }) { CartaoSs(it, assumindo = false, aoAssumir = null, aoTocar = { aoVerSs(it.id) }) }
                 } else {
                     if (d != null && d.os.isEmpty()) item { Vazio("Nenhuma ordem de serviço.") }
                     items(d?.os.orEmpty(), key = { "o${it.id}" }) { CartaoOs(it) { aoAbrirOs(it.id) } }
@@ -267,9 +270,10 @@ private fun Vazio(texto: String) {
 }
 
 @Composable
-fun CartaoSs(ss: SsApp, assumindo: Boolean, aoAssumir: (() -> Unit)?) {
+fun CartaoSs(ss: SsApp, assumindo: Boolean, aoAssumir: (() -> Unit)?, aoTocar: (() -> Unit)? = null) {
     val c = CoresOee.atual
-    Cartao(preenchimento = PaddingValues(0.dp)) {
+    // 0.33.0+: com [aoTocar] o cartão inteiro abre o detalhe só leitura da SS.
+    Cartao(if (aoTocar != null) Modifier.clip(MaterialTheme.shapes.large).clickable(onClick = aoTocar) else Modifier, preenchimento = PaddingValues(0.dp)) {
         Row(Modifier.height(IntrinsicSize.Min)) {
             Box(Modifier.width(6.dp).fillMaxHeight().background(if (ss.maquinaParada) c.erro else MaterialTheme.colorScheme.primary))
             Column(Modifier.weight(1f).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -288,6 +292,8 @@ fun CartaoSs(ss: SsApp, assumindo: Boolean, aoAssumir: (() -> Unit)?) {
                 )
                 if (ss.motivoRejeicao != null) Aviso("Rejeitada: ${ss.motivoRejeicao}", Situacao.ERRO)
                 SelosOs(ss.prioridade, ss.maquinaParada)
+                if (aoTocar != null) Text("Ver detalhes ›", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.align(Alignment.End))
                 if (aoAssumir != null) {
                     Spacer(Modifier.height(6.dp))
                     FilledTonalButton(onClick = aoAssumir, enabled = !assumindo, modifier = Modifier.fillMaxWidth().height(48.dp),

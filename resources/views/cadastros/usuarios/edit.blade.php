@@ -26,6 +26,11 @@
       <label class="opcao"><input type="radio" name="ativo" value="1" form="form-usuario" @checked(old('ativo', (int) $usuario->ativo) == 1)> <span>Ativo</span></label>
       <label class="opcao"><input type="radio" name="ativo" value="0" form="form-usuario" @checked(old('ativo', (int) $usuario->ativo) == 0)> <span>Inativo <small>bloqueia a entrada no portal na hora</small></span></label>
     </dd></div>
+    {{-- Logoff automático (pedido do usuário em 21/12/2026; App\Services\Seguranca\LogoffAutomatico). --}}
+    <div class="usuario-logoff"><dt><label for="logoff-automatico">Logoff automático (hh:mm)</label></dt><dd>
+      <input type="time" id="logoff-automatico" name="logoff_automatico" form="form-usuario" value="{{ old('logoff_automatico', $usuario->logoff_automatico) }}">
+      <small class="suave">Opcional. No horário, a sessão no portal e no aplicativo é encerrada e a pessoa volta para o login (pode entrar de novo). Vazio = sem logoff automático.</small>
+    </dd></div>
     {{-- Situação da conta no Entra ID (Sincronização Entra ID, 18/12/2026). --}}
     <div><dt>Conta no Entra ID</dt><dd>
       @if ($usuario->entra_conta_habilitada === true) Habilitada

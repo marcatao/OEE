@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +42,8 @@ import kotlinx.coroutines.launch
 fun CartaoMantenedores(os: OsApp, ocupado: Boolean, aoAdicionar: (Int) -> Unit, aoRemover: (Int) -> Unit) {
     var escolher by remember { mutableStateOf(false) }
     var remover by remember { mutableStateOf<MantenedorOs?>(null) }
+    var motivo by remember { mutableStateOf<String?>(null) }
+    var busca by remember { mutableStateOf("") }
     val aberta = os.status in listOf("aberta", "em_execucao", "aguardando_material", "aguard_solicitante")
     Cartao {
         if (os.mantenedores.isEmpty()) Text("Nenhum mantenedor na OS ainda.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -52,6 +55,11 @@ fun CartaoMantenedores(os: OsApp, ocupado: Boolean, aoAdicionar: (Int) -> Unit, 
                 if (m.apontando) Selo("Apontando", Situacao.OK)
                 if (m.podeRemover) {
                     TextButton(onClick = { remover = m }, enabled = !ocupado) { Text("Remover", color = CoresOee.atual.erro) }
+                } else if (m.motivoNaoRemover != null) {
+                    // 0.33.0+: com apontamento (ou apontando agora) não sai; o toque mostra o motivo.
+                    TextButton(onClick = { motivo = "${m.nome} ${m.motivoNaoRemover}" }) {
+                        Text("Remover", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                    }
                 }
             }
         }
@@ -73,21 +81,37 @@ fun CartaoMantenedores(os: OsApp, ocupado: Boolean, aoAdicionar: (Int) -> Unit, 
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (os.mantenedoresDisponiveis.isEmpty()) {
-                        Text("Nenhum outro mantenedor ativo atende a área desta OS.")
+                        Text("Nenhum outro mantenedor ativo nesta unidade.")
                     } else {
-                        Text("A OS vai aparecer em \"Minhas OS\" do mantenedor escolhido.",
+                        // 0.33.0+: mantenedores ativos de QUALQUER área da unidade da OS (a área da OS não muda).
+                        Text("Mantenedores ativos de todas as áreas da unidade. A OS vai aparecer em \"Minhas OS\" do escolhido.",
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(8.dp))
-                        os.mantenedoresDisponiveis.forEach { m ->
+                        OutlinedTextField(busca, { busca = it }, label = { Text("Buscar por nome ou área") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                        val termo = semAcentoBusca(busca)
+                        os.mantenedoresDisponiveis.filter { termo.isEmpty() || semAcentoBusca(textoBusca(it)).contains(termo) }.forEach { m ->
                             OutlinedButton(
                                 onClick = { escolher = false; aoAdicionar(m.id) },
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), shape = MaterialTheme.shapes.medium,
-                            ) { Text(m.nome) }
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(m.nome)
+                                    m.areas?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                }
+                            }
                         }
                     }
                 }
             },
             confirmButton = { TextButton(onClick = { escolher = false }) { Text("Fechar") } },
+        )
+    }
+    motivo?.let { t ->
+        AlertDialog(
+            onDismissRequest = { motivo = null },
+            title = { Text("Não pode ser removido") },
+            text = { Text(t) },
+            confirmButton = { TextButton(onClick = { motivo = null }) { Text("OK") } },
         )
     }
     remover?.let { m ->
@@ -135,3 +159,9 @@ fun MantenedoresDaOs(repositorio: RepositorioOs, osId: Int) {
         }
     }
 }
+
+/** Texto da busca do "Adicionar mantenedor": nome + áreas. */
+private fun textoBusca(x: MantenedorOs) = x.nome + " " + (x.areas ?: "")
+
+private fun semAcentoBusca(t: String): String =
+    java.text.Normalizer.normalize(t.trim().lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
