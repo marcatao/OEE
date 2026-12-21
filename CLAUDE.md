@@ -263,6 +263,9 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   novo no menu SEMPRE dentro do `@if ($u->pode(...))`. O aviso "Sem perfil cadastrado" continua no Integra. A tela para
   gerenciar quais páginas são públicas ficou para depois (hoje só no config).
 - Telas em Blade com `layouts.portal` e o CSS de `public/css/portal.css`. Sem etapa de build com Node.
+  **Texto explicativo do topo** (pedido do usuário em 21/12/2026): os `<p>` (sem classe ou `.suave`) logo abaixo do
+  `<h1>` da página viram "ⓘ Como funciona esta tela" fechado (`componentes.js` 14, `.como-funciona`; texto com menos de
+  90 caracteres fica à mostra; `data-sem-recolher` no `<p>` ou `<h1>` deixa de fora). Espaçamento da página = `--respiro`.
   Listas longas (centro de custo, máquina, usuário, mantenedor): use `<select data-busca>` (lista com busca) e, para
   marcar vários, o partial `partials.escolha-multipla` (abre/fecha, com busca) — ambos em `public/js/componentes.js`.
   **Avisos de campo obrigatório** (pedido do usuário em 27/11/2026, usabilidade): todo `<form>` é validado pelo

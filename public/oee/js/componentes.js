@@ -1362,4 +1362,44 @@
       linha.hidden = termo !== '' && texto.indexOf(termo) === -1;
     });
   });
+
+  // ---------- 14) Texto explicativo do topo recolhido (pedido do usuário em 21/12/2026) ----------
+  // Os parágrafos explicativos logo abaixo do título da página (<p> sem classe ou .suave) entram num
+  // "ⓘ Como funciona esta tela" fechado, para a área de trabalho subir. Texto curto (subtítulo) fica à mostra.
+  // Para ficar de fora: data-sem-recolher no <p> (ou no <h1>).
+  (function () {
+    var h1 = document.querySelector('main h1');
+    if (!h1 || h1.hasAttribute('data-sem-recolher')) return;
+    function explicativo(el) {
+      if (!el || el.tagName !== 'P' || el.hasAttribute('data-sem-recolher')) return false;
+      if (el.getAttribute('role') === 'alert' || el.getAttribute('role') === 'status') return false;
+      var classes = (el.getAttribute('class') || '').trim();
+      if (classes !== '' && classes !== 'suave') return false;
+      return !el.querySelector('input, select, textarea, button, form');
+    }
+    function coletar(inicio) {
+      var lista = [];
+      var n = inicio.nextElementSibling;
+      while (explicativo(n)) { lista.push(n); n = n.nextElementSibling; }
+      return lista;
+    }
+    var paragrafos = coletar(h1);
+    var pai = h1.parentElement;
+    if (!paragrafos.length && pai && pai.tagName === 'DIV' && !pai.classList.contains('cartao')) {
+      paragrafos = coletar(pai);
+    }
+    if (!paragrafos.length) return;
+    var texto = paragrafos.map(function (x) { return x.textContent; }).join(' ').replace(/\s+/g, ' ').trim();
+    if (texto.length < 90) return;
+    var caixa = document.createElement('details');
+    caixa.className = 'como-funciona';
+    var titulo = document.createElement('summary');
+    titulo.textContent = 'Como funciona esta tela';
+    caixa.appendChild(titulo);
+    var corpo = document.createElement('div');
+    corpo.className = 'como-funciona-texto';
+    caixa.appendChild(corpo);
+    paragrafos[0].parentNode.insertBefore(caixa, paragrafos[0]);
+    paragrafos.forEach(function (x) { corpo.appendChild(x); });
+  })();
 })();
