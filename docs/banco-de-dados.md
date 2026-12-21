@@ -1193,6 +1193,8 @@ erDiagram
         nvarchar(3) c2_revisao
         decimal(18, quantidade_real
         decimal(18, quantidade_perda
+        datetime s_t_a_m_p_
+        datetime i_n_s_d_t_
     }
     ordens_servico {
         bigint id PK
@@ -3107,7 +3109,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`notificacoes_dispensadas`](#notificacoes_dispensadas) | Sistema | `id` | 5 | 1 |
 | [`operadores`](#operadores) | Sistema | `id` | 18 | 4 |
 | [`operadores_responsaveis`](#operadores_responsaveis) | Sistema | `id` | 12 | 4 |
-| [`ordens_producao`](#ordens_producao) | Protheus | `id` | 30 | 0 |
+| [`ordens_producao`](#ordens_producao) | Protheus | `id` | 32 | 0 |
 | [`ordens_servico`](#ordens_servico) | Sistema | `id` | 42 | 17 |
 | [`os_apontamentos_horas`](#os_apontamentos_horas) | Sistema | `id` | 14 | 6 |
 | [`os_areas_executantes`](#os_areas_executantes) | Sistema | `id` | 13 | 2 |
@@ -5076,8 +5078,10 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `c2_revisao` | `nvarchar(3)` | não | `''` |  |
 | `quantidade_real` | `decimal(18,` | sim |  |  |
 | `quantidade_perda` | `decimal(18,` | sim |  |  |
+| `s_t_a_m_p_` | `datetime` | sim |  |  |
+| `i_n_s_d_t_` | `datetime` | sim |  |  |
 
-**Índices:** `ordens_producao_c2_filial_c2_num_c2_item_c2_sequen_unique` único (c2_filial, c2_num, c2_item, c2_sequen) · `ordens_producao_numero_index` (numero) · `ordens_producao_status_c2_datprf_index` (status, c2_datprf) · `ordens_producao_c2_produto_index` (c2_produto) · `ordens_producao_r_e_c_n_o__index` (r_e_c_n_o_)
+**Índices:** `ordens_producao_c2_filial_c2_num_c2_item_c2_sequen_unique` único (c2_filial, c2_num, c2_item, c2_sequen) · `ordens_producao_numero_index` (numero) · `ordens_producao_status_c2_datprf_index` (status, c2_datprf) · `ordens_producao_c2_produto_index` (c2_produto) · `ordens_producao_r_e_c_n_o__index` (r_e_c_n_o_) · `ix_ordens_producao_recno` (r_e_c_n_o_)
 
 **Regras (CHECK, só no SQL Server):** `ck_ordens_producao_status`: `status IN ('aberta', 'andamento', 'fechada', 'parada')`
 

@@ -93,10 +93,11 @@ return [
             'tabela_destino' => 'ordens_producao',
             'importador' => ImportadorOrdensProducao::class,
             'modo' => 'espelho', // cópia da SC2 + "status" e "custo_meta" (SB9) calculados pelo portal
-            // Sincronização pela procedure do banco (MERGE da SC2010 inteira do servidor vinculado ALUMBRAPRD, pelo
-            // R_E_C_N_O_), que o PHP só chama, sem parâmetros. "php" = pelo importador (ImportadorOrdensProducao). Sem
+            // Sincronização pela procedure do banco (MERGE da SC2010 do servidor vinculado ALUMBRAPRD, pelo R_E_C_N_O_, só
+            // das OPs alteradas desde a última integração pelos campos S_T_A_M_P_/I_N_S_D_T_; 1ª vez = inteira), que o PHP
+            // só chama, sem parâmetros. "php" = pelo importador (ImportadorOrdensProducao). Sem
             // SQL Server (ex.: testes em SQLite), sempre pelo PHP. A procedure lê SEMPRE a SC2010 do ALUMBRAPRD (o custo
-            // meta continua de Compras.dbo.SB9) e a tabela inteira (PROTHEUS_TABELA_SC2, PROTHEUS_TABELA_SB9 e
+            // meta continua de Compras.dbo.SB9; PROTHEUS_TABELA_SC2, PROTHEUS_TABELA_SB9 e
             // PROTHEUS_SC2_DESDE valem só para o PHP).
             'via' => env('PROTHEUS_VIA_SC2') ?: 'procedure',
             'procedure' => 'dbo.sp_sincronizar_ordens_producao',

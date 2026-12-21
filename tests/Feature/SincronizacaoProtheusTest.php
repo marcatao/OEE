@@ -353,8 +353,16 @@ class SincronizacaoProtheusTest extends TestCase
         $this->assertStringContainsString('ALTER PROCEDURE '.config('protheus.sincronizacoes.ordens_producao.procedure'), $sql);
         $this->assertStringContainsString('MERGE dbo.ordens_producao', $sql);
         $this->assertStringContainsString('t.r_e_c_n_o_ = s.r_e_c_n_o_', $sql);
-        // Sem parâmetros: a SC2010 inteira, do servidor vinculado ALUMBRAPRD (OPENQUERY).
-        $this->assertMatchesRegularExpression('/ALTER PROCEDURE dbo\.sp_sincronizar_ordens_producao\s+AS\s+BEGIN/', $sql);
+        // Chamada sem parâmetros (@completa = 0): só as OPs alteradas desde a última integração (S_T_A_M_P_/I_N_S_D_T_),
+        // do servidor vinculado ALUMBRAPRD (OPENQUERY); sem as marcas, a SC2010 inteira.
+        $this->assertMatchesRegularExpression('/ALTER PROCEDURE dbo\.sp_sincronizar_ordens_producao\s+@completa bit = 0\s+AS\s+BEGIN/', $sql);
+        $this->assertStringContainsString("EXEC dbo.sp_protheus_filtro_alterados N'SC2010'", $sql);
+        $this->assertStringContainsString("IF @modo = N'completa' AND @lidos = 0", $sql);
+        // Linha excluída na leitura incremental só vale para o registro do mesmo R_E_C_N_O_ (OP recriada continua viva).
+        $this->assertStringContainsString("DELETE FROM #sc2 WHERE d_e_l_e_t_ = '*' AND id IS NOT NULL AND ISNULL(atual_recno, 0) <> r_e_c_n_o_", $sql);
+        // Status só das não fechadas + as que mudaram; SB9 lida uma vez, só dos produtos com OP.
+        $this->assertStringContainsString("WHERE status <> 'fechada'", $sql);
+        $this->assertSame(1, substr_count($sql, 'FROM Compras.dbo.SB9'));
         $this->assertStringContainsString('OPENQUERY(ALUMBRAPRD', $sql);
         $this->assertStringContainsString('FROM CMT8F4_145045_PR_PD.dbo.SC2010', $sql);
         $this->assertStringNotContainsString('FROM Compras.dbo.SC2', $sql);

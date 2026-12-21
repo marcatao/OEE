@@ -1,28 +1,39 @@
 /*
- * Sincronização das ordens de produção, inteira, direto no banco: [ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC2010]
+ * Sincronização das ordens de produção, direto no banco: [ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC2010]
  * (Protheus, servidor vinculado, só LEITURA, por OPENQUERY) →
- * dbo.ordens_producao (portal). Sem parâmetros: EXEC dbo.sp_sincronizar_ordens_producao
+ * dbo.ordens_producao (portal). EXEC dbo.sp_sincronizar_ordens_producao (o portal chama assim); @completa = 1 relê tudo.
+ *
+ * Velocidade (pedido do usuário em 21/12/2026):
+ * - lê SÓ as OPs alteradas ou incluídas desde a última integração (S_T_A_M_P_/I_N_S_D_T_ do DBAccess, regra única
+ *   dbo.sp_protheus_filtro_alterados, inclusive as excluídas); portal sem as marcas (1ª execução), @completa = 1 ou
+ *   SC2010 sem as colunas de controle = a tabela inteira, como antes;
+ * - status recalculado só das OPs que NÃO estão fechadas e das que mudaram agora (OP fechada só muda pelo C2_DATRF,
+ *   que chega como alteração);
+ * - custo meta: a SB9 é lida UMA vez (antes, duas) e só dos produtos que têm OP no portal.
  * Pode ser rodada no SSMS, por um job do SQL Server Agent ou pelo portal (tela Banco de dados / protheus:sincronizar).
  * Instalada pelas migrações (só SQL Server); depois de mudar este arquivo, rode "php artisan banco:procedures".
  *
  * Mesma lógica do ImportadorOrdensProducao (PHP), com um único MERGE:
- * - origem: a SC2010 inteira, uma linha por OP (filial + número + item + sequência): a não excluída de R_E_C_N_O_ mais
- *   recente (OP excluída e recriada no Protheus deixa duas linhas);
+ * - origem: as linhas lidas da SC2010, uma por OP (filial + número + item + sequência): a não excluída de R_E_C_N_O_
+ *   mais recente (OP excluída e recriada no Protheus deixa duas linhas); na leitura só dos alterados, uma linha excluída
+ *   só vale para o registro do portal com o MESMO R_E_C_N_O_ (a OP recriada continua viva);
  * - chave: R_E_C_N_O_. OP do portal ainda sem esse R_E_C_N_O_ (gravada antes, ou recriada no Protheus) é achada pela
  *   chave do Protheus, que é única no portal;
  * - grava só o que mudou; nunca apaga: excluída no Protheus fica com d_e_l_e_t_ = '*' (e nem entra, se nunca veio);
  * - recalcula o status de TODAS as OPs (StatusOrdemProducao::regra), o custo meta (último fechamento do produto na
  *   SB9, CustoOrdemProducao) e tira das máquinas as OPs fechadas ou excluídas (SituacaoMaquina).
- * Devolve uma linha: lidos, novos, atualizados, excluidos, ignorados, ultimo_recno. Datas em UTC.
+ * Devolve uma linha: lidos, novos, atualizados, excluidos, ignorados, ultimo_recno, modo. Datas em UTC.
  */
 ALTER PROCEDURE dbo.sp_sincronizar_ordens_producao
+    @completa bit = 0
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     DECLARE @agora datetime = GETUTCDATE();
-    DECLARE @sql nvarchar(max);
+    DECLARE @sql nvarchar(max), @remota nvarchar(max);
+    DECLARE @marca datetime, @filtro nvarchar(400), @modo nvarchar(12), @colunas nvarchar(200);
     DECLARE @lidos int, @ultimo int, @ignorados int;
     DECLARE @acoes TABLE (acao nvarchar(10), id bigint, excluida nchar(1));
     DECLARE @mudaram TABLE (id bigint);
@@ -32,6 +43,12 @@ BEGIN
         RAISERROR(N'O servidor vinculado ALUMBRAPRD não existe neste SQL Server (sys.servers). Peça ao TI para criá-lo, com acesso de leitura ao banco CMT8F4_145045_PR_PD.', 16, 1);
         RETURN;
     END;
+
+    -- 0) Desde quando ler: a maior data de controle já gravada (NULL = tabela inteira).
+    IF @completa = 0 AND EXISTS (SELECT 1 FROM dbo.ordens_producao)
+        SELECT @marca = MAX(m) FROM (SELECT MAX(s_t_a_m_p_) AS m FROM dbo.ordens_producao
+                                     UNION ALL SELECT MAX(i_n_s_d_t_) FROM dbo.ordens_producao) x;
+    EXEC dbo.sp_protheus_filtro_alterados N'SC2010', @marca, @filtro OUTPUT, @modo OUTPUT, @colunas OUTPUT;
 
     -- 1) Origem: SC2010 tratada como no PHP (texto sem espaços à direita, no tamanho da coluna do portal).
     CREATE TABLE #sc2 (
@@ -57,6 +74,8 @@ BEGIN
         c2_roteiro nvarchar(2) COLLATE DATABASE_DEFAULT NOT NULL,
         c2_revisao nvarchar(3) COLLATE DATABASE_DEFAULT NOT NULL,
         d_e_l_e_t_ nchar(1) COLLATE DATABASE_DEFAULT NOT NULL,
+        s_t_a_m_p_ datetime NULL,
+        i_n_s_d_t_ datetime NULL,
         r_e_c_n_o_ int NOT NULL,
         id bigint NULL,          -- registro do portal
         atual_recno int NULL     -- R_E_C_N_O_ gravado nesse registro
@@ -64,9 +83,13 @@ BEGIN
 
     -- SQL dinâmico: a procedure instala mesmo onde o servidor vinculado não existe (ex.: outro ambiente); a leitura
     -- roda no servidor do Protheus (OPENQUERY) e traz só os campos usados.
+    SET @remota = N'SELECT C2_FILIAL, C2_NUM, C2_ITEM, C2_SEQUEN, C2_PRODUTO, C2_LOCAL, C2_CC, C2_UM, '
+        + N'C2_QUANT, C2_QUJE, C2_PERDA, C2_EMISSAO, C2_DATPRI, C2_DATPRF, C2_DATRF, C2_TPOP, C2_STATUS, C2_OBS, '
+        + N'C2_ROTEIRO, C2_REVISAO, D_E_L_E_T_, ' + @colunas + N', R_E_C_N_O_ FROM CMT8F4_145045_PR_PD.dbo.SC2010'
+        + CASE WHEN @modo = N'incremental' THEN N' WHERE 1 = 1' + @filtro ELSE N'' END;
     SET @sql = N'INSERT INTO #sc2 (c2_filial, c2_num, c2_item, c2_sequen, numero, c2_produto, c2_local, c2_cc, c2_um, '
         + N'c2_quant, c2_quje, c2_perda, c2_emissao, c2_datpri, c2_datprf, c2_datrf, c2_tpop, c2_status, c2_obs, '
-        + N'c2_roteiro, c2_revisao, d_e_l_e_t_, r_e_c_n_o_) '
+        + N'c2_roteiro, c2_revisao, d_e_l_e_t_, s_t_a_m_p_, i_n_s_d_t_, r_e_c_n_o_) '
         + N'SELECT LEFT(RTRIM(ISNULL(C2_FILIAL, '''')), 8), LEFT(RTRIM(ISNULL(C2_NUM, '''')), 10), '
         + N'LEFT(RTRIM(ISNULL(C2_ITEM, '''')), 4), LEFT(RTRIM(ISNULL(C2_SEQUEN, '''')), 4), '
         + N'LEFT(RTRIM(ISNULL(C2_NUM, '''')) + RTRIM(ISNULL(C2_ITEM, '''')) + RTRIM(ISNULL(C2_SEQUEN, '''')), 20), '
@@ -78,16 +101,15 @@ BEGIN
         + N'LEFT(RTRIM(ISNULL(C2_TPOP, '''')), 1), LEFT(RTRIM(ISNULL(C2_STATUS, '''')), 1), '
         + N'LEFT(RTRIM(ISNULL(C2_OBS, '''')), 120), LEFT(RTRIM(ISNULL(C2_ROTEIRO, '''')), 2), '
         + N'LEFT(RTRIM(ISNULL(C2_REVISAO, '''')), 3), '
-        + N'CASE WHEN D_E_L_E_T_ = ''*'' THEN ''*'' ELSE '' '' END, R_E_C_N_O_ '
-        + N'FROM OPENQUERY(ALUMBRAPRD, ''SELECT C2_FILIAL, C2_NUM, C2_ITEM, C2_SEQUEN, C2_PRODUTO, C2_LOCAL, C2_CC, C2_UM, '
-        + N'C2_QUANT, C2_QUJE, C2_PERDA, C2_EMISSAO, C2_DATPRI, C2_DATPRF, C2_DATRF, C2_TPOP, C2_STATUS, C2_OBS, '
-        + N'C2_ROTEIRO, C2_REVISAO, D_E_L_E_T_, R_E_C_N_O_ FROM CMT8F4_145045_PR_PD.dbo.SC2010'')';
+        + N'CASE WHEN D_E_L_E_T_ = ''*'' THEN ''*'' ELSE '' '' END, S_T_A_M_P_, I_N_S_D_T_, R_E_C_N_O_ '
+        + N'FROM OPENQUERY(ALUMBRAPRD, ''' + REPLACE(@remota, N'''', N'''''') + N''')';
     EXEC sp_executesql @sql;
 
     SELECT @lidos = COUNT(*), @ultimo = MAX(r_e_c_n_o_) FROM #sc2;
 
-    -- Leitura vazia com OPs no portal = problema no servidor vinculado: para sem mexer em nada.
-    IF @lidos = 0 AND EXISTS (SELECT 1 FROM dbo.ordens_producao)
+    -- Leitura COMPLETA vazia com OPs no portal = problema no servidor vinculado: para sem mexer em nada.
+    -- (Na leitura só dos alterados, vazio = nada mudou: segue e recalcula status e custo meta.)
+    IF @modo = N'completa' AND @lidos = 0 AND EXISTS (SELECT 1 FROM dbo.ordens_producao)
     BEGIN
         RAISERROR(N'A leitura da SC2010 no ALUMBRAPRD não trouxe nenhuma OP, mas o portal tem OPs: nada foi alterado. Confira o acesso ao servidor vinculado.', 16, 1);
         RETURN;
@@ -107,6 +129,7 @@ BEGIN
 
     -- 2) Registro do portal de cada OP: pelo R_E_C_N_O_; senão, pela chave do Protheus.
     CREATE INDEX ix_sc2_recno ON #sc2 (r_e_c_n_o_);
+    CREATE INDEX ix_sc2_chave ON #sc2 (c2_filial, c2_num, c2_item, c2_sequen);
     UPDATE s SET id = t.id, atual_recno = t.r_e_c_n_o_
     FROM #sc2 s JOIN dbo.ordens_producao t ON t.r_e_c_n_o_ = s.r_e_c_n_o_;
     UPDATE s SET id = t.id, atual_recno = t.r_e_c_n_o_
@@ -134,6 +157,42 @@ BEGIN
     DELETE FROM #sc2 WHERE id IS NULL AND d_e_l_e_t_ = '*';
     SET @ignorados += @@ROWCOUNT;
 
+    -- Leitura só dos alterados: a linha excluída de uma OP recriada no Protheus chega sozinha (a viva não mudou); ela só
+    -- vale para o registro do portal que tem o MESMO R_E_C_N_O_, senão marcaria a OP viva como excluída.
+    IF @modo = N'incremental'
+    BEGIN
+        DELETE FROM #sc2 WHERE d_e_l_e_t_ = '*' AND id IS NOT NULL AND ISNULL(atual_recno, 0) <> r_e_c_n_o_;
+        SET @ignorados += @@ROWCOUNT;
+    END;
+    CREATE INDEX ix_sc2_id ON #sc2 (id);
+
+    -- Custo meta (passo 5), lido ANTES da transação para não segurar o bloqueio das OPs durante a leitura da SB9:
+    -- custo unitário do fechamento mais recente de cada produto que tem OP no portal (ou que acabou de chegar). A SB9 é
+    -- lida UMA vez (a data do último fechamento sai pela janela, sem reler a tabela).
+    SELECT produto INTO #produtos FROM (
+        SELECT RTRIM(c2_produto) AS produto FROM dbo.ordens_producao WHERE RTRIM(c2_produto) <> ''
+        UNION
+        SELECT c2_produto FROM #sc2 WHERE c2_produto <> ''
+    ) p;
+    CREATE UNIQUE INDEX ix_produtos ON #produtos (produto);
+
+    WITH linhas AS (
+        SELECT RTRIM(b.B9_FILIAL) COLLATE DATABASE_DEFAULT AS filial, RTRIM(b.B9_COD) COLLATE DATABASE_DEFAULT AS produto,
+               b.B9_DATA, b.B9_QINI, b.B9_VINI1, b.B9_CM1,
+               MAX(b.B9_DATA) OVER (PARTITION BY b.B9_FILIAL, b.B9_COD) AS ultima
+        FROM Compras.dbo.SB9 b
+        WHERE b.D_E_L_E_T_ <> '*'
+          AND EXISTS (SELECT 1 FROM #produtos p WHERE p.produto = RTRIM(b.B9_COD) COLLATE DATABASE_DEFAULT)
+    )
+    SELECT filial, produto,
+           CASE WHEN SUM(B9_QINI) > 0 THEN SUM(B9_VINI1) / SUM(B9_QINI)
+                WHEN MAX(B9_CM1) > 0 THEN MAX(B9_CM1) ELSE 0 END AS custo
+    INTO #sb9
+    FROM linhas
+    WHERE B9_DATA = ultima
+    GROUP BY filial, produto;
+    CREATE INDEX ix_sb9 ON #sb9 (produto, filial);
+
     BEGIN TRANSACTION;
 
     -- 3) MERGE: novas e alteradas (só as que mudaram algum campo).
@@ -142,26 +201,26 @@ BEGIN
     WHEN MATCHED AND EXISTS (
         SELECT s.c2_filial, s.c2_num, s.c2_item, s.c2_sequen, s.numero, s.c2_produto, s.c2_local, s.c2_cc, s.c2_um,
                s.c2_quant, s.c2_quje, s.c2_perda, s.c2_emissao, s.c2_datpri, s.c2_datprf, s.c2_datrf, s.c2_tpop,
-               s.c2_status, s.c2_obs, s.c2_roteiro, s.c2_revisao, s.d_e_l_e_t_, s.r_e_c_n_o_
+               s.c2_status, s.c2_obs, s.c2_roteiro, s.c2_revisao, s.d_e_l_e_t_, s.r_e_c_n_o_, s.s_t_a_m_p_, s.i_n_s_d_t_
         EXCEPT
         SELECT t.c2_filial, t.c2_num, t.c2_item, t.c2_sequen, t.numero, t.c2_produto, t.c2_local, t.c2_cc, t.c2_um,
                t.c2_quant, t.c2_quje, t.c2_perda, t.c2_emissao, t.c2_datpri, t.c2_datprf, t.c2_datrf, t.c2_tpop,
-               t.c2_status, t.c2_obs, t.c2_roteiro, t.c2_revisao, t.d_e_l_e_t_, t.r_e_c_n_o_
+               t.c2_status, t.c2_obs, t.c2_roteiro, t.c2_revisao, t.d_e_l_e_t_, t.r_e_c_n_o_, t.s_t_a_m_p_, t.i_n_s_d_t_
     ) THEN UPDATE SET
         c2_filial = s.c2_filial, c2_num = s.c2_num, c2_item = s.c2_item, c2_sequen = s.c2_sequen, numero = s.numero,
         c2_produto = s.c2_produto, c2_local = s.c2_local, c2_cc = s.c2_cc, c2_um = s.c2_um, c2_quant = s.c2_quant,
         c2_quje = s.c2_quje, c2_perda = s.c2_perda, c2_emissao = s.c2_emissao, c2_datpri = s.c2_datpri,
         c2_datprf = s.c2_datprf, c2_datrf = s.c2_datrf, c2_tpop = s.c2_tpop, c2_status = s.c2_status, c2_obs = s.c2_obs,
         c2_roteiro = s.c2_roteiro, c2_revisao = s.c2_revisao, d_e_l_e_t_ = s.d_e_l_e_t_, r_e_c_n_o_ = s.r_e_c_n_o_,
-        sincronizado_em = @agora
+        s_t_a_m_p_ = s.s_t_a_m_p_, i_n_s_d_t_ = s.i_n_s_d_t_, sincronizado_em = @agora
     WHEN NOT MATCHED BY TARGET THEN INSERT (
         c2_filial, c2_num, c2_item, c2_sequen, numero, c2_produto, c2_local, c2_cc, c2_um, c2_quant, c2_quje, c2_perda,
         c2_emissao, c2_datpri, c2_datprf, c2_datrf, c2_tpop, c2_status, c2_obs, c2_roteiro, c2_revisao, d_e_l_e_t_,
-        r_e_c_n_o_, status, status_em, sincronizado_em
+        r_e_c_n_o_, s_t_a_m_p_, i_n_s_d_t_, status, status_em, sincronizado_em
     ) VALUES (
         s.c2_filial, s.c2_num, s.c2_item, s.c2_sequen, s.numero, s.c2_produto, s.c2_local, s.c2_cc, s.c2_um, s.c2_quant,
         s.c2_quje, s.c2_perda, s.c2_emissao, s.c2_datpri, s.c2_datprf, s.c2_datrf, s.c2_tpop, s.c2_status, s.c2_obs,
-        s.c2_roteiro, s.c2_revisao, s.d_e_l_e_t_, s.r_e_c_n_o_,
+        s.c2_roteiro, s.c2_revisao, s.d_e_l_e_t_, s.r_e_c_n_o_, s.s_t_a_m_p_, s.i_n_s_d_t_,
         -- OP nova ainda não tem apontamentos no portal: o status sai só dos dados do Protheus.
         CASE WHEN s.c2_datrf <> '' THEN 'fechada' WHEN s.c2_status = 'U' THEN 'parada'
              WHEN s.c2_quje > 0 THEN 'andamento' ELSE 'aberta' END,
@@ -169,7 +228,14 @@ BEGIN
     )
     OUTPUT $action, inserted.id, inserted.d_e_l_e_t_ INTO @acoes (acao, id, excluida);
 
-    -- 4) Status de TODAS as OPs (mesma regra de StatusOrdemProducao::regra).
+    -- 4) Status (mesma regra de StatusOrdemProducao::regra) das OPs não fechadas e das que mudaram agora: OP fechada
+    --    só deixa de ser fechada quando o C2_DATRF muda no Protheus, e aí ela está entre as que mudaram.
+    CREATE TABLE #recalcular (id bigint NOT NULL PRIMARY KEY);
+    INSERT INTO #recalcular (id)
+    SELECT id FROM dbo.ordens_producao WHERE status <> 'fechada'
+    UNION
+    SELECT id FROM @acoes;
+
     WITH emAberto AS (
         SELECT a.ordem_producao_id AS op, l.tipo,
                ROW_NUMBER() OVER (PARTITION BY a.ordem_producao_id ORDER BY a.inicio DESC, a.id DESC) AS rn
@@ -187,6 +253,7 @@ BEGIN
                    ELSE 'aberta'
                END AS novo
         FROM dbo.ordens_producao o
+        JOIN #recalcular r ON r.id = o.id
         LEFT JOIN emAberto ab ON ab.op = o.id AND ab.rn = 1
     )
     UPDATE o SET status = c.novo, status_em = @agora
@@ -195,24 +262,7 @@ BEGIN
     WHERE o.status <> c.novo;
 
     -- 5) Custo meta: custo unitário do fechamento mais recente do produto na SB9 (filial da OP; senão, filial em
-    --    branco). Soma de B9_VINI1 ÷ soma de B9_QINI; sem saldo, o maior B9_CM1.
-    WITH ultimo AS (
-        SELECT B9_FILIAL, B9_COD, MAX(B9_DATA) AS B9_DATA
-        FROM Compras.dbo.SB9
-        WHERE D_E_L_E_T_ <> '*'
-        GROUP BY B9_FILIAL, B9_COD
-    ),
-    fechamento AS (
-        SELECT RTRIM(b.B9_FILIAL) COLLATE DATABASE_DEFAULT AS filial, RTRIM(b.B9_COD) COLLATE DATABASE_DEFAULT AS produto,
-               CASE WHEN SUM(b.B9_QINI) > 0 THEN SUM(b.B9_VINI1) / SUM(b.B9_QINI)
-                    WHEN MAX(b.B9_CM1) > 0 THEN MAX(b.B9_CM1) ELSE 0 END AS custo
-        FROM Compras.dbo.SB9 b
-        JOIN ultimo u ON u.B9_FILIAL = b.B9_FILIAL AND u.B9_COD = b.B9_COD AND u.B9_DATA = b.B9_DATA
-        WHERE b.D_E_L_E_T_ <> '*'
-        GROUP BY b.B9_FILIAL, b.B9_COD
-    )
-    SELECT filial, produto, custo INTO #sb9 FROM fechamento;
-    CREATE INDEX ix_sb9 ON #sb9 (produto, filial);
+    --    branco). Soma de B9_VINI1 ÷ soma de B9_QINI; sem saldo, o maior B9_CM1 (#sb9, montada antes da transação).
 
     WITH meta AS (
         SELECT o.id, o.custo_meta, ROUND(COALESCE(kf.custo, kb.custo), 6) AS novo
@@ -241,5 +291,6 @@ BEGIN
              + (SELECT COUNT(DISTINCT m.id) FROM @mudaram m WHERE NOT EXISTS (SELECT 1 FROM @acoes a WHERE a.id = m.id)) AS atualizados,
            (SELECT COUNT(*) FROM @acoes WHERE acao = 'UPDATE' AND excluida = '*') AS excluidos,
            @ignorados AS ignorados,
-           @ultimo AS ultimo_recno;
+           @ultimo AS ultimo_recno,
+           @modo AS modo;
 END
