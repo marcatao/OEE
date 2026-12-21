@@ -3,20 +3,23 @@
  * (Protheus, servidor vinculado, só LEITURA, por OPENQUERY) →
  * dbo.ordens_producao (portal). EXEC dbo.sp_sincronizar_ordens_producao (o portal chama assim); @completa = 1 relê tudo.
  *
- * Velocidade (pedido do usuário em 21/12/2026):
- * - lê SÓ as OPs alteradas ou incluídas desde a última integração (S_T_A_M_P_/I_N_S_D_T_ do DBAccess, regra única
- *   dbo.sp_protheus_filtro_alterados, inclusive as excluídas); portal sem as marcas (1ª execução), @completa = 1 ou
- *   SC2010 sem as colunas de controle = a tabela inteira, como antes;
- * - status recalculado só das OPs que NÃO estão fechadas e das que mudaram agora (OP fechada só muda pelo C2_DATRF,
- *   que chega como alteração);
- * - custo meta: a SB9 é lida UMA vez (antes, duas) e só dos produtos que têm OP no portal.
+ * Velocidade (pedido do usuário em 21/12/2026; a SC2010 NÃO tem S_T_A_M_P_/I_N_S_D_T_):
+ * - leitura PARCIAL (padrão): só as OPs que ainda podem mudar — em aberto (C2_DATRF vazio), fechadas ou emitidas nos
+ *   últimos @dias dias (60) e as novas (R_E_C_N_O_ maior que o maior do portal), inclusive as excluídas. OP fechada há
+ *   mais tempo quase nunca muda; reaberta no Protheus, o C2_DATRF volta a ficar vazio e ela entra de novo;
+ * - leitura COMPLETA (como antes): portal vazio, @completa = 1 ou a última completa há mais de @dias_completa dias (7;
+ *   marca em dbo.sincronizacoes_completas) — pega o que a parcial não vê (ex.: OP antiga excluída);
+ * - status recalculado só das OPs que NÃO estão fechadas e das que mudaram agora;
+ * - custo meta: a SB9 é lida UMA vez (antes, duas), só dos produtos que têm OP e FORA da transação;
+ * - índice no R_E_C_N_O_ das OPs do portal (chave do MERGE).
+ * As colunas ordens_producao.s_t_a_m_p_|i_n_s_d_t_ (de 21/12/2026) ficaram sem uso.
  * Pode ser rodada no SSMS, por um job do SQL Server Agent ou pelo portal (tela Banco de dados / protheus:sincronizar).
  * Instalada pelas migrações (só SQL Server); depois de mudar este arquivo, rode "php artisan banco:procedures".
  *
  * Mesma lógica do ImportadorOrdensProducao (PHP), com um único MERGE:
  * - origem: as linhas lidas da SC2010, uma por OP (filial + número + item + sequência): a não excluída de R_E_C_N_O_
- *   mais recente (OP excluída e recriada no Protheus deixa duas linhas); na leitura só dos alterados, uma linha excluída
- *   só vale para o registro do portal com o MESMO R_E_C_N_O_ (a OP recriada continua viva);
+ *   mais recente (OP excluída e recriada no Protheus deixa duas linhas); na leitura parcial, uma linha excluída só vale
+ *   para o registro do portal com o MESMO R_E_C_N_O_ (a OP recriada continua viva);
  * - chave: R_E_C_N_O_. OP do portal ainda sem esse R_E_C_N_O_ (gravada antes, ou recriada no Protheus) é achada pela
  *   chave do Protheus, que é única no portal;
  * - grava só o que mudou; nunca apaga: excluída no Protheus fica com d_e_l_e_t_ = '*' (e nem entra, se nunca veio);
@@ -25,7 +28,9 @@
  * Devolve uma linha: lidos, novos, atualizados, excluidos, ignorados, ultimo_recno, modo. Datas em UTC.
  */
 ALTER PROCEDURE dbo.sp_sincronizar_ordens_producao
-    @completa bit = 0
+    @completa bit = 0,
+    @dias int = 60,
+    @dias_completa int = 7
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -33,7 +38,7 @@ BEGIN
 
     DECLARE @agora datetime = GETUTCDATE();
     DECLARE @sql nvarchar(max), @remota nvarchar(max);
-    DECLARE @marca datetime, @filtro nvarchar(400), @modo nvarchar(12), @colunas nvarchar(200);
+    DECLARE @modo nvarchar(12) = N'completa', @filtro nvarchar(400) = N'', @desde char(8), @maiorRecno int;
     DECLARE @lidos int, @ultimo int, @ignorados int;
     DECLARE @acoes TABLE (acao nvarchar(10), id bigint, excluida nchar(1));
     DECLARE @mudaram TABLE (id bigint);
@@ -44,11 +49,18 @@ BEGIN
         RETURN;
     END;
 
-    -- 0) Desde quando ler: a maior data de controle já gravada (NULL = tabela inteira).
+    -- 0) Parcial ou completa? Completa = portal vazio, pedida, ou a última completa há mais de @dias_completa dias.
     IF @completa = 0 AND EXISTS (SELECT 1 FROM dbo.ordens_producao)
-        SELECT @marca = MAX(m) FROM (SELECT MAX(s_t_a_m_p_) AS m FROM dbo.ordens_producao
-                                     UNION ALL SELECT MAX(i_n_s_d_t_) FROM dbo.ordens_producao) x;
-    EXEC dbo.sp_protheus_filtro_alterados N'SC2010', @marca, @filtro OUTPUT, @modo OUTPUT, @colunas OUTPUT;
+       AND EXISTS (SELECT 1 FROM dbo.sincronizacoes_completas
+                   WHERE chave = N'ordens_producao' AND ultima_completa_em >= DATEADD(DAY, -@dias_completa, @agora))
+    BEGIN
+        SET @modo = N'parcial';
+        SET @desde = CONVERT(char(8), DATEADD(DAY, -@dias, @agora), 112);
+        SELECT @maiorRecno = ISNULL(MAX(r_e_c_n_o_), 0) FROM dbo.ordens_producao;
+        -- Os filtros rodam no servidor do Protheus: só as linhas que passam atravessam o servidor vinculado.
+        SET @filtro = N' WHERE (C2_DATRF = '' '' OR C2_DATRF >= ''' + @desde + N''' OR C2_EMISSAO >= ''' + @desde
+            + N''' OR R_E_C_N_O_ > ' + CAST(@maiorRecno AS nvarchar(12)) + N')';
+    END;
 
     -- 1) Origem: SC2010 tratada como no PHP (texto sem espaços à direita, no tamanho da coluna do portal).
     CREATE TABLE #sc2 (
@@ -74,8 +86,6 @@ BEGIN
         c2_roteiro nvarchar(2) COLLATE DATABASE_DEFAULT NOT NULL,
         c2_revisao nvarchar(3) COLLATE DATABASE_DEFAULT NOT NULL,
         d_e_l_e_t_ nchar(1) COLLATE DATABASE_DEFAULT NOT NULL,
-        s_t_a_m_p_ datetime NULL,
-        i_n_s_d_t_ datetime NULL,
         r_e_c_n_o_ int NOT NULL,
         id bigint NULL,          -- registro do portal
         atual_recno int NULL     -- R_E_C_N_O_ gravado nesse registro
@@ -85,11 +95,10 @@ BEGIN
     -- roda no servidor do Protheus (OPENQUERY) e traz só os campos usados.
     SET @remota = N'SELECT C2_FILIAL, C2_NUM, C2_ITEM, C2_SEQUEN, C2_PRODUTO, C2_LOCAL, C2_CC, C2_UM, '
         + N'C2_QUANT, C2_QUJE, C2_PERDA, C2_EMISSAO, C2_DATPRI, C2_DATPRF, C2_DATRF, C2_TPOP, C2_STATUS, C2_OBS, '
-        + N'C2_ROTEIRO, C2_REVISAO, D_E_L_E_T_, ' + @colunas + N', R_E_C_N_O_ FROM CMT8F4_145045_PR_PD.dbo.SC2010'
-        + CASE WHEN @modo = N'incremental' THEN N' WHERE 1 = 1' + @filtro ELSE N'' END;
+        + N'C2_ROTEIRO, C2_REVISAO, D_E_L_E_T_, R_E_C_N_O_ FROM CMT8F4_145045_PR_PD.dbo.SC2010' + @filtro;
     SET @sql = N'INSERT INTO #sc2 (c2_filial, c2_num, c2_item, c2_sequen, numero, c2_produto, c2_local, c2_cc, c2_um, '
         + N'c2_quant, c2_quje, c2_perda, c2_emissao, c2_datpri, c2_datprf, c2_datrf, c2_tpop, c2_status, c2_obs, '
-        + N'c2_roteiro, c2_revisao, d_e_l_e_t_, s_t_a_m_p_, i_n_s_d_t_, r_e_c_n_o_) '
+        + N'c2_roteiro, c2_revisao, d_e_l_e_t_, r_e_c_n_o_) '
         + N'SELECT LEFT(RTRIM(ISNULL(C2_FILIAL, '''')), 8), LEFT(RTRIM(ISNULL(C2_NUM, '''')), 10), '
         + N'LEFT(RTRIM(ISNULL(C2_ITEM, '''')), 4), LEFT(RTRIM(ISNULL(C2_SEQUEN, '''')), 4), '
         + N'LEFT(RTRIM(ISNULL(C2_NUM, '''')) + RTRIM(ISNULL(C2_ITEM, '''')) + RTRIM(ISNULL(C2_SEQUEN, '''')), 20), '
@@ -101,14 +110,14 @@ BEGIN
         + N'LEFT(RTRIM(ISNULL(C2_TPOP, '''')), 1), LEFT(RTRIM(ISNULL(C2_STATUS, '''')), 1), '
         + N'LEFT(RTRIM(ISNULL(C2_OBS, '''')), 120), LEFT(RTRIM(ISNULL(C2_ROTEIRO, '''')), 2), '
         + N'LEFT(RTRIM(ISNULL(C2_REVISAO, '''')), 3), '
-        + N'CASE WHEN D_E_L_E_T_ = ''*'' THEN ''*'' ELSE '' '' END, S_T_A_M_P_, I_N_S_D_T_, R_E_C_N_O_ '
+        + N'CASE WHEN D_E_L_E_T_ = ''*'' THEN ''*'' ELSE '' '' END, R_E_C_N_O_ '
         + N'FROM OPENQUERY(ALUMBRAPRD, ''' + REPLACE(@remota, N'''', N'''''') + N''')';
     EXEC sp_executesql @sql;
 
     SELECT @lidos = COUNT(*), @ultimo = MAX(r_e_c_n_o_) FROM #sc2;
 
     -- Leitura COMPLETA vazia com OPs no portal = problema no servidor vinculado: para sem mexer em nada.
-    -- (Na leitura só dos alterados, vazio = nada mudou: segue e recalcula status e custo meta.)
+    -- (Na leitura parcial, vazio = nenhuma OP em aberto ou recente: segue e recalcula status e custo meta.)
     IF @modo = N'completa' AND @lidos = 0 AND EXISTS (SELECT 1 FROM dbo.ordens_producao)
     BEGIN
         RAISERROR(N'A leitura da SC2010 no ALUMBRAPRD não trouxe nenhuma OP, mas o portal tem OPs: nada foi alterado. Confira o acesso ao servidor vinculado.', 16, 1);
@@ -157,9 +166,10 @@ BEGIN
     DELETE FROM #sc2 WHERE id IS NULL AND d_e_l_e_t_ = '*';
     SET @ignorados += @@ROWCOUNT;
 
-    -- Leitura só dos alterados: a linha excluída de uma OP recriada no Protheus chega sozinha (a viva não mudou); ela só
-    -- vale para o registro do portal que tem o MESMO R_E_C_N_O_, senão marcaria a OP viva como excluída.
-    IF @modo = N'incremental'
+    -- Leitura parcial: a linha excluída de uma OP recriada no Protheus pode chegar sozinha (a viva, fechada há tempo, não
+    -- entra no filtro); ela só vale para o registro do portal que tem o MESMO R_E_C_N_O_, senão marcaria a OP viva como
+    -- excluída.
+    IF @modo = N'parcial'
     BEGIN
         DELETE FROM #sc2 WHERE d_e_l_e_t_ = '*' AND id IS NOT NULL AND ISNULL(atual_recno, 0) <> r_e_c_n_o_;
         SET @ignorados += @@ROWCOUNT;
@@ -201,26 +211,26 @@ BEGIN
     WHEN MATCHED AND EXISTS (
         SELECT s.c2_filial, s.c2_num, s.c2_item, s.c2_sequen, s.numero, s.c2_produto, s.c2_local, s.c2_cc, s.c2_um,
                s.c2_quant, s.c2_quje, s.c2_perda, s.c2_emissao, s.c2_datpri, s.c2_datprf, s.c2_datrf, s.c2_tpop,
-               s.c2_status, s.c2_obs, s.c2_roteiro, s.c2_revisao, s.d_e_l_e_t_, s.r_e_c_n_o_, s.s_t_a_m_p_, s.i_n_s_d_t_
+               s.c2_status, s.c2_obs, s.c2_roteiro, s.c2_revisao, s.d_e_l_e_t_, s.r_e_c_n_o_
         EXCEPT
         SELECT t.c2_filial, t.c2_num, t.c2_item, t.c2_sequen, t.numero, t.c2_produto, t.c2_local, t.c2_cc, t.c2_um,
                t.c2_quant, t.c2_quje, t.c2_perda, t.c2_emissao, t.c2_datpri, t.c2_datprf, t.c2_datrf, t.c2_tpop,
-               t.c2_status, t.c2_obs, t.c2_roteiro, t.c2_revisao, t.d_e_l_e_t_, t.r_e_c_n_o_, t.s_t_a_m_p_, t.i_n_s_d_t_
+               t.c2_status, t.c2_obs, t.c2_roteiro, t.c2_revisao, t.d_e_l_e_t_, t.r_e_c_n_o_
     ) THEN UPDATE SET
         c2_filial = s.c2_filial, c2_num = s.c2_num, c2_item = s.c2_item, c2_sequen = s.c2_sequen, numero = s.numero,
         c2_produto = s.c2_produto, c2_local = s.c2_local, c2_cc = s.c2_cc, c2_um = s.c2_um, c2_quant = s.c2_quant,
         c2_quje = s.c2_quje, c2_perda = s.c2_perda, c2_emissao = s.c2_emissao, c2_datpri = s.c2_datpri,
         c2_datprf = s.c2_datprf, c2_datrf = s.c2_datrf, c2_tpop = s.c2_tpop, c2_status = s.c2_status, c2_obs = s.c2_obs,
         c2_roteiro = s.c2_roteiro, c2_revisao = s.c2_revisao, d_e_l_e_t_ = s.d_e_l_e_t_, r_e_c_n_o_ = s.r_e_c_n_o_,
-        s_t_a_m_p_ = s.s_t_a_m_p_, i_n_s_d_t_ = s.i_n_s_d_t_, sincronizado_em = @agora
+        sincronizado_em = @agora
     WHEN NOT MATCHED BY TARGET THEN INSERT (
         c2_filial, c2_num, c2_item, c2_sequen, numero, c2_produto, c2_local, c2_cc, c2_um, c2_quant, c2_quje, c2_perda,
         c2_emissao, c2_datpri, c2_datprf, c2_datrf, c2_tpop, c2_status, c2_obs, c2_roteiro, c2_revisao, d_e_l_e_t_,
-        r_e_c_n_o_, s_t_a_m_p_, i_n_s_d_t_, status, status_em, sincronizado_em
+        r_e_c_n_o_, status, status_em, sincronizado_em
     ) VALUES (
         s.c2_filial, s.c2_num, s.c2_item, s.c2_sequen, s.numero, s.c2_produto, s.c2_local, s.c2_cc, s.c2_um, s.c2_quant,
         s.c2_quje, s.c2_perda, s.c2_emissao, s.c2_datpri, s.c2_datprf, s.c2_datrf, s.c2_tpop, s.c2_status, s.c2_obs,
-        s.c2_roteiro, s.c2_revisao, s.d_e_l_e_t_, s.r_e_c_n_o_, s.s_t_a_m_p_, s.i_n_s_d_t_,
+        s.c2_roteiro, s.c2_revisao, s.d_e_l_e_t_, s.r_e_c_n_o_,
         -- OP nova ainda não tem apontamentos no portal: o status sai só dos dados do Protheus.
         CASE WHEN s.c2_datrf <> '' THEN 'fechada' WHEN s.c2_status = 'U' THEN 'parada'
              WHEN s.c2_quje > 0 THEN 'andamento' ELSE 'aberta' END,
@@ -281,6 +291,14 @@ BEGIN
     FROM dbo.maquinas m
     JOIN dbo.ordens_producao o ON o.id = m.ordem_producao_id
     WHERE o.status = 'fechada' OR o.d_e_l_e_t_ = '*';
+
+    -- Marca da leitura completa (a parcial só vale enquanto houver uma completa recente).
+    IF @modo = N'completa'
+    BEGIN
+        UPDATE dbo.sincronizacoes_completas SET ultima_completa_em = @agora WHERE chave = N'ordens_producao';
+        IF @@ROWCOUNT = 0
+            INSERT INTO dbo.sincronizacoes_completas (chave, ultima_completa_em) VALUES (N'ordens_producao', @agora);
+    END;
 
     COMMIT TRANSACTION;
 

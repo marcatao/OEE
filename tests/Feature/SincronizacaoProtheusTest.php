@@ -353,12 +353,15 @@ class SincronizacaoProtheusTest extends TestCase
         $this->assertStringContainsString('ALTER PROCEDURE '.config('protheus.sincronizacoes.ordens_producao.procedure'), $sql);
         $this->assertStringContainsString('MERGE dbo.ordens_producao', $sql);
         $this->assertStringContainsString('t.r_e_c_n_o_ = s.r_e_c_n_o_', $sql);
-        // Chamada sem parâmetros (@completa = 0): só as OPs alteradas desde a última integração (S_T_A_M_P_/I_N_S_D_T_),
-        // do servidor vinculado ALUMBRAPRD (OPENQUERY); sem as marcas, a SC2010 inteira.
-        $this->assertMatchesRegularExpression('/ALTER PROCEDURE dbo\.sp_sincronizar_ordens_producao\s+@completa bit = 0\s+AS\s+BEGIN/', $sql);
-        $this->assertStringContainsString("EXEC dbo.sp_protheus_filtro_alterados N'SC2010'", $sql);
+        // Chamada sem parâmetros: leitura PARCIAL (OPs em aberto, fechadas/emitidas nos últimos @dias dias e as novas),
+        // com a COMPLETA periódica; a SC2010 não tem S_T_A_M_P_/I_N_S_D_T_.
+        $this->assertMatchesRegularExpression('/ALTER PROCEDURE dbo\.sp_sincronizar_ordens_producao\s+@completa bit = 0,\s+@dias int = 60,\s+@dias_completa int = 7\s+AS\s+BEGIN/', $sql);
+        $this->assertStringContainsString("C2_DATRF = '' '' OR C2_DATRF >= ", $sql);
+        $this->assertStringContainsString("OR R_E_C_N_O_ > ' + CAST(@maiorRecno", $sql);
+        $this->assertStringContainsString('dbo.sincronizacoes_completas', $sql);
+        $this->assertStringNotContainsString('sp_protheus_filtro_alterados', $sql);
         $this->assertStringContainsString("IF @modo = N'completa' AND @lidos = 0", $sql);
-        // Linha excluída na leitura incremental só vale para o registro do mesmo R_E_C_N_O_ (OP recriada continua viva).
+        // Linha excluída na leitura parcial só vale para o registro do mesmo R_E_C_N_O_ (OP recriada continua viva).
         $this->assertStringContainsString("DELETE FROM #sc2 WHERE d_e_l_e_t_ = '*' AND id IS NOT NULL AND ISNULL(atual_recno, 0) <> r_e_c_n_o_", $sql);
         // Status só das não fechadas + as que mudaram; SB9 lida uma vez, só dos produtos com OP.
         $this->assertStringContainsString("WHERE status <> 'fechada'", $sql);

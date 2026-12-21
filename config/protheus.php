@@ -94,7 +94,7 @@ return [
             'importador' => ImportadorOrdensProducao::class,
             'modo' => 'espelho', // cópia da SC2 + "status" e "custo_meta" (SB9) calculados pelo portal
             // Sincronização pela procedure do banco (MERGE da SC2010 do servidor vinculado ALUMBRAPRD, pelo R_E_C_N_O_, só
-            // das OPs alteradas desde a última integração pelos campos S_T_A_M_P_/I_N_S_D_T_; 1ª vez = inteira), que o PHP
+            // das OPs em aberto, recentes e novas, com leitura completa a cada 7 dias), que o PHP
             // só chama, sem parâmetros. "php" = pelo importador (ImportadorOrdensProducao). Sem
             // SQL Server (ex.: testes em SQLite), sempre pelo PHP. A procedure lê SEMPRE a SC2010 do ALUMBRAPRD (o custo
             // meta continua de Compras.dbo.SB9; PROTHEUS_TABELA_SC2, PROTHEUS_TABELA_SB9 e

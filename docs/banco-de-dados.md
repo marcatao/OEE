@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **189** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **190** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -2151,6 +2151,10 @@ erDiagram
         datetime sinal_em
         bigint ultimo_recno
     }
+    sincronizacoes_completas {
+        nvarchar(60) chave PK
+        datetime ultima_completa_em
+    }
     site_assuntos_contato {
         bigint id PK
         nvarchar(100) nome
@@ -3175,6 +3179,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`roteiros_operacao`](#roteiros_operacao) | Protheus | `id` | 17 | 0 |
 | [`sessions`](#sessions) | Infra | `id` | 6 | 0 |
 | [`sincronizacoes`](#sincronizacoes) | Sistema | `id` | 16 | 1 |
+| [`sincronizacoes_completas`](#sincronizacoes_completas) | Sistema | `chave` | 2 | 0 |
 | [`site_assuntos_contato`](#site_assuntos_contato) | Sistema | `id` | 11 | 3 |
 | [`site_contatos`](#site_contatos) | Sistema | `id` | 21 | 3 |
 | [`site_curriculos`](#site_curriculos) | Sistema | `id` | 25 | 3 |
@@ -6534,6 +6539,15 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 **Índices:** `sincronizacoes_chave_iniciado_em_index` (chave, iniciado_em)
 
 **Regras (CHECK, só no SQL Server):** `ck_sincronizacoes_situacao`: `situacao IN ('executando', 'sucesso', 'erro')` · `ck_sincronizacoes_disparo`: `disparo IN ('manual', 'agendado', 'comando')`
+
+### sincronizacoes_completas
+
+**Origem:** Sistema OEE · **Chave primária:** `chave`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `chave` | `nvarchar(60)` | não |  | PK |
+| `ultima_completa_em` | `datetime` | não |  |  |
 
 ### site_assuntos_contato
 
