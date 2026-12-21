@@ -1,7 +1,6 @@
 {{-- 1ª aprovação da SS da Ferramentaria (Gestor de Projetos; pedido do usuário em 17/12/2026): passo "Componentes", vários
      por SS. Cada um: componente do cadastro (unidade Ferramentaria), imagem (1, até 20 MB), quantidade a fabricar e
-     prioridade 1–50 única no sistema (as ocupadas aparecem como "N — em uso" e podem ser escolhidas: o novo fica nela e o
-     que estava nela e os seguidos descem 1, ao aprovar). Regra única: App\Services\Ferramentaria\ComponentesFerramentaria.
+     (21/12/2026: SEM prioridade — ela é escolhida só na 2ª aprovação; o componente fica com prioridade 0 até lá). Regra única: App\Services\Ferramentaria\ComponentesFerramentaria.
      Imagem: arquivo, "Tirar print" ou Ctrl+V (ferramentaria._imagem-componente). Variáveis: $ferr (componentes,
      prioridades). Dentro do <form> da revisão (multipart). --}}
 <script src="{{ asset('oee/js/imagem-componente.js') }}?v={{ @filemtime(public_path('oee/js/imagem-componente.js')) }}" defer></script>
@@ -9,8 +8,7 @@
 @php($primeiraLivre = collect($ferr['prioridades'])->search(fn ($v) => $v === null) ?: '')
 <fieldset class="ss-etapa ferr-aprovacao" id="ferr-componentes" data-ferr-componentes>
   <legend><span class="ss-passo">C</span> Componentes</legend>
-  <p class="suave ss-ajuda">Inclua os componentes a fabricar. A prioridade vai de 1 (mais prioritária) a 50 e é única no sistema:
-    escolher uma <strong>em uso</strong> coloca este componente nela e desce 1 o que estava nela e os seguintes.</p>
+  <p class="suave ss-ajuda">Inclua os componentes a fabricar. A prioridade de cada um é escolhida na 2ª aprovação, pelo Gestor da Ferramentaria.</p>
   @if ($ferr['componentes']->isEmpty())
     <p class="aviso">Nenhum componente ativo da Ferramentaria cadastrado (Ferramentaria › Componentes).</p>
   @endif

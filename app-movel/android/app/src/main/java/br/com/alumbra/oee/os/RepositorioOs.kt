@@ -65,6 +65,16 @@ class RepositorioOs(private val token: () -> String?) {
         return r.optString("mensagem") to r.optJSONObject("ordem")?.let(::osDe)
     }
 
+    /**
+     * "Só salvar as alterações" (0.32.0+): grava a revisão dos campos sem aprovar (o "Só salvar" do portal; as mudanças
+     * vão para o histórico). Devolve a mensagem do portal; a SS continua pendente.
+     */
+    suspend fun salvarRevisao(ssId: Int, campos: Map<String, String>): String {
+        val corpo = JSONObject()
+        campos.forEach { (k, v) -> corpo.put(k, v) }
+        return ApiPortal.post("os/solicitacoes/$ssId/salvar", token(), corpo).optString("mensagem", "Alterações salvas.")
+    }
+
     /** Foto da SS (bytes; guardada na memória enquanto o app está aberto). */
     suspend fun imagemAnexo(anexoId: Int): ByteArray? =
         anexos[anexoId] ?: ApiPortal.bytes("os/solicitacoes/anexos/$anexoId", token())?.also { anexos[anexoId] = it }
@@ -102,7 +112,8 @@ class RepositorioOs(private val token: () -> String?) {
     suspend fun removerMantenedor(osId: Int, mantenedorId: Int): OsApp =
         osDe(ApiPortal.post("os/ordens/$osId/mantenedores/remover", token(), JSONObject().put("mantenedor_id", mantenedorId)))
 
-    suspend fun formulario(): FormularioSs = formularioDe(ApiPortal.get("os/formulario", token()))
+    /** `ferramentaria=1` (0.32.0+): este app pede o molde e o prazo de entrega, então recebe também a Ferramentaria. */
+    suspend fun formulario(): FormularioSs = formularioDe(ApiPortal.get("os/formulario?ferramentaria=1", token()))
 
     /**
      * Abre a SS (multipart: campos + fotos/vídeos em "anexos[]"), avisando o progresso do envio. Devolve a mensagem do

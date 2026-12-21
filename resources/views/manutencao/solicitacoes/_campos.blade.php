@@ -208,6 +208,11 @@
     <fieldset class="ss-etapa">
       <legend><span class="ss-passo">4</span> Conte o problema ou o serviço</legend>
       <textarea name="descricao" rows="6" maxlength="2000" required id="ss-descricao" placeholder="O que está acontecendo, desde quando, o que já foi feito…">{{ old('descricao', $ss->descricao) }}</textarea>
+      {{-- Fotos e vídeos da abertura também na aprovação (21/12/2026; todas as unidades, 1ª e 2ª da Ferramentaria). --}}
+      @if (! empty($revisar) && $ss->exists && $ss->anexos->isNotEmpty())
+        <p class="suave ss-anexos-titulo">Fotos e vídeos da abertura ({{ $ss->anexos->count() }}) — clique para ampliar</p>
+        @include('manutencao.solicitacoes._anexos')
+      @endif
     </fieldset>
 
     {{-- Prazo de entrega (17/12/2026): só na Ferramentaria, OPCIONAL; aparece na abertura e nas duas aprovações. --}}

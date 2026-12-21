@@ -11,9 +11,11 @@ use App\Models\Manutencao\Mantenedor;
 use App\Models\Manutencao\OrdemServico;
 use App\Services\Ferramentaria\ComponentesFerramentaria;
 use App\Services\Ferramentaria\LotesFerramentaria;
+use App\Services\Ferramentaria\PainelFerramentaria;
 use App\Services\Manutencao\FilaApontamento;
 use App\Services\Manutencao\FluxoOrdemServico;
 use App\Support\AcessoOs;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -78,7 +80,7 @@ class ApontamentoHorasController extends Controller
             'ferr', 'ferrRodando', 'ferrPrioridades', 'ordemPedida', 'componentePedido', 'lotePedido'));
     }
 
-    public function iniciar(Request $request, int $ordem): RedirectResponse
+    public function iniciar(Request $request, int $ordem): RedirectResponse|JsonResponse
     {
         $os = $this->buscarOs($request, $ordem);
         AcessoOs::exigirAberta($os);
@@ -103,14 +105,19 @@ class ApontamentoHorasController extends Controller
             $ordemComponenteId = (int) $doKanban->firstWhere('id', $lote->ferr_componente_id)->ordem_componente_id;
             $loteId = (int) $lote->id;
         }
+        // START do Painel TV (21/12/2026): quem já aponta em QUALQUER OS não começa outro — a frase pedida pelo usuário.
+        if ($request->input('voltar') === 'painel' && ($aberto = ApontamentoHoras::where('mantenedor_id', $mantenedor->id)->whereNull('fim')->first())) {
+            throw ValidationException::withMessages(['mantenedor_id' => PainelFerramentaria::mensagemJaApontando($aberto, $mantenedor->nomeExibicao())]);
+        }
         $this->fluxo->iniciarApontamento($os, $mantenedor, $request->user(), $ordemComponenteId, $loteId);
         $mensagem = "Apontamento iniciado na {$os->numeroFormatado()} para {$mantenedor->nome}.";
 
-        // START pelo pop-up do Painel TV da Ferramentaria (18/12/2026): volta para o painel, com a mensagem dele.
-        return $request->input('voltar') === 'painel' ? redirect()->route('ferramentaria.painel')->with('painel_ok', $mensagem) : back()->with('ok', $mensagem);
+        // START pelo pop-up do Painel TV da Ferramentaria (18/12/2026): volta para o painel, com a mensagem dele; pelo
+        // JavaScript do painel (21/12/2026) responde em JSON e o painel só atualiza os cards.
+        return $this->voltarPainel($request, $mensagem) ?? back()->with('ok', $mensagem);
     }
 
-    public function encerrar(Request $request, int $apontamento): RedirectResponse
+    public function encerrar(Request $request, int $apontamento): RedirectResponse|JsonResponse
     {
         $ap = $this->buscar($request, $apontamento);
         abort_unless($ap->fim === null, 422, 'Este apontamento já foi encerrado.');
@@ -119,14 +126,29 @@ class ApontamentoHorasController extends Controller
             ['descricao.required' => 'Descreva o serviço feito neste apontamento.']);
         // "Encerrar horas" do pop-up do Painel TV da Ferramentaria (18/12/2026): encerra, muda o estado do lote (se pediu)
         // e volta para o painel. Regra do estado: LotesFerramentaria::mudarEstado.
+        // 21/12/2026: o pop-up do OK também tem "Concluir a OS" (mesmas regras do Apontar horas: o que impede concluir não
+        // impede encerrar as horas).
         if ($request->input('voltar') === 'painel') {
+            $osPainel = $ap->ordemServico()->first();
+            $faltas = [];
+            if ($request->boolean('concluir_os')) {
+                abort_unless(AcessoOs::podeExecutar($request->user(), $osPainel), 403, 'Esta OS não é de uma área executante que você atende.');
+                $faltas = $this->fluxo->impedimentosConcluir($osPainel, (int) $ap->mantenedor_id) ?: [];
+            }
             $this->fluxo->encerrarApontamento($ap, $dados['descricao']);
             $lote = $ap->ferr_lote_id && ! empty($dados['estado_lote']) ? LoteFerramentaria::ativos()->whereNull('concluido_em')->find($ap->ferr_lote_id) : null;
             if ($lote && $lote->estado !== $dados['estado_lote']) {
                 app(LotesFerramentaria::class)->mudarEstado($lote, $dados['estado_lote'], $request->user());
             }
+            $mensagem = 'Apontamento de '.($ap->mantenedor()->withoutGlobalScopes()->value('nome') ?? '').' encerrado.';
+            if ($request->boolean('concluir_os') && $faltas === []) {
+                $this->fluxo->executarAcao($osPainel->fresh(), 'concluir', $request->user(), $dados['descricao']);
+                $mensagem .= ' OS '.$osPainel->numeroFormatado().' concluída: agora é com o solicitante, que vai avaliar.';
+            } elseif ($faltas !== []) {
+                $mensagem .= ' A OS continua aberta: '.implode(' ', $faltas);
+            }
 
-            return redirect()->route('ferramentaria.painel')->with('painel_ok', 'Apontamento de '.($ap->mantenedor()->withoutGlobalScopes()->value('nome') ?? '').' encerrado.');
+            return $this->voltarPainel($request, $mensagem);
         }
         $os = $ap->ordemServico()->first();
         // "Concluir a OS também": só sem outro apontamento aberto e com todo mantenedor da OS tendo apontado. O que
@@ -151,6 +173,17 @@ class ApontamentoHorasController extends Controller
         }
 
         return back()->with('ok', 'Apontamento encerrado. A OS continua aberta.');
+    }
+
+    /** Volta para o Painel TV da Ferramentaria: JSON para o JavaScript do painel, senão o redirecionamento. Fora do painel = null. */
+    private function voltarPainel(Request $request, string $mensagem): RedirectResponse|JsonResponse|null
+    {
+        if ($request->input('voltar') !== 'painel') {
+            return null;
+        }
+
+        return $request->expectsJson() ? response()->json(['ok' => true, 'mensagem' => $mensagem])
+            : redirect()->route('ferramentaria.painel')->with('painel_ok', $mensagem);
     }
 
     /** Lançamento manual (início e fim informados). */

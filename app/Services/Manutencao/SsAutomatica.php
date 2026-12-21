@@ -143,7 +143,7 @@ final class SsAutomatica
                 'maquina_id' => $maquina->id,
                 'area_executante_id' => $area->id,
                 'centro_custo' => trim((string) $maquina->centro_custo) ?: null,
-                'centro_custo_solicitante' => mb_substr($porIot ? $origem : ((string) ($solicitante->local_escritorio ?: $solicitante->departamento) ?: ''), 0, 120) ?: null,
+                'centro_custo_solicitante' => mb_substr($porIot ? $origem : ((string) ($solicitante->centroCustoTexto() ?: $solicitante->departamento) ?: ''), 0, 120) ?: null,
                 'prioridade' => $legenda->tipo === 'parada' ? 'alta' : 'baixa',
                 'maquina_parada' => in_array($legenda->tipo, ['parada', 'planejada'], true),
                 'descricao' => mb_substr("Solicitação aberta automaticamente: a legenda {$legenda->codigo} — {$legenda->descricao} foi apontada "

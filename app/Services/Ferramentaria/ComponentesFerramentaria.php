@@ -23,7 +23,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Regra ÚNICA dos componentes das SS/OS da Ferramentaria (pedido do usuário em 17/12/2026, prévia aprovada):
  * - 1ª aprovação (Gestor de Projetos): componentes do cadastro (unidade Ferramentaria), imagem (1, até 20 MB),
- *   quantidade e prioridade 1–50 ÚNICA entre os "em uso" (SS em aprovação ou OS em aberto). Escolher uma prioridade em
+ *   quantidade (SEM prioridade desde 21/12/2026: fica 0 até a 2ª aprovação, que a exige em todos para gerar a OS).
+ *   Prioridade 1–50 ÚNICA entre os "em uso" (SS em aprovação ou OS em aberto). Escolher uma prioridade em
  *   uso coloca o novo nela e desce 1 o que estava nela e os SEGUIDOS até a primeira livre (sem repetir número, numa
  *   transação com trava); sem posição livre até 50 = recusa. OS finalizada/cancelada libera a posição (ninguém sobe).
  * - 2ª aprovação (Gestor da Ferramentaria): também edita os componentes (componente, imagem, quantidade, prioridade,
@@ -50,7 +51,7 @@ class ComponentesFerramentaria
      */
     public function ocupadas(array $ignorar = []): array
     {
-        return ComponenteFerramentaria::emUso()->with(['componente', 'solicitacao', 'ordemServico'])
+        return ComponenteFerramentaria::emUso()->where('prioridade', '>', 0)->with(['componente', 'solicitacao', 'ordemServico'])
             ->when($ignorar, fn ($q) => $q->whereNotIn('id', $ignorar))
             ->orderBy('prioridade')->orderBy('id')->get()
             ->keyBy(fn ($c) => (int) $c->prioridade)->all();
@@ -78,7 +79,7 @@ class ComponentesFerramentaria
         if (! $ss->ehAprovacaoFerramentaria() || $ss->status !== 'pendente' || $ss->aguardaFerramentaria()) {
             throw ValidationException::withMessages(['status' => 'Esta SS não está aguardando a aprovação de Projetos.']);
         }
-        $linhas = $this->conferirLinhas($linhas);
+        $linhas = $this->conferirLinhas($linhas, exigirPrioridade: false); // prioridade só na 2ª aprovação (21/12/2026)
         $gravados = [];
         try {
             $this->comTrava(function () use ($ss, $linhas, $usuario, &$gravados) {
@@ -95,9 +96,8 @@ class ComponentesFerramentaria
                         $gravados[] = $caminho;
                         $item->fill(['imagem_caminho' => $caminho, 'imagem_nome' => $nome, 'imagem_mime' => $mime]);
                     }
-                    $item->save();
-                    $this->colocar($item, $linha['prioridade'], $usuario, $ss->numeroFormatado());
-                    $resumo[] = $linha['componente']->descricao." (prioridade {$linha['prioridade']}, {$linha['quantidade']} peça(s))";
+                    $item->save(); // prioridade 0 = ainda sem prioridade (escolhida na 2ª aprovação)
+                    $resumo[] = $linha['componente']->descricao." ({$linha['quantidade']} peça(s))";
                 }
                 $ss->forceFill(['aprovacao_nivel' => 2, 'aprovado_projetos_por_id' => $usuario->id, 'aprovado_projetos_em' => now()])->save();
                 $this->fluxo->registrar(null, $ss, 'aprovada_projetos', 'pendente', 'pendente',
@@ -175,7 +175,7 @@ class ComponentesFerramentaria
         if (! $ss->aguardaFerramentaria() || ($edicao === [] && $novos === [])) {
             return;
         }
-        $prep = $this->prepararEdicao($ss, $edicao, $novos);
+        $prep = $this->prepararEdicao($ss, $edicao, $novos, exigirPrioridade: false);
         $gravados = [];
         try {
             $this->comTrava(function () use ($ss, $prep, $usuario, &$gravados) {
@@ -297,7 +297,7 @@ class ComponentesFerramentaria
      *
      * @return array{editar: array<int, array<string, mixed>>, novos: array<int|string, array<string, mixed>>, chaves: array<string, string>}
      */
-    private function prepararEdicao(SolicitacaoServico $ss, array $edicao, array $novos): array
+    private function prepararEdicao(SolicitacaoServico $ss, array $edicao, array $novos, bool $exigirPrioridade = true): array
     {
         $atuais = $ss->componentesFerramentaria()->with('componente')->get();
         $editar = [];
@@ -322,10 +322,12 @@ class ComponentesFerramentaria
                 throw ValidationException::withMessages(["itens.{$id}.quantidade" => "{$nome}: informe a quantidade a fabricar."]);
             }
             $p = (int) ($l['prioridade'] ?? $item->prioridade);
-            if ($p < 1 || $p > ComponenteFerramentaria::PRIORIDADE_MAX) {
+            if (! $exigirPrioridade && $p === 0) {
+                // "Só salvar" da 2ª aprovação: pode ficar sem prioridade por enquanto (a OS só sai com todas escolhidas).
+            } elseif ($p < 1 || $p > ComponenteFerramentaria::PRIORIDADE_MAX) {
                 throw ValidationException::withMessages(["itens.{$id}.prioridade" => "{$nome}: escolha a prioridade (1 a ".ComponenteFerramentaria::PRIORIDADE_MAX.').']);
             }
-            if (in_array($p, $prioridades, true)) {
+            if ($p > 0 && in_array($p, $prioridades, true)) {
                 throw ValidationException::withMessages(["itens.{$id}.prioridade" => "{$nome}: a prioridade {$p} já foi escolhida para outro componente desta SS."]);
             }
             $prioridades[] = $p;
@@ -333,7 +335,7 @@ class ComponentesFerramentaria
                 'imagem' => $this->conferirImagem($l['imagem'] ?? null, "itens.{$id}.imagem", $nome)];
             $chaves[(string) $id] = (string) $componente->descricao;
         }
-        $novas = $novos === [] ? [] : $this->conferirLinhas($novos, 'novos', $prioridades);
+        $novas = $novos === [] ? [] : $this->conferirLinhas($novos, 'novos', $prioridades, $exigirPrioridade);
         foreach ($novas as $i => $linha) {
             $chaves["novo-{$i}"] = (string) $linha['componente']->descricao;
         }
@@ -379,7 +381,7 @@ class ComponentesFerramentaria
                 $mudou[] = 'imagem trocada';
             }
             $item->save();
-            if ($e['prioridade'] !== (int) $item->prioridade) {
+            if ($e['prioridade'] > 0 && $e['prioridade'] !== (int) $item->prioridade) {
                 $this->colocar($item, $e['prioridade'], $usuario, $origem);
             }
             if ($mudou) {
@@ -397,8 +399,10 @@ class ComponentesFerramentaria
             }
             $item->save();
             $item->setRelation('componente', $linha['componente']);
-            $this->colocar($item, $linha['prioridade'], $usuario, $origem);
-            $this->registrarItem($item, 'componente_editado', "{$item->nome()}: incluído na 2ª aprovação (prioridade {$linha['prioridade']}, {$linha['quantidade']} pç).", $usuario);
+            if ($linha['prioridade'] > 0) {
+                $this->colocar($item, $linha['prioridade'], $usuario, $origem);
+            }
+            $this->registrarItem($item, 'componente_editado', "{$item->nome()}: incluído na 2ª aprovação (".($linha['prioridade'] > 0 ? "prioridade {$linha['prioridade']}, " : '')."{$linha['quantidade']} pç).", $usuario);
             $resultado["novo-{$i}"] = $item;
         }
 
@@ -413,7 +417,7 @@ class ComponentesFerramentaria
      * @param  list<int>  $prioridades  as já escolhidas na SS (por referência: as novas entram)
      * @return array<int|string, array{componente: ComponenteManutencao, quantidade: int, prioridade: int, imagem: ?UploadedFile}>
      */
-    private function conferirLinhas(array $linhas, string $campo = 'componentes', array &$prioridades = []): array
+    private function conferirLinhas(array $linhas, string $campo = 'componentes', array &$prioridades = [], bool $exigirPrioridade = true): array
     {
         $saida = [];
         $n = 0;
@@ -428,10 +432,12 @@ class ComponentesFerramentaria
                 throw ValidationException::withMessages(["{$campo}.{$i}.quantidade" => "Componente {$n}: informe a quantidade a fabricar."]);
             }
             $p = (int) ($l['prioridade'] ?? 0);
-            if ($p < 1 || $p > ComponenteFerramentaria::PRIORIDADE_MAX) {
+            if (! $exigirPrioridade && ($p < 1 || $p > ComponenteFerramentaria::PRIORIDADE_MAX)) {
+                $p = 0; // sem prioridade (1ª aprovação; "Só salvar" da 2ª)
+            } elseif ($p < 1 || $p > ComponenteFerramentaria::PRIORIDADE_MAX) {
                 throw ValidationException::withMessages(["{$campo}.{$i}.prioridade" => "Componente {$n}: escolha a prioridade (1 a ".ComponenteFerramentaria::PRIORIDADE_MAX.').']);
             }
-            if (in_array($p, $prioridades, true)) {
+            if ($p > 0 && in_array($p, $prioridades, true)) {
                 throw ValidationException::withMessages(["{$campo}.{$i}.prioridade" => "Componente {$n}: a prioridade {$p} já foi escolhida para outro componente desta SS."]);
             }
             $prioridades[] = $p;

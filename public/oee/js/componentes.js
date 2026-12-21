@@ -246,6 +246,19 @@
       it.dataset.texto = semAcento(it.textContent);
       it.querySelector('input').addEventListener('change', atualizarResumo);
     });
+    // "Selecionar todos" (21/12/2026): marca/desmarca todos os itens (os fixos ficam marcados) e acompanha a lista.
+    var todos = caixa.querySelector('[data-escolha-todos]');
+    function conferirTodos() {
+      if (!todos) return;
+      todos.checked = itens.length > 0 && itens.every(function (it) { return it.querySelector('input').checked; });
+    }
+    if (todos) {
+      todos.addEventListener('change', function () {
+        itens.forEach(function (it) { var c = it.querySelector('input'); if (c.getAttribute('onclick') === null) c.checked = todos.checked; });
+        atualizarResumo();
+      });
+      itens.forEach(function (it) { it.querySelector('input').addEventListener('change', conferirTodos); });
+    }
     if (busca) {
       busca.addEventListener('input', filtrar);
       busca.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });

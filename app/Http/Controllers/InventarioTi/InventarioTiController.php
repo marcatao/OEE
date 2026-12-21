@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\InventarioTi;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Manutencao\OrdemServicoController;
 use App\Models\InventarioTi\AtribuicaoLicenca;
 use App\Models\InventarioTi\AtributoItemTi;
 use App\Models\InventarioTi\DescricaoItemTi;
@@ -49,9 +48,14 @@ class InventarioTiController extends Controller
             ->when($f['responsavel'], fn ($q, $r) => $q->where('responsavel_id', $r))
             ->when($f['busca'] !== '', fn ($q) => $this->buscar($q, $f['busca']));
 
-        // "OS abertas" (14/12/2026): as OS do item ainda em andamento (as mesmas do chip "Em aberto" da lista de OS).
-        $consulta = $base()->with(['tipo', 'responsavel'])->withCount(['ordensServico as os_abertas_count' => fn ($q) => $q->withoutGlobalScopes()
-            ->whereIn('status', OrdemServicoController::EM_ABERTO)]);
+        // "OS abertas" (14/12/2026; corrigido em 21/12/2026): as OS do item em aberto — aberta, em execução, aguardando
+        // material, aguardando solicitante (OrdemServico::STATUS_ABERTOS; a concluída aguardando avaliação não conta) —,
+        // ligadas ao item na OS ou só na SS de origem. A lista de OS do link usa a mesma regra (status "abertas").
+        $consulta = $base()->with(['tipo', 'responsavel'])->addSelect(['os_abertas_count' => OrdemServico::withoutGlobalScopes()
+            ->selectRaw('count(*)')->whereIn('ordens_servico.status', OrdemServico::STATUS_ABERTOS)
+            ->where(fn ($q) => $q->whereColumn('ordens_servico.item_ti_id', 'ti_itens.id')
+                ->orWhere(fn ($s) => $s->whereNull('ordens_servico.item_ti_id')->whereIn('ordens_servico.solicitacao_id',
+                    SolicitacaoServico::withoutGlobalScopes()->select('solicitacoes_servico.id')->whereColumn('solicitacoes_servico.item_ti_id', 'ti_itens.id'))))]);
         if ($f['situacao'] === 'vencendo') {
             $consulta->ativos()->where(fn ($q) => $q->whereBetween('garantia_ate', [today(), today()->addDays(30)])
                 ->orWhereBetween('vencimento', [today(), today()->addDays(30)]));
@@ -102,7 +106,8 @@ class InventarioTiController extends Controller
 
     public function create(Request $request): View
     {
-        $i = new ItemTi(['unidade' => Unidades::padrao($request->user())]);
+        // Novo item (21/12/2026): a unidade já vem "Tecnologia" (o inventário de TI é da Tecnologia).
+        $i = new ItemTi(['unidade' => 'tecnologia']);
         if ($request->filled('tipo')) {
             $tipo = TipoItemTi::find($request->integer('tipo'));
             $i->tipo_id = $tipo?->id;

@@ -41,6 +41,12 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +81,9 @@ import br.com.alumbra.oee.ui.CoresOee
 import br.com.alumbra.oee.ui.Situacao
 import kotlinx.coroutines.launch
 import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 /**
  * Abrir uma Solicitação de Serviço (SS) no app: o MESMO formulário do portal, otimizado para o celular (regras em
@@ -294,8 +303,10 @@ fun ConteudoAbrirSs(
                     border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
                 ) {
                     Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                        // Uma opção só (Ferramentaria = Ferramenta / molde): já escolhida e travada, como no portal.
                         CampoEscolha("O chamado é para:", e.tipoRecurso?.rotulo, { aberto = "tipo_recurso" }, obrigatorio = true,
-                            erro = faltas["tipo_recurso"], vazio = "Escolha")
+                            erro = faltas["tipo_recurso"], vazio = "Escolha", travado = e.recursoTravado,
+                            detalhe = if (e.recursoTravado) "Fixo nesta unidade." else null)
                     }
                 }
             }
@@ -348,7 +359,10 @@ fun ConteudoAbrirSs(
             }
             Text("Tipo", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                f.tipos.forEach { t -> Chip(t.rotulo, e.tipo == t.valor) { e.tipo = t.valor } }
+                // Só os da unidade (Ferramentaria = Corretiva, Troca de formação, Andamento) e o que a SS já é.
+                (e.tipos + f.tipos.filter { it.valor == e.tipo && e.tipos.none { t -> t.valor == e.tipo } }).forEach { t ->
+                    Chip(t.rotulo, e.tipo == t.valor) { e.tipo = t.valor }
+                }
             }
             Text("Prioridade", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -370,7 +384,20 @@ fun ConteudoAbrirSs(
             )
         }
 
-        if (secaoAnexos != null) secaoAnexos() else Etapa(5, "Fotos e vídeos (opcional)") {
+        // Prazo de entrega (Ferramentaria, opcional, nunca no passado): as fotos passam a ser o passo 6, como no portal.
+        if (e.temPrazo) {
+            Etapa(5, "Qual o prazo para entrega? (opcional)") {
+                Text("(Se basear na quantidade de dias de estoque)", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                CampoEscolha("Prazo de entrega", e.prazoEntrega?.let(::dataBr), { aberto = "prazo" }, erro = faltas["prazo_entrega"],
+                    vazio = "Sem prazo (toque para escolher a data)")
+                if (e.prazoEntrega != null) {
+                    OutlinedButton(onClick = { e.escolherPrazo(null) }) { Text("Tirar o prazo") }
+                }
+            }
+        }
+
+        if (secaoAnexos != null) secaoAnexos() else Etapa(if (e.temPrazo) 6 else 5, "Fotos e vídeos (opcional)") {
             Text(
                 "Até ${f.maxAnexos} arquivos, ${tamanhoLegivel(f.maxBytesAnexos)} no total. Fotos e vídeos são compactados no celular.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -459,7 +486,34 @@ fun ConteudoAbrirSs(
         )
         "cc" -> SeletorBusca("Centro de custo", f.centrosCusto.map { ItemBusca(it.valor, it.rotulo) }, e.centroCusto,
             aoEscolher = { e.escolherCentroCusto(it?.id); aberto = null }, aoFechar = { aberto = null })
+        "prazo" -> SeletorPrazo(e.prazoEntrega, f.hoje, aoFechar = { aberto = null }) { e.escolherPrazo(it); aberto = null }
     }
+}
+
+/** "20/12/2026" a partir de "2026-12-20". */
+internal fun dataBr(iso: String): String = iso.split("-").takeIf { it.size == 3 }?.let { "${it[2]}/${it[1]}/${it[0]}" } ?: iso
+
+/** Calendário do prazo de entrega: só de hoje em diante (o prazo que a SS já tinha continua aceito), como no portal. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SeletorPrazo(atual: String?, hoje: String?, aoFechar: () -> Unit, aoEscolher: (String?) -> Unit) {
+    val inicial = atual?.let { runCatching { LocalDate.parse(it).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }.getOrNull() }
+    val minimo = (hoje?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    val estado = rememberDatePickerState(
+        initialSelectedDateMillis = inicial,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= minimo || utcTimeMillis == inicial
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = aoFechar,
+        confirmButton = {
+            TextButton(onClick = {
+                aoEscolher(estado.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() })
+            }) { Text("OK") }
+        },
+        dismissButton = { TextButton(onClick = aoFechar) { Text("Cancelar") } },
+    ) { DatePicker(estado, title = { Text("Prazo de entrega", Modifier.padding(start = 24.dp, top = 16.dp)) }) }
 }
 
 @Composable

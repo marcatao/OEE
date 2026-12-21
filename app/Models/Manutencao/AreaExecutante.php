@@ -16,7 +16,7 @@ class AreaExecutante extends Model
     protected $table = 'os_areas_executantes';
 
     protected $fillable = ['unidade', 'codigo', 'nome', 'ativo', 'meta_atendimento_min', 'meta_reparo_min',
-        'escalar_diretor_atendimento_min', 'escalar_diretor_reparo_min'];
+        'escalar_diretor_atendimento_min', 'escalar_diretor_reparo_min', 'tocar_so_maquina_parada'];
 
     /** Minutos => "17:01" (horas:minutos; passa de 24 h se preciso). Null = "". */
     public static function hhmm(?int $minutos): string
@@ -38,12 +38,19 @@ class AreaExecutante extends Model
         return (int) $m[1] * 60 + (int) ($m[2] ?? 0);
     }
 
-    protected $attributes = ['unidade' => 'manutencao', 'ativo' => true];
+    /** tocar_so_maquina_parada (21/12/2026): o toque do escalonamento no celular só vale para SS/OS com máquina parada. */
+    protected $attributes = ['unidade' => 'manutencao', 'ativo' => true, 'tocar_so_maquina_parada' => true];
+
+    /** Unidades em que a área escala ao Gestor de Manutenção e ao Diretor Industrial (o resto não escala). */
+    public function escala(): bool
+    {
+        return in_array((string) $this->unidade, ['manutencao', 'ambos'], true);
+    }
 
     protected function casts(): array
     {
         return ['ativo' => 'boolean', 'meta_atendimento_min' => 'integer', 'meta_reparo_min' => 'integer',
-            'escalar_diretor_atendimento_min' => 'integer', 'escalar_diretor_reparo_min' => 'integer'];
+            'escalar_diretor_atendimento_min' => 'integer', 'escalar_diretor_reparo_min' => 'integer', 'tocar_so_maquina_parada' => 'boolean'];
     }
 
     public function mantenedores(): HasMany

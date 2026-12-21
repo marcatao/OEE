@@ -9,7 +9,8 @@ use Illuminate\Http\Request;
 
 /**
  * Escalonamento no aplicativo (0.31.0+; Gestor de Manutenção e Diretor Industrial): consultado a cada toque do alarme —
- * vazio = parar de tocar. "Ciente" grava para a pessoa (a mesma regra do portal: EscalonamentoManutencao).
+ * vazio = parar de tocar. "Ciente" grava para a pessoa (a mesma regra do portal: EscalonamentoManutencao). Só os
+ * avisos que tocam no celular (`alertasParaCelular`: check da área "somente máquina parada", 21/12/2026).
  */
 class EscalonamentoAplicativoController extends Controller
 {
@@ -17,13 +18,13 @@ class EscalonamentoAplicativoController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        return response()->json(['itens' => $this->escalonamento->alertasPara($request->user())]);
+        return response()->json(['itens' => $this->escalonamento->alertasParaCelular($request->user())]);
     }
 
     public function ciente(Request $request, int $escalonamento): JsonResponse
     {
         $this->escalonamento->ciente($request->user(), $escalonamento, 'app');
 
-        return response()->json(['ok' => true, 'itens' => $this->escalonamento->alertasPara($request->user())]);
+        return response()->json(['ok' => true, 'itens' => $this->escalonamento->alertasParaCelular($request->user())]);
     }
 }

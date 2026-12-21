@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Manutencao;
 use App\Http\Controllers\Controller;
 use App\Models\ApontamentoEstado;
 use App\Models\Ferramenta;
-use App\Models\Ferramentaria\ComponenteFerramentaria;
 use App\Models\Ferramentaria\EtapaFerramentaria;
 use App\Models\Ferramentaria\FerramentaMolde;
 use App\Models\InventarioTi\ItemTi;
@@ -204,16 +203,14 @@ class SolicitacaoController extends Controller
     public function abrir(Request $request, string $origem = 'portal'): SolicitacaoServico
     {
         $this->exigirSolicitante($request);
-        // Ferramentaria só pelo portal (17/12/2026): prazo de entrega e aprovação em 2 níveis ainda não estão no app.
-        if ($origem === 'aplicativo' && $request->input('unidade') === 'ferramentaria') {
-            throw ValidationException::withMessages(['unidade' => 'SS da Ferramentaria: abra pelo portal (o aplicativo ainda não pede o prazo de entrega).']);
-        }
+        // Ferramentaria também pelo app desde a 0.32.0 (molde, tipos da unidade e prazo de entrega, as mesmas regras do
+        // salvar()); a aprovação em 2 níveis continua só no portal.
         $u = $request->user();
         $request->validate(['solicitante_id' => ['nullable', 'integer', Rule::exists('usuarios', 'id')], ...AnexosSolicitacao::regras()],
             AnexosSolicitacao::mensagens());
         $solicitante = $request->filled('solicitante_id') ? Usuario::findOrFail($request->integer('solicitante_id')) : $u;
         $ss = new SolicitacaoServico(['solicitante_id' => $solicitante->id, 'status' => 'pendente',
-            'centro_custo_solicitante' => $solicitante->local_escritorio ?: $solicitante->departamento]);
+            'centro_custo_solicitante' => $solicitante->centroCustoTexto() ?: $solicitante->departamento]);
         $anexos = app(AnexosSolicitacao::class);
         $gravados = [];
         try {
@@ -362,20 +359,18 @@ class SolicitacaoController extends Controller
                 'componentes' => ['required', 'array', 'min:1', 'max:30'],
                 'componentes.*.componente_id' => ['required', 'integer'],
                 'componentes.*.quantidade' => ['required', 'integer', 'min:1'],
-                'componentes.*.prioridade' => ['required', 'integer', 'min:1', 'max:'.ComponenteFerramentaria::PRIORIDADE_MAX],
                 'componentes.*.imagem' => ['nullable', 'file', 'image', 'max:'.ComponentesFerramentaria::IMAGEM_MAX_KB],
             ], [
                 'componentes.required' => 'Inclua ao menos um componente.',
                 'componentes.*.componente_id.required' => 'Escolha o componente.',
                 'componentes.*.quantidade.required' => 'Informe a quantidade a fabricar.',
-                'componentes.*.prioridade.required' => 'Escolha a prioridade.',
                 'componentes.*.imagem.image' => 'A imagem precisa ser uma foto (JPG, PNG…).',
                 'componentes.*.imagem.max' => 'A imagem passa de 20 MB.',
             ]);
-            $linhas = [];
+            $linhas = []; // sem prioridade: ela é escolhida só na 2ª aprovação (21/12/2026)
             foreach ((array) $request->input('componentes', []) as $i => $l) {
                 $linhas[] = ['componente_id' => $l['componente_id'] ?? null, 'quantidade' => $l['quantidade'] ?? null,
-                    'prioridade' => $l['prioridade'] ?? null, 'imagem' => $request->file("componentes.{$i}.imagem")];
+                    'imagem' => $request->file("componentes.{$i}.imagem")];
             }
             $servico->aprovarProjetos($ss, $linhas, $request->user());
 

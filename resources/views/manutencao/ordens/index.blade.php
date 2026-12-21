@@ -54,22 +54,30 @@
       <select name="tipo"><option value="">Todos</option>
         @foreach (SolicitacaoServico::TIPOS_TODOS as $v => $r)<option value="{{ $v }}" @selected($f['tipo'] === $v)>{{ $r }}</option>@endforeach
       </select></label>
+    @if ($ferramentaria)
+      {{-- Centro de custo (21/12/2026): só na aba Ferramentaria, com busca por código ou nome. --}}
+      <label>Centro de custo
+        <select name="cc" data-busca="Buscar centro de custo por código ou nome…"><option value="">Todos</option>
+          @foreach ($centros as $c)<option value="{{ $c->codigo() }}" @selected($f['cc'] === $c->codigo())>{{ $c->codigo() }} — {{ $c->descricao() }}</option>@endforeach
+        </select></label>
+    @endif
     <label>Emitida de <input type="date" name="de" value="{{ $f['de'] }}"></label>
     <label>até <input type="date" name="ate" value="{{ $f['ate'] }}"></label>
     <div class="acoes">
       <button class="botao secundario" type="submit">Filtrar</button>
-      @if ($f['busca'] !== '' || $f['maquina'] || $f['responsavel'] || $f['tipo'] !== '' || $f['de'] !== '' || $f['ate'] !== '')
+      @if ($f['busca'] !== '' || $f['maquina'] || $f['responsavel'] || $f['tipo'] !== '' || $f['de'] !== '' || $f['ate'] !== '' || $f['cc'] !== '')
         <a class="botao secundario" href="{{ route('os.ordens.index', ['unidade' => $f['unidade'], 'status' => $f['status']]) }}">Limpar</a>
       @endif
     </div>
   </form>
 
   @include('manutencao._legenda-unidades', ['atual' => $f['unidade']])
-  <table class="tabela tabela-chamados">
+  <table @class(['tabela', 'tabela-chamados', 'com-status-os' => $ferramentaria])>
     <thead><tr>
       @foreach (['numero' => 'Nº', 'titulo' => 'Título', 'solicitante' => 'Solicitante', 'maquina' => 'Onde', 'area' => 'Área / mantenedores', 'emitida' => 'Emitida', 'prioridade' => 'Prioridade', 'situacao' => 'Situação'] as $campo => $rotulo)
         @include('partials.th-ordenar', ['campo' => $campo, 'rotulo' => $rotulo, 'ordenar' => $ordenar, 'direcao' => $direcao, 'classe' => 'col-'.$campo])
       @endforeach
+      @if ($ferramentaria)<th class="col-status-os">Status</th>@endif
     </tr></thead>
     <tbody>
     @forelse ($ordens as $os)
@@ -105,9 +113,16 @@
         <td class="col-emitida" data-rotulo="Emitida"><span title="@dataHora($os->criado_em)">{{ UnidadePadraoTela::ha($os->criado_em) }}</span></td>
         <td class="col-prioridade" data-rotulo="Prioridade"><span class="etiqueta prioridade-{{ $os->prioridade }}">{{ $os->rotuloPrioridade() }}</span></td>
         <td class="col-situacao" data-rotulo="Situação"><span class="etiqueta os-{{ $os->status }}" title="{{ $os->rotuloStatus() }}">{{ $os->rotuloStatusCurto() }}</span></td>
+        @if ($ferramentaria)
+          @php($pctOs = $andamento[(int) $os->id] ?? null)
+          <td class="col-status-os" data-rotulo="Status">
+            @if ($pctOs === null)<span class="suave">—</span>
+            @else<span class="os-andamento" title="Média do andamento dos componentes"><span class="os-andamento-barra" role="progressbar" aria-valuenow="{{ $pctOs }}" aria-valuemin="0" aria-valuemax="100" aria-label="Status da OS"><b style="width:{{ $pctOs }}%"></b></span> <strong>{{ $pctOs }}%</strong></span>@endif
+          </td>
+        @endif
       </tr>
     @empty
-      <tr><td colspan="8" class="suave">Nenhuma OS encontrada.</td></tr>
+      <tr><td colspan="{{ $ferramentaria ? 9 : 8 }}" class="suave">Nenhuma OS encontrada.</td></tr>
     @endforelse
     </tbody>
   </table>

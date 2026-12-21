@@ -10,6 +10,7 @@ use App\Models\UsuarioDocumentos;
 use App\Services\Entra\SincronizacaoEntra;
 use App\Services\ImportadorUsuariosEntra;
 use App\Services\InventarioTi\TermosResponsabilidade;
+use App\Support\AcessoOs;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,6 +36,7 @@ class UsuarioController extends Controller
                 ->where('nome', 'like', "%{$busca}%")
                 ->orWhere('email', 'like', "%{$busca}%")
                 ->orWhere('local_escritorio', 'like', "%{$busca}%")
+                ->orWhere('centro_custo_manual', 'like', "%{$busca}%")
                 ->orWhere('departamento', 'like', "%{$busca}%")
                 ->orWhere('usuario_protheus', 'like', "%{$busca}%")
                 ->orWhere('id_protheus', 'like', "%{$busca}%")))
@@ -130,6 +132,12 @@ class UsuarioController extends Controller
                 }
             }],
             'doc_endereco' => ['nullable', 'string', 'max:255'],
+            // Centro de custo manual (21/12/2026): vale no lugar do Entra ID; vazio = o do Entra ID.
+            'cc_manual' => ['nullable', 'string', 'max:20', function ($atributo, $valor, $falha) {
+                if (filled($valor) && ! AcessoOs::centroCustoExiste((string) $valor)) {
+                    $falha('Escolha um centro de custo cadastrado.');
+                }
+            }],
         ], [
             'perfis.*' => 'Escolha perfis válidos.',
             'grupos.*.*' => 'Escolha grupos válidos.',
@@ -157,6 +165,7 @@ class UsuarioController extends Controller
                 'usuario_protheus' => ($v = strtoupper(trim((string) ($dados['usuario_protheus'] ?? '')))) !== '' ? $v : null,
                 'id_protheus' => ($v = trim((string) ($dados['id_protheus'] ?? ''))) !== '' ? $v : null,
             ]);
+            $this->gravarCentroCustoManual($usuario, trim((string) ($dados['cc_manual'] ?? '')) ?: null, $request->user());
             $usuario->definirPerfis($perfis, $request->user());
             // Grupos do Entra ID: os membros são mantidos no Entra (a importação copia); aqui só os criados no portal.
             $doEntra = $usuario->grupos()->whereNotNull('entra_id')->pluck('grupos.id')->all();
@@ -183,6 +192,18 @@ class UsuarioController extends Controller
         }
 
         return redirect()->route('cadastros.usuarios.index')->with('ok', "Cadastro de {$usuario->nome} atualizado.");
+    }
+
+    /** Centro de custo manual: grava quem e quando mudou (e o antes → depois no log), só quando muda. */
+    private function gravarCentroCustoManual(Usuario $usuario, ?string $novo, Usuario $quem): void
+    {
+        $antes = trim((string) $usuario->centro_custo_manual) ?: null;
+        if ($antes === $novo) {
+            return;
+        }
+        $usuario->forceFill(['centro_custo_manual' => $novo, 'centro_custo_manual_em' => now(), 'centro_custo_manual_por_id' => $quem->id])->save();
+        Log::info('Centro de custo manual do usuário alterado', ['usuario_id' => $usuario->id, 'antes' => $antes, 'depois' => $novo,
+            'por_id' => $quem->id]);
     }
 
     /** Dados para documentos: só grava quando há algo preenchido ou o registro já existe (vazio = apaga o valor). */

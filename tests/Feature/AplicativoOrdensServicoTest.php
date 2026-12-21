@@ -393,6 +393,33 @@ class AplicativoOrdensServicoTest extends TestCase
         $this->assertSame(['rejeitada', 'Já resolvido'], [$outra->fresh()->status, $outra->fresh()->motivo_rejeicao]);
     }
 
+    public function test_avaliar_ss_no_app_so_salvar_as_alteracoes_sem_aprovar(): void
+    {
+        $ss = $this->abrirSs();
+        $campos = ['unidade' => 'manutencao', 'titulo' => 'Vazamento de óleo no cilindro', 'tipo' => 'corretiva', 'area_executante_id' => $this->mecanica->id,
+            'recurso' => 'maquina', 'maquina_id' => $this->injetora->id, 'centro_custo' => '1001', 'prioridade' => 'baixa', 'maquina_parada' => true,
+            'risco_integridade' => false, 'descricao' => 'Vazamento no cilindro principal'];
+
+        // "Só salvar as alterações": grava a revisão (histórico como no portal), a SS continua pendente e sem OS.
+        $this->api($this->joao, 'POST', "solicitacoes/{$ss->id}/salvar", $campos + ['mantenedores' => [$this->mPedro->id]])->assertOk()
+            ->assertJsonPath('ok', true)->assertJsonPath('mensagem', 'Alterações salvas. A SS continua aguardando aprovação.');
+        $ss->refresh();
+        $this->assertSame(['pendente', 'baixa', 'Vazamento de óleo no cilindro', 'Vazamento no cilindro principal'], [$ss->status, $ss->prioridade, $ss->titulo, $ss->descricao]);
+        $this->assertFalse(OrdemServico::where('solicitacao_id', $ss->id)->exists());
+        $hist = HistoricoOs::where('solicitacao_id', $ss->id)->where('acao', 'alterada')->latest('id')->firstOrFail();
+        $this->assertStringStartsWith('Revisada pelo aprovador:', $hist->observacao);
+        $this->assertSame((int) $this->joao->id, (int) $hist->usuario_id);
+
+        // Sem os campos da revisão é recusado (nunca aprova por engano); quem não aprova não salva.
+        $this->api($this->joao, 'POST', "solicitacoes/{$ss->id}/salvar", [])->assertStatus(422)->assertJsonValidationErrors('descricao');
+        $this->api($this->solicitante, 'POST', "solicitacoes/{$ss->id}/salvar", $campos)->assertForbidden();
+        $this->assertSame('pendente', $ss->fresh()->status);
+
+        // Depois de aprovada, salvar é recusado.
+        $this->api($this->joao, 'POST', "solicitacoes/{$ss->id}/aprovar", $campos + ['mantenedores' => []])->assertOk();
+        $this->api($this->joao, 'POST', "solicitacoes/{$ss->id}/salvar", $campos)->assertStatus(422);
+    }
+
     public function test_concluir_so_sem_apontamento_aberto_e_remover_mantenedor_no_portal(): void
     {
         $ss = $this->abrirSs();

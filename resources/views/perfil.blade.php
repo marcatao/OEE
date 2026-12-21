@@ -130,7 +130,7 @@
         <input value="{{ $u->email }}" readonly>
       </label>
       <label><span>Centro de custo <small>(local de escritório no Entra ID)</small></span>
-        <input value="{{ $u->local_escritorio ?? 'Não informado no Entra ID' }}" readonly>
+        <input value="{{ $u->centroCustoTexto() ?? 'Não informado no Entra ID' }}" readonly>
       </label>
       <label>Departamento
         <input value="{{ $u->departamento ?? 'Não informado no Entra ID' }}" readonly>

@@ -105,17 +105,34 @@ class InventarioTiTest extends TestCase
         $os($item, 'em_execucao');
         $encerrada = $os($item, 'encerrada');
         $os($outro, 'aberta');
+        // 21/12/2026: "Concluída (aguardando avaliação)" não conta; OS cujo item só está na SS de origem conta.
+        $os($item, 'concluida');
+        $ss = SolicitacaoServico::withoutGlobalScopes()->create(['unidade' => 'tecnologia', 'tipo' => 'corretiva', 'area_executante_id' => $area->id,
+            'prioridade' => 'baixa', 'descricao' => 'x', 'status' => 'aprovada', 'item_ti_id' => $item->id, 'solicitante_id' => $this->admin->id]);
+        $daSs = OrdemServico::withoutGlobalScopes()->create(['unidade' => 'tecnologia', 'tipo' => 'corretiva', 'area_executante_id' => $area->id,
+            'prioridade' => 'baixa', 'descricao' => 'x', 'status' => 'aguard_solicitante', 'solicitacao_id' => $ss->id]);
 
         $lista = $this->actingAs($this->admin)->get('/oee/tecnologia/inventario')->assertOk()->assertSee('OS abertas');
         $contagem = collect($lista->viewData('itens')->items())->mapWithKeys(fn ($i) => [(int) $i->id => (int) $i->os_abertas_count]);
-        $this->assertSame([2, 1], [$contagem[(int) $item->id], $contagem[(int) $outro->id]]);
+        $this->assertSame([3, 1], [$contagem[(int) $item->id], $contagem[(int) $outro->id]]);
+        // O link do número abre a mesma conta (status "abertas").
+        $this->assertStringContainsString('status=abertas', $lista->getContent());
         // O número abre a lista de OS só desse item (os chips também contam só as dele).
         $ids = fn (string $q) => collect($this->get('/oee/ordens-de-servico/ordens?unidade=todas&item_ti='.$item->id.$q)->assertOk()
             ->assertSee('Só as OS do item de TI')->viewData('ordens')->items())->pluck('id')->map(fn ($i) => (int) $i)->sort()->values()->all();
-        $this->assertCount(2, $ids('&status=em_aberto'));
+        $this->assertCount(3, $ids('&status=abertas'));
+        $this->assertContains((int) $daSs->id, $ids('&status=abertas'));
+        $this->assertCount(4, $ids('&status=em_aberto')); // o chip "Em aberto" continua com a concluída aguardando avaliação
         $this->assertContains((int) $encerrada->id, $ids('&status='));
         $this->assertNotContains((int) $encerrada->id, $ids('&status=em_aberto'));
         $this->assertContains((int) $aberta->id, $ids('&status=em_aberto'));
+    }
+
+    public function test_novo_item_ja_vem_com_a_unidade_tecnologia(): void
+    {
+        $admMulti = $this->usuario(['admin_tecnologia', 'admin_producao'], 'multi@empresa.com');
+        $this->actingAs($admMulti)->get('/oee/tecnologia/inventario/novo')->assertOk()
+            ->assertSee('<option value="tecnologia" selected>', false);
     }
 
     public function test_cadastro_gera_historico_e_termo_que_o_responsavel_assina_pelo_portal(): void

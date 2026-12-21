@@ -66,6 +66,27 @@ class CapturasAbrirSsTest {
         TemaOee(escuro = true) { Column { ConteudoAbrirSs(e, null, true, 0.42f, null, null, { emptyList() }, {}, {}, {}, {}) } }
     }
 
+    /** SS da Ferramentaria (0.32.0): ferramenta/molde travado, tipos da unidade, sem Local e o passo do prazo. */
+    @Test
+    fun formulario_ferramentaria() = paparazzi.snapshot {
+        val f = form(listOf("ferramentaria")).copy(
+            unidades = listOf(Opcao("ferramentaria", "Ferramentaria")),
+            areas = listOf(AreaForm(4, "Ferramentaria", "ferramentaria")),
+            ferramentasMolde = listOf(RecursoForm(70, "MD-0142", "Molde tampa caixa 4x2", "ferramentaria")),
+            chamadoPara = br.com.alumbra.oee.os.ChamadoPara(mapOf("ferramentaria" to listOf("ferramenta")), mapOf("ferramentaria" to "ferramenta"), emptyList()),
+            tiposPorUnidade = mapOf("ferramentaria" to listOf(Opcao("corretiva", "Corretiva"), Opcao("troca_formacao", "Troca de formação"), Opcao("andamento", "Andamento"))),
+            unidadesPrazo = listOf("ferramentaria"), hoje = "2026-12-21", unidadesSemLocal = listOf("ferramentaria"),
+        )
+        val e = EstadoAbrirSs(f).apply {
+            escolherRecurso(itensRecurso.first())
+            titulo = "Cavidade quebrada"
+            descricao = "Quebrou a cavidade 3 do molde."
+            tipo = "troca_formacao"
+            escolherPrazo("2026-12-28")
+        }
+        TemaOee(escuro = false) { Column { ConteudoAbrirSs(e, null, false, null, null, null, { emptyList() }, {}, {}, {}, {}) } }
+    }
+
     @Test
     fun regras_do_formulario() {
         // Uma unidade só: já vem escolhida; duas áreas: o usuário escolhe.

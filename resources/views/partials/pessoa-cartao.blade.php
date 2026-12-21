@@ -3,7 +3,7 @@
      $mini (só a foto e o primeiro nome, para listas de mantenedores). --}}
 @if ($usuario ?? null)
   @php
-    $setor = $usuario->departamento ?: ($usuario->setor ?: $usuario->local_escritorio);
+    $setor = $usuario->departamento ?: ($usuario->setor ?: $usuario->centroCustoTexto());
     $email = $usuario->email_contato ?: $usuario->email;
   @endphp
   <button type="button" @class(['pessoa', 'pessoa-mini' => $mini ?? false]) popovertarget="{{ $id }}" data-pessoa
@@ -28,7 +28,7 @@
       @if ($email)<dt>E-mail</dt><dd><a href="mailto:{{ $email }}">{{ $email }}</a></dd>@endif
       @if ($usuario->celular)<dt>Celular</dt><dd><a href="tel:{{ preg_replace('/[^\d+]/', '', $usuario->celular) }}">{{ $usuario->celular }}</a></dd>@endif
       @if ($usuario->matricula)<dt>Matrícula</dt><dd>{{ $usuario->matricula }}</dd>@endif
-      @if ($usuario->local_escritorio && $usuario->local_escritorio !== $setor)<dt>Centro de custo</dt><dd>{{ $usuario->local_escritorio }}</dd>@endif
+      @if ($usuario->centroCustoTexto() && $usuario->centroCustoTexto() !== $setor)<dt>Centro de custo</dt><dd>{{ $usuario->centroCustoTexto() }}</dd>@endif
       @if ($usuario->gerente_nome)<dt>Gestor</dt><dd>{{ $usuario->gerente_nome }}</dd>@endif
     </dl>
   </div>

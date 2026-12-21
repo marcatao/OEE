@@ -20,6 +20,8 @@
       <label>Quantidade a fabricar
         <input type="number" name="{{ $campo }}[{{ $i }}][quantidade]" min="1" max="100000" required value="{{ $l['quantidade'] ?? 1 }}" data-rotulo="Quantidade a fabricar">
       </label>
+      {{-- Prioridade (21/12/2026): só na 2ª aprovação (Gestor da Ferramentaria), nunca na 1ª. --}}
+      @if ($comRoteiro ?? false)
       <label>Prioridade
         <select name="{{ $campo }}[{{ $i }}][prioridade]" required data-ferr-prioridade data-rotulo="Prioridade">
           <option value="">Escolha…</option>
@@ -29,6 +31,7 @@
         </select>
         <small class="erro" data-ferr-repetida style="display:none">Prioridade já escolhida em outro componente desta SS.</small>
       </label>
+      @endif
     </div>
     @if ($comRoteiro ?? false)
       @include('ferramentaria._roteiro-ordenavel', ['chave' => 'novo-'.$i, 'marcadas' => $marcadasNovo ?? []])

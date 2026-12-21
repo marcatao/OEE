@@ -45,7 +45,32 @@ data class FormularioSs(
     val maxBytesAnexos: Long = 20L * 1024 * 1024,
     /** 0.27.0+: "O chamado é para:" do portal (RecursosChamado). null = portal antigo (vale [recursos]). */
     val chamadoPara: ChamadoPara? = null,
+    /**
+     * 0.32.0+: ferramentas/moldes do portal (Ferramentaria › Ferramentas / moldes) — o "Ferramenta / molde" da SS da
+     * Ferramentaria, enviado em `ferramenta_molde_id`. null = portal antigo (vale a lista [ferramentas], `ferramenta_id`).
+     */
+    val ferramentasMolde: List<RecursoForm>? = null,
+    /** 0.32.0+: tipos de cada unidade (Ferramentaria = Corretiva, Troca de formação, Andamento). null = portal antigo ([tipos]). */
+    val tiposPorUnidade: Map<String, List<Opcao>>? = null,
+    /** 0.32.0+: unidades com o passo "Qual o prazo para entrega?" (opcional, nunca no passado). */
+    val unidadesPrazo: List<String> = emptyList(),
+    /** Hoje (AAAA-MM-DD, no horário local do portal): o prazo não pode ser antes. */
+    val hoje: String? = null,
+    /** 0.32.0+: unidades sem o campo Local (Ferramentaria). */
+    val unidadesSemLocal: List<String> = emptyList(),
 ) {
+    /** Tipos da unidade — a regra do portal (SolicitacaoServico::tiposDaUnidade); sem unidade ou portal antigo: [tipos]. */
+    fun tiposDa(unidade: String?): List<Opcao> = unidade?.let { tiposPorUnidade?.get(it) }?.takeIf { it.isNotEmpty() } ?: tipos
+
+    /** A unidade tem o passo "Qual o prazo para entrega?" (Ferramentaria). */
+    fun temPrazo(unidade: String?): Boolean = unidade != null && unidade in unidadesPrazo
+
+    /** A unidade não tem o campo Local (Ferramentaria). */
+    fun semLocal(unidade: String?): Boolean = unidade != null && unidade in unidadesSemLocal
+
+    /** Ferramenta/molde do portal (`ferramenta_molde_id`) no lugar da SH4 (`ferramenta_id`, que só fica nas SS antigas). */
+    val usaMolde: Boolean get() = ferramentasMolde != null
+
     /**
      * Opções de "O chamado é para:" na unidade — a MESMA regra do portal (RecursosChamado::daUnidade): cada unidade com as
      * suas (Tecnologia sem máquina; "Serviço geral" em todas). Portal antigo: a máquina sempre e os outros por [recursos].
@@ -83,13 +108,13 @@ data class FormularioSs(
         return (daEscolha + gerais).map { it.texto }.distinctBy { it.trim().lowercase() }
     }
 
-    fun locaisDa(unidade: String?): List<RecursoForm> = locais.filter { unidade != null && (it.unidade == unidade || it.unidade == "ambos") }
+    fun locaisDa(unidade: String?): List<RecursoForm> = if (semLocal(unidade)) emptyList() else locais.filter { unidade != null && (it.unidade == unidade || it.unidade == "ambos") }
 
     fun areasDa(unidade: String?): List<AreaForm> = areas.filter { unidade != null && (it.unidade == unidade || it.unidade == "ambos") }
 
     fun itensDe(tipo: TipoRecurso, unidade: String?): List<RecursoForm> = when (tipo) {
         TipoRecurso.MAQUINA -> maquinas
-        TipoRecurso.FERRAMENTA -> ferramentas
+        TipoRecurso.FERRAMENTA -> ferramentasMolde ?: ferramentas
         TipoRecurso.ATIVO -> ativos
         TipoRecurso.ITEM_TI -> itensTi
         TipoRecurso.GERAL -> emptyList()
@@ -196,6 +221,13 @@ fun formularioDe(j: JSONObject): FormularioSs {
                 semRisco = c.optJSONArray("sem_risco")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
             )
         },
+        ferramentasMolde = j.optJSONArray("ferramentas_molde")?.lista { recurso(it, "descricao") },
+        tiposPorUnidade = j.optJSONObject("tipos_por_unidade")?.let { t ->
+            t.keys().asSequence().associateWith { k -> t.optJSONArray(k).lista { Opcao(it.optString("valor"), it.optString("rotulo")) } }
+        },
+        unidadesPrazo = j.optJSONObject("prazo_entrega")?.optJSONArray("unidades")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
+        hoje = j.optJSONObject("prazo_entrega")?.texto("hoje"),
+        unidadesSemLocal = j.optJSONArray("sem_local")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
         maxAnexos = j.optJSONObject("anexos")?.optInt("max_arquivos", 8) ?: 8,
         maxBytesAnexos = j.optJSONObject("anexos")?.optLong("max_bytes_total", 20L * 1024 * 1024) ?: (20L * 1024 * 1024),
     )

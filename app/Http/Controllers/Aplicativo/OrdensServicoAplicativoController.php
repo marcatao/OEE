@@ -42,7 +42,8 @@ class OrdensServicoAplicativoController extends Controller
 
     public function formulario(Request $request): JsonResponse
     {
-        return response()->json($this->os->formulario($request->user()));
+        // `?ferramentaria=1` (app 0.32.0+): o app que já pede o molde e o prazo de entrega recebe também a Ferramentaria.
+        return response()->json($this->os->formulario($request->user(), $request->boolean('ferramentaria')));
     }
 
     /**
@@ -54,7 +55,9 @@ class OrdensServicoAplicativoController extends Controller
         $ss = app(SolicitacaoController::class)->abrir($request, 'aplicativo');
         $anexos = $ss->anexos()->count();
 
-        return response()->json(['ok' => true, 'mensagem' => "Solicitação {$ss->numeroFormatado()} enviada para a manutenção."
+        $destino = $ss->unidade === 'ferramentaria' ? 'para a aprovação de Projetos' : 'para a manutenção';
+
+        return response()->json(['ok' => true, 'mensagem' => "Solicitação {$ss->numeroFormatado()} enviada {$destino}."
             .($anexos ? " {$anexos} anexo(s) enviado(s)." : ''), 'solicitacao' => $this->os->ssPublica($ss->fresh())]);
     }
 
@@ -113,6 +116,20 @@ class OrdensServicoAplicativoController extends Controller
 
         return response()->json(['ok' => true, 'mensagem' => $mensagem,
             'ordem' => $os ? $this->os->detalhe($request->user(), $this->os->buscarOs($request->user(), $os->id)) : null]);
+    }
+
+    /**
+     * "Só salvar as alterações" (app 0.32.0+): grava a revisão da SS sem aprovar — a MESMA regra do "Só salvar" do portal
+     * (SolicitacaoController::revisarEAprovar com `acao=salvar`; os campos alterados vão para o histórico). A SS continua
+     * pendente. Exige os campos da revisão (sem eles a regra aprovaria).
+     */
+    public function salvarRevisao(Request $request, int $solicitacao): JsonResponse
+    {
+        $request->validate(['descricao' => ['required', 'string']], ['descricao.required' => 'Descreva o problema ou o serviço.']);
+        $request->merge(['acao' => 'salvar']);
+        ['mensagem' => $mensagem] = $this->os->aprovar($request, $solicitacao);
+
+        return response()->json(['ok' => true, 'mensagem' => $mensagem]);
     }
 
     /** Foto ou vídeo da abertura da SS (a mesma regra do portal: só quem vê a SS). */

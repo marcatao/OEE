@@ -64,7 +64,13 @@ class OrdemServicoController extends Controller
             'unidade' => UnidadePadraoTela::escolhida($u, self::TELA, $unidades, $request->query('unidade')),
             'de' => (string) $request->input('de', ''),
             'ate' => (string) $request->input('ate', ''),
+            // Centro de custo (21/12/2026): só na aba Ferramentaria.
+            'cc' => trim((string) $request->input('cc', '')),
         ];
+        $ferramentaria = $f['unidade'] === 'ferramentaria';
+        if (! $ferramentaria) {
+            $f['cc'] = '';
+        }
         $ordenar = in_array($request->query('ordenar'), self::ORDENAVEIS, true) ? (string) $request->query('ordenar') : '';
         $direcao = $request->query('direcao') === 'desc' ? 'desc' : 'asc';
         $porUnidade = $f['unidade'] !== UnidadePadraoTela::TODAS;
@@ -78,12 +84,19 @@ class OrdemServicoController extends Controller
             ->when($porUnidade, fn ($q) => $q->where('ordens_servico.unidade', $f['unidade']))
             ->when($de, fn ($q) => $q->where('ordens_servico.criado_em', '>=', $de->startOfDay()->utc()))
             ->when($ate, fn ($q) => $q->where('ordens_servico.criado_em', '<', $ate->addDay()->startOfDay()->utc()))
-            ->when($f['item_ti'], fn ($q, $i) => $q->where('ordens_servico.item_ti_id', $i));
+            // Item de TI: na OS ou só na SS de origem (21/12/2026, mesma regra do "OS abertas" do inventário).
+            ->when($f['item_ti'], fn ($q, $i) => $q->where(fn ($w) => $w->where('ordens_servico.item_ti_id', $i)
+                ->orWhere(fn ($s) => $s->whereNull('ordens_servico.item_ti_id')->whereIn('ordens_servico.solicitacao_id',
+                    SolicitacaoServico::withoutGlobalScopes()->select('solicitacoes_servico.id')->where('solicitacoes_servico.item_ti_id', $i)))))
+            ->when($f['cc'] !== '', fn ($q) => $q->where('ordens_servico.centro_custo', $f['cc']));
         $consulta = $base()
             ->with(['maquina' => fn ($q) => $q->withoutGlobalScopes(), 'ferramenta', 'itemTi', 'ativoManutencao', 'local', 'areaExecutante' => fn ($q) => $q->withoutGlobalScopes(),
                 'responsavel' => fn ($q) => $q->withoutGlobalScopes()->with('usuario'), 'mantenedores.usuario', 'solicitante']);
         if ($f['status'] === 'em_aberto') {
             $consulta->whereIn('status', self::EM_ABERTO);
+        } elseif ($f['status'] === 'abertas') {
+            // "OS abertas" do inventário de TI (21/12/2026): sem a concluída aguardando avaliação.
+            $consulta->whereIn('status', OrdemServico::STATUS_ABERTOS);
         } elseif (isset(OrdemServico::STATUS[$f['status']])) {
             $consulta->where('status', $f['status']);
         }
@@ -104,9 +117,18 @@ class OrdemServicoController extends Controller
         }
         $totais = $base()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
         self::ordenar($consulta, 'ordens_servico', $ordenar, $direcao);
+        $ordens = $consulta->paginate(30)->withQueryString();
+        // Coluna "Status" da aba Ferramentaria (21/12/2026): média do % dos componentes da OS (sem os cancelados).
+        $andamento = $ferramentaria && $ordens->isNotEmpty() ? ComponenteOs::validos()->where('situacao', '<>', 'cancelado')
+            ->whereIntegerInRaw('ordem_servico_id', $ordens->pluck('id')->map(fn ($id) => (int) $id)->all())
+            ->selectRaw('ordem_servico_id, avg(percentual) as media')->groupBy('ordem_servico_id')->pluck('media', 'ordem_servico_id')
+            ->mapWithKeys(fn ($m, $id) => [(int) $id => (int) round((float) $m)])->all() : [];
 
         return view('manutencao.ordens.index', [
-            'ordens' => $consulta->paginate(30)->withQueryString(),
+            'ordens' => $ordens,
+            'ferramentaria' => $ferramentaria,
+            'andamento' => $andamento,
+            'centros' => $ferramentaria ? AcessoOs::centrosCusto() : collect(),
             'f' => $f,
             'itemFiltro' => $f['item_ti'] ? ItemTi::withoutGlobalScopes()->find($f['item_ti']) : null,
             'totais' => $totais,

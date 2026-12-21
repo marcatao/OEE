@@ -1299,6 +1299,7 @@ erDiagram
         int meta_reparo_min
         int escalar_diretor_atendimento_min
         int escalar_diretor_reparo_min
+        bit tocar_so_maquina_parada
     }
     os_assinaturas {
         bigint id PK
@@ -2738,6 +2739,9 @@ erDiagram
         bit entra_conta_habilitada
         datetime entra_situacao_em
         datetime bloqueado_no_portal_em
+        nvarchar(20) centro_custo_manual
+        datetime centro_custo_manual_em
+        bigint centro_custo_manual_por_id
     }
     usuarios_protheus {
         bigint id PK
@@ -3171,7 +3175,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`ordens_producao`](#ordens_producao) | Protheus | `id` | 32 | 0 |
 | [`ordens_servico`](#ordens_servico) | Sistema | `id` | 42 | 17 |
 | [`os_apontamentos_horas`](#os_apontamentos_horas) | Sistema | `id` | 14 | 6 |
-| [`os_areas_executantes`](#os_areas_executantes) | Sistema | `id` | 13 | 2 |
+| [`os_areas_executantes`](#os_areas_executantes) | Sistema | `id` | 14 | 2 |
 | [`os_assinaturas`](#os_assinaturas) | Sistema | `id` | 8 | 3 |
 | [`os_ativos`](#os_ativos) | Sistema | `id` | 16 | 3 |
 | [`os_checklist`](#os_checklist) | Sistema | `id` | 9 | 3 |
@@ -3271,7 +3275,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`usuario_favoritos`](#usuario_favoritos) | Sistema | `id` | 5 | 1 |
 | [`usuario_perfis`](#usuario_perfis) | Sistema | `id` | 5 | 2 |
 | [`usuario_permissoes`](#usuario_permissoes) | Sistema | `usuario_id, permissao` | 4 | 2 |
-| [`usuarios`](#usuarios) | Sistema | `id` | 32 | 0 |
+| [`usuarios`](#usuarios) | Sistema | `id` | 35 | 0 |
 | [`usuarios_protheus`](#usuarios_protheus) | Sistema | `id` | 7 | 0 |
 | [`versoes_aplicativo`](#versoes_aplicativo) | Sistema | `id` | 16 | 3 |
 
@@ -5294,6 +5298,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `meta_reparo_min` | `int` | sim |  |  |
 | `escalar_diretor_atendimento_min` | `int` | sim |  |  |
 | `escalar_diretor_reparo_min` | `int` | sim |  |  |
+| `tocar_so_maquina_parada` | `bit` | não | `'1'` |  |
 
 **Índices:** `os_areas_executantes_codigo_unique` único (codigo) · `os_areas_executantes_unidade_index` (unidade)
 
@@ -7467,6 +7472,9 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `entra_conta_habilitada` | `bit` | sim |  |  |
 | `entra_situacao_em` | `datetime` | sim |  |  |
 | `bloqueado_no_portal_em` | `datetime` | sim |  |  |
+| `centro_custo_manual` | `nvarchar(20)` | sim |  |  |
+| `centro_custo_manual_em` | `datetime` | sim |  |  |
+| `centro_custo_manual_por_id` | `bigint` | sim |  |  |
 
 **Índices:** `usuarios_entra_oid_unique` único (entra_oid) · `usuarios_email_index` (email) · `usuarios_usuario_protheus_index` (usuario_protheus) · `usuarios_id_protheus_index` (id_protheus)
 

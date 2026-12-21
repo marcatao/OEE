@@ -25,7 +25,8 @@ use Illuminate\Support\Str;
  *   conta do Painel: 1º apontamento → conclusão).
  * Passou da meta: aviso ao Gestor de Manutenção (perfil `gestor_manutencao`). Passado, DEPOIS desse aviso, o tempo
  * "Escalar diretor" da área (atendimento ou reparo; vazio = não escala) e ainda não atendida/concluída: aviso ao Diretor
- * Industrial (`diretor_industrial`). Antes do prazo nada aparece para os dois. O aviso continua (portal e app, tocando)
+ * Industrial (`diretor_industrial`). Antes do prazo nada aparece para os dois. O aviso continua (portal e app, tocando —
+ * no celular só o que passa em `tocaNoCelular`, check da área "somente máquina parada", 21/12/2026)
  * para cada pessoa até ela dar "Ciente" ou o chamado ser atendido/concluído (`resolvido_em`). Avisos e "Ciente" vão
  * para o histórico da SS/OS. Conferido a cada minuto pelo comando `os:escalonar`.
  */
@@ -89,6 +90,30 @@ class EscalonamentoManutencao
     public function alertasPara(Usuario $u): array
     {
         return $this->pendentesPara($u)->map(fn ($e) => $this->paraExibir($e))->values()->all();
+    }
+
+    /**
+     * Avisos que TOCAM no celular (aplicativo: GET /api/app/escalonamentos): os de `alertasPara` que passam no check da
+     * área "Tocar no celular dos gestores somente máquina parada" (`tocaNoCelular`). O portal (quadro fixo e sino)
+     * continua com todos. @return list<array<string, mixed>>
+     */
+    public function alertasParaCelular(Usuario $u): array
+    {
+        return $this->pendentesPara($u)->filter(fn ($e) => $this->tocaNoCelular($e))->map(fn ($e) => $this->paraExibir($e))->values()->all();
+    }
+
+    /**
+     * Regra ÚNICA do toque no celular (pedido do usuário em 21/12/2026): área com o check marcado (padrão) = só o
+     * chamado com "Máquina parada" (o da OS, se já virou OS; senão o da SS); desmarcado = todos.
+     */
+    public function tocaNoCelular(EscalonamentoOs $e): bool
+    {
+        $area = $e->areaExecutante;
+        if ($area === null || ! $area->tocar_so_maquina_parada) {
+            return true;
+        }
+
+        return (bool) ($e->ordemServico ?? $e->solicitacao)?->maquina_parada;
     }
 
     /** "Ciente" da pessoa (portal ou app): o aviso para de aparecer e de tocar para ela; vai para o histórico. */

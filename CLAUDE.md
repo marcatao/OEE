@@ -666,7 +666,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `resolvido_em` quando atendida/concluída/cancelada; resolvido não volta) e `os_escalonamento_cientes`; aviso e "Ciente"
   no histórico da SS/OS. Web: quadro fixo `layouts.partials.escalonamentos` (+ `public/oee/js/escalonamento.js`, rotas
   `os.escalonamentos|.ciente`) e o sino; app 0.31.0+: `GET /api/app/escalonamentos`, `POST …/{id}/ciente`, `/eu`
-  `alerta_escalonamento`; o `ServicoAlertas` toca até "Ciente" (botão na notificação) ou a lista vir vazia.
+  `alerta_escalonamento`; o `ServicoAlertas` toca até "Ciente" (botão na notificação) ou a lista vir vazia. Áreas executantes (21/12/2026): tela com resumo mensal (conta do Painel) e painel lateral; check por área `tocar_so_maquina_parada` (nasce marcado, salva sozinho em `os.cadastros.areas.tocar`) = o TOQUE no app (`alertasParaCelular`/`tocaNoCelular`) só para chamado com máquina parada; o portal mostra todos.
   **Apontamentos em tempo real** (`os.tempo-real`, permissão `os_tempo_real`; `TempoRealController` + regra
   `ApontamentosTempoReal`, telas `manutencao.tempo-real.*`, CSS `.tr-*`, JS `tempo-real.js`): sem período = só quem está
   apontando agora; com período = também os finalizados; atualiza a cada 30 s (`?parcial=1`).
@@ -751,12 +751,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   revisão), sem o campo Local (a SS antiga fica com o que tinha), Tipo = `SolicitacaoServico::TIPOS_FERRAMENTARIA`
   (Corretiva, Troca de formação, Andamento; `tiposDaUnidade`, `TIPOS_TODOS` = rótulos/filtros; CHECK do SQL Server
   refeito; as outras unidades seguem com `TIPOS`); passo "Qual o prazo para entrega?" (`prazo_entrega`, OPCIONAL, nunca no
-  passado na abertura; editável nas aprovações; sem prazo = "—"); o app NÃO abre SS da Ferramentaria (fora do formulário da API; o servidor recusa) nem
-  as aprova. **Aprovação em 2 níveis**: status continua `pendente`, `aprovacao_nivel` (vazio/1 = Projetos, 2 =
+  passado na abertura; editável nas aprovações; sem prazo = "—"); o app (0.32.0+) ABRE SS da Ferramentaria (`GET os/formulario?ferramentaria=1` traz
+  `ferramentas_molde`, `tipos_por_unidade`, `prazo_entrega`, `sem_local`; apps antigos sem o parâmetro não recebem a
+  unidade; a mesma `SolicitacaoController::abrir`), mas NÃO as aprova. **Aprovação em 2 níveis**: status continua `pendente`, `aprovacao_nivel` (vazio/1 = Projetos, 2 =
   Ferramentaria) e `rotuloStatus` "Ag. aprovação de Projetos|da Ferramentaria"; `AcessoOs::podeAprovar` desvia para
   `podeAprovarFerramentaria`; `SolicitacaoController::revisarEAprovar` → `aprovarFerramentaria`. Regra ÚNICA
   `App\Services\Ferramentaria\ComponentesFerramentaria`: 1º nível grava `ferr_componentes` (componente da Ferramentaria,
-  imagem até 20 MB no disco local `ferramentaria/componentes/{ss}`, quantidade, prioridade 1–50 ÚNICA entre os "em uso" =
+  imagem até 20 MB no disco local `ferramentaria/componentes/{ss}`, quantidade — SEM prioridade desde 21/12/2026: fica 0
+  até a 2ª aprovação, que a exige em todos para gerar a OS; "Só salvar" aceita sem —, prioridade 1–50 ÚNICA entre os "em uso" =
   SS pendente ou OS aberta; escolher uma ocupada desce 1 a ocupada e as SEGUIDAS até a primeira livre, sem livre até 50 =
   recusa; trava `ferr-prioridades` + transação; OS finalizada/cancelada libera, ninguém sobe). **Imagem do componente**
   (17/12/2026; `ferramentaria._imagem-componente` + `public/oee/js/imagem-componente.js`): "Escolher arquivo", "Tirar
@@ -1347,6 +1349,28 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   recusada; nunca excluída). A lâmpada abre o formulário com o módulo da tela atual (`?modulo=&pagina=`). Sino
   (`NotificacoesUsuario`, tipo `sugestao`): quem gerencia vê as NOVAS de outras pessoas; o autor vê cada resposta ou
   mudança de situação (`respondido_em` > `autor_leu_em`) até abrir a sugestão. Gravar sem mudar nada não avisa.
+- **Pedido de 21/12/2026 (prévia aprovada, `Claude outputs/previa-21-12-2026.html`)**: fotos/vídeos da abertura da SS
+  também nas APROVAÇÕES (todas as unidades; partial `manutencao.solicitacoes._anexos`, logo abaixo de "Conte o problema",
+  foto amplia por `img[data-ampliar]`, vídeo em `<dialog>`); "Selecionar todos" nos Mantenedores da aprovação
+  (`partials.escolha-multipla` `todos`, `[data-escolha-todos]` em `componentes.js` 2; `_escolher-mantenedores`
+  `todosMarcados`: Ferramentaria já marcado, Manutenção/Tecnologia desmarcado; fora da aprovação não aparece). **Painel TV
+  da Ferramentaria**: START de quem JÁ aponta em qualquer OS = erro no próprio pop-up ("<nome> já está apontando na OS
+  <nº> — <componente>. Para encerrar as horas ou concluir, use o OK dessa OS.", `PainelFerramentaria::mensagemJaApontando`,
+  servidor confere de novo); OK do card = pop-up (Quem → "Encerrar horas" com tempo correndo, descrição obrigatória e
+  "Concluir a OS" | "Passar peças": todas ou parte, próxima etapa = a do roteiro, descrição obrigatória, `reiniciar` =
+  o apontamento da mesma pessoa recomeça no lote da etapa nova; `LotesFerramentaria::ok` devolve o lote de destino);
+  envio por JSON (`expectsJson`), o pop-up fecha e os cards atualizam na hora; o "Quem" (`data-ferr-quem`) vem no
+  `_conteudo` (atualiza a cada 30 s). **Lista de OS, aba Ferramentaria**: filtro Centro de custo (`?cc=`, com busca) e
+  coluna Status (média do % dos `os_ordem_componentes` não cancelados). **Menu da Ferramentaria**: o solicitante vê só
+  SS e OS (o perfil `solicitante_ferramentaria` só tem `os_solicitar`); o mantenedor vê o resto só para consulta (as
+  telas já não deixam incluir/editar; os cadastros comuns Áreas, Mantenedores, Calendários e Sugestões continuam só do
+  administrador). **Centro de custo MANUAL** do usuário (Segurança › Usuários › Dados para documentos, `usuarios.
+  centro_custo_manual|_em|_por_id`): preenchido, vale no lugar do Entra ID em todo o portal (`Usuario::centroCustoTexto`/
+  `temCentroCustoManual`, `AcessoOs::centroCustoDo`; a Identificação mostra qual vale); bloco Protheus recolhido
+  (`#protheus`) e "Manutenção (produção)" na 2ª linha dos perfis (`.perfis-area-linha2`). **Inventário de TI**: novo
+  item já vem com a unidade Tecnologia; "OS abertas" = `OrdemServico::STATUS_ABERTOS` (sem a concluída aguardando
+  avaliação), item na OS ou só na SS de origem; o link abre a lista com `status=abertas` (mesma regra; o filtro
+  `item_ti` da lista também acha pela SS). Testes: `FerramentariaTest`, `InventarioTiTest`, `CentroCustoManualTest`.
 - **Pedido de 10/12/2026 (blocos 1–12, feitos um por vez)**: **Preventivas** com VÁRIOS responsáveis
   (`os_plano_preventiva_responsaveis`, `PlanoPreventiva::responsaveis|definirResponsaveis`; `responsavel_id` = o
   principal; só mantenedores ativos da área, `AcessoOs::mantenedorAtendeArea`) e `centro_custo` (com máquina = o dela;
@@ -1478,7 +1502,8 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `SolicitacaoController::revisarEAprovar` (+ `dadosRevisao`): campos da abertura editáveis (alterados no histórico),
   fotos/vídeos da abertura (`GET /api/app/os/solicitacoes/anexos/{id}`, a mesma regra do portal), mantenedores e
   observação; aprovar gera a OS com quem aprova como principal (`GET .../solicitacoes/{id}/revisao`, `POST .../aprovar`);
-  "Cancelar SS" = rejeitar com motivo. No app: `TelaAvaliarSs` sobre o mesmo `ConteudoAbrirSs`/`EstadoAbrirSs::carregar`.
+  "Cancelar SS" = rejeitar com motivo; "Só salvar as alterações" (0.32.0+, `POST .../salvar` = `revisarEAprovar` com
+  `acao=salvar`, exige os campos) grava a revisão sem aprovar. No app: `TelaAvaliarSs` sobre o mesmo `ConteudoAbrirSs`/`EstadoAbrirSs::carregar`.
   O antigo `POST .../assumir` fica para apps antigos. Apontamento de
   horas com a tela travada no cronômetro (que também mostra os mantenedores: incluir/remover sem encerrar),
   avaliação do solicitante no celular do mantenedor com assinatura

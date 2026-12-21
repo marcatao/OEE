@@ -58,6 +58,7 @@ class Usuario extends Authenticatable
             'perfil_entra_em' => 'datetime',
             'entra_conta_habilitada' => 'boolean',
             'entra_situacao_em' => 'datetime',
+            'centro_custo_manual_em' => 'datetime',
             'bloqueado_no_portal_em' => 'datetime',
         ];
     }
@@ -391,6 +392,33 @@ class Usuario extends Authenticatable
     }
 
     /** Iniciais do nome (ex.: "Marcato Silva" → "MS") para quando não há foto. */
+    /**
+     * Centro de custo que VALE para o usuário (21/12/2026): o manual (Segurança › Usuários › Dados para documentos), se
+     * preenchido, senão o do Entra ID (`local_escritorio`). Texto para mostrar e gravar (ex.: "1105 — P&D").
+     */
+    public function centroCustoTexto(): ?string
+    {
+        $manual = trim((string) $this->centro_custo_manual);
+        if ($manual !== '') {
+            // Memória por requisição: listas com muitas pessoas não repetem a consulta.
+            static $textos = [];
+            if (! array_key_exists($manual, $textos)) {
+                $cc = CentroCusto::withoutGlobalScope('unidade')->where('ctt_custo', $manual)->first();
+                $textos[$manual] = $cc ? $cc->codigo().' — '.$cc->descricao() : $manual;
+            }
+
+            return $textos[$manual];
+        }
+
+        return trim((string) $this->local_escritorio) ?: null;
+    }
+
+    /** O centro de custo manual está valendo (no lugar do Entra ID)? */
+    public function temCentroCustoManual(): bool
+    {
+        return trim((string) $this->centro_custo_manual) !== '';
+    }
+
     public function iniciais(): string
     {
         $partes = preg_split('/\s+/', trim((string) ($this->nome ?: $this->email))) ?: [];

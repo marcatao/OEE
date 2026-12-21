@@ -509,7 +509,7 @@ class AuditoriaAcessos
         return $this->usuarios()->filter(function ($l) use ($f, $termo, $grupo) {
             $u = $l['usuario'];
             if ($termo !== '' && ! str_contains(mb_strtolower(Str::ascii(implode(' ', [$u->nome, $u->email, $u->cargo, $u->departamento,
-                $u->local_escritorio, $u->matricula]))), $termo)) {
+                $u->local_escritorio, $u->centro_custo_manual, $u->matricula]))), $termo)) {
                 return false;
             }
 

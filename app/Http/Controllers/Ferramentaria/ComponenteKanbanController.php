@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Ferramentaria;
 use App\Http\Controllers\Controller;
 use App\Models\Ferramentaria\ComponenteFerramentaria;
 use App\Models\Ferramentaria\LoteFerramentaria;
+use App\Models\Manutencao\ApontamentoHoras;
 use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\SolicitacaoServico;
 use App\Services\Ferramentaria\ComponentesFerramentaria;
@@ -12,6 +13,7 @@ use App\Services\Ferramentaria\LotesFerramentaria;
 use App\Services\Manutencao\FluxoOrdemServico;
 use App\Support\AcessoFerramentaria;
 use App\Support\AcessoOs;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -99,24 +101,37 @@ class ComponenteKanbanController extends Controller
      * "Passar peças para outra etapa" (pop-up de encerramento do Painel TV, 18/12/2026): encerra o apontamento de quem foi
      * escolhido neste lote e dá o OK em `quantidade` peças (todas = o lote inteiro; menos = só elas vão, o resto fica).
      */
-    public function passar(Request $request, int $lote): RedirectResponse
+    public function passar(Request $request, int $lote): RedirectResponse|JsonResponse
     {
         [$l, $c] = $this->buscarLote($request, $lote);
+        // Pelo pop-up do OK do Painel TV (21/12/2026): descrição obrigatória e o apontamento de quem passou as peças
+        // RECOMEÇA sozinho no lote da etapa nova (`reiniciar`).
+        $doPainel = $request->input('voltar') === 'painel';
         $dados = $request->validate(['quantidade' => ['required', 'integer', 'min:1', 'max:'.$l->quantidade], 'proxima_etapa_id' => ['nullable', 'integer'],
-            'descricao' => ['nullable', 'string', 'max:1000']], ['quantidade.required' => 'Informe quantas peças passam.',
-                'quantidade.max' => 'O lote tem '.$l->rotuloPecas().'.']);
+            'descricao' => [$doPainel ? 'required' : 'nullable', 'string', 'max:1000']], ['quantidade.required' => 'Informe quantas peças passam.',
+                'quantidade.max' => 'O lote tem '.$l->rotuloPecas().'.', 'descricao.required' => 'Descreva o serviço feito.']);
         $quantidade = (int) $dados['quantidade'];
         $todas = $quantidade === (int) $l->quantidade;
         $de = $l->etapaAtual?->nome;
         // Numa transação: OK recusado (etapa, quantidade, outra pessoa apontando) = o apontamento também não é encerrado.
-        DB::transaction(function () use ($request, $l, $c, $dados, $todas, $quantidade) {
-            $this->encerrarDoMantenedor($request, $l, $c, $dados['descricao'] ?? null, $todas);
-            $this->lotes->ok($l, isset($dados['proxima_etapa_id']) ? (int) $dados['proxima_etapa_id'] : null, $request->user(), $quantidade);
+        $reiniciado = null;
+        DB::transaction(function () use ($request, $l, $c, $dados, $todas, $quantidade, &$reiniciado) {
+            $encerrado = $this->encerrarDoMantenedor($request, $l, $c, $dados['descricao'] ?? null, $todas);
+            $destino = $this->lotes->ok($l, isset($dados['proxima_etapa_id']) ? (int) $dados['proxima_etapa_id'] : null, $request->user(), $quantidade);
+            if ($request->boolean('reiniciar') && $encerrado && $destino) {
+                $mantenedor = $encerrado->mantenedor()->withoutGlobalScopes()->first();
+                app(FluxoOrdemServico::class)->iniciarApontamento($c->ordemServico, $mantenedor, $request->user(), (int) $c->ordem_componente_id ?: null, (int) $destino->id);
+                $reiniciado = $mantenedor->nomeExibicao().' continua apontando, agora em '.($destino->etapaAtual?->nome ?? 'a etapa nova').'.';
+            }
         });
         $c->refresh();
+        $mensagem = ($c->concluido_em ? $c->nome().': todas as peças concluíram o roteiro.' : $c->nome().": {$quantidade} pç concluíram {$de}.")
+            .($reiniciado ? ' '.$reiniciado : '');
+        if ($doPainel && $request->expectsJson()) {
+            return response()->json(['ok' => true, 'mensagem' => $mensagem]);
+        }
 
-        return $this->voltar($request, $c, $c->concluido_em ? $c->nome().': todas as peças concluíram o roteiro.'
-            : $c->nome().": {$quantidade} pç concluíram {$de}.");
+        return $this->voltar($request, $c, $mensagem);
     }
 
     /**
@@ -124,18 +139,22 @@ class ComponenteKanbanController extends Controller
      * O alheio só quem aponta pelos outros (mesma regra do Apontar horas). $soSemOutros: só encerra se ninguém mais estiver
      * apontando no lote (o OK do lote inteiro, que recusa nesse caso, não deve encerrar à toa).
      */
-    private function encerrarDoMantenedor(Request $request, LoteFerramentaria $l, ComponenteFerramentaria $c, ?string $descricao, bool $soSemOutros): void
+    private function encerrarDoMantenedor(Request $request, LoteFerramentaria $l, ComponenteFerramentaria $c, ?string $descricao, bool $soSemOutros): ?ApontamentoHoras
     {
         $meu = AcessoOs::mantenedorDo($request->user());
         $mantenedorId = $request->integer('mantenedor_id') ?: $meu?->id;
         if (! $mantenedorId) {
-            return;
+            return null;
         }
         $aberto = $this->lotes->apontando($l, $c)->firstWhere('mantenedor_id', $mantenedorId);
         if ($aberto && ((int) $mantenedorId === (int) $meu?->id || AcessoOs::podeAprovar($request->user(), $c->ordemServico))
             && (! $soSemOutros || $this->lotes->apontando($l, $c, (int) $mantenedorId)->isEmpty())) {
             app(FluxoOrdemServico::class)->encerrarApontamento($aberto, trim((string) $descricao) ?: 'OK da etapa '.$l->etapaAtual?->nome);
+
+            return $aberto;
         }
+
+        return null;
     }
 
     private function buscar(Request $request, int $item, bool $prioridade): ComponenteFerramentaria

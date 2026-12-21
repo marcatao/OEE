@@ -193,7 +193,7 @@ class MenuEscalonamentoTempoRealTest extends TestCase
         $diretor = $this->usuario(['diretor_industrial'], 'diretor@empresa.com');
         $servico = app(EscalonamentoManutencao::class);
         Carbon::setTestNow('2026-12-18 08:00:00');
-        $os = $this->os();
+        $os = $this->os(['maquina_parada' => true]); // o toque no celular (check padrão da área) só com máquina parada
         $m = Mantenedor::create(['nome' => 'Zé'] + $this->jornadaGravada());
         ApontamentoHoras::create(['ordem_servico_id' => $os->id, 'mantenedor_id' => $m->id, 'inicio' => now(), 'fim' => now()->addMinute()]);
 
@@ -246,7 +246,7 @@ class MenuEscalonamentoTempoRealTest extends TestCase
     public function test_areas_executantes_gravam_os_tempos_de_escalar_ao_diretor(): void
     {
         $this->actingAs($this->usuario(['admin_producao'], 'adm@empresa.com'))
-            ->get('/oee/ordens-de-servico/cadastros/areas')->assertOk()->assertSee('Escalar diretor — atendimento (+hh:mm)');
+            ->get('/oee/ordens-de-servico/cadastros/areas')->assertOk()->assertSee('Escalonamento diretor (+hh:mm)');
         $this->put('/oee/ordens-de-servico/cadastros/areas/'.$this->mecanica->id, ['unidade' => 'manutencao', 'codigo' => 'MEC', 'nome' => 'Mecânica',
             'ativo' => 1, 'meta_atendimento' => '00:30', 'meta_reparo' => '04:00', 'escalar_diretor_atendimento' => '01:00',
             'escalar_diretor_reparo' => '04:30'])->assertRedirect();

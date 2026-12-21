@@ -51,6 +51,26 @@ class EstadoAbrirSs(val form: FormularioSs) {
     var maquinaParada by mutableStateOf(false)
     var riscoIntegridade by mutableStateOf(false)
 
+    /** Prazo de entrega (AAAA-MM-DD; 0.32.0, só na Ferramentaria, opcional): nunca no passado — o da SS revisada vale. */
+    var prazoEntrega by mutableStateOf<String?>(null)
+    private var prazoDaSs: String? = null
+
+    /** Revisão de SS antiga com a ferramenta da SH4 (Protheus): continua com ela (vai em `ferramenta_id`). */
+    private var recursoSh4 = false
+
+    /** Tipos da unidade escolhida (Ferramentaria = Corretiva, Troca de formação, Andamento), a regra do portal. */
+    val tipos: List<Opcao> get() = form.tiposDa(unidade)
+
+    /** Passo "Qual o prazo para entrega?" (Ferramentaria). */
+    val temPrazo: Boolean get() = form.temPrazo(unidade)
+
+    /** Sem o campo Local nesta unidade (Ferramentaria). */
+    val semLocal: Boolean get() = form.semLocal(unidade)
+
+    /** Uma opção só em "O chamado é para:" (Ferramentaria = Ferramenta / molde): já escolhida e travada, como no portal. */
+    val recursoTravado: Boolean get() = form.chamadoPara != null && tiposRecurso.size == 1
+    private var tipoDaSs: String? = null
+
     /** Sugestões do título para o que está escolhido (unidade, máquina e local), a mesma regra do portal. */
     val sugestoes: List<String>
         get() = form.sugestoesPara(unidade, recurso?.id?.takeIf { tipoRecurso == TipoRecurso.MAQUINA }, local?.id)
@@ -96,8 +116,15 @@ class EstadoAbrirSs(val form: FormularioSs) {
     fun escolherUnidade(nova: String?) {
         unidade = nova
         area = areas.singleOrNull() ?: area?.takeIf { a -> areas.any { it.id == a.id } }
-        if (tipoRecurso !in tiposRecurso) tipoRecurso = form.recursoPadrao(unidade)?.takeIf { it in tiposRecurso }
+        if (tipoRecurso !in tiposRecurso) {
+            // Uma opção só (Ferramentaria): já escolhida, como no portal.
+            tipoRecurso = form.recursoPadrao(unidade)?.takeIf { it in tiposRecurso } ?: tiposRecurso.singleOrNull()?.takeIf { form.chamadoPara != null }
+            recursoSh4 = false
+        }
         if (semRisco) riscoIntegridade = false
+        // Tipo: só os da unidade (o que a SS já é fica); fora da lista = o primeiro (a mesma regra do portal).
+        if (tipos.none { it.valor == tipo } && tipo != tipoDaSs) tipo = tipos.firstOrNull { it.valor == "corretiva" }?.valor ?: tipos.firstOrNull()?.valor ?: tipo
+        if (!temPrazo) prazoEntrega = null
         recurso = recurso?.takeIf { r -> itensRecurso.any { it.id == r.id } }
         componente = componente?.takeIf { c -> componentes.any { it.id == c.id } }
         local = local?.takeIf { l -> locais.any { it.id == l.id } }
@@ -127,6 +154,7 @@ class EstadoAbrirSs(val form: FormularioSs) {
         if (novo == tipoRecurso) return
         tipoRecurso = novo
         recurso = null
+        recursoSh4 = false
         if (novo != TipoRecurso.MAQUINA) componente = null
         sugerirCc()
     }
@@ -137,6 +165,7 @@ class EstadoAbrirSs(val form: FormularioSs) {
 
     fun escolherRecurso(novo: RecursoForm?) {
         recurso = novo
+        recursoSh4 = false // escolheu da lista (ferramenta/molde do portal): a SH4 da SS antiga deixa de valer
         // Ativo ou item de TI com CC: passa a ser a sugestão (pode trocar), como no portal.
         if (novo != null && tipoRecurso != TipoRecurso.MAQUINA && !novo.centroCusto.isNullOrBlank()) ccEscolhidoAMao = false
         sugerirCc()
@@ -166,12 +195,15 @@ class EstadoAbrirSs(val form: FormularioSs) {
      */
     fun carregar(c: CamposSs, textoRecurso: String? = null) {
         revisao = true
+        tipoDaSs = c.tipo
         solicitante = c.solicitante ?: solicitante
         escolherUnidade(c.unidade?.takeIf { u -> form.unidades.any { it.valor == u } } ?: unidade)
         area = areas.firstOrNull { it.id == c.areaId } ?: form.areas.firstOrNull { it.id == c.areaId } ?: area
         tipoRecurso = TipoRecurso.entries.firstOrNull { it.chave == c.recursoTipo } ?: TipoRecurso.MAQUINA
+        recursoSh4 = c.ferramentaSh4 && tipoRecurso == TipoRecurso.FERRAMENTA && form.usaMolde
         recurso = c.recursoId?.let { id ->
-            itensRecurso.firstOrNull { it.id == id }
+            // A ferramenta da SH4 não está na lista dos moldes do portal (o mesmo id seria outro cadastro).
+            (if (recursoSh4) null else itensRecurso.firstOrNull { it.id == id })
                 ?: RecursoForm(id, textoRecurso?.substringBefore(" · ")?.trim() ?: "#$id", textoRecurso?.substringAfter(" · ", "")?.trim().orEmpty(), unidade ?: "ambos")
         }
         componente = c.componenteId?.let { id -> componentes.firstOrNull { it.id == id } ?: RecursoForm(id, "#$id", "", unidade ?: "ambos") }
@@ -187,6 +219,21 @@ class EstadoAbrirSs(val form: FormularioSs) {
         maquinaParada = c.maquinaParada
         riscoIntegridade = c.riscoIntegridade
         descricao = c.descricao
+        prazoDaSs = c.prazoEntrega
+        prazoEntrega = c.prazoEntrega?.takeIf { temPrazo }
+    }
+
+    /** Prazo escolhido antes de hoje (só vale o que a SS já tinha), a mesma regra do portal. */
+    val prazoNoPassado: Boolean
+        get() {
+            val p = prazoEntrega ?: return false
+            val hoje = form.hoje ?: java.time.LocalDate.now().toString()
+            return p < hoje && p != prazoDaSs
+        }
+
+    /** Escolhe o prazo de entrega (null = sem prazo). */
+    fun escolherPrazo(novo: String?) {
+        prazoEntrega = novo?.takeIf { temPrazo }
     }
 
     /**
@@ -220,6 +267,7 @@ class EstadoAbrirSs(val form: FormularioSs) {
         if (ccEfetivo.isNullOrBlank()) put("centro_custo", "Escolha o centro de custo.")
         if (titulo.isBlank()) put("titulo", "Escreva um título resumido.")
         if (descricao.isBlank()) put("descricao", "Descreva o problema ou o serviço.")
+        if (temPrazo && prazoNoPassado) put("prazo_entrega", "O prazo para entrega não pode ser uma data que já passou.")
         if (bytesAnexos > form.maxBytesAnexos) put("anexos", "Os anexos passam de ${tamanhoLegivel(form.maxBytesAnexos)}: tire algum.")
     }
 
@@ -229,7 +277,7 @@ class EstadoAbrirSs(val form: FormularioSs) {
         put("area_executante_id", area?.id?.toString().orEmpty())
         solicitante?.let { put("solicitante_id", it.id.toString()) }
         tipoRecurso?.let { t -> if (form.chamadoPara != null) put("recurso", t.chave) }
-        recurso?.let { r -> tipoRecurso?.campo?.takeIf { it.isNotEmpty() }?.let { put(it, r.id.toString()) } }
+        recurso?.let { r -> campoDoRecurso()?.let { put(it, r.id.toString()) } }
         // Sempre enviado (vazio = sem componente): na revisão, tirar o componente também vale.
         put("componente_id", componente?.takeIf { tipoRecurso == TipoRecurso.MAQUINA }?.id?.toString().orEmpty())
         // Sempre enviado (vazio = sem local específico): na revisão, tirar o local também vale.
@@ -241,5 +289,16 @@ class EstadoAbrirSs(val form: FormularioSs) {
         put("maquina_parada", if (maquinaParada) "1" else "0")
         put("risco_integridade", if (riscoIntegridade && !semRisco) "1" else "0")
         put("descricao", descricao.trim())
+        // Prazo de entrega (Ferramentaria; vazio = sem prazo). Nas outras unidades o portal não grava.
+        if (temPrazo) put("prazo_entrega", prazoEntrega.orEmpty())
+    }
+
+    /**
+     * Campo do recurso escolhido: ferramenta/molde do portal = `ferramenta_molde_id` (0.32.0+), a SH4 da SS antiga =
+     * `ferramenta_id`; os outros, o do [TipoRecurso].
+     */
+    private fun campoDoRecurso(): String? = when {
+        tipoRecurso == TipoRecurso.FERRAMENTA && form.usaMolde && !recursoSh4 -> "ferramenta_molde_id"
+        else -> tipoRecurso?.campo?.takeIf { it.isNotEmpty() }
     }
 }

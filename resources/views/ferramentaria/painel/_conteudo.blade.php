@@ -54,7 +54,8 @@
             </div>
             <div class="ferr-card-acoes">
               <button type="button" class="ferr-start" data-ferr-start>START</button>
-              <a class="ferr-ok" href="{{ route('os.minhas', ['ordem' => $c->ordem_servico_id, 'componente' => $c->id, 'lote' => $lote->id, 'ok' => 1]) }}#componente-{{ $c->id }}">OK</a>
+              {{-- OK (21/12/2026): pop-up no próprio painel (Quem → Encerrar horas | Passar peças), sem ir para o Apontar horas. --}}
+              <button type="button" class="ferr-ok" data-ferr-ok>OK</button>
             </div>
           </article>
         @endforeach
@@ -64,3 +65,5 @@
 </div>
 @endif
 <script type="application/json" data-ferr-prioridades>@json((object) $prioridades)</script>
+{{-- "Quem" dos pop-ups, com quem já está apontando (atualiza junto com os cards a cada 30 s). --}}
+<script type="application/json" data-ferr-quem>@json(['opcoes' => $quem, 'eu' => $meuMantenedorId])</script>

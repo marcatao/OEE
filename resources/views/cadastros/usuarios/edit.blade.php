@@ -14,7 +14,11 @@
     <div><dt>Cadastrado em</dt><dd>@dataHora($usuario->criado_em)</dd></div>
     <div><dt>Último login</dt><dd>@dataHora($usuario->ultimo_login_em)</dd></div>
     <div><dt>Última página aberta</dt><dd>@dataHora($usuario->ultimo_acesso_em)@if ($usuario->ultimo_acesso_em) <a href="{{ route('cadastros.acessos-paginas', ['usuario' => $usuario->id]) }}">ver páginas</a>@endif</dd></div>
-    <div><dt>Centro de custo</dt><dd>{{ $usuario->local_escritorio ?? '-' }}</dd></div>
+    {{-- Centro de custo que VALE (21/12/2026): o manual (Dados para documentos) no lugar do Entra ID, quando preenchido. --}}
+    <div><dt>Centro de custo</dt><dd>{{ $usuario->centroCustoTexto() ?? '-' }}
+      @if ($usuario->temCentroCustoManual())<span class="etiqueta sinc-sucesso">manual</span>
+        <br><small class="suave">Entra ID: {{ $usuario->local_escritorio ?: 'não informado' }} (não vale)@if ($usuario->centro_custo_manual_em) · manual desde @dataHora($usuario->centro_custo_manual_em)@endif</small>
+      @else<small class="suave">(do Entra ID)</small>@endif</dd></div>
     <div><dt>Departamento</dt><dd>{{ $usuario->departamento ?? '-' }}</dd></div>
     <div><dt>Gerente responsável</dt><dd>{{ $usuario->gerente_nome ?? '-' }}@if ($usuario->gerente_email) <small class="suave">{{ $usuario->gerente_email }}</small>@endif</dd></div>
     {{-- Situação no topo (14/12/2026); os botões são do formulário de baixo (atributo form). --}}
@@ -50,9 +54,10 @@
       @php($perfisMarcados = old('perfis', \App\Support\PerfisLegados::expandir($usuario->perfisProprios())))
       @php($perfisDosGrupos = \App\Support\PerfisLegados::expandir($usuario->perfisDosGrupos()))
       <div class="perfis-areas">
-      {{-- Ferramentaria na 2ª linha, ao lado de Webmaster (pedido do usuário em 17/12/2026). --}}
-      @foreach (['manutencao' => 'Manutenção (produção)', 'tecnologia' => 'Tecnologia', 'portaria' => 'Portaria', 'faturamento' => 'Faturamento', 'rh' => 'Gestão de RH', 'webmaster' => 'Webmaster', 'ferramentaria' => 'Ferramentaria'] as $area => $tituloArea)
-        <fieldset class="perfis-area">
+      {{-- Ferramentaria na 2ª linha, ao lado de Webmaster (pedido do usuário em 17/12/2026); Manutenção (produção) também na
+           2ª linha, junto delas (21/12/2026), para ocupar menos espaço. --}}
+      @foreach (['tecnologia' => 'Tecnologia', 'portaria' => 'Portaria', 'faturamento' => 'Faturamento', 'rh' => 'Gestão de RH', 'manutencao' => 'Manutenção (produção)', 'ferramentaria' => 'Ferramentaria', 'webmaster' => 'Webmaster'] as $area => $tituloArea)
+        <fieldset @class(["perfis-area", "perfis-area-linha2" => $area === "manutencao"])>
           <legend><span class="etiqueta unidade-{{ $area }}">{{ $tituloArea }}</span></legend>
           @foreach ($perfis as $valor => $perfil)
             @continue(($perfil['area'] ?? 'manutencao') !== $area)
@@ -121,8 +126,9 @@
       <p class="suave" data-selecao-vazio hidden>Nenhuma página com esse filtro.</p>
     </details>
 
-    <fieldset>
-      <legend>Protheus <small class="suave">(opcional)</small></legend>
+    {{-- Protheus recolhido por padrão (21/12/2026), como Grupos e Páginas; abre sozinho com erro nos campos. --}}
+    <details class="selecao" id="protheus" @if ($errors->hasAny(['usuario_protheus', 'id_protheus'])) open @endif>
+      <summary><strong>Protheus</strong> <small class="suave">(opcional)@if ($usuario->usuario_protheus || $usuario->id_protheus) · usuário {{ $usuario->usuario_protheus ?: '—' }} · ID {{ $usuario->id_protheus ?: '—' }}@else · não ligado @endif</small></summary>
       <p class="suave">Liga este usuário do portal ao usuário dele no Protheus.</p>
       <div class="campos">
         <label>Usuário Protheus
@@ -132,11 +138,11 @@
           <input name="id_protheus" maxlength="20" value="{{ old('id_protheus', $usuario->id_protheus) }}" placeholder="ex.: 000123" autocomplete="off">
           <small class="suave">Código do usuário no Protheus.</small></label>
       </div>
-    </fieldset>
+    </details>
 
     {{-- Dados para documentos (14/12/2026): completam o termo de comodato do Inventário de TI na geração. Dado PESSOAL: só
          nesta tela da Segurança; RG, CPF e endereço gravados criptografados. --}}
-    <details class="selecao" id="dados-documentos" @if ($errors->hasAny(['doc_nacionalidade', 'doc_rg', 'doc_cpf', 'doc_endereco']) || request()->query('documentos')) open @endif>
+    <details class="selecao" id="dados-documentos" @if ($errors->hasAny(['doc_nacionalidade', 'doc_rg', 'doc_cpf', 'doc_endereco', 'cc_manual']) || request()->query('documentos')) open @endif>
       <summary><strong>Dados para documentos</strong> <small class="suave">{{ $documentos && ($documentos->rg || $documentos->cpf || $documentos->endereco) ? 'preenchidos' : 'não preenchidos' }} · dado pessoal</small></summary>
       <p class="suave">Usados para completar o termo de comodato (comodatário e RG das testemunhas) quando ele é gerado. O cargo é o do perfil
         ({{ $usuario->cargo ?: 'sem cargo' }}). Só o Administrador de Tecnologia vê estes dados; RG, CPF e endereço ficam criptografados.</p>
@@ -144,6 +150,14 @@
         <label>Nacionalidade <input name="doc_nacionalidade" maxlength="40" value="{{ old('doc_nacionalidade', $documentos?->nacionalidade) }}" placeholder="Brasileiro(a)" autocomplete="off"></label>
         <label>RG <input name="doc_rg" maxlength="30" value="{{ old('doc_rg', $documentos?->rg) }}" placeholder="00.000.000-0 SSP/SP" autocomplete="off"></label>
         <label>CPF <input name="doc_cpf" maxlength="14" inputmode="numeric" value="{{ old('doc_cpf', $documentos?->cpf) }}" placeholder="000.000.000-00" autocomplete="off"></label>
+        {{-- Centro de custo manual (21/12/2026): preenchido, vale no lugar do Entra ID em todo o portal; vazio = o do Entra ID. --}}
+        <label>Centro de custo (manual)
+          <select name="cc_manual" data-busca="Buscar centro de custo por código ou nome…" data-rotulo="Centro de custo (manual)">
+            <option value="">Vazio — vale o do Entra ID</option>
+            @php($ccManual = (string) old('cc_manual', $usuario->centro_custo_manual))
+            @foreach (\App\Support\AcessoOs::centrosCusto() as $c)<option value="{{ $c->codigo() }}" @selected($ccManual === $c->codigo())>{{ $c->codigo() }} — {{ $c->descricao() }}</option>@endforeach
+          </select>
+          <small class="suave">Vale no lugar do centro de custo do Entra ID.</small></label>
         <label class="largo">Endereço <input name="doc_endereco" maxlength="255" value="{{ old('doc_endereco', $documentos?->endereco) }}" placeholder="Rua, número, bairro – cidade/UF – CEP" autocomplete="off"></label>
       </div>
     </details>

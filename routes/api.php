@@ -105,6 +105,8 @@ Route::prefix('app')->name('api.app.')->group(function () {
                 // "Avaliar SS" (app 0.18.0+): revisão com os campos do portal, aprovar gerando a OS ou rejeitar.
                 Route::get('solicitacoes/{solicitacao}/revisao', [OsApp::class, 'revisao'])->whereNumber('solicitacao')->name('revisao');
                 Route::post('solicitacoes/{solicitacao}/aprovar', [OsApp::class, 'aprovar'])->whereNumber('solicitacao')->name('aprovar');
+                // "Só salvar as alterações" (app 0.32.0+): grava a revisão sem aprovar (o "Só salvar" do portal).
+                Route::post('solicitacoes/{solicitacao}/salvar', [OsApp::class, 'salvarRevisao'])->whereNumber('solicitacao')->name('salvar');
                 Route::post('solicitacoes/{solicitacao}/assumir', [OsApp::class, 'assumir'])->whereNumber('solicitacao')->name('assumir');
                 Route::get('alerta', [OsApp::class, 'alerta'])->name('alerta');
                 Route::post('solicitacoes/{solicitacao}/recusar', [OsApp::class, 'recusar'])->whereNumber('solicitacao')->name('recusar');

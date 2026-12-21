@@ -36,6 +36,10 @@ data class CamposSs(
     val riscoIntegridade: Boolean,
     val descricao: String,
     val solicitante: PessoaApp?,
+    /** Prazo de entrega da Ferramentaria (AAAA-MM-DD; 0.32.0). */
+    val prazoEntrega: String? = null,
+    /** Recurso ferramenta da SH4 (SS antiga, `ferramenta_id`); false = ferramenta/molde do portal ou outro recurso. */
+    val ferramentaSh4: Boolean = false,
 )
 
 /** Foto ou vídeo da abertura da SS (baixado de os/solicitacoes/anexos/{id}). */
@@ -66,6 +70,9 @@ fun revisaoDe(j: JSONObject): RevisaoSs {
             riscoIntegridade = s.optBoolean("risco_integridade"),
             descricao = s.optString("descricao"),
             solicitante = s.optJSONObject("solicitante_pessoa")?.let(::pessoaDe),
+            prazoEntrega = s.texto("prazo_entrega"),
+            // Portal antigo (sem "molde"): a ferramenta era sempre a da SH4.
+            ferramentaSh4 = r?.optString("tipo") == "ferramenta" && r.has("id") && !r.isNull("id") && !r.optBoolean("molde", false),
         ),
         form = formularioDe(j.getJSONObject("formulario")),
         anexos = j.optJSONArray("anexos").lista {

@@ -596,6 +596,7 @@ Route::middleware('auth')->group(function () {
             Route::get('areas', [CadastroManutencaoController::class, 'areas'])->name('areas');
             Route::post('areas', [CadastroManutencaoController::class, 'salvarArea'])->name('areas.store');
             Route::put('areas/{area}', [CadastroManutencaoController::class, 'salvarArea'])->whereNumber('area')->name('areas.update');
+            Route::post('areas/{area}/tocar-so-maquina-parada', [CadastroManutencaoController::class, 'tocarSoMaquinaParada'])->whereNumber('area')->name('areas.tocar');
             Route::get('mantenedores', [CadastroManutencaoController::class, 'mantenedores'])->name('mantenedores');
             Route::get('mantenedores/novo', [CadastroManutencaoController::class, 'mantenedor'])->name('mantenedores.create');
             Route::post('mantenedores', [CadastroManutencaoController::class, 'salvarMantenedor'])->name('mantenedores.store');

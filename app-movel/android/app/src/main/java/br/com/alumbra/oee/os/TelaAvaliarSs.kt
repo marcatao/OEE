@@ -93,6 +93,7 @@ fun TelaAvaliarSs(
     val marcados = remember { mutableStateListOf<Int>() }
     var observacao by remember { mutableStateOf("") }
     var pedirMotivo by remember { mutableStateOf(false) }
+    var salvo by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(ssId) {
         try {
@@ -141,6 +142,25 @@ fun TelaAvaliarSs(
                 }
             },
             aoCancelar = { pedirMotivo = true },
+            aoSalvar = {
+                e.mostrarFaltas = true
+                if (e.faltas().isEmpty()) {
+                    escopo.launch {
+                        enviando = true
+                        erro = null
+                        salvo = null
+                        try {
+                            // A SS continua pendente: a tela fica aberta com a confirmação (como o "Só salvar" do portal).
+                            salvo = repositorio.salvarRevisao(ssId, e.campos())
+                        } catch (x: ErroApi) {
+                            if (x.semAcesso) aoPerderAcesso(x.message ?: "") else erro = x.message
+                        } finally {
+                            enviando = false
+                        }
+                    }
+                }
+            },
+            salvo = salvo,
         )
     }
 
@@ -195,6 +215,10 @@ fun ConteudoAvaliarSs(
     fotoDe: (suspend (Int) -> ByteArray?)?,
     aoAprovar: () -> Unit,
     aoCancelar: () -> Unit,
+    /** "Só salvar as alterações" (0.32.0): grava a revisão sem aprovar, como no portal. null = sem o botão. */
+    aoSalvar: (() -> Unit)? = null,
+    /** Confirmação do "Só salvar" (a tela continua aberta). */
+    salvo: String? = null,
 ) {
     var aberto by remember { mutableStateOf<AnexoRemoto?>(null) }
     ConteudoAbrirSs(
@@ -261,7 +285,17 @@ fun ConteudoAvaliarSs(
                     OutlinedTextField(observacao, aoObservacao, label = { Text("Observação (opcional)") }, minLines = 2,
                         modifier = Modifier.fillMaxWidth())
                 }
+                salvo?.let { Aviso(it, Situacao.OK) }
                 BotaoPrincipal("Aprovar e gerar a OS", aoAprovar, carregando = enviando)
+                // Grava as alterações dos campos sem aprovar (a SS continua aguardando), igual ao portal.
+                if (aoSalvar != null) {
+                    OutlinedButton(
+                        onClick = aoSalvar,
+                        enabled = !enviando,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = MaterialTheme.shapes.medium,
+                    ) { Text("Só salvar as alterações", fontWeight = FontWeight.SemiBold) }
+                }
                 OutlinedButton(
                     onClick = aoCancelar,
                     enabled = !enviando,

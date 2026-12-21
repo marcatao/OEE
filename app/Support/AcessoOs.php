@@ -331,11 +331,12 @@ final class AcessoOs
 
     /**
      * Centro de custo do usuário: o "Centro de custo" que vem do Entra ID (local_escritorio), se for um código cadastrado
-     * em Centros de custo (aceita "1001" ou "1001 - Injeção"). Sem correspondência: null.
+     * em Centros de custo (aceita "1001" ou "1001 - Injeção"). Sem correspondência: null. 21/12/2026: o centro de custo
+     * MANUAL do cadastro do usuário vale no lugar do Entra ID (Usuario::centroCustoTexto).
      */
     public static function centroCustoDo(Usuario $u): ?string
     {
-        $texto = trim((string) $u->local_escritorio);
+        $texto = $u->temCentroCustoManual() ? trim((string) $u->centro_custo_manual) : trim((string) $u->local_escritorio);
         if ($texto === '') {
             return null;
         }

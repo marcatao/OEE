@@ -46,7 +46,7 @@
         @include('ferramentaria._aprovacao-etapas')
       @endif
       @if (! $ferr || $ss->aguardaFerramentaria())
-      @include('manutencao._escolher-mantenedores', ['area' => $ss->areaExecutante?->nome, 'mantenedores' => $mantenedores, 'marcados' => [], 'fixo' => $ferr ? null : $meuMantenedor])
+      @include('manutencao._escolher-mantenedores', ['area' => $ss->areaExecutante?->nome, 'mantenedores' => $mantenedores, 'marcados' => [], 'fixo' => $ferr ? null : $meuMantenedor, 'todosMarcados' => (bool) $ferr])
       @endif
       <div class="acoes">
         <button class="botao" type="submit" name="acao" value="aprovar">@include('layouts.partials.icone', ['nome' => 'check']) {{ $ferr ? ($ss->aguardaFerramentaria() ? 'Aprovar e gerar a OS' : 'Aprovar (1ª aprovação)') : 'Aprovar e emitir OS' }}</button>
@@ -93,22 +93,7 @@
     <p class="os-texto">{{ $ss->descricao }}</p>
     @if ($ss->anexos->isNotEmpty())
       <h2>Fotos e vídeos</h2>
-      <style>
-        .ss-anexos { display:flex; flex-wrap:wrap; gap:.6rem; margin-bottom:1rem; }
-        .ss-anexo { display:flex; flex-direction:column; align-items:center; gap:.2rem; width:7.5rem; text-decoration:none; color:var(--texto); }
-        .ss-anexo img, .ss-anexo-video { width:7.5rem; height:7.5rem; object-fit:cover; border-radius:8px; border:1px solid var(--borda-forte); background:var(--fundo); }
-        .ss-anexo-video { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.3rem; font-weight:600; }
-        .ss-anexo small { color:var(--suave); }
-      </style>
-      <div class="ss-anexos">
-        @foreach ($ss->anexos as $a)
-          <a class="ss-anexo" href="{{ route('os.solicitacoes.anexo', $a->id) }}" target="_blank" rel="noopener" title="{{ $a->nome }} · {{ $a->tamanhoLegivel() }}">
-            @if ($a->ehImagem())<img src="{{ route('os.solicitacoes.anexo', $a->id) }}" alt="{{ $a->nome }}" loading="lazy">
-            @else<span class="ss-anexo-video">@include('layouts.partials.icone', ['nome' => 'camera']) Vídeo</span>@endif
-            <small>{{ $a->tamanhoLegivel() }}</small>
-          </a>
-        @endforeach
-      </div>
+      @include('manutencao.solicitacoes._anexos')
     @endif
 
     @if ($ss->status === 'pendente' && ($podeAprovar || $podeCancelar))
@@ -117,7 +102,7 @@
           <h2>Análise da solicitação</h2>
           <form method="post" action="{{ route('os.solicitacoes.aprovar', $ss) }}" class="ss-analise-bloco">
             @csrf
-            @include('manutencao._escolher-mantenedores', ['area' => $ss->areaExecutante?->nome, 'mantenedores' => $mantenedores, 'marcados' => [], 'fixo' => $meuMantenedor])
+            @include('manutencao._escolher-mantenedores', ['area' => $ss->areaExecutante?->nome, 'mantenedores' => $mantenedores, 'marcados' => [], 'fixo' => $meuMantenedor, 'todosMarcados' => false])
             <div class="acoes"><button class="botao" type="submit">@include('layouts.partials.icone', ['nome' => 'check']) Aprovar e emitir OS</button></div>
           </form>
           <form method="post" action="{{ route('os.solicitacoes.rejeitar', $ss) }}" class="ss-analise-bloco ss-rejeitar">

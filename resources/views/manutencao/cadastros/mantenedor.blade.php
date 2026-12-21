@@ -22,7 +22,7 @@
         <option value="">{{ $m->exists && ! $m->usuario_id ? 'Sem login (cadastro antigo: '.$m->nome.')' : 'Escolha o usuário…' }}</option>
         @foreach ($usuarios as $u)
           <option value="{{ $u->id }}" @selected((int) old('usuario_id', $m->usuario_id) === $u->id)
-            data-email="{{ $u->email }}" data-depto="{{ $u->departamento }}" data-cargo="{{ $u->cargo }}" data-cc="{{ $u->local_escritorio }}"
+            data-email="{{ $u->email }}" data-depto="{{ $u->departamento }}" data-cargo="{{ $u->cargo }}" data-cc="{{ $u->centroCustoTexto() }}"
             data-foto="{{ $u->temFoto() ? $u->urlFoto() : '' }}" data-iniciais="{{ $u->iniciais() }}">{{ $u->nome }} — {{ $u->email }}</option>
         @endforeach
       </select>
@@ -35,7 +35,7 @@
         <div><dt>E-mail</dt><dd id="mant-email">{{ $m->usuario?->email }}</dd></div>
         <div><dt>Departamento</dt><dd id="mant-depto">{{ $m->usuario?->departamento ?: '—' }}</dd></div>
         <div><dt>Cargo</dt><dd id="mant-cargo">{{ $m->usuario?->cargo ?: '—' }}</dd></div>
-        <div><dt>Centro de custo (Entra)</dt><dd id="mant-cc">{{ $m->usuario?->local_escritorio ?: '—' }}</dd></div>
+        <div><dt>Centro de custo</dt><dd id="mant-cc">{{ $m->usuario?->centroCustoTexto() ?: '—' }}</dd></div>
       </dl>
     </div>
 

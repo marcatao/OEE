@@ -1382,7 +1382,7 @@ class OrdensServicoTest extends TestCase
         $this->assertSame([20, 1021], [$this->mecanica->fresh()->meta_atendimento_min, $this->mecanica->fresh()->meta_reparo_min]);
         $this->put("/oee/ordens-de-servico/cadastros/areas/{$this->mecanica->id}", ['unidade' => 'manutencao', 'codigo' => 'MEC', 'nome' => 'Mecânica',
             'ativo' => 1, 'meta_atendimento' => '1h30'])->assertSessionHasErrors('meta_atendimento');
-        $this->get('/oee/ordens-de-servico/cadastros/areas')->assertSee('value="17:01"', false);
+        $this->get('/oee/ordens-de-servico/cadastros/areas')->assertSee('<td data-rotulo="Meta reparo">17:01</td>', false);
 
         // OS concluída: atendimento 30 min (acima da meta de 20) e reparo 2 h 30 (dentro).
         $m = Mantenedor::create(['nome' => 'Mecânico']);

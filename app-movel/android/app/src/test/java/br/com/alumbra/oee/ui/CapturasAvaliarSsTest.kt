@@ -57,7 +57,7 @@ class CapturasAvaliarSsTest {
         val e = EstadoAbrirSs(r.form).apply { carregar(r.campos, r.ss.maquina) }
         TemaOee(escuro = false) {
             Column {
-                ConteudoAvaliarSs(r, e, mutableStateListOf(3), "", {}, null, false, { null }, { _, _ -> }, null, {}, {})
+                ConteudoAvaliarSs(r, e, mutableStateListOf(3), "", {}, null, false, { null }, { _, _ -> }, null, {}, {}, aoSalvar = {})
             }
         }
     }

@@ -256,13 +256,16 @@ class OrdensServicoAplicativo
      * que o aceitam, em `recursos`), centros de custo, tipos, prioridades, sugestões de título, o solicitante padrão (o
      * próprio usuário) e os limites dos anexos. Cada item traz a `unidade` para o app filtrar pela escolhida.
      */
-    public function formulario(Usuario $u): array
+    public function formulario(Usuario $u, bool $comFerramentaria = false): array
     {
         $areas = AcessoOs::areasParaSolicitar($u);
 
-        // Ferramentaria fora do app (17/12/2026): a SS dela exige o prazo de entrega e tem aprovação em 2 níveis, só no
-        // portal por enquanto (o app passa a pedir o prazo numa versão nova).
-        $unidades = array_values(array_diff(SolicitantesUnidade::unidadesParaAbrir($u), ['ferramentaria']));
+        // Ferramentaria (17/12/2026; no app desde a 0.32.0): só para o app que pede `?ferramentaria=1` — ele já tem o
+        // molde (`ferramentas_molde`), os tipos da unidade e o prazo de entrega. Apps antigos não recebem a unidade.
+        $unidades = SolicitantesUnidade::unidadesParaAbrir($u);
+        if (! $comFerramentaria) {
+            $unidades = array_values(array_diff($unidades, ['ferramentaria']));
+        }
 
         return $this->montarFormulario($u, AcessoOs::podeSolicitar($u) && $unidades !== [],
             $unidades, $areas, AcessoOs::maquinasDasAreas($areas));
@@ -280,7 +283,9 @@ class OrdensServicoAplicativo
         /** @var SolicitacaoServico $ss */
         $ss = $d['ss'];
         $recurso = match (true) {
-            (bool) $ss->ferramenta_id => ['tipo' => 'ferramenta', 'id' => (int) $ss->ferramenta_id],
+            // Ferramenta/molde do portal (Ferramentaria; app 0.32.0+ manda em `ferramenta_molde_id`); `molde` false = SH4.
+            (bool) $ss->ferramenta_molde_id => ['tipo' => 'ferramenta', 'id' => (int) $ss->ferramenta_molde_id, 'molde' => true],
+            (bool) $ss->ferramenta_id => ['tipo' => 'ferramenta', 'id' => (int) $ss->ferramenta_id, 'molde' => false],
             (bool) $ss->ativo_manutencao_id => ['tipo' => 'ativo', 'id' => (int) $ss->ativo_manutencao_id],
             (bool) $ss->item_ti_id => ['tipo' => 'item_ti', 'id' => (int) $ss->item_ti_id],
             default => ['tipo' => 'maquina', 'id' => $ss->maquina_id ? (int) $ss->maquina_id : null],
@@ -299,6 +304,8 @@ class OrdensServicoAplicativo
                 // Local escolhido na SS (09/12/2026; app 0.21.0+). App antigo não envia `local_id`: o portal mantém o da SS.
                 'local_id' => $ss->local_id ? (int) $ss->local_id : null,
                 'centro_custo' => trim((string) $ss->centro_custo) ?: null,
+                // Prazo de entrega da Ferramentaria (app 0.32.0+; AAAA-MM-DD ou null).
+                'prazo_entrega' => $ss->prazo_entrega?->format('Y-m-d'),
                 'tipo_valor' => $ss->tipo,
                 'prioridade_valor' => $ss->prioridade,
                 'risco_integridade' => (bool) $ss->risco_integridade,
@@ -393,7 +400,19 @@ class OrdensServicoAplicativo
                 'edificacao' => $l->edificacao?->nome, 'andar' => $l->andar, 'unidade' => $l->unidade,
                 'centro_custo' => trim((string) $l->centro_custo) ?: null,
             ])->values()->all(),
+            // Ferramentas/moldes do portal (Ferramentaria › Ferramentas / moldes; app 0.32.0+): o "Ferramenta / molde" da SS
+            // da Ferramentaria (campo `ferramenta_molde_id`), como o `ferramentasMolde` do formulário do portal.
+            'ferramentas_molde' => AcessoOs::ferramentasMolde()->map(fn ($f) => [
+                'id' => (int) $f->id, 'codigo' => (string) $f->codigo, 'descricao' => (string) $f->descricao, 'unidade' => $f->unidade,
+            ])->values()->all(),
             'tipos' => $this->opcoes(SolicitacaoServico::TIPOS),
+            // Tipos de cada unidade (app 0.32.0+; SolicitacaoServico::tiposDaUnidade): Ferramentaria = Corretiva, Troca de
+            // formação e Andamento. `tipos` continua para os apps antigos.
+            'tipos_por_unidade' => collect(Unidades::areas())->mapWithKeys(fn ($un) => [$un => $this->opcoes(SolicitacaoServico::tiposDaUnidade($un))])->all(),
+            // Prazo de entrega (app 0.32.0+): só nestas unidades, opcional e nunca no passado (data local de hoje).
+            'prazo_entrega' => ['unidades' => ['ferramentaria'], 'hoje' => now(config('oee.fuso_exibicao'))->format('Y-m-d')],
+            // Unidades sem o campo Local (Ferramentaria; a SS antiga fica com o que tinha).
+            'sem_local' => ['ferramentaria'],
             'prioridades' => $this->opcoes(SolicitacaoServico::PRIORIDADES),
             // Texto só (apps antigos) e, no 0.25.0+, com unidade, máquina e local para filtrar como o portal
             // (SugestaoDescricao::escolher; no app, FormularioSs::sugestoesPara).

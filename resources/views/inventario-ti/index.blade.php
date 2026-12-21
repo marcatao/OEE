@@ -62,7 +62,7 @@
         <td>@if ($i->responsavel)<span style="display:inline-flex;gap:.5rem;align-items:center">@include('partials.avatar', ['usuario' => $i->responsavel]) {{ $i->responsavel->nome }}</span>@else<span class="suave">—</span>@endif</td>
         <td>{{ $i->local ?: '—' }}</td>
         <td><span class="etiqueta ti-situacao-{{ $i->situacao }}">{{ $i->rotuloSituacao() }}</span></td>
-        <td class="num"><a href="{{ route('os.ordens.index', ['item_ti' => $i->id, 'status' => $i->os_abertas_count ? 'em_aberto' : '', 'unidade' => \App\Support\UnidadePadraoTela::TODAS]) }}"
+        <td class="num"><a href="{{ route('os.ordens.index', ['item_ti' => $i->id, 'status' => $i->os_abertas_count ? 'abertas' : '', 'unidade' => \App\Support\UnidadePadraoTela::TODAS]) }}"
           @class(['ti-os-abertas', 'suave' => ! $i->os_abertas_count]) title="Ver as OS deste item">{{ $i->os_abertas_count }}</a></td>
         <td>@if ($vence)<span @class(['ti-vencido' => $vence->lt(today())])>{{ $vence->format('d/m/Y') }}</span>@else<span class="suave">—</span>@endif</td>
         <td><span class="etiqueta unidade-{{ $i->unidade }}">{{ $i->rotuloUnidade() }}</span></td>

@@ -24,7 +24,7 @@
           @if ($item->imagem_caminho)<img src="{{ route('ferramentaria.componentes.imagem', $item->id) }}" alt="" class="ferr-miniatura" loading="lazy">
           @else<span class="ferr-miniatura ferr-sem-imagem">sem imagem</span>@endif
           <span class="ferr-card2-texto">
-            <strong>{{ $item->nome() }}</strong> <span class="etiqueta">P{{ $item->prioridade }}</span> <span class="etiqueta">{{ $item->quantidade }} pç</span>
+            <strong>{{ $item->nome() }}</strong> @if ((int) $item->prioridade > 0)<span class="etiqueta">P{{ $item->prioridade }}</span>@else<span class="etiqueta texto-alerta">sem prioridade</span>@endif <span class="etiqueta">{{ $item->quantidade }} pç</span>
             <small class="suave" data-ferr-card-roteiro>Roteiro: —</small>
           </span>
           <span class="ferr-card2-abrir" aria-hidden="true">editar</span>
@@ -48,8 +48,9 @@
               </label>
               <label>Prioridade
                 <select name="itens[{{ $chave }}][prioridade]" required data-ferr-prioridade data-rotulo="Prioridade">
+                  <option value="">Escolha…</option>
                   @foreach ($ferr['prioridades'] as $n => $ocupada)
-                    <option value="{{ $n }}" @selected((int) ($l['prioridade'] ?? $item->prioridade) === $n)>{{ $n }}{{ (int) $item->prioridade === $n ? ' — este' : ($ocupada ? ' — em uso ('.$ocupada.')' : '') }}</option>
+                    <option value="{{ $n }}" @selected((int) ($l['prioridade'] ?? $item->prioridade) === $n)>{{ $n }}{{ (int) $item->prioridade === $n && $n > 0 ? ' — este' : ($ocupada ? ' — em uso ('.$ocupada.')' : '') }}</option>
                   @endforeach
                 </select>
                 <small class="erro" data-ferr-repetida style="display:none">Prioridade já escolhida em outro componente desta SS.</small>

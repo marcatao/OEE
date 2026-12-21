@@ -1,5 +1,13 @@
 # Versões do aplicativo
 
+## 0.32.0 (build 52)
+
+- NOVO — **Avaliar SS: "Só salvar as alterações"**, junto de "Aprovar e gerar a OS" e "Cancelar SS" (igual ao portal):
+  grava os campos corrigidos (ficam no histórico) e a SS continua aguardando aprovação.
+- NOVO — **Abrir SS da Ferramentaria**: "O chamado é para" fixo em Ferramenta / molde (com busca), tipos da
+  Ferramentaria (Corretiva, Troca de formação, Andamento), sem o campo Local e o passo "Qual o prazo para entrega?"
+  (opcional, nunca uma data que já passou). A aprovação dessas SS continua no portal.
+
 ## 0.31.0 (build 51)
 
 - NOVO — **Escalonamento da Manutenção**: o Gestor de Manutenção recebe um alerta quando uma SS fica sem atendimento

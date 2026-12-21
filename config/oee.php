@@ -136,8 +136,8 @@ return [
         'ferr_ferramentas' => 'Ferramentaria › Ferramentas / moldes (consulta — o Administrador de Ferramentaria cadastra)',
         'ferr_componentes' => 'Ferramentaria › Componentes (consulta — o Administrador de Ferramentaria cadastra)',
         'ferr_etapas' => 'Ferramentaria › Etapas (consulta — o Administrador de Ferramentaria cadastra)',
-        'ferr_aprovar_projetos' => 'Ferramentaria: 1ª aprovação das SS (componentes, quantidade e prioridade) — só com o perfil Gestor de Projetos',
-        'ferr_aprovar_ferramentaria' => 'Ferramentaria: 2ª aprovação das SS (etapas de cada componente; gera a OS) — só com o perfil Gestor da Ferramentaria',
+        'ferr_aprovar_projetos' => 'Ferramentaria: 1ª aprovação das SS (componentes e quantidade) — só com o perfil Gestor de Projetos',
+        'ferr_aprovar_ferramentaria' => 'Ferramentaria: 2ª aprovação das SS (prioridade e etapas de cada componente; gera a OS) — só com o perfil Gestor da Ferramentaria',
         // Segurança › controle de acessos (dados PESSOAIS: veja 'permissoes_restritas'). O Administrador de Tecnologia
         // sempre vê; os outros só com a permissão marcada num grupo ou direto no usuário.
         'seguranca_painel' => 'Segurança: painel de logins (entradas, usuários ativos, sem uso, páginas mais abertas)',
@@ -148,13 +148,13 @@ return [
         // usuário continua só para o Administrador de Tecnologia).
         'seguranca_auditoria' => 'Segurança: auditoria de acessos (o que cada usuário abre e por quê: perfil, grupo, liberação direta)',
         // Controle de APIs (21/12/2026): consultar as APIs que o portal oferece (endpoints, uso, erros) e suspender/reativar.
-        'seguranca_apis' => 'Segurança: controle de APIs (endpoints, uso, erros; suspender e reativar APIs)',
+        'seguranca_apis' => 'Segurança: controle e monitoramento de APIs (endpoints, uso, erros, suspender; APIs externas, incidentes, consumidores)',
     ],
 
     // Explicação mostrada embaixo da permissão em Segurança › Grupos (e no cadastro do usuário), para o administrador
     // ver o que ela libera e quem pode tê-la.
     'permissoes_descricoes' => [
-        'seguranca_apis' => 'Abre Segurança › Controle de APIs: as APIs que o portal oferece (aplicativo, integrador IoT, bot do Teams, formulários do site), com os endpoints, o uso por dia, os erros (com usuário e IP) e o botão para SUSPENDER ou reativar uma API inteira ou um endpoint. Suspender derruba quem usa aquela API na hora. O Administrador de Tecnologia sempre tem; os outros só por grupo ou liberação direta (os administradores das áreas não têm pelo perfil).',
+        'seguranca_apis' => 'Abre Segurança › Controle de APIs: as APIs que o portal oferece (aplicativo, integrador IoT, bot do Teams, formulários do site), com os endpoints, o uso por dia, os erros (com usuário e IP) e o botão para SUSPENDER ou reativar uma API inteira ou um endpoint. Suspender derruba quem usa aquela API na hora. Também abre Segurança › Monitoramento de APIs (APIs externas: cadastro, verificação, incidentes e consumidores; emitir e revogar chaves só o Administrador de Tecnologia). O Administrador de Tecnologia sempre tem; os outros só por grupo ou liberação direta (os administradores das áreas não têm pelo perfil).',
         'portaria_remover' => 'Remoções na Portaria (pedido do usuário em 14/12/2026): SÓ o Administrador de Tecnologia. Os operadores da portaria e os administradores das outras áreas não removem nem desativam nada cadastrado; nada é apagado do banco (desativado, ou STATUS 9 na nota fiscal) e o histórico continua nos relatórios. Também abre Portaria › Fornecedores das notas (corrigir o nome do fornecedor, com motivo; o CNPJ nunca muda). Marcar num grupo não libera para quem não tem o perfil Administrador de Tecnologia.',
     ],
 
@@ -325,7 +325,8 @@ return [
             'descricao' => 'Abre solicitações de serviço (SS) para a Ferramentaria e acompanha as suas e as do seu centro de custo.',
             'unidades' => [],
             'solicita' => ['ferramentaria'],
-            'permissoes' => ['os_solicitar', 'ferr_painel', 'ferr_ferramentas', 'ferr_componentes', 'ferr_etapas'],
+            // Menu (21/12/2026): o solicitante vê só Solicitações (SS) e Ordens de serviço da Ferramentaria.
+            'permissoes' => ['os_solicitar'],
         ],
         'mantenedor_ferramentaria' => [
             'rotulo' => 'Mantenedor de Ferramentaria',
@@ -347,14 +348,14 @@ return [
         'gestor_projetos' => [
             'rotulo' => 'Gestor de Projetos',
             'area' => 'ferramentaria',
-            'descricao' => 'Faz a 1ª aprovação das SS da Ferramentaria: componentes, imagem, quantidade a fabricar e prioridade.',
+            'descricao' => 'Faz a 1ª aprovação das SS da Ferramentaria: componentes, imagem e quantidade a fabricar.',
             'unidades' => ['ferramentaria'],
             'permissoes' => ['os_solicitar', 'ferr_aprovar_projetos', 'ferr_painel', 'ferr_ferramentas', 'ferr_componentes', 'ferr_etapas'],
         ],
         'gestor_ferramentaria' => [
             'rotulo' => 'Gestor da Ferramentaria',
             'area' => 'ferramentaria',
-            'descricao' => 'Faz a 2ª aprovação das SS da Ferramentaria: marca as etapas de cada componente e gera a OS.',
+            'descricao' => 'Faz a 2ª aprovação das SS da Ferramentaria: prioridade e etapas de cada componente; gera a OS.',
             'unidades' => ['ferramentaria'],
             'permissoes' => ['os_solicitar', 'ferr_aprovar_ferramentaria', 'ferr_painel', 'ferr_ferramentas', 'ferr_componentes', 'ferr_etapas'],
         ],

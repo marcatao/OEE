@@ -133,6 +133,7 @@ class FerramentariaTest extends TestCase
         $item = ComponenteFerramentaria::where('solicitacao_id', $ss->id)->firstOrFail();
         $this->actingAs($this->gestorFerr)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $this->revisao($ss->fresh()) + [
             'etapas' => [$item->id => [$this->etapa('FIO')->id, $this->etapa('FRESA/TORNO')->id, $this->etapa('RETÍFICA')->id]],
+            'itens' => [$item->id => ['prioridade' => $prioridade]], // prioridade só na 2ª aprovação (21/12/2026)
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         return OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
@@ -143,8 +144,13 @@ class FerramentariaTest extends TestCase
         $this->assertSame(['FRESA/TORNO', 'T. TÉRMICO', 'RETÍFICA', 'CNC DESBASTE', 'CNC ACABAMENTO', 'FIO', 'PENETRAÇÃO', 'BANCADA', 'EXTERNO'],
             EtapaFerramentaria::withoutGlobalScopes()->naOrdem()->pluck('nome')->all());
 
-        // Solicitante vê o menu e as listas, mas não cadastra.
-        $this->actingAs($this->solicitante)->get('/oee/integra')->assertOk()->assertSee('Painel TV - Ferramentaria')->assertSee('Ferramentas / moldes');
+        // Menu (21/12/2026): o solicitante vê só Solicitações (SS) e Ordens de serviço da Ferramentaria.
+        $this->actingAs($this->solicitante)->get('/oee/integra')->assertOk()->assertDontSee('Painel TV - Ferramentaria')->assertDontSee('Ferramentas / moldes')
+            ->assertSee('/oee/ordens-de-servico/solicitacoes?unidade=ferramentaria', false)->assertSee('/oee/ordens-de-servico/ordens?unidade=ferramentaria', false);
+        $this->get('/oee/ferramentaria/ferramentas')->assertForbidden();
+        $this->get('/oee/ferramentaria/painel')->assertForbidden();
+        // O mantenedor vê o menu inteiro só para consulta: listas sem incluir nem editar.
+        $this->actingAs($this->joao)->get('/oee/integra')->assertOk()->assertSee('Painel TV - Ferramentaria')->assertSee('Ferramentas / moldes');
         $this->get('/oee/ferramentaria/ferramentas')->assertOk()->assertSee('MD-0142')->assertDontSee('Nova ferramenta/molde');
         $this->get('/oee/ferramentaria/ferramentas/nova')->assertForbidden();
         $this->get('/oee/ferramentaria/componentes')->assertOk()->assertSee('CP-210')->assertDontSee('Novo componente');
@@ -219,15 +225,17 @@ class FerramentariaTest extends TestCase
             ->assertSee('1ª aprovação — Gestor de Projetos')->assertSee('Adicionar componente');
         $this->assertContains('ss-ferr-'.$ss->id.'-1', array_column(app(NotificacoesUsuario::class)->para($this->projetos), 'id'));
 
+        // Prioridade só na 2ª aprovação (21/12/2026): a 1ª não mostra o campo e o que vier é ignorado.
+        $this->actingAs($this->projetos)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertDontSee('componentes[0][prioridade]', false);
         $this->aprovarProjetos($ss, [
             ['componente_id' => $this->cavidade->id, 'quantidade' => 2, 'prioridade' => 3, 'imagem' => UploadedFile::fake()->image('cavidade.png', 400, 300)],
-            ['componente_id' => $this->macho->id, 'quantidade' => 4, 'prioridade' => 5],
+            ['componente_id' => $this->macho->id, 'quantidade' => 4],
         ]);
         $ss->refresh();
         $this->assertSame(['pendente', 2, $this->projetos->id], [$ss->status, $ss->aprovacao_nivel, (int) $ss->aprovado_projetos_por_id]);
         $this->assertSame('Ag. aprovação da Ferramentaria', $ss->rotuloStatus());
-        $itens = ComponenteFerramentaria::where('solicitacao_id', $ss->id)->orderBy('prioridade')->get();
-        $this->assertSame([3, 5], $itens->pluck('prioridade')->all());
+        $itens = ComponenteFerramentaria::where('solicitacao_id', $ss->id)->orderBy('id')->get();
+        $this->assertSame([0, 0], $itens->pluck('prioridade')->all());
         Storage::disk('local')->assertExists($itens[0]->imagem_caminho);
         $this->actingAs($this->projetos)->get("/oee/ferramentaria/componentes-os/{$itens[0]->id}/imagem")->assertOk();
 
@@ -235,18 +243,26 @@ class FerramentariaTest extends TestCase
         $this->actingAs($this->projetos)->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $this->revisao($ss))->assertForbidden();
         $this->actingAs($this->gestorFerr)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()
             ->assertSee('2ª aprovação — Gestor da Ferramentaria')->assertSee('PENETRAÇÃO')->assertSee('Cavidade superior')
-            ->assertSee('Componentes e roteiro')->assertSee('Tirar print')->assertSee('itens['.$itens[0]->id.'][quantidade]', false);
-        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $this->revisao($ss) + ['etapas' => [$itens[0]->id => [$this->etapa('FIO')->id]]])
+            ->assertSee('Componentes e roteiro')->assertSee('Tirar print')->assertSee('itens['.$itens[0]->id.'][quantidade]', false)
+            ->assertSee('itens['.$itens[0]->id.'][prioridade]', false)->assertSee('sem prioridade');
+        $roteiro = ['etapas' => [$itens[0]->id => [$this->etapa('FIO')->id], $itens[1]->id => [$this->etapa('FIO')->id]]];
+        // Sem prioridade não vira OS; "Só salvar" aceita sem prioridade.
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $this->revisao($ss) + $roteiro + ['itens' => [$itens[0]->id => ['prioridade' => 3]]])
+            ->assertSessionHasErrors('itens.'.$itens[1]->id.'.prioridade');
+        $this->assertFalse(OrdemServico::where('solicitacao_id', $ss->id)->exists());
+        $prioridades = ['itens' => [$itens[0]->id => ['prioridade' => 3], $itens[1]->id => ['prioridade' => 5]]];
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $this->revisao($ss) + $prioridades + ['etapas' => [$itens[0]->id => [$this->etapa('FIO')->id]]])
             ->assertSessionHasErrors('etapas.'.$itens[1]->id);
         // Etapa desativada não vale.
         $bancada = $this->etapa('BANCADA');
         $bancada->forceFill(['ativo' => false])->save();
-        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $this->revisao($ss) + [
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $this->revisao($ss) + $prioridades + [
             'etapas' => [$itens[0]->id => [$this->etapa('FIO')->id, $this->etapa('FRESA/TORNO')->id], $itens[1]->id => [$bancada->id]],
         ])->assertSessionHasErrors('etapas.'.$itens[1]->id);
-        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $this->revisao($ss) + [
+        $this->post("/oee/ordens-de-servico/solicitacoes/{$ss->id}/aprovar", $this->revisao($ss) + $prioridades + [
             'etapas' => [$itens[0]->id => [$this->etapa('FIO')->id, $this->etapa('FRESA/TORNO')->id], $itens[1]->id => [$this->etapa('RETÍFICA')->id]],
         ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame([3, 5], [$itens[0]->fresh()->prioridade, $itens[1]->fresh()->prioridade]);
 
         $os = OrdemServico::where('solicitacao_id', $ss->id)->firstOrFail();
         $this->assertSame([$this->molde->id, '2026-12-23'], [(int) $os->ferramenta_molde_id, $os->prazo_entrega->format('Y-m-d')]);
@@ -278,16 +294,18 @@ class FerramentariaTest extends TestCase
         $this->assertNotNull($servico->listaPrioridades()[1]);
         $this->assertNull($servico->listaPrioridades()[3]);
 
-        // Nova SS na prioridade 1: o 1 e o 2 descem (o 3 estava livre, o 4 não se mexe).
-        $ss = $this->abrirSs();
-        $this->aprovarProjetos($ss, [['componente_id' => $this->macho->id, 'quantidade' => 1, 'prioridade' => 1]]);
+        // Nova OS na prioridade 1 (escolhida na 2ª aprovação): o 1 e o 2 descem (o 3 estava livre, o 4 não se mexe).
+        $d = $this->osAprovada(1);
         $this->assertSame([2, 3, 4], [$itemA->fresh()->prioridade, $itemB->fresh()->prioridade, $itemC->fresh()->prioridade]);
         $this->assertTrue(HistoricoOs::where('ordem_servico_id', $a->id)->where('acao', 'componente_prioridade')->exists());
         // Repetida na mesma SS: recusada.
         $ss2 = $this->abrirSs();
-        $this->actingAs($this->projetos)->post("/oee/ordens-de-servico/solicitacoes/{$ss2->id}/aprovar", $this->revisao($ss2) + ['componentes' => [
-            ['componente_id' => $this->cavidade->id, 'quantidade' => 1, 'prioridade' => 7], ['componente_id' => $this->macho->id, 'quantidade' => 1, 'prioridade' => 7]]])
-            ->assertSessionHasErrors('componentes.1.prioridade');
+        $this->aprovarProjetos($ss2, [['componente_id' => $this->cavidade->id, 'quantidade' => 1], ['componente_id' => $this->macho->id, 'quantidade' => 1]]);
+        [$i1, $i2] = ComponenteFerramentaria::where('solicitacao_id', $ss2->id)->orderBy('id')->pluck('id')->all();
+        $this->actingAs($this->gestorFerr)->post("/oee/ordens-de-servico/solicitacoes/{$ss2->id}/aprovar", $this->revisao($ss2->fresh()) + [
+            'etapas' => [$i1 => [$this->etapa('FIO')->id], $i2 => [$this->etapa('FIO')->id]],
+            'itens' => [$i1 => ['prioridade' => 7], $i2 => ['prioridade' => 7]]])
+            ->assertSessionHasErrors('itens.'.$i2.'.prioridade');
 
         // OS cancelada: a posição fica livre e ninguém sobe.
         app(FluxoOrdemServico::class)->executarAcao($a->fresh(), 'cancelar', $this->admin, 'Não precisa mais');
@@ -300,7 +318,7 @@ class FerramentariaTest extends TestCase
         $this->actingAs($this->admin)->post("/oee/ferramentaria/componentes-os/{$itemC->id}/prioridade", ['prioridade' => 9])->assertRedirect();
         $this->assertSame(9, $itemC->fresh()->prioridade);
         $this->actingAs($this->projetos)->post("/oee/ferramentaria/componentes-os/{$itemC->id}/prioridade", ['prioridade' => 1])->assertRedirect();
-        $novo = ComponenteFerramentaria::where('solicitacao_id', $ss->id)->first();
+        $novo = $d->componentesFerramentaria()->first();
         $this->assertSame([1, 2], [$itemC->fresh()->prioridade, $novo->fresh()->prioridade]);
     }
 
@@ -309,7 +327,7 @@ class FerramentariaTest extends TestCase
         $ss = $this->abrirSs();
         $this->aprovarProjetos($ss, [['componente_id' => $this->cavidade->id, 'quantidade' => 2, 'prioridade' => 3],
             ['componente_id' => $this->macho->id, 'quantidade' => 1, 'prioridade' => 4]]);
-        [$cav, $mac] = ComponenteFerramentaria::where('solicitacao_id', $ss->id)->orderBy('prioridade')->get()->all();
+        [$cav, $mac] = ComponenteFerramentaria::where('solicitacao_id', $ss->id)->orderBy('id')->get()->all();
         $placa = ComponenteManutencao::create(['unidade' => 'ferramentaria', 'codigo' => 'CP-300', 'descricao' => 'Placa extratora']);
         $fio = $this->etapa('FIO')->id;
         $fresa = $this->etapa('FRESA/TORNO')->id;
@@ -450,7 +468,7 @@ class FerramentariaTest extends TestCase
             ->assertSee('OS nº <strong>'.str_pad((string) $b->id, 6, '0', STR_PAD_LEFT).'</strong>', false)->assertSee('Prazo: <strong class="">23/12/2026</strong>', false)
             ->assertSee('ferr-card-rodando', false)->assertSee('ferr-card-parado', false)->assertSee('START')
             ->assertSee('ferr-cor-'.(($itemA->id % 8) + 1), false)->assertSee('1/2 pç')
-            ->assertSee('/oee/ordens-de-servico/minhas?ordem='.$b->id.'&amp;componente='.$itemB->id.'&amp;lote='.$loteB->id, false)
+            ->assertSee('data-ferr-ok', false)->assertDontSee('/oee/ordens-de-servico/minhas?ordem='.$b->id, false) // OK = pop-up no painel (21/12/2026)
             ->assertDontSee('MD-0142 | Molde')->assertDontSee('STATUS:')
             // Mantenedor: só o número da prioridade (sem o botão do seletor).
             ->assertSee('<b class="ferr-selo-prioridade" title="Prioridade">P2</b>', false)->assertDontSee('class="ferr-selo-prioridade ferr-prio-botao"', false);
@@ -508,8 +526,9 @@ class FerramentariaTest extends TestCase
         // FRESA/TORNO; 3 ficam em FIO.
         $this->post("/oee/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar", ['lote_id' => $lote->id, 'voltar' => 'painel'])->assertSessionHasNoErrors();
         $ap2 = ApontamentoHoras::whereNull('fim')->firstOrFail();
-        $this->post("/oee/ferramentaria/lotes/{$lote->id}/passar", ['quantidade' => 5, 'voltar' => 'painel'])->assertSessionHasErrors('quantidade');
-        $this->post("/oee/ferramentaria/lotes/{$lote->id}/passar", ['quantidade' => 1, 'proxima_etapa_id' => $fio, 'voltar' => 'painel'])->assertSessionHasErrors('proxima_etapa_id');
+        $this->post("/oee/ferramentaria/lotes/{$lote->id}/passar", ['quantidade' => 5, 'descricao' => 'x', 'voltar' => 'painel'])->assertSessionHasErrors('quantidade');
+        $this->post("/oee/ferramentaria/lotes/{$lote->id}/passar", ['quantidade' => 1, 'voltar' => 'painel'])->assertSessionHasErrors('descricao'); // descrição obrigatória no painel
+        $this->post("/oee/ferramentaria/lotes/{$lote->id}/passar", ['quantidade' => 1, 'proxima_etapa_id' => $fio, 'descricao' => 'x', 'voltar' => 'painel'])->assertSessionHasErrors('proxima_etapa_id');
         $this->assertNull($ap2->fresh()->fim); // recusado = o apontamento continua
         $this->post("/oee/ferramentaria/lotes/{$lote->id}/passar", ['quantidade' => 1, 'mantenedor_id' => $this->mJoao->id, 'descricao' => 'Uma pronta', 'voltar' => 'painel'])
             ->assertRedirect('/oee/ferramentaria/painel')->assertSessionHasNoErrors();
@@ -518,7 +537,7 @@ class FerramentariaTest extends TestCase
         $this->assertSame([[3, $fio, '', 'andamento'], [1, $fresa, (string) $fio, 'pendente']], $lotes());
 
         // Todas as peças: o lote inteiro avança (como o OK) e se junta ao outro em FRESA/TORNO; estado escolhido à mão.
-        $this->post("/oee/ferramentaria/lotes/{$lote->id}/passar", ['quantidade' => 3, 'proxima_etapa_id' => $fresa, 'voltar' => 'painel'])->assertSessionHasNoErrors();
+        $this->post("/oee/ferramentaria/lotes/{$lote->id}/passar", ['quantidade' => 3, 'proxima_etapa_id' => $fresa, 'descricao' => 'Resto pronto', 'voltar' => 'painel'])->assertSessionHasNoErrors();
         $this->assertSame([[4, $fresa, (string) $fio, 'pendente']], $lotes());
         $junto = $item->lotes()->firstOrFail();
         $this->post("/oee/ferramentaria/lotes/{$junto->id}/estado", ['estado' => 'concluido'])->assertRedirect()->assertSessionHasNoErrors();
@@ -526,6 +545,79 @@ class FerramentariaTest extends TestCase
         $this->post("/oee/ferramentaria/lotes/{$junto->id}/estado", ['estado' => 'outro'])->assertSessionHasErrors('estado');
         $this->get("/oee/ordens-de-servico/ordens/{$os->id}")->assertOk()->assertSee('<option value="concluido" selected>Concluído</option>', false);
         $this->assertNotNull($ret);
+    }
+
+    /** Pedido de 21/12/2026: START de quem já aponta = erro no pop-up; OK = encerrar (com Concluir a OS) ou passar peças com reinício. */
+    public function test_painel_start_ja_apontando_ok_encerrar_e_passar_reiniciando(): void
+    {
+        $os = $this->osAprovada(); // roteiro FIO → FRESA/TORNO → RETÍFICA
+        $item = $os->componentesFerramentaria()->first();
+        $item->forceFill(['quantidade' => 4])->save();
+        $lote = $item->lotes()->firstOrFail();
+        $lote->forceFill(['quantidade' => 4])->save();
+        [$fio, $fresa] = [$this->etapa('FIO')->id, $this->etapa('FRESA/TORNO')->id];
+        $json = ['Accept' => 'application/json'];
+        $this->actingAs($this->joao)->postJson("/oee/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar", ['lote_id' => $lote->id, 'voltar' => 'painel'])
+            ->assertOk()->assertJson(['ok' => true]);
+        $ap = ApontamentoHoras::whereNull('fim')->firstOrFail();
+
+        // START de novo com o João já apontando: erro com a frase pedida, nada começa; o painel já leva a frase no "Quem".
+        $frase = $this->mJoao->nomeExibicao().' já está apontando na OS '.str_pad((string) $os->id, 6, '0', STR_PAD_LEFT).' — Cavidade superior. Para encerrar as horas ou concluir, use o OK dessa OS.';
+        $this->postJson("/oee/ordens-de-servico/ordens/{$os->id}/apontamentos/iniciar", ['lote_id' => $lote->id, 'voltar' => 'painel'])
+            ->assertStatus(422)->assertJsonPath('errors.mantenedor_id.0', $frase);
+        $this->assertSame(1, ApontamentoHoras::whereNull('fim')->count());
+        $this->get('/oee/ferramentaria/painel')->assertOk()->assertSee('"apontando":"'.$this->mJoao->nomeExibicao(), false)->assertSee('apontando na OS '.str_pad((string) $os->id, 6, '0', STR_PAD_LEFT), false)->assertSee('data-ferr-ok', false);
+
+        // OK → Passar 1 das 4 peças: encerra as horas em FIO, divide o lote e o João continua apontando no lote novo (FRESA/TORNO).
+        $this->postJson("/oee/ferramentaria/lotes/{$lote->id}/passar", ['quantidade' => 1, 'proxima_etapa_id' => $fresa, 'descricao' => 'Uma pronta',
+            'mantenedor_id' => $this->mJoao->id, 'reiniciar' => 1, 'voltar' => 'painel'])->assertOk()->assertJson(['ok' => true]);
+        $this->assertSame('Uma pronta', $ap->fresh()->descricao);
+        $this->assertNotNull($ap->fresh()->fim);
+        $novoLote = $item->lotes()->where('etapa_atual_id', $fresa)->firstOrFail();
+        $this->assertSame([3, 1], [(int) $lote->fresh()->quantidade, (int) $novoLote->quantidade]);
+        $ap2 = ApontamentoHoras::whereNull('fim')->firstOrFail();
+        $this->assertSame([(int) $this->mJoao->id, (int) $novoLote->id, 'andamento'], [(int) $ap2->mantenedor_id, (int) $ap2->ferr_lote_id, $novoLote->fresh()->estado]);
+
+        // OK → Encerrar horas com "Concluir a OS": componente sem 100% = encerra e a OS continua aberta (com o motivo).
+        $this->postJson("/oee/ordens-de-servico/apontamentos/{$ap2->id}/encerrar", ['descricao' => '', 'voltar' => 'painel'])->assertStatus(422);
+        $r = $this->postJson("/oee/ordens-de-servico/apontamentos/{$ap2->id}/encerrar", ['descricao' => 'Fresa', 'concluir_os' => 1, 'voltar' => 'painel'])->assertOk();
+        $this->assertStringContainsString('A OS continua aberta', $r->json('mensagem'));
+        $this->assertNotNull($ap2->fresh()->fim);
+        $this->assertContains($os->fresh()->status, OrdemServico::STATUS_ABERTOS);
+        $this->assertNotNull($fio);
+    }
+
+    /** Pedido de 21/12/2026: fotos da abertura nas aprovações, "Selecionar todos" e a lista de OS com CC e Status. */
+    public function test_fotos_na_aprovacao_selecionar_todos_e_lista_de_os_com_cc_e_status(): void
+    {
+        $ss = $this->abrirSs(['anexos' => [UploadedFile::fake()->image('molde.jpg', 300, 200)]]);
+        $anexo = $ss->anexos()->firstOrFail();
+        // 1ª aprovação: a foto em miniatura logo abaixo de "Conte o problema" (clique amplia).
+        $this->actingAs($this->projetos)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()
+            ->assertSeeInOrder(['Conte o problema', 'Fotos e vídeos da abertura (1)', '/oee/ordens-de-servico/solicitacoes/anexos/'.$anexo->id], false)
+            ->assertSee('data-ampliar', false);
+        $this->aprovarProjetos($ss, [['componente_id' => $this->cavidade->id, 'quantidade' => 2]]);
+        // 2ª aprovação: a foto também e "Selecionar todos" JÁ marcado (Ferramentaria), com os mantenedores marcados.
+        $this->actingAs($this->gestorFerr)->get("/oee/ordens-de-servico/solicitacoes/{$ss->id}")->assertOk()
+            ->assertSee('Fotos e vídeos da abertura (1)')->assertSee('<input type="checkbox" data-escolha-todos checked>', false)
+            ->assertSee('name="mantenedores[]" value="'.$this->mJoao->id.'" checked', false);
+        // Manutenção e Tecnologia: desmarcado; fora da aprovação (tela da OS) o check não aparece.
+        $mantenedores = collect([$this->mJoao->load(['areas', 'usuario'])]);
+        $html = view('manutencao._escolher-mantenedores', ['mantenedores' => $mantenedores, 'marcados' => [], 'todosMarcados' => false])->render();
+        $this->assertStringContainsString('<input type="checkbox" data-escolha-todos >', $html);
+        $this->assertStringNotContainsString('value="'.$this->mJoao->id.'" checked', $html);
+        $this->assertStringNotContainsString('data-escolha-todos', view('manutencao._escolher-mantenedores', ['mantenedores' => $mantenedores, 'marcados' => []])->render());
+
+        // Lista de OS, aba Ferramentaria: filtro Centro de custo e coluna Status (média dos componentes).
+        $os = $this->osAprovada();
+        CentroCusto::create(['ctt_custo' => '5500', 'ctt_desc01' => 'P&D']);
+        ComponenteOs::where('ordem_servico_id', $os->id)->update(['percentual' => 40]);
+        $this->actingAs($this->admin)->get('/oee/ordens-de-servico/ordens?unidade=ferramentaria')->assertOk()
+            ->assertSee('name="cc"', false)->assertSee('5500 — P&amp;D', false)->assertSee('>Status</th>', false)->assertSee('<strong>40%</strong>', false);
+        $this->get('/oee/ordens-de-servico/ordens?unidade=ferramentaria&cc=5500')->assertOk()->assertDontSee($os->numeroFormatado());
+        $this->get('/oee/ordens-de-servico/ordens?unidade=ferramentaria&cc=3104')->assertOk()->assertSee($os->numeroFormatado());
+        // Outras abas: sem o filtro e sem a coluna.
+        $this->get('/oee/ordens-de-servico/ordens?unidade=todas')->assertOk()->assertDontSee('name="cc"', false)->assertDontSee('>Status</th>', false);
     }
 
     public function test_app_nao_abre_ss_da_ferramentaria_e_perfis_no_cadastro(): void

@@ -8,15 +8,20 @@ use App\Models\Manutencao\AreaExecutante;
 use App\Models\Manutencao\AtributoFerramenta;
 use App\Models\Manutencao\Ferramenta;
 use App\Models\Manutencao\Mantenedor;
+use App\Models\Manutencao\OrdemServico;
 use App\Models\Manutencao\SugestaoDescricao;
 use App\Models\Usuario;
 use App\Services\Manutencao\HorasManutencao;
+use App\Services\Manutencao\PainelManutencao;
 use App\Support\AcessoOs;
 use App\Support\JornadaSemanal;
 use App\Support\Unidades;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -29,17 +34,98 @@ use Illuminate\View\View;
 class CadastroManutencaoController extends Controller
 {
     // ---------- Áreas executantes ----------
-    public function areas(Request $request): View
+    /**
+     * Áreas executantes (layout novo de 21/12/2026, prévia aprovada): resumo mensal por área (?mes=AAAA-MM, últimos 12
+     * meses; a MESMA conta do Painel, PainelManutencao::linhasDeTempo), filtros (unidade no servidor; "apenas ativas" e
+     * busca no navegador), tabela e o painel lateral de edição (as mesmas rotas de gravação).
+     */
+    public function areas(Request $request, PainelManutencao $painel): View
     {
         [$unidades, $unidade] = $this->filtroUnidade($request);
+        $u = $request->user();
+        $fuso = HorasManutencao::fuso();
+        $atual = CarbonImmutable::now($fuso)->startOfMonth();
+        $meses = collect(range(0, 11))->mapWithKeys(fn ($i) => [$atual->subMonths($i)->format('Y-m') => $atual->subMonths($i)])->all();
+        $mes = array_key_exists((string) $request->query('mes'), $meses) ? (string) $request->query('mes') : $atual->format('Y-m');
+        $areas = AreaExecutante::when($unidade !== '', fn ($q) => $q->whereIn('unidade', [$unidade, 'ambos']))
+            ->orderByDesc('ativo')->orderBy('nome')->get();
+
+        // Opções de unidade do painel lateral: as do usuário + as das áreas listadas (o servidor confere ao gravar).
+        $opcoesUnidade = Unidades::opcoes($u);
+        foreach ($areas as $a) {
+            $opcoesUnidade += array_intersect_key(config('oee.unidades'), [(string) $a->unidade => true]);
+        }
 
         return view('manutencao.cadastros.areas', [
-            'areas' => AreaExecutante::when($unidade !== '', fn ($q) => $q->whereIn('unidade', [$unidade, 'ambos']))
-                ->orderByDesc('ativo')->orderBy('nome')->get(),
-            'nova' => new AreaExecutante(['ativo' => true, 'unidade' => $unidade !== '' ? $unidade : null]),
+            'areas' => $areas,
             'unidades' => $unidades,
             'unidade' => $unidade,
+            'meses' => $meses,
+            'mes' => $mes,
+            'resumo' => $this->resumoMensalAreas($painel, $u, $unidade, $meses[$mes], $areas),
+            'opcoesUnidade' => $opcoesUnidade,
+            'unidadePadrao' => $unidade !== '' && isset($opcoesUnidade[$unidade]) ? $unidade : Unidades::padrao($u),
+            'podeTocar' => fn (AreaExecutante $a) => self::podeAlterarArea($u, $a),
         ]);
+    }
+
+    /**
+     * Resumo do mês por área: OS concluídas no mês com apontamento, tempo médio de atendimento (abertura → 1º
+     * apontamento) e de reparo (1º apontamento → conclusão) — as linhas e médias do Painel (PainelManutencao).
+     *
+     * @return list<array{area: AreaExecutante, os: int, atendimento: ?float, reparo: ?float}>
+     */
+    private function resumoMensalAreas(PainelManutencao $painel, Usuario $u, string $unidade, CarbonImmutable $inicioLocal, $areas): array
+    {
+        $consulta = AcessoOs::filtrar(OrdemServico::query(), $u)
+            ->when($unidade !== '', fn ($q) => $q->where('ordens_servico.unidade', $unidade))
+            ->whereIn('status', ['concluida', 'encerrada'])
+            ->where('concluida_em', '>=', $inicioLocal->utc())->where('concluida_em', '<', $inicioLocal->addMonth()->utc());
+        [$linhas] = $painel->linhasDeTempo($consulta);
+        $porArea = $linhas->groupBy('area_id');
+        $saida = [];
+        foreach ($areas as $a) {
+            $dela = $porArea[(int) $a->id] ?? collect();
+            if (! $a->ativo && $dela->isEmpty()) {
+                continue;
+            }
+            $ind = PainelManutencao::indicadores($dela);
+            $saida[] = ['area' => $a, 'os' => $ind['os'], 'atendimento' => $ind['atendimento'], 'reparo' => $ind['reparo']];
+        }
+
+        return $saida;
+    }
+
+    /**
+     * Quem pode alterar a área (e ver o check do celular): administrador da unidade dela; área "Todas" = quem administra
+     * mais de uma unidade ou a Manutenção (é lá que o escalonamento acontece).
+     */
+    public static function podeAlterarArea(Usuario $u, AreaExecutante $a): bool
+    {
+        return in_array((string) $a->unidade, $u->unidadesParaCadastro(), true)
+            || ($a->unidade === 'ambos' && in_array('manutencao', $u->areasAdministradas(), true));
+    }
+
+    /**
+     * Check "Tocar no celular dos gestores somente máquina parada" (21/12/2026): salva sozinho ao clicar (JSON). Quem
+     * e quando = Auditavel (atualizado_por/em); antes → depois no log do portal.
+     */
+    public function tocarSoMaquinaParada(Request $request, int $area): JsonResponse
+    {
+        $registro = AreaExecutante::findOrFail($area);
+        abort_unless(self::podeAlterarArea($request->user(), $registro), 403, 'Só o administrador da unidade da área altera este check.');
+        $dados = $request->validate(['tocar' => ['required', 'boolean']]);
+        $antes = (bool) $registro->tocar_so_maquina_parada;
+        $depois = (bool) $dados['tocar'];
+        if ($antes !== $depois) {
+            $registro->update(['tocar_so_maquina_parada' => $depois]);
+            Log::info('Área executante: "Tocar no celular dos gestores somente máquina parada" alterado', [
+                'area_id' => (int) $registro->id, 'area' => $registro->codigo, 'usuario_id' => (int) $request->user()->id,
+                'usuario' => $request->user()->nome, 'antes' => $antes, 'depois' => $depois, 'em' => now()->toIso8601String()]);
+        }
+
+        return response()->json(['ok' => true, 'tocar' => $depois,
+            'mensagem' => $depois ? 'Salvo: toca no celular só com máquina parada.' : 'Salvo: toca no celular em todos os chamados.']);
     }
 
     /** @return array{0: list<string>, 1: string} */
@@ -76,10 +162,19 @@ class CadastroManutencaoController extends Controller
             $dados[$campo.'_min'] = $min;
             unset($dados[$campo]);
         }
-        $registro->fill($dados)->save();
+        $novo = ! $registro->exists;
+        $registro->fill($dados);
+        $mudou = $registro->getDirty();
+        $antes = array_intersect_key($registro->getOriginal(), $mudou);
+        $registro->save();
+        if ($mudou !== []) {
+            // Quem e quando = Auditavel; o que mudou (antes → depois) no log do portal (21/12/2026).
+            Log::info($novo ? 'Área executante incluída' : 'Área executante alterada', ['area_id' => (int) $registro->id,
+                'usuario_id' => (int) $request->user()->id, 'usuario' => $request->user()->nome, 'antes' => $antes, 'depois' => $mudou]);
+        }
 
-        // Volta para a lista com o mesmo filtro de unidade.
-        return redirect()->route('os.cadastros.areas', array_filter(['unidade' => (string) $request->query('unidade', '')]))
+        // Volta para a lista com o mesmo filtro de unidade (e o mês do resumo).
+        return redirect()->route('os.cadastros.areas', array_filter(['unidade' => (string) $request->query('unidade', ''), 'mes' => (string) $request->query('mes', '')]))
             ->with('ok', "Área {$registro->nome} salva.");
     }
 

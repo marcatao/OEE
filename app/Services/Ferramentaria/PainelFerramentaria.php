@@ -24,6 +24,9 @@ use Illuminate\Support\Collection;
  * (quem vai apontar + lote → os.apontamentos.iniciar) e, no card com apontamento aberto, o encerramento ("Encerrar horas"
  * → os.apontamentos.encerrar; "Passar peças para outra etapa" → ferramentaria.lotes.passar). "Quem vai apontar" =
  * `quem`: o "Apontar como" do FilaApontamento (o próprio e, para quem aprova OS, os outros) só com os da Ferramentaria.
+ * 21/12/2026 (prévia aprovada): START de quem JÁ aponta em qualquer OS = erro no próprio pop-up (`apontando` de cada
+ * pessoa da lista; o servidor confere de novo com a mesma frase, `mensagemJaApontando`); o OK do card abre o pop-up
+ * (Quem → "Encerrar horas" com "Concluir a OS" ou "Passar peças", que reinicia o apontamento na etapa nova).
  */
 class PainelFerramentaria
 {
@@ -79,6 +82,8 @@ class PainelFerramentaria
         $prioridades = $usuario && ComponentesFerramentaria::gerePrioridades($usuario) ? app(ComponentesFerramentaria::class)->listaPrioridades() : [];
 
         $quem = $usuario ? self::quemPodeApontar($usuario) : collect();
+        // Quem da lista já está apontando (em QUALQUER OS): o START dele mostra o erro no pop-up.
+        $rodandoQuem = $quem->isEmpty() ? collect() : ApontamentoHoras::whereNull('fim')->whereIn('mantenedor_id', $quem->pluck('id')->all())->get()->keyBy(fn ($a) => (int) $a->mantenedor_id);
         $eu = $usuario ? AcessoOs::mantenedorDo($usuario) : null;
         $porOs = [];
         $dadosCards = [];
@@ -91,7 +96,8 @@ class PainelFerramentaria
         return ['etapas' => $etapas, 'colunas' => $colunas, 'rodando' => $rodando, 'total' => $cards->count(), 'cores' => $cores,
             'pecasTotais' => $pecasTotais, 'prioridades' => $prioridades, 'agora' => CarbonImmutable::now(config('oee.fuso_exibicao')),
             'abertos' => $abertos, 'dadosCards' => $dadosCards,
-            'quem' => $quem->map(fn (Mantenedor $m) => ['id' => (int) $m->id, 'nome' => $m->nomeExibicao()])->values()->all(),
+            'quem' => $quem->map(fn (Mantenedor $m) => ['id' => (int) $m->id, 'nome' => $m->nomeExibicao(),
+                'apontando' => isset($rodandoQuem[(int) $m->id]) ? self::mensagemJaApontando($rodandoQuem[(int) $m->id], $m->nomeExibicao()) : null])->values()->all(),
             'meuMantenedorId' => $eu ? (int) $eu->id : null];
     }
 
@@ -111,6 +117,20 @@ class PainelFerramentaria
             ->filter(fn (Mantenedor $m) => ($eu && (int) $m->id === (int) $eu->id) || in_array($m->unidade, ['ferramentaria', 'ambos'], true)
                 || $m->areas->contains(fn ($a) => $a->unidade === 'ferramentaria'))
             ->values();
+    }
+
+    /**
+     * "<nome> já está apontando na OS <nº> — <componente>. Para encerrar as horas ou concluir, use o OK dessa OS."
+     * (pedido do usuário em 21/12/2026). Componente = o do lote/componente do apontamento; sem ele, o título da OS.
+     */
+    public static function mensagemJaApontando(ApontamentoHoras $a, string $nome): string
+    {
+        $os = OrdemServico::withoutGlobalScopes()->find($a->ordem_servico_id);
+        $item = $a->ferr_lote_id ? LoteFerramentaria::find($a->ferr_lote_id)?->item : null;
+        $item ??= $a->ordem_componente_id ? ComponenteFerramentaria::where('ordem_componente_id', $a->ordem_componente_id)->first() : null;
+        $oque = $item?->nome() ?: (string) ($os?->titulo ?: 'sem componente');
+
+        return "{$nome} já está apontando na OS ".str_pad((string) $a->ordem_servico_id, 6, '0', STR_PAD_LEFT)." — {$oque}. Para encerrar as horas ou concluir, use o OK dessa OS.";
     }
 
     /**

@@ -157,14 +157,13 @@ class LotesFerramentaria
      * $quantidade menor que o lote ("Passar peças para outra etapa" do Painel TV) = só essas peças concluem a etapa e vão
      * num lote novo; o resto fica na etapa atual (e quem aponta nele continua apontando).
      */
-    public function ok(LoteFerramentaria $lote, ?int $proximaId, Usuario $usuario, ?int $quantidade = null): void
+    /** @return ?LoteFerramentaria o lote em que as peças estão agora (null = concluíram o roteiro) — 21/12/2026, para o painel reiniciar o apontamento nele. */
+    public function ok(LoteFerramentaria $lote, ?int $proximaId, Usuario $usuario, ?int $quantidade = null): ?LoteFerramentaria
     {
         $item = $this->itemAberto($lote);
         $this->exigirLoteEmAndamento($lote);
         if ($quantidade !== null && $quantidade !== (int) $lote->quantidade) {
-            $this->okParcial($lote, $item, $quantidade, $proximaId, $usuario);
-
-            return;
+            return $this->destino($this->okParcial($lote, $item, $quantidade, $proximaId, $usuario));
         }
         $outros = $this->apontando($lote, $item);
         if ($outros->isNotEmpty()) {
@@ -185,15 +184,29 @@ class LotesFerramentaria
             $this->juntar($item, $usuario);
             $this->atualizarComponente($item);
         });
+
+        return $this->destino($lote);
+    }
+
+    /** Onde as peças ficaram depois do OK: o lote (ou aquele em que ele foi juntado), se ainda está numa etapa. */
+    private function destino(LoteFerramentaria $lote): ?LoteFerramentaria
+    {
+        $lote = LoteFerramentaria::find($lote->id);
+        if ($lote?->juntado_no_id) {
+            $lote = LoteFerramentaria::find($lote->juntado_no_id);
+        }
+
+        return $lote && ! $lote->concluido_em && ! $lote->encerrado_em && $lote->etapa_atual_id ? $lote : null;
     }
 
     /** OK de só $quantidade peças do lote: elas concluem a etapa atual e vão num lote novo para a próxima. */
-    private function okParcial(LoteFerramentaria $lote, ComponenteFerramentaria $item, int $quantidade, ?int $proximaId, Usuario $usuario): void
+    private function okParcial(LoteFerramentaria $lote, ComponenteFerramentaria $item, int $quantidade, ?int $proximaId, Usuario $usuario): LoteFerramentaria
     {
         if ($quantidade < 1 || $quantidade > $lote->quantidade) {
             throw ValidationException::withMessages(['quantidade' => 'Informe de 1 a '.$lote->quantidade.' peça(s).']);
         }
-        DB::transaction(function () use ($lote, $item, $quantidade, $proximaId, $usuario) {
+
+        return DB::transaction(function () use ($lote, $item, $quantidade, $proximaId, $usuario) {
             $lote = $this->travar($lote);
             if ($quantidade > $lote->quantidade - 1) {
                 throw ValidationException::withMessages(['quantidade' => 'O lote mudou: agora tem '.$lote->rotuloPecas().'.']);
@@ -211,6 +224,8 @@ class LotesFerramentaria
                 .($proxima ? " → {$proxima->etapa?->nome}" : ' — todas as etapas do roteiro')." (ficaram {$lote->rotuloPecas()} em {$de}).", $usuario);
             $this->juntar($item, $usuario);
             $this->atualizarComponente($item);
+
+            return $novo;
         });
     }
 
