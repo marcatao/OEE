@@ -49,7 +49,7 @@ class PainelTest extends TestCase
         $this->actingAs($this->usuario('operador', 'op@empresa.com', ['calculadora']))
             ->get('/oee/producao/inicio')->assertOk()
             ->assertDontSee('img/alumbra-logo.svg')->assertSee('img/alumbra-icone.svg')
-            ->assertSee('INTRANET')->assertSee('Módulo Produção')
+            ->assertSee('INTRANET')->assertSee('Módulo OEE')
             ->assertSee('Recolher menu')->assertSee('Acesso rápido')->assertSee('Calculadora de OEE')
             ->assertDontSee('Dashboard por máquina')->assertDontSee('Plantas e linhas');
     }
@@ -59,8 +59,9 @@ class PainelTest extends TestCase
         // 04/12/2026: sem a seção Administração — Máquinas, Plantas e linhas e Calendários em Produção e em Ordens de
         // serviço; Dispositivos IoT e Centros de custo na Segurança (só o Administrador de Tecnologia).
         $this->actingAs($this->usuario('admin', 'admin@empresa.com'))->get('/oee/integra')->assertOk()
-            ->assertSeeInOrder(['Dashboards', 'Dashboard por máquina', 'Timeline', 'Produção', 'Apontamento real', 'Apontamentos OP', 'Ordens de produção',
-                'Legendas', 'Máquinas', 'Plantas e linhas', 'Calendários', 'Calculadora de OEE',
+            // 21/12/2026: Dashboards + Produção = módulo OEE, com os submódulos Dashboards, Produção, Relatórios e Cadastros.
+            ->assertSeeInOrder(['OEE', 'Dashboards', 'Dashboard por máquina', 'Timeline', 'Produção', 'Apontamento real', 'Apontamentos OP', 'Ordens de produção',
+                'Relatórios', 'Falta de produtos (mensal)', 'Calculadora de OEE', 'Cadastros', 'Máquinas', 'Plantas e linhas', 'Calendários', 'Legendas',
                 'Ordens de serviço', 'Componentes', 'Máquinas', 'Plantas e linhas', 'Calendários',
                 'Segurança', 'Usuários', 'Grupos', 'Painel de logins', 'Histórico de logins', 'Acesso às páginas', 'Sessões ativas',
                 'Dispositivos IoT', 'Centros de custo', 'Banco de dados']);

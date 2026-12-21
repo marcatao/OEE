@@ -55,6 +55,15 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   unidades em que é solicitante; cadastros = `perfil:admin_producao,admin_tecnologia,
   admin_ferramentaria`. Use `Usuario::pode()`, `ehAdmin()`, `podeSeguranca()`, `temPerfil()`, `areasAdministradas()` e
   `App\Support\Unidades::areas()` (nunca escreva a lista de áreas fixa no código).
+- **Módulo OEE** (menu lateral, pedido do usuário em 21/12/2026): os antigos blocos Dashboards e Produção viraram UM
+  bloco "OEE" (`layouts.partials.menu.oee`, `data-bloco="oee"`) com SUBMÓDULOS (subtítulos `.menu-subsecao`):
+  Dashboards (Início, Dashboard por máquina, Timeline, Produção por hora), Produção (Apontamento real, Apontamentos OP,
+  Ordens de produção, Empenhos OP, Falta de produtos, Estruturas, Roteiros, Ferramentas), Relatórios (Falta de produtos
+  mensal — `falta-produtos.relatorio`, agora no menu — e Calculadora de OEE) e Cadastros (Máquinas, Plantas e linhas,
+  Calendários, Legendas, Operadores, Mão de obra). Regra ÚNICA em `App\Support\MenuOee::submodulos` (submódulo sem link
+  some). Só a organização mudou: ACESSOS IGUAIS (mesmas permissões/condições de cada link, rotas e endereços; pedido do
+  usuário). `ModuloAtual` = chave `oee` ("Módulo OEE"); `MenusPermissoes` agrupa as páginas em "OEE". Página nova do
+  OEE: acrescente em `MenuOee` e o padrão da rota em `ModuloAtual::MODULOS['oee']`.
 - **Controle de APIs** (Segurança › Controle de APIs, `admin.apis`, pedido do usuário em 21/12/2026; permissão RESTRITA
   `seguranca_apis`): as APIs que o portal OFERECE ficam em `config/apis.php` (catálogo por prefixo do NOME da rota:
   `api.app.`, `api.iot.`, `api.teams.`, `site.api.`); os endpoints são lidos das rotas (`ControleApis::endpoints`: método,

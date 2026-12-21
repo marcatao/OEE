@@ -45,7 +45,7 @@ class TourBoasVindas
 
         if ($comMenu) {
             $passos[] = $this->passo('menu', 'Menu dos módulos', [
-                'Aqui ficam os módulos que você pode usar. Cada seção (Produção, Ordens de serviço, Portaria…) abre e fecha ao clicar no título.',
+                'Aqui ficam os módulos que você pode usar. Cada seção (OEE, Ordens de serviço, Portaria…) abre e fecha ao clicar no título.',
                 'Você só vê o que o seu perfil libera. No celular, o menu abre pelo botão ☰ no canto de cima.',
             ], ['.menu-lateral nav']);
         } elseif ($u->temMenu()) {

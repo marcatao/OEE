@@ -46,77 +46,10 @@
           <div class="menu-itens" data-menu-favoritos-itens></div>
         </div>
 
-        {{-- Seções recolhíveis: o título abre e fecha a lista (o navegador lembra). A seção da página atual fica aberta. --}}
-        @if ($u->pode('dashboard_maquina') || $u->pode('timeline') || $u->pode('producao_hora'))
-          <div class="menu-bloco" data-bloco="dashboards" @if (\App\Support\ModuloAtual::eh('dashboards')) data-modulo-atual @endif>
-            @include('layouts.partials.menu-secao', ['titulo' => 'Dashboards'])
-            <div class="menu-itens">
-              @if ($u->pode('dashboard_maquina'))
-                @include('layouts.partials.menu-link', ['rota' => 'dashboard.maquinas', 'rotulo' => 'Dashboard por máquina', 'icone' => 'dashboard', 'ativo' => 'dashboard.*'])
-              @endif
-              @if ($u->pode('timeline'))
-                @include('layouts.partials.menu-link', ['rota' => 'timeline', 'rotulo' => 'Timeline', 'icone' => 'timeline'])
-              @endif
-              @if ($u->pode('producao_hora'))
-                @include('layouts.partials.menu-link', ['rota' => 'producao-hora', 'rotulo' => 'Produção por hora', 'icone' => 'barras'])
-              @endif
-            </div>
-          </div>
-        @endif
+        {{-- Seções recolhíveis: o título abre e fecha a lista. A seção da página atual fica aberta. --}}
+        @include('layouts.partials.menu.oee')
 
-        @php($inicioProducao = collect(config('oee.permissoes_inicio_producao', []))->contains(fn ($p) => $u->pode($p)))
-        @if ($inicioProducao || $u->ehAdmin())
-          <div class="menu-bloco" data-bloco="producao" @if (\App\Support\ModuloAtual::eh('producao')) data-modulo-atual @endif>
-            @include('layouts.partials.menu-secao', ['titulo' => 'Produção'])
-            <div class="menu-itens">
-              @if ($inicioProducao)
-                @include('layouts.partials.menu-link', ['rota' => 'producao.inicio', 'rotulo' => 'Início', 'icone' => 'painel'])
-              @endif
-              @if ($u->pode('apontamentos'))
-                @include('layouts.partials.menu-link', ['rota' => 'apontamentos.index', 'rotulo' => 'Apontamento real', 'icone' => 'apontamento', 'ativo' => 'apontamentos.*'])
-              @endif
-              @if ($u->pode('apontamentos_producao'))
-                @include('layouts.partials.menu-link', ['rota' => 'apontamentos-producao.index', 'rotulo' => 'Apontamentos OP', 'icone' => 'movimento', 'ativo' => 'apontamentos-producao.*'])
-              @endif
-              @if ($u->pode('empenhos_op'))
-                @include('layouts.partials.menu-link', ['rota' => 'empenhos-op.index', 'rotulo' => 'Empenhos OP', 'icone' => 'caixa', 'ativo' => 'empenhos-op.*'])
-              @endif
-              @if ($u->pode('falta_produtos'))
-                @include('layouts.partials.menu-link', ['rota' => 'falta-produtos.index', 'rotulo' => 'Falta de produtos', 'icone' => 'alerta', 'ativo' => 'falta-produtos.*'])
-              @endif
-              @if ($u->pode('ordens_producao'))
-                @include('layouts.partials.menu-link', ['rota' => 'ordens-producao.index', 'rotulo' => 'Ordens de produção', 'icone' => 'ordem_producao', 'ativo' => 'ordens-producao.*'])
-              @endif
-              @if ($u->pode('estruturas'))
-                @include('layouts.partials.menu-link', ['rota' => 'estruturas.index', 'rotulo' => 'Estruturas de produto', 'icone' => 'estrutura', 'ativo' => 'estruturas.*'])
-              @endif
-              @if ($u->pode('roteiros'))
-                @include('layouts.partials.menu-link', ['rota' => 'roteiros.index', 'rotulo' => 'Roteiros de operação', 'icone' => 'roteiro', 'ativo' => 'roteiros.*'])
-              @endif
-              @if ($u->pode('ferramentas'))
-                @include('layouts.partials.menu-link', ['rota' => 'ferramentas.index', 'rotulo' => 'Ferramentas', 'icone' => 'ferramenta', 'ativo' => 'ferramentas.*'])
-              @endif
-              @if ($u->pode('operadores'))
-                @include('layouts.partials.menu-link', ['rota' => 'operadores.index', 'rotulo' => 'Operadores', 'icone' => 'usuarios', 'ativo' => 'operadores.*'])
-              @endif
-              @if ($u->pode('mao_obra'))
-                @include('layouts.partials.menu-link', ['rota' => 'mao-de-obra.index', 'rotulo' => 'Mão de obra', 'icone' => 'relogio', 'ativo' => 'mao-de-obra.*'])
-              @endif
-              @if ($u->ehAdmin())
-                @include('layouts.partials.menu-link', ['rota' => 'admin.legendas.index', 'rotulo' => 'Legendas', 'icone' => 'legenda', 'ativo' => 'admin.legendas.*'])
-                {{-- Vindos de Administração (04/12/2026); também aparecem em Ordens de serviço. --}}
-                @include('layouts.partials.menu-link', ['rota' => 'admin.maquinas.index', 'rotulo' => 'Máquinas', 'icone' => 'maquina', 'ativo' => 'admin.maquinas.*'])
-                @include('layouts.partials.menu-link', ['rota' => 'admin.estrutura', 'rotulo' => 'Plantas e linhas', 'icone' => 'estrutura', 'ativo' => 'admin.estrutura*'])
-                @include('layouts.partials.menu-link', ['rota' => 'admin.calendarios.index', 'rotulo' => 'Calendários', 'icone' => 'calendario', 'ativo' => 'admin.calendarios.*'])
-              @endif
-              @if ($u->pode('calculadora'))
-                @include('layouts.partials.menu-link', ['rota' => 'calculadora', 'rotulo' => 'Calculadora de OEE', 'icone' => 'calculadora'])
-              @endif
-            </div>
-          </div>
-        @endif
-
-        {{-- Ordem do menu (pedido do usuário em 18/12/2026): Dashboards, Produção, Ordens de serviço, Manutenção,
+        {{-- Ordem do menu (pedido do usuário em 18/12/2026; Dashboards + Produção = OEE em 21/12/2026): OEE, Ordens de serviço, Manutenção,
              Ferramentaria, Tecnologia, Compras, Faturamento, Portaria, Recursos humanos, Webmaster e Segurança. Os quatro
              blocos de chamados seguem a regra única App\Support\MenuOrdensServico; os outros ficam como eram. --}}
         @foreach (['ordens-servico', 'manutencao', 'ferramentaria', 'tecnologia'] as $bloco)

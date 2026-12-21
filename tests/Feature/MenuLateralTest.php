@@ -37,7 +37,7 @@ class MenuLateralTest extends TestCase
         // Cada tela abre só o seu módulo — inclusive telas internas sem link próprio no menu.
         $this->assertSame(['ordens-servico'], $abertas('/oee/ordens-de-servico/ordens'));
         $this->assertSame(['ordens-servico'], $abertas('/oee/ordens-de-servico/cadastros/ativos/novo'));
-        $this->assertSame(['dashboards'], $abertas('/oee/dashboards/timeline'));
+        $this->assertSame(['oee'], $abertas('/oee/dashboards/timeline'));
         $this->assertSame(['ordens-servico'], $abertas('/oee/admin/maquinas')); // Máquinas também está em Produção; abre Ordens de serviço
         $this->assertSame(['seguranca'], $abertas('/oee/admin/dispositivos-iot'));
         $this->assertSame(['seguranca'], $abertas('/oee/cadastros/logins/usuarios'));

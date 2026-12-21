@@ -81,7 +81,7 @@ class MenuEscalonamentoTempoRealTest extends TestCase
     public function test_menu_na_ordem_nova_e_blocos_de_unidade_abrem_filtrados(): void
     {
         $html = $this->menu($this->usuario(['admin_producao'], 'adm@empresa.com'));
-        $ordem = array_map(fn ($b) => strpos($html, 'data-bloco="'.$b.'"'), ['dashboards', 'producao', 'ordens-servico', 'manutencao', 'tecnologia']);
+        $ordem = array_map(fn ($b) => strpos($html, 'data-bloco="'.$b.'"'), ['oee', 'ordens-servico', 'manutencao', 'tecnologia']);
         $this->assertNotContains(false, $ordem);
         $this->assertSame($ordem, collect($ordem)->sort()->values()->all(), 'Blocos fora da ordem pedida.');
         // Bloco Manutenção: as mesmas telas, filtradas pela unidade.

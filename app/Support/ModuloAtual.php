@@ -12,9 +12,10 @@ final class ModuloAtual
     public const MODULOS = [
         'integra' => ['Integra', ['integra.*']],
         'sugestoes' => ['Sugestões e melhorias', ['sugestoes.*']],
-        'dashboards' => ['Dashboards', ['dashboard.*', 'timeline*', 'producao-hora*']],
-        'producao' => ['Produção', ['producao.inicio', 'apontamentos.*', 'apontamentos-producao.*', 'empenhos-op.*', 'falta-produtos.*',
-            'ordens-producao.*', 'estruturas.*', 'roteiros.*', 'ferramentas.*', 'mao-de-obra.*', 'operadores.*', 'admin.legendas.*', 'calculadora*']],
+        // OEE (21/12/2026): os antigos módulos Dashboards e Produção, com submódulos no menu (App\Support\MenuOee).
+        'oee' => ['OEE', ['dashboard.*', 'timeline*', 'producao-hora*', 'producao.inicio', 'apontamentos.*', 'apontamentos-producao.*',
+            'empenhos-op.*', 'falta-produtos.*', 'ordens-producao.*', 'estruturas.*', 'roteiros.*', 'ferramentas.*', 'mao-de-obra.*',
+            'operadores.*', 'admin.legendas.*', 'calculadora*']],
         'faturamento' => ['Faturamento', ['faturamento.*']],
         // Compras (18/12/2026): por enquanto só o Administrador de Tecnologia.
         'compras' => ['Compras', ['compras.*']],

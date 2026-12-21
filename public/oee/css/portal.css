@@ -225,6 +225,7 @@ code { font-family:Consolas, "Cascadia Mono", monospace; font-size:.9em; }
   /* Menu só com ícones: as seções viram um traço e todos os itens aparecem (não há título para abrir). */
   .menu-recolhido .menu-secao { height:1px; padding:0; margin:.7rem .5rem; background:var(--menu-borda); color:transparent; pointer-events:none; }
   .menu-recolhido .menu-secao-texto, .menu-recolhido .menu-secao-seta { display:none; }
+  .menu-recolhido .menu-subsecao { display:none; }
   .menu-recolhido .menu-bloco.fechado .menu-itens { display:block; }
   .menu-recolhido .menu-lateral nav a, .menu-recolhido .menu-grupo summary, .menu-recolhido .menu-recolher { justify-content:center; padding-left:0; padding-right:0; }
   .menu-recolhido .menu-marca { justify-content:center; padding:0; }
@@ -4788,3 +4789,8 @@ dialog.aex-painel::backdrop { background:var(--fundo-escurecido); }
   .cegonha-coracoes i:nth-child(odd) { top:30%; } .cegonha-coracoes i:nth-child(even) { top:70%; }
   .cegonha-brilho { opacity:.8; }
 }
+
+/* ---------- Menu: subtítulos dos submódulos (módulo OEE: Dashboards, Produção, Relatórios, Cadastros) ---------- */
+.menu-subsecao { display:flex; align-items:center; gap:.45rem; margin:.6rem 0 .1rem; padding:0 .65rem; font-size:.74rem; font-weight:600; letter-spacing:.02em; color:var(--destaque); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.menu-subsecao::after { content:''; flex:1; height:1px; background:var(--menu-borda); }
+.menu-itens > .menu-subsecao:first-child { margin-top:.15rem; }
