@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **188** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **189** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -2683,6 +2683,15 @@ erDiagram
         datetime entra_situacao_em
         datetime bloqueado_no_portal_em
     }
+    usuarios_protheus {
+        bigint id PK
+        nvarchar(10) codigo UK
+        nvarchar(25) login
+        nvarchar(60) nome
+        nvarchar(100) email
+        bit bloqueado
+        datetime sincronizado_em
+    }
     versoes_aplicativo {
         bigint id PK
         int codigo UK
@@ -3199,6 +3208,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`usuario_perfis`](#usuario_perfis) | Sistema | `id` | 5 | 2 |
 | [`usuario_permissoes`](#usuario_permissoes) | Sistema | `usuario_id, permissao` | 4 | 2 |
 | [`usuarios`](#usuarios) | Sistema | `id` | 32 | 0 |
+| [`usuarios_protheus`](#usuarios_protheus) | Sistema | `id` | 7 | 0 |
 | [`versoes_aplicativo`](#versoes_aplicativo) | Sistema | `id` | 16 | 3 |
 
 ### PORT001
@@ -7303,6 +7313,22 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 **Índices:** `usuarios_entra_oid_unique` único (entra_oid) · `usuarios_email_index` (email) · `usuarios_usuario_protheus_index` (usuario_protheus) · `usuarios_id_protheus_index` (id_protheus)
 
 **Regras (CHECK, só no SQL Server):** `ck_usuarios_perfil`: `perfil IN ('sem_acesso', 'operador', 'admin')`
+
+### usuarios_protheus
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `codigo` | `nvarchar(10)` | não |  |  |
+| `login` | `nvarchar(25)` | sim |  |  |
+| `nome` | `nvarchar(60)` | sim |  |  |
+| `email` | `nvarchar(100)` | sim |  |  |
+| `bloqueado` | `bit` | sim |  |  |
+| `sincronizado_em` | `datetime` | sim |  |  |
+
+**Índices:** `usuarios_protheus_codigo_unique` único (codigo)
 
 ### versoes_aplicativo
 

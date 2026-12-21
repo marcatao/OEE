@@ -366,6 +366,13 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   última aprovação, e vincula cada um a um USUÁRIO DO PORTAL (`compras_aprovadores`, `AprovadorCompra`, Auditavel; em
   branco = volta ao automático, a linha nunca é apagada). Regra ÚNICA `App\Services\Compras\AprovadoresCompras::usuariosDe`:
   vínculo da tela > `usuarios.id_protheus` = CR_USER; usada em "Quem pode aprovar" e na alçada da página do pedido.
+  **Usuários do Protheus no cadastro** (pedido do usuário em 21/12/2026): a procedure dos pedidos copia a SYS_USR (USR_ID,
+  USR_CODIGO = login, nome, e-mail, USR_MSBLQL; sem ela, os compradores da SY1) em `usuarios_protheus` (MERGE pelo código,
+  nunca apaga); regra ÚNICA `App\Services\Compras\UsuariosProtheus`: vincular na tela Aprovadores (aprovador → CR_USER da
+  alçada mais recente; seção **Compradores** = C7_USER, rota `compras.aprovadores.comprador`, em branco tira o ID) grava
+  `usuarios.id_protheus` + `usuario_protheus` no usuário escolhido (explícito: quem tinha o mesmo ID perde, a tela avisa);
+  depois de cada sincronização (`'depois'` do item em `config/protheus.php`, `SincronizadorProtheus::depoisDaProcedure`)
+  `aplicarVinculos` só PREENCHE (ID vazio/igual e ninguém mais com ele) e atualiza o login; conflito = aviso na linha.
   Testes: `PedidosCompraProtheusTest`.
 - `estruturas_produto` (SG1) e `roteiros_operacao` (SG2) são cópias (só consulta). `ferramentas` (SH4) é **mista**:
   campos `h4_*` vêm do Protheus a cada sincronização; `h4_qtdcavativas` (nasce = `h4_qtdcav`, nunca maior, editável

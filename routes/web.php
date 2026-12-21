@@ -354,6 +354,8 @@ Route::middleware('auth')->group(function () {
         ->middleware('permissao:compras_pedidos')->name('compras.aprovadores');
     Route::post('compras/aprovadores/vincular', [AprovadorCompraController::class, 'vincular'])
         ->middleware('permissao:compras_pedidos')->name('compras.aprovadores.vincular');
+    Route::post('compras/aprovadores/comprador', [AprovadorCompraController::class, 'vincularComprador'])
+        ->middleware('permissao:compras_pedidos')->name('compras.aprovadores.comprador');
     Route::post('compras/tags', [PedidoCompraProtheusController::class, 'incluirTag'])
         ->middleware('permissao:compras_pedidos')->name('compras.tags.incluir');
     Route::post('compras/tags/{tag}/remover', [PedidoCompraProtheusController::class, 'removerTag'])->whereNumber('tag')

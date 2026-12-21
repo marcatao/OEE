@@ -23,6 +23,10 @@
  * execução seguinte relê a SC7 inteira UMA vez. A antiga coluna c7_cc_des não é mais lida nem gravada.
  * Comprador: nome do usuário do Protheus do C7_USER — SYS_USR (USR_ID → USR_NOME) e, sem ele, o cadastro de compradores
  * SY1 (Y1_USER → Y1_NOME); cada tabela só se existir. Grava comprador_nome só onde mudou (não mexe nas marcas).
+ * Usuários do Protheus (pedido do usuário em 21/12/2026): copia o cadastro SYS_USR (USR_ID = código usado no C7_USER e no
+ * CR_USER, USR_CODIGO = login, USR_NOME, USR_EMAIL, USR_MSBLQL; colunas que faltarem vêm vazias) e, sem ele, os
+ * compradores da SY1 → dbo.usuarios_protheus (MERGE pelo código; nunca apaga). O PHP usa para gravar o ID e o login do
+ * Protheus no usuário do portal vinculado (App\Services\Compras\UsuariosProtheus).
  * Devolve uma linha: lidos, novos, atualizados, excluidos, ignorados, ultimo_recno, modo, aprovacoes_lidas,
  * aprovacoes_novas, aprovacoes_atualizadas, aprovacoes_excluidas, modo_aprovacoes, fornecedores_ligados.
  */
@@ -40,6 +44,7 @@ BEGIN
     DECLARE @lidos int, @ultimo int, @excluidos int = 0, @ignorados int = 0, @ligados int = 0;
     DECLARE @lidosCr int = 0, @excluidosCr int = 0, @temCcDes int = 0, @ccDes nvarchar(60);
     DECLARE @temSysUsr int = 0, @temSy1 int = 0, @compradores int = 0;
+    DECLARE @temUsrCodigo int = 0, @temUsrEmail int = 0, @temUsrBlq int = 0, @usuariosProtheus int = 0;
     DECLARE @acoes TABLE (acao nvarchar(10), id bigint);
     DECLARE @acoesCr TABLE (acao nvarchar(10));
 
@@ -211,6 +216,36 @@ BEGIN
         EXEC sp_executesql @sql;
     END;
 
+    -- Cadastro dos usuários do Protheus (SYS_USR; sem ela, os compradores da SY1).
+    CREATE TABLE #usr (codigo nvarchar(10) COLLATE DATABASE_DEFAULT NOT NULL, login nvarchar(25) COLLATE DATABASE_DEFAULT NULL,
+        nome nvarchar(60) COLLATE DATABASE_DEFAULT NULL, email nvarchar(100) COLLATE DATABASE_DEFAULT NULL, bloqueado bit NULL);
+    IF ISNULL(@temSysUsr, 0) > 0
+    BEGIN
+        SET @remota = N'SELECT COLUMN_NAME FROM CMT8F4_145045_PR_PD.INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = ''SYS_USR'' '
+            + N'AND COLUMN_NAME IN (''USR_CODIGO'', ''USR_EMAIL'', ''USR_MSBLQL'')';
+        SET @sql = N'SELECT @c = SUM(CASE WHEN COLUMN_NAME = ''USR_CODIGO'' THEN 1 ELSE 0 END), '
+            + N'@e = SUM(CASE WHEN COLUMN_NAME = ''USR_EMAIL'' THEN 1 ELSE 0 END), '
+            + N'@b = SUM(CASE WHEN COLUMN_NAME = ''USR_MSBLQL'' THEN 1 ELSE 0 END) '
+            + N'FROM OPENQUERY(ALUMBRAPRD, ''' + REPLACE(@remota, N'''', N'''''') + N''')';
+        EXEC sp_executesql @sql, N'@c int OUTPUT, @e int OUTPUT, @b int OUTPUT',
+            @c = @temUsrCodigo OUTPUT, @e = @temUsrEmail OUTPUT, @b = @temUsrBlq OUTPUT;
+        SET @remota = N'SELECT USR_ID, USR_NOME, '
+            + CASE WHEN ISNULL(@temUsrCodigo, 0) > 0 THEN N'USR_CODIGO' ELSE N'CAST(NULL AS varchar(25)) AS USR_CODIGO' END + N', '
+            + CASE WHEN ISNULL(@temUsrEmail, 0) > 0 THEN N'USR_EMAIL' ELSE N'CAST(NULL AS varchar(100)) AS USR_EMAIL' END + N', '
+            + CASE WHEN ISNULL(@temUsrBlq, 0) > 0 THEN N'USR_MSBLQL' ELSE N'CAST(NULL AS varchar(1)) AS USR_MSBLQL' END
+            + N' FROM CMT8F4_145045_PR_PD.dbo.SYS_USR WHERE D_E_L_E_T_ = '' ''';
+        SET @sql = N'INSERT INTO #usr (codigo, login, nome, email, bloqueado) SELECT LEFT(RTRIM(USR_ID), 10), '
+            + N'NULLIF(LEFT(RTRIM(ISNULL(USR_CODIGO, '''')), 25), ''''), NULLIF(LEFT(RTRIM(ISNULL(USR_NOME, '''')), 60), ''''), '
+            + N'NULLIF(LEFT(RTRIM(ISNULL(USR_EMAIL, '''')), 100), ''''), '
+            + N'CASE WHEN USR_MSBLQL IS NULL THEN NULL WHEN RTRIM(USR_MSBLQL) = ''1'' THEN 1 ELSE 0 END '
+            + N'FROM OPENQUERY(ALUMBRAPRD, ''' + REPLACE(@remota, N'''', N'''''') + N''') WHERE RTRIM(ISNULL(USR_ID, '''')) <> ''''';
+        EXEC sp_executesql @sql;
+    END;
+    INSERT INTO #usr (codigo, nome)
+    SELECT c.codigo, MIN(c.nome) FROM #comp c
+    WHERE c.prioridade = 2 AND NOT EXISTS (SELECT 1 FROM #usr u WHERE u.codigo = c.codigo)
+    GROUP BY c.codigo;
+
     BEGIN TRANSACTION;
 
     -- 3) Saem do portal: os excluídos no Protheus e, na carga completa, os que não vieram.
@@ -309,6 +344,20 @@ BEGIN
     WHERE ISNULL(p.comprador_nome, N'') <> n.nome;
     SET @compradores = @@ROWCOUNT;
 
+    -- 8) Cadastro dos usuários do Protheus (um por código; só grava o que mudou; nunca apaga).
+    WITH origem AS (
+        SELECT codigo, login, nome, email, bloqueado,
+               ROW_NUMBER() OVER (PARTITION BY codigo ORDER BY CASE WHEN login IS NULL THEN 1 ELSE 0 END, nome) AS ordem
+        FROM #usr
+    )
+    MERGE dbo.usuarios_protheus WITH (HOLDLOCK) AS t
+    USING (SELECT codigo, login, nome, email, bloqueado FROM origem WHERE ordem = 1) AS s ON t.codigo = s.codigo
+    WHEN MATCHED AND EXISTS (SELECT s.login, s.nome, s.email, s.bloqueado EXCEPT SELECT t.login, t.nome, t.email, t.bloqueado)
+        THEN UPDATE SET login = s.login, nome = s.nome, email = s.email, bloqueado = s.bloqueado, sincronizado_em = @agora
+    WHEN NOT MATCHED BY TARGET THEN INSERT (codigo, login, nome, email, bloqueado, sincronizado_em)
+        VALUES (s.codigo, s.login, s.nome, s.email, s.bloqueado, @agora);
+    SET @usuariosProtheus = @@ROWCOUNT;
+
     COMMIT TRANSACTION;
 
     SELECT ISNULL(@lidos, 0) AS lidos,
@@ -324,5 +373,6 @@ BEGIN
            @excluidosCr AS aprovacoes_excluidas,
            @modoCr AS modo_aprovacoes,
            @ligados AS fornecedores_ligados,
-           @compradores AS compradores_atualizados;
+           @compradores AS compradores_atualizados,
+           @usuariosProtheus AS usuarios_protheus_atualizados;
 END

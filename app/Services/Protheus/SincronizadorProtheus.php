@@ -277,8 +277,26 @@ class SincronizadorProtheus
         foreach (['lidos', 'novos', 'atualizados', 'ignorados', 'excluidos'] as $campo) {
             $totais[$campo] = (int) ($r[$campo] ?? 0);
         }
+        $this->depoisDaProcedure($item);
 
         return $this->terminar($registro, 'sucesso', $totais + ['ultimo_recno' => isset($r['ultimo_recno']) ? (int) $r['ultimo_recno'] : null]);
+    }
+
+    /**
+     * Passo em PHP depois da procedure (config "depois" = [classe, método], só tabelas do portal; ex.: gravar o ID do
+     * Protheus nos usuários vinculados). Falha aqui não desfaz a sincronização: vai para o log.
+     */
+    private function depoisDaProcedure(array $item): void
+    {
+        if (empty($item['depois']) || ! is_array($item['depois'])) {
+            return;
+        }
+        [$classe, $metodo] = $item['depois'];
+        try {
+            app($classe)->{$metodo}();
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**

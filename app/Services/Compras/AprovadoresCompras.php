@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
  *   2) sem ele (ou com ele em branco), o usuário do portal cujo "ID Protheus" (usuarios.id_protheus) é o CR_USER da
  *      alçada (automático). A linha do vínculo nunca é apagada: em branco = volta ao automático.
  * Chave do aprovador = CR_APROV (ou o CR_USER quando o código vem vazio).
+ * Vincular na tela também grava o ID e o login do Protheus no cadastro do usuário do portal (regra em UsuariosProtheus).
  */
 final class AprovadoresCompras
 {
@@ -70,16 +71,27 @@ final class AprovadoresCompras
             ->get(['cr_filial', 'cr_num', 'cr_aprov', 'cr_user', 'cr_grupo', 'cr_status', 'cr_datalib', 'cr_emissao', 'cr_total', 'aprovador_nome']);
         $usuarios = $this->usuariosDe($linhas);
         $manuais = AprovadorCompra::with('atualizadoPor', 'criadoPor')->get()->keyBy('aprovador_cod');
+        $codigosProtheus = $linhas->pluck('cr_user')->map(fn ($c) => trim((string) $c))->filter()->unique()->values();
+        $protheus = app(UsuariosProtheus::class);
+        $cadastro = $protheus->cadastro($codigosProtheus);
+        $donos = $codigosProtheus->isEmpty() ? collect()
+            : Usuario::whereIn('id_protheus', $codigosProtheus->all())->get()->keyBy(fn ($u) => trim((string) $u->id_protheus));
         $termo = Str::lower(Str::ascii(trim($busca)));
 
         return $linhas->groupBy(fn ($a) => self::chave($a))->filter(fn ($g, $chave) => $chave !== '')
-            ->map(function (Collection $g, string $chave) use ($usuarios, $manuais) {
+            ->map(function (Collection $g, string $chave) use ($usuarios, $manuais, $protheus, $cadastro, $donos) {
                 $nome = trim((string) $g->pluck('aprovador_nome')->filter(fn ($n) => trim((string) $n) !== '')->first());
                 $pedidos = fn ($status) => $g->where('cr_status', $status)->unique(fn ($a) => rtrim($a->cr_filial).'|'.trim($a->cr_num));
                 $aguardando = $pedidos('02');
                 $manual = $manuais->get($chave);
+                $codigoProtheus = trim((string) $g->where('cr_user', '<>', '')->sortByDesc('cr_emissao')->first()?->cr_user);
+                $usuario = $usuarios[$chave]['usuario'] ?? null;
 
                 return [
+                    'codigo_protheus' => $codigoProtheus,
+                    'login_protheus' => $cadastro->get($codigoProtheus)?->login,
+                    'cadastro' => ($usuarios[$chave]['origem'] ?? null) === 'manual'
+                        ? $protheus->situacao($usuario, $codigoProtheus, $donos->get($codigoProtheus)) : null,
                     'codigo' => $chave,
                     'nome' => $nome !== '' ? $nome : 'Aprovador '.$chave,
                     'usuarios_protheus' => $g->pluck('cr_user')->map(fn ($c) => trim((string) $c))->filter()->unique()->values()->all(),
@@ -105,8 +117,23 @@ final class AprovadoresCompras
             ->sortBy([['aguardando', 'desc'], ['nome', 'asc']])->values();
     }
 
-    /** Vincula o aprovador a um usuário do portal (null = volta ao automático pelo ID Protheus). False se nada mudou. */
-    public function vincular(string $codigo, ?int $usuarioId): bool
+    /**
+     * Vincula o aprovador a um usuário do portal (null = volta ao automático pelo ID Protheus) e grava o ID/login do
+     * Protheus no cadastro do usuário escolhido.
+     *
+     * @return array{mudou: bool, cadastro: array{situacao: string, outro: ?Usuario}|null}
+     */
+    public function vincular(string $codigo, ?int $usuarioId): array
+    {
+        $mudou = $this->gravarVinculo($codigo, $usuarioId);
+        $cadastro = $usuarioId === null ? null
+            : app(UsuariosProtheus::class)->gravar(Usuario::findOrFail($usuarioId), app(UsuariosProtheus::class)->codigoDoAprovador(trim($codigo)), true);
+
+        return ['mudou' => $mudou, 'cadastro' => $cadastro];
+    }
+
+    /** Grava a linha do vínculo. False se nada mudou. */
+    private function gravarVinculo(string $codigo, ?int $usuarioId): bool
     {
         $codigo = trim($codigo);
         if ($codigo === '' || ! DB::table('pedidos_compra_aprovacoes')->where(fn ($q) => $q->where('cr_aprov', $codigo)

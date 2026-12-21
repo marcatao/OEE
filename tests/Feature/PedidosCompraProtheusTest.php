@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Compras\AprovadorCompra;
 use App\Models\Fornecedor;
 use App\Models\Grupo;
 use App\Models\Usuario;
 use App\Services\Compras\FiltroPedidosCompra;
 use App\Services\Compras\PainelPedidosCompra;
+use App\Services\Compras\UsuariosProtheus;
 use App\Services\Compras\VisaoCentroCusto;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -80,6 +82,48 @@ class PedidosCompraProtheusTest extends TestCase
             ['cr_filial' => '01', 'cr_num' => '000002', 'cr_tipo' => 'PC', 'cr_nivel' => '01', 'cr_user' => '000888', 'cr_aprov' => 'A02',
                 'cr_status' => '03', 'cr_emissao' => '20261201', 'cr_total' => 50, 'aprovador_nome' => 'JOAO DIRETOR', 'r_e_c_n_o_' => 3],
         ]);
+        // Cópia da SYS_USR (procedure): código, login, nome.
+        DB::table('usuarios_protheus')->insert([
+            ['codigo' => '000777', 'login' => 'MCOMPRAS', 'nome' => 'MARIA COMPRAS', 'bloqueado' => false],
+            ['codigo' => '000888', 'login' => 'JDIRETOR', 'nome' => 'JOAO DIRETOR', 'bloqueado' => false],
+            ['codigo' => '000999', 'login' => 'PCOMPRAS', 'nome' => 'PAULO COMPRADOR', 'bloqueado' => true],
+        ]);
+    }
+
+    public function test_compradores_e_sincronizacao_gravam_id_e_login_do_protheus_no_usuario(): void
+    {
+        $this->cenario();
+        DB::table('pedidos_compra_protheus')->where('c7_num', '000001')->update(['c7_user' => '000999', 'comprador_nome' => 'PAULO COMPRADOR']);
+        $ti = $this->usuario(['admin_tecnologia']);
+        $paulo = $this->usuario(['operador'], 'paulo@empresa.com');
+        $this->actingAs($ti);
+
+        // Compradores na mesma tela, com o login e o bloqueio do Protheus.
+        $this->get('/oee/compras/aprovadores')->assertOk()->assertSee('Compradores')->assertSee('PAULO COMPRADOR')
+            ->assertSee('login PCOMPRAS')->assertSee('bloqueado no Protheus');
+
+        // Vincular o comprador grava o ID e o login no cadastro do usuário; em branco tira.
+        $this->from('/oee/compras/aprovadores')->post('/oee/compras/aprovadores/comprador', ['codigo' => '000999', 'usuario_id' => $paulo->id])
+            ->assertSessionHas('ok', fn ($t) => str_contains($t, 'Vínculo do comprador salvo.'));
+        $this->assertSame(['000999', 'PCOMPRAS'], [$paulo->fresh()->id_protheus, $paulo->fresh()->usuario_protheus]);
+        $this->get('/oee/compras/aprovadores')->assertSee('login PCOMPRAS no cadastro');
+        $this->post('/oee/compras/aprovadores/comprador', ['codigo' => '000999', 'usuario_id' => '']);
+        $this->assertNull($paulo->fresh()->id_protheus);
+        $this->from('/oee/compras/aprovadores')->post('/oee/compras/aprovadores/comprador', ['codigo' => 'NAOEXISTE', 'usuario_id' => $paulo->id])
+            ->assertSessionHas('erro');
+
+        // Depois da sincronização: o vínculo manual feito antes de o ID existir na alçada é gravado; conflito não muda nada;
+        // o login que mudou no Protheus é atualizado em quem já tem o ID.
+        $joao = $this->usuario(['operador'], 'joao@empresa.com');
+        AprovadorCompra::create(['aprovador_cod' => 'A02', 'usuario_id' => $joao->id]);
+        AprovadorCompra::create(['aprovador_cod' => 'A01', 'usuario_id' => $paulo->id]); // 000777 é de outro
+        DB::table('usuarios_protheus')->where('codigo', '000777')->update(['login' => 'MARIA.C']);
+        $r = app(UsuariosProtheus::class)->aplicarVinculos();
+        $this->assertSame('000888', $joao->fresh()->id_protheus);
+        $this->assertNull($paulo->fresh()->id_protheus);
+        $this->assertSame('MARIA.C', Usuario::where('email', 'aprovador@empresa.com')->value('usuario_protheus'));
+        $this->assertSame(1, $r['conflitos']);
+        $this->get('/oee/compras/aprovadores')->assertSee('está no cadastro de Fulano aprovador@empresa.com');
     }
 
     public function test_situacao_dos_pedidos_e_cartoes(): void
@@ -348,18 +392,27 @@ class PedidosCompraProtheusTest extends TestCase
 
         // Vincular JOAO ao usuário do portal.
         $this->from('/oee/compras/aprovadores')->post('/oee/compras/aprovadores/vincular', ['codigo' => 'A02', 'usuario_id' => $joao->id])
-            ->assertRedirect()->assertSessionHas('ok', 'Vínculo do aprovador salvo.');
+            ->assertRedirect()->assertSessionHas('ok', 'Vínculo do aprovador salvo. ID e login do Protheus gravados no cadastro do usuário.');
         $this->assertDatabaseHas('compras_aprovadores', ['aprovador_cod' => 'A02', 'usuario_id' => $joao->id, 'criado_por_id' => $ti->id]);
         $this->get('/oee/compras/pedidos-de-compra/pedido/000002')->assertOk()->assertSee('no portal: '.$joao->nome);
 
-        // O vínculo manual vale mais que o ID Protheus (MARIA → JOAO) e aparece em "Quem pode aprovar".
-        $this->post('/oee/compras/aprovadores/vincular', ['codigo' => 'A01', 'usuario_id' => $joao->id]);
+        // O vínculo grava o ID e o login do Protheus no cadastro do usuário do portal.
+        $this->assertSame('000888', $joao->fresh()->id_protheus);
+        $this->assertSame('JDIRETOR', $joao->fresh()->usuario_protheus);
+
+        // O vínculo manual vale mais que o ID Protheus (MARIA → JOAO) e aparece em "Quem pode aprovar"; o ID 000777 passa
+        // para o cadastro de JOAO e sai do de quem o tinha.
+        $this->from('/oee/compras/aprovadores')->post('/oee/compras/aprovadores/vincular', ['codigo' => 'A01', 'usuario_id' => $joao->id])
+            ->assertSessionHas('ok', fn ($t) => str_contains($t, 'O ID saiu do cadastro de Fulano aprovador@empresa.com.'));
+        $this->assertSame('000777', $joao->fresh()->id_protheus);
+        $this->assertSame('MCOMPRAS', $joao->fresh()->usuario_protheus);
+        $this->assertNull(Usuario::where('email', 'aprovador@empresa.com')->value('id_protheus'));
         $this->get('/oee/compras/pedidos-de-compra')->assertOk()->assertSee('no portal: '.$joao->nome);
 
-        // Em branco = volta ao automático (a linha fica, nada apagado).
+        // Em branco = volta ao automático (a linha fica, nada apagado): o automático acha JOAO pelo ID 000777.
         $this->post('/oee/compras/aprovadores/vincular', ['codigo' => 'A01', 'usuario_id' => '']);
         $this->assertDatabaseHas('compras_aprovadores', ['aprovador_cod' => 'A01', 'usuario_id' => null, 'atualizado_por_id' => $ti->id]);
-        $this->get('/oee/compras/pedidos-de-compra/pedido/000001')->assertOk()->assertSee('no portal: Fulano aprovador@empresa.com');
+        $this->get('/oee/compras/pedidos-de-compra/pedido/000001')->assertOk()->assertSee('no portal: '.$joao->nome);
 
         // Código que não está nas alçadas é recusado; sem o perfil, nada.
         $this->from('/oee/compras/aprovadores')->post('/oee/compras/aprovadores/vincular', ['codigo' => 'ZZZ', 'usuario_id' => $joao->id])
@@ -390,7 +443,7 @@ class PedidosCompraProtheusTest extends TestCase
         $this->assertStringContainsString('I_N_S_D_T_ >', $filtro);
         $this->assertStringContainsString('INFORMATION_SCHEMA.COLUMNS', $filtro);
 
-        foreach (['sp_sincronizar_pedidos_compra' => ['SC7010', 'SCR010', 'SAK010', 'C7_CC_DES', 'WHERE c7_cc_des IS NULL', 'SYS_USR', 'SY1010', 'comprador_nome', 'MERGE dbo.pedidos_compra_protheus', 'MERGE dbo.pedidos_compra_aprovacoes'],
+        foreach (['sp_sincronizar_pedidos_compra' => ['SC7010', 'SCR010', 'SAK010', 'C7_CC_DES', 'WHERE c7_cc_des IS NULL', 'SYS_USR', 'SY1010', 'comprador_nome', 'USR_CODIGO', 'MERGE dbo.usuarios_protheus', 'MERGE dbo.pedidos_compra_protheus', 'MERGE dbo.pedidos_compra_aprovacoes'],
             'sp_sincronizar_fornecedores' => ['SA2010', 'MERGE dbo.fornecedores'],
             'sp_sincronizar_notas_pedidos_compra' => ['SD1010', 'SF1010', 'SE2010', "E2_ORIGEM IN (''MATA100'', ''MATA103'')", 'MERGE dbo.notas_entrada_compra', 'MERGE dbo.titulos_pagar_compra']] as $nome => $trechos) {
             $sql = file_get_contents(database_path("procedures/{$nome}.sql"));

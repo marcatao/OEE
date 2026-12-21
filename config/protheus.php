@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Compras\UsuariosProtheus;
 use App\Services\ImportadorCentrosCusto;
 use App\Services\Protheus\ImportadorEmpenhos;
 use App\Services\Protheus\ImportadorEstruturas;
@@ -175,6 +176,9 @@ return [
             'via' => 'procedure',
             'procedure' => 'dbo.sp_sincronizar_pedidos_compra',
             'origem_procedure' => '[ALUMBRAPRD].[CMT8F4_145045_PR_PD].[dbo].[SC7010] + [SCR010]',
+            // Depois: grava o ID e o login do Protheus (cópia SYS_USR → usuarios_protheus) nos usuários do portal
+            // vinculados em Compras › Aprovadores.
+            'depois' => [UsuariosProtheus::class, 'aplicarVinculos'],
         ],
         // Notas de entrada com pedido (SD1 + F1_PREFIXO/F1_DUPL da SF1) e títulos a pagar das notas (SE2, E2_ORIGEM
         // MATA100/MATA103): valor da nota e valor pago dos pedidos (Compras › Visão por centro de custo). SÓ pela procedure.
