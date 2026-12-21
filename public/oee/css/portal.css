@@ -59,7 +59,7 @@
   /* Painel TV - Ferramentaria, 18/12/2026: selos sobre a foto, fundos dos estados do lote (texto em --tv-verde/âmbar/vermelho/azul ≥ 4,5:1) e borda dos campos dos pop-ups (≥ 3:1). */
   --ferr-selo-fundo:rgba(6, 16, 11, .86); --ferr-estado-andamento-fundo:#123625; --ferr-estado-pendente-fundo:#33290d; --ferr-estado-parado-fundo:#3d1a1a;
   --ferr-estado-concluido-fundo:#13283d; --ferr-campo-borda:#5b8a71;
-  --largura-menu:clamp(14.5rem, 13vw, 16.5rem); --largura-menu-recolhido:4.25rem; --altura-topo:3.75rem;
+  --largura-menu:clamp(14.5rem, 13vw, 16.5rem); --respiro:clamp(.75rem, 1.25vw, 1.5rem); --largura-menu-recolhido:4.25rem; --altura-topo:3.75rem;
 }
 /* Tema escuro: segue o sistema, a não ser que o usuário tenha escolhido no botão do topo (data-tema no <html>). */
 @media (prefers-color-scheme: dark) {
@@ -121,7 +121,7 @@ html { -webkit-text-size-adjust:100%; font-size:clamp(100%, 0.3125vw + 0.625rem,
 body { margin:0; font-family:"Segoe UI", system-ui, -apple-system, sans-serif; font-size:.9375rem; line-height:1.5; background:var(--fundo); color:var(--texto); }
 a { color:var(--primaria); }
 h1 { font-size:1.45rem; line-height:1.25; margin:0 0 .5rem; font-weight:650; letter-spacing:-.01em; }
-h2 { font-size:1.1rem; margin:2rem 0 .75rem; font-weight:650; }
+h2 { font-size:1.1rem; margin:1.5rem 0 .6rem; font-weight:650; }
 h3 { font-size:1rem; margin:0 0 .5rem; font-weight:650; }
 code { font-family:Consolas, "Cascadia Mono", monospace; font-size:.9em; }
 .icone { width:1.25rem; height:1.25rem; flex-shrink:0; }
@@ -130,7 +130,7 @@ code { font-family:Consolas, "Cascadia Mono", monospace; font-size:.9em; }
 .ok { color:var(--ok); }
 
 /* ---------- Topo ---------- */
-.topo { position:sticky; top:0; z-index:5; height:var(--altura-topo); display:flex; align-items:center; gap:.75rem; padding:0 1.25rem; background:var(--cartao); border-bottom:1px solid var(--borda); }
+.topo { position:sticky; top:0; z-index:5; height:var(--altura-topo); display:flex; align-items:center; gap:.75rem; padding:0 var(--respiro); background:var(--cartao); border-bottom:1px solid var(--borda); }
 .topo form { margin:0; }
 .topo-espaco { flex:1; }
 .topo-logo { display:inline-flex; align-items:center; text-decoration:none; }
@@ -261,7 +261,7 @@ code { font-family:Consolas, "Cascadia Mono", monospace; font-size:.9em; }
 @media (prefers-reduced-motion: reduce) { .menu-bloco, .menu-lateral nav a { transition:none; } }
 
 /* Área de trabalho em largura total (telas largas aproveitam o espaço); textos longos mantêm uma largura confortável. */
-main { width:100%; max-width:none; margin:0; padding:clamp(1rem, 1.6vw, 2rem) clamp(1rem, 2.2vw, 3rem) 3rem; }
+main { width:100%; max-width:none; margin:0; padding:var(--respiro) var(--respiro) 2rem; }
 .cartao > p, .cartao > .suave, .heroi p { max-width:120ch; }
 main.sozinho { max-width:min(100%, 62rem); margin:0 auto; }
 
@@ -272,15 +272,15 @@ main.sozinho { max-width:min(100%, 62rem); margin:0 auto; }
   .so-celular { display:inline-flex; }
   .so-desktop, .menu-recolher, .topo-usuario-texto, .topo-sistema small { display:none; }
   .topo { padding:0 .75rem; }
-  main { padding:1rem 1rem 2rem; }
+  main { padding:.75rem .75rem 2rem; }
 }
 @media (max-width: 32.5em) {
   .topo-divisor, .topo-sistema { display:none; }
 }
 
 /* ---------- Cartões, botões e formulários ---------- */
-.cartao { background:var(--cartao); border:1px solid var(--borda); border-radius:12px; padding:1.5rem; box-shadow:var(--sombra); }
-.cartao + .cartao, .cartao + .grade, .grade + .cartao, .grade + .grade { margin-top:1.25rem; }
+.cartao { background:var(--cartao); border:1px solid var(--borda); border-radius:10px; padding:clamp(.9rem, 1.1vw, 1.25rem) clamp(1rem, 1.3vw, 1.4rem); box-shadow:var(--sombra); }
+.cartao + .cartao, .cartao + .grade, .grade + .cartao, .grade + .grade { margin-top:var(--respiro); }
 .cartao-titulo { display:flex; justify-content:space-between; align-items:baseline; gap:1rem; flex-wrap:wrap; }
 .cartao-titulo h3 { margin:0; }
 .ops-inicio { max-height:28rem; overflow-y:auto; }
@@ -300,8 +300,8 @@ main.sozinho { max-width:min(100%, 62rem); margin:0 auto; }
 input, select, textarea { padding:.55rem .65rem; border:1px solid var(--borda-campo); border-radius:8px; background:var(--cartao); color:var(--texto); font:inherit; }
 input:focus, select:focus, textarea:focus { outline:none; border-color:var(--primaria); box-shadow:0 0 0 3px var(--primaria-suave); }
 input[readonly] { background:var(--fundo); color:var(--suave); }
-.indicadores { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 9.375rem), 1fr)); gap:1rem; margin-top:1.5rem; }
-.indicadores div { border:1px solid var(--borda); border-radius:10px; padding:1rem; display:flex; flex-direction:column; }
+.indicadores { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 9.375rem), 1fr)); gap:.75rem; margin-top:1rem; }
+.indicadores div { border:1px solid var(--borda); border-radius:10px; padding:.8rem .9rem; display:flex; flex-direction:column; }
 .indicadores span { color:var(--suave); font-size:.88rem; }
 .indicadores strong { font-size:1.75rem; font-variant-numeric:tabular-nums; }
 .indicadores .destaque { border-color:var(--primaria); background:var(--primaria-suave); }
@@ -328,9 +328,9 @@ dd { margin:0; }
 /* ---------- Componentes ---------- */
 .trilha { color:var(--suave); font-size:.82rem; margin:0 0 .3rem; }
 .trilha a { color:var(--suave); }
-.titulo-com-acao { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; }
+.titulo-com-acao { display:flex; justify-content:space-between; align-items:center; gap:.5rem 1rem; flex-wrap:wrap; }
 .titulo-com-acao h1 { margin:0; }
-.filtros { display:flex; gap:1rem; align-items:end; flex-wrap:wrap; margin:1rem 0; }
+.filtros { display:flex; gap:.75rem; align-items:end; flex-wrap:wrap; margin:.75rem 0; }
 .filtros label { display:flex; flex-direction:column; gap:.3rem; color:var(--suave); font-size:.88rem; }
 .filtros label[hidden] { display:none; }
 .etiqueta { display:inline-flex; align-items:center; gap:.35rem; padding:.1rem .6rem; border-radius:999px; font-size:.8rem; font-weight:600; border:1px solid currentColor; }
@@ -361,7 +361,7 @@ legend { font-weight:600; padding:0 .25rem; }
 .paginacao { display:flex; gap:1rem; align-items:center; justify-content:center; margin-top:1rem; color:var(--suave); }
 .vazio { text-align:center; padding:2.5rem 1rem; color:var(--suave); }
 .vazio .icone { width:2.5rem; height:2.5rem; color:var(--borda-forte); margin-bottom:.5rem; }
-.grade { display:grid; gap:1.25rem; }
+.grade { display:grid; gap:var(--respiro); }
 .grade > .cartao { margin-top:0; }
 .grade.duas { grid-template-columns:repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
 .grade.cartoes { grid-template-columns:repeat(auto-fill, minmax(min(100%, 14.375rem), 1fr)); }
@@ -375,8 +375,8 @@ legend { font-weight:600; padding:0 .25rem; }
 .heroi .botao { background:var(--branco); color:var(--primaria-escura); border-color:var(--branco); }
 .heroi .botao.secundario { background:transparent; color:var(--heroi-texto); border-color:var(--heroi-suave); }
 .heroi-data { font-size:.85rem; margin-bottom:.35rem !important; }
-.kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr)); gap:1rem; margin-top:1.25rem; }
-.kpi { background:var(--cartao); border:1px solid var(--borda); border-radius:12px; padding:1.1rem 1.2rem; box-shadow:var(--sombra); display:flex; gap:.9rem; align-items:center; text-decoration:none; color:var(--texto); }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr)); gap:.75rem; margin-top:1rem; }
+.kpi { background:var(--cartao); border:1px solid var(--borda); border-radius:10px; padding:.85rem 1rem; box-shadow:var(--sombra); display:flex; gap:.9rem; align-items:center; text-decoration:none; color:var(--texto); }
 a.kpi:hover { border-color:var(--primaria); }
 .kpi-icone { width:2.75rem; height:2.75rem; border-radius:11px; display:flex; align-items:center; justify-content:center; background:var(--primaria-suave); color:var(--primaria); flex-shrink:0; }
 .kpi-icone.alerta { background:var(--alerta-suave); color:var(--alerta); }
