@@ -1,13 +1,4 @@
-        @if ($u->pode('faturamento_pedidos') || $u->pode('faturamento_etapas'))
-          <div class="menu-bloco" data-bloco="faturamento" @if (\App\Support\ModuloAtual::eh('faturamento')) data-modulo-atual @endif>
-            @include('layouts.partials.menu-secao', ['titulo' => 'Faturamento'])
-            <div class="menu-itens">
-              @if ($u->pode('faturamento_pedidos'))
-                @include('layouts.partials.menu-link', ['rota' => 'faturamento.pedidos.index', 'rotulo' => 'Pedidos de venda', 'icone' => 'caminhao', 'ativo' => 'faturamento.pedidos.*'])
-              @endif
-              @if ($u->pode('faturamento_etapas'))
-                @include('layouts.partials.menu-link', ['rota' => 'faturamento.etapas.index', 'rotulo' => 'Etapas dos pedidos', 'icone' => 'engrenagem', 'ativo' => 'faturamento.etapas.*'])
-              @endif
-            </div>
-          </div>
-        @endif
+{{-- Bloco do menu com submódulos por tipo de página (21/12/2026); quais páginas e em que submódulo: App\Support\MenuSubmodulos
+     (cada link com a mesma permissão de antes). --}}
+@include('layouts.partials.menu.submodulos', ['bloco' => 'faturamento', 'titulo' => \App\Support\MenuSubmodulos::BLOCOS['faturamento'],
+  'submodulos' => \App\Support\MenuSubmodulos::submodulos($u, 'faturamento')])

@@ -82,12 +82,52 @@ final class MenuOrdensServico
             if (! self::pode($u, $chave, $un)) {
                 continue;
             }
-            $saida[] = ['rota' => $rota, 'rotulo' => $rotulo, 'icone' => $icone, 'ativo' => $ativo,
+            $saida[] = ['chave' => $chave, 'rota' => $rota, 'rotulo' => $rotulo, 'icone' => $icone, 'ativo' => $ativo,
                 'params' => $filtra && $un !== null ? ['unidade' => $un] : []];
         }
 
         return $saida;
     }
+
+    /**
+     * Submódulos do bloco (pedido do usuário em 21/12/2026, como no módulo OEE): as páginas do bloco separadas por tipo,
+     * na ordem de SUBMODULOS; dentro de cada um, a ordem do bloco. Os itens são os MESMOS de itens() (mesmas regras).
+     *
+     * @return list<array{titulo: string, itens: list<array<string, mixed>>}>
+     */
+    public static function submodulos(Usuario $u, string $bloco): array
+    {
+        $porTitulo = array_fill_keys(array_keys(self::SUBMODULOS), []);
+        foreach (self::itens($u, $bloco) as $item) {
+            foreach (self::SUBMODULOS as $titulo => $chaves) {
+                if (in_array($item['chave'], $chaves, true)) {
+                    $porTitulo[$titulo][] = $item;
+
+                    continue 2;
+                }
+            }
+            $porTitulo['Cadastros'][] = $item; // item sem submódulo definido: nunca some
+        }
+        $saida = [];
+        foreach ($porTitulo as $titulo => $itens) {
+            if ($itens) {
+                $saida[] = ['titulo' => $titulo, 'itens' => $itens];
+            }
+        }
+
+        return $saida;
+    }
+
+    /** Submódulo (tipo de página) de cada item, na ordem em que aparecem no bloco. */
+    public const SUBMODULOS = [
+        'Dashboards' => ['painel_ti', 'ferr_painel', 'painel', 'tempo_real', 'indicadores'],
+        'Chamados' => ['ss', 'os', 'apontar', 'preventivas'],
+        'Materiais e estoque' => ['sol_material', 'materiais', 'estoque'],
+        'Equipamentos de TI' => ['inventario', 'meus_equipamentos'],
+        'Relatórios' => ['rel_horas', 'horas_setor'],
+        'Cadastros' => ['ferr_ferramentas', 'ferr_componentes', 'ferr_etapas', 'areas', 'mantenedores', 'equipamentos', 'ativos', 'locais',
+            'componentes', 'sugestoes', 'maquinas', 'plantas', 'calendarios'],
+    ];
 
     private static function pode(Usuario $u, string $chave, ?string $un): bool
     {

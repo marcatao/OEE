@@ -64,6 +64,14 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   some). Só a organização mudou: ACESSOS IGUAIS (mesmas permissões/condições de cada link, rotas e endereços; pedido do
   usuário). `ModuloAtual` = chave `oee` ("Módulo OEE"); `MenusPermissoes` agrupa as páginas em "OEE". Página nova do
   OEE: acrescente em `MenuOee` e o padrão da rota em `ModuloAtual::MODULOS['oee']`.
+- **Submódulos nos demais blocos** (pedido do usuário em 21/12/2026, "igual ao módulo OEE, separando por tipo de
+  páginas"): partial ÚNICO `layouts.partials.menu.submodulos` (bloco + `.menu-subsecao`; item com `href` = link externo,
+  o GRHNET). Chamados (Ordens de serviço, Manutenção, Ferramentaria, Tecnologia): `MenuOrdensServico::submodulos` agrupa
+  os MESMOS `itens()` por `SUBMODULOS` (Dashboards · Chamados · Materiais e estoque · Equipamentos de TI · Relatórios ·
+  Cadastros; item sem submódulo cai em Cadastros). Compras, Faturamento, Portaria, Recursos humanos, Webmaster e
+  Segurança: `App\Support\MenuSubmodulos::submodulos($u, $bloco)` (`agrupar` tira item sem acesso e submódulo vazio;
+  Portaria só aparece com alguma tela de registro/relatório, como antes). Acessos iguais. Página nova num bloco:
+  acrescente no submódulo certo.
 - **Controle de APIs** (Segurança › Controle de APIs, `admin.apis`, pedido do usuário em 21/12/2026; permissão RESTRITA
   `seguranca_apis`): as APIs que o portal OFERECE ficam em `config/apis.php` (catálogo por prefixo do NOME da rota:
   `api.app.`, `api.iot.`, `api.teams.`, `site.api.`); os endpoints são lidos das rotas (`ControleApis::endpoints`: método,
