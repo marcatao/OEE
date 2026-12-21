@@ -7,7 +7,11 @@
 {{-- Sugestões e melhorias: o formulário já abre com o módulo da tela atual (App\Support\ModuloAtual). --}}
 @if ($eu->pode('sugestoes'))
   @php($deOnde = request()->routeIs('sugestoes.*') ? [] : array_filter(['modulo' => \App\Support\ModuloAtual::chave() ?? 'geral', 'pagina' => request()->getRequestUri()]))
-  <a href="{{ route('sugestoes.index', $deOnde) }}" class="topo-icone" data-tour="sugestoes" title="Sugestões e melhorias" aria-label="Sugestões e melhorias">@include('layouts.partials.icone', ['nome' => 'lampada'])</a>
+  {{-- Contador (21/12/2026): sugestões novas para quem gerencia + respostas ainda não lidas do autor; atualiza junto com o sino. --}}
+  @php($ideias = rescue(fn () => app(\App\Services\Notificacoes\NotificacoesUsuario::class)->sugestoesPendentes($eu), 0, false))
+  <a href="{{ route('sugestoes.index', $deOnde) }}" class="topo-icone ideias-botao" data-tour="sugestoes" data-ideias-botao
+     title="Sugestões e melhorias{{ $ideias ? ' ('.$ideias.' pendente'.($ideias > 1 ? 's' : '').')' : '' }}"
+     aria-label="Sugestões e melhorias{{ $ideias ? ' ('.$ideias.' pendente'.($ideias > 1 ? 's' : '').')' : '' }}">@include('layouts.partials.icone', ['nome' => 'lampada'])<span class="notificacoes-contador ideias-contador" data-ideias-contador @if (! $ideias) hidden @endif>{{ $ideias > 99 ? '99+' : $ideias }}</span></a>
 @endif
 @include('layouts.partials.notificacoes')
 <a href="{{ route('perfil') }}" class="topo-usuario" title="Meu perfil">

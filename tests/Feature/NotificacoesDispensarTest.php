@@ -73,7 +73,7 @@ class NotificacoesDispensarTest extends TestCase
         $s = $this->sugestao($ana, 'Ideia para abrir');
 
         $this->actingAs($ti)->postJson(route('notificacoes.dispensar'), ['id' => 'sugestao-'.$s->id, 'motivo' => 'aberta'])
-            ->assertOk()->assertExactJson(['total' => 0, 'itens' => []]);
+            ->assertOk()->assertExactJson(['total' => 0, 'itens' => [], 'sugestoes' => 1]);
         $this->assertSame('aberta', NotificacaoDispensada::firstOrFail()->motivo);
         $this->assertSame([], $this->ids($ti));
 

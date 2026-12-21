@@ -13,7 +13,8 @@ class NotificacaoController extends Controller
     {
         $itens = $notificacoes->para($request->user());
 
-        return response()->json(['total' => count($itens), 'itens' => $itens])->header('Cache-Control', 'no-store');
+        return response()->json(['total' => count($itens), 'itens' => $itens,
+            'sugestoes' => $notificacoes->sugestoesPendentes($request->user())])->header('Cache-Control', 'no-store');
     }
 
     /**

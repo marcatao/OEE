@@ -18,7 +18,7 @@ class NotificacoesTest extends TestCase
             ->assertSee('data-alternar-tema', false)->assertSee('data-notificacoes', false)
             ->assertSee("localStorage.getItem('oee-tema')", false)
             ->assertSee('Nenhuma notificação.');
-        $this->getJson(route('notificacoes'))->assertOk()->assertExactJson(['total' => 0, 'itens' => []]);
+        $this->getJson(route('notificacoes'))->assertOk()->assertExactJson(['total' => 0, 'itens' => [], 'sugestoes' => 0]);
 
         // Sem login: não abre.
         auth()->logout();

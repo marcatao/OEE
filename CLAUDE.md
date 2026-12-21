@@ -229,7 +229,7 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   `App\Services\Notificacoes\NotificacoesUsuario` (SS para atender, OS para avaliar, termos para assinar; id estável
   por item); rota `notificacoes` (JSON, SO_LOGIN) consultada a cada minuto; item novo com o navegador minimizado ou sem
   foco = pop-up do Windows (Notification API, permissão pelo botão "Avisar no Windows"; só com o portal aberto em
-  alguma aba). Notificação nova no sistema? Acrescente em `NotificacoesUsuario`. **Dispensar** (pedido do usuário em
+  alguma aba). Notificação nova no sistema? Acrescente em `NotificacoesUsuario`. **Sino vivo** (21/12/2026): mais novas em cima (`maisNovasPrimeiro`; sem data = "Agora", no topo), separadas por dia, com data e hora (`quando_texto`, fuso local, + "há N min" no navegador), a foto ou iniciais de QUEM GEROU (`pessoa`, último parâmetro do `item()`) e o selinho do tipo (`selo`); item = `layouts.partials.notificacao-item` = `desenharItem` do componentes.js (mude os dois). **Lâmpada de ideias** com contador (`sugestoesPendentes`: novas para quem gerencia + respostas não lidas do autor; vem no JSON do sino como `sugestoes`; dispensar o sino não zera). **Dispensar** (pedido do usuário em
   15/12/2026): cada item tem o "X" (excluir) e é clicável para abrir o lugar dele; as DUAS ações tiram o item da lista
   e atualizam o contador na hora (rota `notificacoes.dispensar`, POST, SO_LOGIN; `NotificacoesUsuario::dispensar`,
   tabela `notificacoes_dispensadas` por usuário + id do item, motivo `excluida` | `aberta`). O "X" mantém a janela do sino ABERTA; abrir o item vai para o destino. O id do item precisa ser

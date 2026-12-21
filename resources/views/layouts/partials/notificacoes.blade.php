@@ -2,7 +2,9 @@
      (OS para avaliar, termos para assinar) e mostra as SS para atender. Lista inicial do servidor; o navegador atualiza
      a cada minuto pela rota `notificacoes` e mostra pop-up no Windows com o navegador minimizado
      (public/js/componentes.js, [data-notificacoes]; App\Services\Notificacoes\NotificacoesUsuario).
-     15/12/2026: cada item tem o "X" (excluir) e, ao ser aberto, também sai da lista (rota `notificacoes.dispensar`). --}}
+     15/12/2026: cada item tem o "X" (excluir) e, ao ser aberto, também sai da lista (rota `notificacoes.dispensar`).
+     21/12/2026: mais novas em cima, com data e hora, separadas por dia, e a foto (ou iniciais) de quem gerou o aviso
+     com um selinho do tipo; o item do servidor e o do navegador têm a MESMA marcação (notificacao-item). --}}
 @php($notificacoes = rescue(fn () => app(\App\Services\Notificacoes\NotificacoesUsuario::class)->para(auth()->user()), [], false))
 <div class="notificacoes" data-notificacoes data-url="{{ route('notificacoes') }}" data-dispensar="{{ route('notificacoes.dispensar') }}" data-csrf="{{ csrf_token() }}" data-icone="{{ asset('oee/img/alumbra-icone.svg') }}">
   <button type="button" class="topo-icone notificacoes-botao" data-notificacoes-botao aria-expanded="false" aria-controls="notificacoes-painel"
@@ -17,8 +19,8 @@
     </div>
     <p class="notificacoes-dica suave" data-notificacoes-dica hidden></p>
     <ul class="notificacoes-lista" data-notificacoes-lista>
-      @forelse ($notificacoes as $n)
-        <li class="{{ $n['urgente'] ? 'urgente' : '' }}" data-notificacao-id="{{ $n['id'] }}"><a href="{{ $n['url'] }}"><strong>{{ $n['titulo'] }}</strong><span>{{ $n['texto'] }}</span></a><button type="button" class="notificacoes-excluir" data-notificacao-excluir aria-label="Excluir a notificação: {{ $n['titulo'] }}" title="Excluir">&times;</button></li>
+      @forelse ($notificacoes as $i => $n)
+        @include('layouts.partials.notificacao-item', ['n' => $n, 'i' => $i])
       @empty
         <li class="notificacoes-vazia suave">Nenhuma notificação.</li>
       @endforelse

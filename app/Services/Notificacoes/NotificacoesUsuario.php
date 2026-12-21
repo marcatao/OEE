@@ -70,7 +70,7 @@ class NotificacoesUsuario
             $maquina = $ss->maquina ? trim(rtrim((string) $ss->maquina->codigo).' · '.$ss->maquina->nome) : null;
             $itens[] = $this->item('ss-'.$ss->id, 'ss', $ss->maquina_parada ? 'Nova SS — máquina parada' : 'Nova SS para atender',
                 $ss->numeroFormatado().' — '.Str::limit((string) $ss->titulo, 60).($maquina ? ' ('.$maquina.')' : ''),
-                route('os.solicitacoes.show', $ss->id), $ss->criado_em ?? null, (bool) $ss->maquina_parada);
+                route('os.solicitacoes.show', $ss->id), $ss->criado_em ?? null, (bool) $ss->maquina_parada, $ss->solicitante);
         }
 
         // SS da Ferramentaria esperando a aprovação do gestor (17/12/2026): Gestor de Projetos (1º nível) e Gestor da
@@ -78,7 +78,7 @@ class NotificacoesUsuario
         foreach ($this->fonte(fn () => $this->ssFerramentariaParaAprovar($u)) as $ss) {
             $nivel = $ss->aguardaFerramentaria() ? 2 : 1;
             $itens[] = $this->item('ss-ferr-'.$ss->id.'-'.$nivel, 'ss', $nivel === 2 ? 'SS esperando a aprovação da Ferramentaria' : 'SS esperando a aprovação de Projetos',
-                $ss->numeroFormatado().' — '.Str::limit((string) $ss->titulo, 60), route('os.solicitacoes.show', $ss->id), $ss->criado_em ?? null);
+                $ss->numeroFormatado().' — '.Str::limit((string) $ss->titulo, 60), route('os.solicitacoes.show', $ss->id), $ss->criado_em ?? null, false, $ss->solicitante);
         }
 
         // OS concluídas esperando a avaliação do solicitante.
@@ -93,7 +93,7 @@ class NotificacoesUsuario
         foreach ($this->fonte(fn () => $this->aguardandoResposta($u)) as [$os, $h]) {
             $itens[] = $this->item('os-retorno-'.$os->id.'-'.$h?->id, 'retorno', 'A manutenção espera a sua resposta',
                 $os->numeroFormatado().' — '.Str::limit((string) ($h?->observacao ?: ($os->titulo ?: $os->descricao)), 80),
-                route('os.ordens.show', $os->id).'#interacoes', $h?->criado_em, false);
+                route('os.ordens.show', $os->id).'#interacoes', $h?->criado_em, false, $h?->usuario);
         }
 
         // ... e os mantenedores da OS veem que o solicitante respondeu (a OS voltou sozinha; aviso por 3 dias ou até
@@ -101,7 +101,7 @@ class NotificacoesUsuario
         foreach ($this->fonte(fn () => $this->solicitanteRespondeu($u)) as [$os, $h]) {
             $itens[] = $this->item('os-respondeu-'.$os->id.'-'.$h->id, 'retorno', 'O solicitante respondeu',
                 $os->numeroFormatado().' — '.Str::limit((string) ($os->titulo ?: $os->descricao), 70).': voltou para "Em execução"',
-                route('os.ordens.show', $os->id).'#interacoes', $h->criado_em);
+                route('os.ordens.show', $os->id).'#interacoes', $h->criado_em, false, $os->solicitante);
         }
 
         // Componentes de OS com o prazo vencido (04/12/2026): para os mantenedores da OS e os administradores da unidade.
@@ -119,7 +119,8 @@ class NotificacoesUsuario
             $itens[] = $this->item('termo-'.$termo->id.($comoTestemunha ? '-t' : ''), 'termo',
                 $comoTestemunha ? 'Termo para assinar como testemunha' : 'Termo de responsabilidade para assinar',
                 $termo->numeroFormatado().' — '.Str::limit((string) $termo->item?->descricao, 60),
-                route('inventario-ti.termos.show', $termo), $termo->criado_em ?? null);
+                route('inventario-ti.termos.show', $termo), $termo->criado_em ?? null, false,
+                method_exists($termo, 'criadoPor') ? $termo->criadoPor : null);
         }
 
         // Integra (04/12/2026): postagem nova do público do usuário que ele ainda não viu, e comentários de outras pessoas
@@ -128,14 +129,14 @@ class NotificacoesUsuario
             foreach ($this->fonte(fn () => $this->integra->postagensNovas($u)) as $post) {
                 $itens[] = $this->item('integra-post-'.$post->ID_POST, 'integra', 'Nova postagem no Integra',
                     ($post->autor?->nome ? $post->autor->nome.': ' : '').($post->portal?->titulo ?: $this->html->texto($post->MENSAGEM, 80) ?: 'postagem com imagem'),
-                    route('integra.show', $post->ID_POST), $post->DT_DESTAQUE);
+                    route('integra.show', $post->ID_POST), $post->DT_DESTAQUE, false, $post->autor);
             }
             foreach ($this->fonte(fn () => $this->integra->comentariosNovos($u)) as $c) {
                 $quem = $c['ultimo']->usuario?->nome ?? 'Alguém';
                 $itens[] = $this->item('integra-com-'.$c['post']->ID_POST.'-'.$c['ultimo']->ID_COMENTARIO, 'integra',
                     $c['quantos'] > 1 ? $c['quantos'].' comentários novos no Integra' : 'Comentário novo no Integra',
                     $quem.': '.Str::limit((string) $c['ultimo']->DN_COMENTARIO, 70),
-                    route('integra.show', $c['post']->ID_POST).'#comentarios-'.$c['post']->ID_POST, $c['ultimo']->DT_COMENTARIO);
+                    route('integra.show', $c['post']->ID_POST).'#comentarios-'.$c['post']->ID_POST, $c['ultimo']->DT_COMENTARIO, false, $c['ultimo']->usuario);
             }
             // Curtidas de outras pessoas nas postagens do usuário (12/12/2026): somem quando ele abre a postagem.
             foreach ($this->fonte(fn () => $this->integra->curtidasNovas($u)) as $c) {
@@ -144,7 +145,7 @@ class NotificacoesUsuario
                 $itens[] = $this->item('integra-curt-'.$c['post']->ID_POST.'-'.$c['ultima']->ID_CURTIDA, 'integra',
                     $c['quantos'] > 1 ? $c['quantos'].' curtidas novas no Integra' : 'Curtida nova no Integra',
                     ($c['quantos'] > 1 ? $quem.' e mais '.($c['quantos'] - 1).' curtiram' : $quem.' curtiu').': '.Str::limit($titulo, 60),
-                    route('integra.show', $c['post']->ID_POST), $c['ultima']->DT_CURTIU);
+                    route('integra.show', $c['post']->ID_POST), $c['ultima']->DT_CURTIU, false, $c['ultima']->usuario);
             }
         }
 
@@ -172,7 +173,7 @@ class NotificacoesUsuario
                     $itens[] = $this->item('bib-reserva-gestao-'.$r->id, 'biblioteca', 'Reserva de livro',
                         ($r->usuario?->nome ?? 'Alguém').' quer ler "'.Str::limit((string) $r->livro?->titulo, 60).'"'
                         .($r->livro?->disponivel() ? ' — está disponível: separe para entregar.' : ' — está emprestado (fila).'),
-                        route('biblioteca.livro', $r->livro_id), $r->criado_em);
+                        route('biblioteca.livro', $r->livro_id), $r->criado_em, false, $r->usuario);
                 }
             }
         }
@@ -183,16 +184,53 @@ class NotificacoesUsuario
             foreach ($this->fonte(fn () => $this->sugestoes->novasParaGerenciar($u)) as $s) {
                 $itens[] = $this->item('sugestao-'.$s->id, 'sugestao', 'Nova '.mb_strtolower(SugestoesMelhorias::TIPOS[$s->tipo] ?? 'sugestão'),
                     $s->numero().' — '.Str::limit((string) $s->titulo, 70).' ('.($s->autor?->nome ?? '—').')',
-                    route('sugestoes.show', $s->id), $s->criado_em);
+                    route('sugestoes.show', $s->id), $s->criado_em, false, $s->autor);
             }
             foreach ($this->fonte(fn () => $this->sugestoes->respostasNaoLidas($u)) as $s) {
                 $itens[] = $this->item('sugestao-resp-'.$s->id.'-'.$s->respondido_em?->timestamp, 'sugestao', 'Sua sugestão foi respondida',
                     $s->numero().' — '.Str::limit((string) $s->titulo, 60).': '.(SugestoesMelhorias::SITUACOES[$s->situacao] ?? $s->situacao),
-                    route('sugestoes.show', $s->id), $s->respondido_em);
+                    route('sugestoes.show', $s->id), $s->respondido_em, false, $s->respondidoPor);
             }
         }
 
-        return $this->semDispensadas($u, $itens);
+        return $this->maisNovasPrimeiro($this->semDispensadas($u, $itens));
+    }
+
+    /**
+     * Mais novas em cima (pedido do usuário em 21/12/2026). Avisos sem data (escalonamento, prazo vencido, pedidos do
+     * dia) são "de agora": ficam no topo, os urgentes primeiro. Empate mantém a ordem das fontes.
+     *
+     * @param  list<array<string, mixed>>  $itens
+     * @return list<array<string, mixed>>
+     */
+    private function maisNovasPrimeiro(array $itens): array
+    {
+        $chave = fn (array $n, int $i) => [$n['quando'] === null ? 1 : 0, $n['quando'] === null && $n['urgente'] ? 1 : 0, $n['quando'] === null ? 0 : (int) strtotime((string) $n['quando']), -$i];
+        $ordenados = [];
+        foreach ($itens as $i => $n) {
+            $ordenados[] = [$chave($n, $i), $n];
+        }
+        usort($ordenados, fn ($a, $b) => $b[0] <=> $a[0]);
+
+        return array_column($ordenados, 1);
+    }
+
+    /**
+     * Itens pendentes do ícone de ideias (lâmpada do topo, pedido do usuário em 21/12/2026): sugestões novas para quem
+     * gerencia + respostas ainda não lidas do autor. Não depende do sino (dispensar o aviso não zera a lâmpada).
+     */
+    public function sugestoesPendentes(Usuario $u): int
+    {
+        if (! $u->pode('sugestoes')) {
+            return 0;
+        }
+        $total = 0;
+        foreach ([fn () => $this->sugestoes->novasParaGerenciar($u), fn () => $this->sugestoes->respostasNaoLidas($u)] as $ler) {
+            $lista = $this->fonte($ler);
+            $total += is_countable($lista) ? count($lista) : 0;
+        }
+
+        return $total;
     }
 
     /** Tira o item do sino do usuário (motivo `excluida` = "X"; `aberta` = clicou no item). Repetir não duplica. */
@@ -276,10 +314,50 @@ class NotificacoesUsuario
         return $saida;
     }
 
-    private function item(string $id, string $tipo, string $titulo, string $texto, string $url, mixed $quando, bool $urgente = false): array
+    /** @var array<int, array{nome: string, iniciais: string, foto: ?string}> pessoas já montadas nesta requisição */
+    private array $pessoas = [];
+
+    private function item(string $id, string $tipo, string $titulo, string $texto, string $url, mixed $quando, bool $urgente = false,
+        ?Usuario $pessoa = null): array
     {
+        $local = $quando instanceof CarbonInterface ? $quando->copy()->setTimezone(config('oee.fuso_exibicao')) : null;
+
         return ['id' => $id, 'tipo' => $tipo, 'titulo' => $titulo, 'texto' => $texto, 'url' => $url,
-            'quando' => $quando instanceof CarbonInterface ? $quando->toIso8601String() : null, 'urgente' => $urgente];
+            'quando' => $quando instanceof CarbonInterface ? $quando->toIso8601String() : null,
+            // Data e hora local do acontecimento (21/12/2026); o navegador acrescenta o "há N min".
+            'quando_texto' => $local?->format('d/m/Y H:i'), 'urgente' => $urgente, 'selo' => $this->selo($tipo, $id),
+            // Quem gerou o aviso (foto ou iniciais no sino; 21/12/2026). Sem pessoa = ícone do tipo.
+            'pessoa' => $pessoa ? ($this->pessoas[(int) $pessoa->id] ??= ['nome' => (string) ($pessoa->nome ?: $pessoa->email),
+                'iniciais' => $pessoa->iniciais(), 'foto' => $this->fonteValor(fn () => $pessoa->urlFoto())]) : null];
+    }
+
+    /** Selinho do tipo sobre a foto de quem gerou o aviso (21/12/2026). */
+    private function selo(string $tipo, string $id): string
+    {
+        return match (true) {
+            str_starts_with($id, 'integra-curt-') => '❤️',
+            str_starts_with($id, 'integra-com-') => '💬',
+            $tipo === 'integra' => '📰',
+            $tipo === 'escalonamento' => '🚨',
+            $tipo === 'ss' => '🛠️',
+            $tipo === 'avaliacao' => '⭐',
+            $tipo === 'retorno' => '↩️',
+            $tipo === 'componente' => '⏰',
+            $tipo === 'termo' => '✍️',
+            $tipo === 'cardapio' => '🍽️',
+            $tipo === 'biblioteca' => '📚',
+            $tipo === 'sugestao' => '💡',
+            default => '🔔',
+        };
+    }
+
+    private function fonteValor(callable $ler): mixed
+    {
+        try {
+            return $ler();
+        } catch (Throwable $e) {
+            return null;
+        }
     }
 
     /** @return iterable<mixed> */

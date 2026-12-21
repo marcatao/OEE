@@ -2015,6 +2015,47 @@ a.kpi-link:hover { border-color:var(--primaria); }
 .notificacoes-lista strong { font-size:.88rem; }
 .notificacoes-lista span { font-size:.82rem; color:var(--suave); }
 .notificacoes-vazia { padding:1rem; font-size:.88rem; }
+/* Sino mais vivo (21/12/2026): foto/iniciais de quem gerou o aviso com o selinho do tipo, data e hora, dias separados,
+   entrada em cascata ao abrir, anel animado no que chegou há pouco e o sino balançando quando chega aviso novo. */
+.ideias-botao { position:relative; }
+.notificacoes-dia { padding:.55rem 1rem .3rem; font-size:.72rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--suave);
+  background:var(--cartao); position:sticky; top:2.9rem; z-index:1; border-top:0 !important; }
+.notificacoes-lista li.notificacao-item { display:flex; align-items:stretch; }
+.notificacoes-lista li.notificacao-item > a { flex-direction:row; align-items:flex-start; gap:.75rem; padding:.7rem .4rem .7rem .85rem; }
+.notificacao-avatar { position:relative; flex:0 0 auto; width:2.6rem; height:2.6rem; border-radius:50%; display:inline-grid; place-items:center;
+  background:var(--primaria); color:var(--primaria-texto); font-weight:650; font-size:.85rem; box-shadow:0 0 0 2px var(--cartao), 0 0 0 3.5px var(--borda);
+  transition:transform .18s ease, box-shadow .18s ease; }
+.notificacao-avatar > img { width:100%; height:100%; border-radius:50%; object-fit:cover; display:block; }
+.notificacao-avatar.sem-pessoa { background:var(--primaria-suave); font-size:1.2rem; }
+.notificacao-iniciais { line-height:1; }
+.notificacao-selo { position:absolute; right:-.35rem; bottom:-.3rem; width:1.35rem; height:1.35rem; border-radius:50%; display:grid; place-items:center;
+  font-size:.72rem; line-height:1; background:var(--cartao); box-shadow:0 1px 3px var(--fundo-escurecido), 0 0 0 1.5px var(--cartao); }
+.notificacao-corpo { min-width:0; display:flex; flex-direction:column; gap:.12rem; }
+.notificacoes-lista .notificacao-corpo strong { font-size:.88rem; color:var(--texto); }
+.notificacoes-lista .notificacao-texto { font-size:.82rem; color:var(--suave); overflow-wrap:anywhere; }
+.notificacoes-lista .notificacao-quando { margin-top:.15rem; font-size:.74rem; font-weight:600; color:var(--primaria); font-variant-numeric:tabular-nums; }
+.notificacoes-lista li.urgente .notificacao-quando { color:var(--erro); }
+.notificacoes-lista li.notificacao-item > a:hover .notificacao-avatar, .notificacoes-lista li.notificacao-item > a:focus-visible .notificacao-avatar {
+  transform:scale(1.08); box-shadow:0 0 0 2px var(--cartao), 0 0 0 3.5px var(--primaria); }
+.notificacoes-lista li.notificacao-item > a:hover .notificacao-selo { animation:notif-pulo .5s ease; }
+/* chegou há menos de 2 h: anel girando em volta da foto */
+.notificacoes-lista li.recente .notificacao-avatar::before { content:""; position:absolute; inset:-5px; border-radius:50%; padding:2.5px; pointer-events:none;
+  background:conic-gradient(var(--primaria), var(--alerta), var(--erro), var(--primaria));
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation:notif-girar 3s linear infinite; }
+.notificacoes-lista li.recente .notificacao-avatar { box-shadow:0 0 0 2px var(--cartao); }
+.notificacoes-painel.animar li.notificacao-item { animation:notif-entrar .35s ease-out both; animation-delay:calc(var(--i, 0) * 35ms); }
+.notificacoes-botao.balancar svg { animation:notif-sino .9s ease-in-out; transform-origin:50% 10%; }
+@keyframes notif-entrar { from { opacity:0; transform:translateX(.8rem); } to { opacity:1; transform:none; } }
+@keyframes notif-girar { to { transform:rotate(360deg); } }
+@keyframes notif-pulo { 0%, 100% { transform:scale(1); } 45% { transform:scale(1.35) rotate(-10deg); } }
+@keyframes notif-sino { 0%, 100% { transform:rotate(0); } 15% { transform:rotate(16deg); } 30% { transform:rotate(-14deg); } 45% { transform:rotate(10deg); }
+  60% { transform:rotate(-6deg); } 75% { transform:rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .notificacoes-painel.animar li.notificacao-item, .notificacoes-botao.balancar svg, .notificacoes-lista li.recente .notificacao-avatar::before,
+  .notificacoes-lista li.notificacao-item > a:hover .notificacao-selo { animation:none; }
+  .notificacao-avatar { transition:none; }
+}
 @media (max-width: 32.5em) { .notificacoes-painel { position:fixed; top:calc(var(--altura-topo) + .25rem); right:.75rem; left:.75rem; width:auto; } }
 
 /* ---------- Faturamento › Pedidos de venda (etapas) ---------- */

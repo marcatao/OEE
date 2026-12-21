@@ -533,6 +533,7 @@
 
     function abrir(sim) {
       painel.hidden = !sim; botao.setAttribute('aria-expanded', String(sim));
+      if (sim) { painel.classList.remove('animar'); void painel.offsetWidth; painel.classList.add('animar'); }
       if (sim) { atualizarAtivar(); var primeiro = painel.querySelector('a, button:not([hidden])'); if (primeiro) primeiro.focus(); }
     }
     botao.addEventListener('click', function () { abrir(painel.hidden); });
@@ -555,23 +556,71 @@
 
     // Itens tirados nesta página (15/12/2026): somem na hora, mesmo antes de o servidor confirmar.
     var atuais = [], tirados = {};
+    // 21/12/2026: mais novas em cima (o servidor já ordena), separadas por dia, com a data e a hora ("há N min") e a foto
+    // (ou iniciais) de quem gerou o aviso com o selinho do tipo. A MESMA marcação de layouts.partials.notificacao-item.
+    function el(tag, classe, texto) { var e = document.createElement(tag); if (classe) e.className = classe; if (texto != null) e.textContent = texto; return e; }
+    function diaDe(d) { return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
+    function rotuloDia(d) {
+      var hoje = new Date(), ontem = new Date(); ontem.setDate(hoje.getDate() - 1);
+      if (diaDe(d) === diaDe(hoje)) return 'Hoje';
+      if (diaDe(d) === diaDe(ontem)) return 'Ontem';
+      return d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
+    }
+    function ha(d) {
+      var min = Math.round((Date.now() - d.getTime()) / 60000);
+      if (min < 1) return 'agora';
+      if (min < 60) return 'há ' + min + ' min';
+      var h = Math.round(min / 60);
+      if (h < 24) return 'há ' + h + ' h';
+      var dias = Math.round(h / 24);
+      return dias === 1 ? 'há 1 dia' : 'há ' + dias + ' dias';
+    }
+    function desenharItem(n, i) {
+      var li = el('li', 'notificacao-item' + (n.urgente ? ' urgente' : '')), a = el('a'), av = el('span', 'notificacao-avatar' + (n.pessoa ? '' : ' sem-pessoa'));
+      var corpo = el('span', 'notificacao-corpo'), x = el('button', 'notificacoes-excluir', '×');
+      li.dataset.notificacaoId = n.id; li.style.setProperty('--i', String(Math.min(i, 12)));
+      a.href = n.url; av.setAttribute('aria-hidden', 'true');
+      if (n.pessoa && n.pessoa.foto) { var img = el('img'); img.src = n.pessoa.foto; img.alt = ''; img.loading = 'lazy'; av.appendChild(img); }
+      else av.appendChild(el('span', 'notificacao-iniciais', n.pessoa ? n.pessoa.iniciais : (n.selo || '🔔')));
+      if (n.pessoa) av.appendChild(el('span', 'notificacao-selo', n.selo || '🔔'));
+      corpo.appendChild(el('strong', null, n.titulo));
+      corpo.appendChild(el('span', 'notificacao-texto', n.texto));
+      if (n.quando) {
+        var d = new Date(n.quando), t = el('time', 'notificacao-quando');
+        t.dateTime = n.quando;
+        t.textContent = (n.quando_texto ? n.quando_texto.replace(' ', ' às ') : d.toLocaleString('pt-BR')) + ' · ' + ha(d);
+        if (Date.now() - d.getTime() < 2 * 3600000) li.classList.add('recente'); // chegou há pouco: anel animado na foto
+        corpo.appendChild(t);
+      }
+      x.type = 'button'; x.setAttribute('data-notificacao-excluir', ''); x.setAttribute('aria-label', 'Excluir a notificação: ' + n.titulo); x.title = 'Excluir';
+      a.appendChild(av); a.appendChild(corpo); li.appendChild(a); li.appendChild(x);
+      return li;
+    }
+    var anterior = null;
     function desenhar(itens) {
       itens = itens.filter(function (n) { return !tirados[n.id]; });
       atuais = itens;
       contador.hidden = itens.length === 0; contador.textContent = itens.length > 99 ? '99+' : String(itens.length);
       botao.setAttribute('aria-label', 'Notificações' + (itens.length ? ' (' + itens.length + ' novas)' : ''));
+      // Chegou aviso novo: o sino balança (parado para quem pediu menos movimento, pelo CSS).
+      if (anterior !== null && itens.length > anterior) { botao.classList.remove('balancar'); void botao.offsetWidth; botao.classList.add('balancar'); }
+      anterior = itens.length;
       lista.textContent = '';
-      if (!itens.length) { var v = document.createElement('li'); v.className = 'notificacoes-vazia suave'; v.textContent = 'Nenhuma notificação.'; lista.appendChild(v); return; }
-      itens.forEach(function (n) {
-        var li = document.createElement('li'), a = document.createElement('a'), s = document.createElement('strong'), sp = document.createElement('span');
-        var x = document.createElement('button');
-        if (n.urgente) li.className = 'urgente';
-        li.dataset.notificacaoId = n.id;
-        a.href = n.url; s.textContent = n.titulo; sp.textContent = n.texto;
-        x.type = 'button'; x.className = 'notificacoes-excluir'; x.setAttribute('data-notificacao-excluir', '');
-        x.setAttribute('aria-label', 'Excluir a notificação: ' + n.titulo); x.title = 'Excluir'; x.textContent = '×';
-        a.appendChild(s); a.appendChild(sp); li.appendChild(a); li.appendChild(x); lista.appendChild(li);
+      if (!itens.length) { lista.appendChild(el('li', 'notificacoes-vazia suave', 'Nenhuma notificação.')); return; }
+      var diaAtual = null;
+      itens.forEach(function (n, i) {
+        var rotulo = n.quando ? rotuloDia(new Date(n.quando)) : 'Agora';
+        if (rotulo !== diaAtual) { diaAtual = rotulo; var cab = el('li', 'notificacoes-dia', rotulo); cab.setAttribute('role', 'presentation'); lista.appendChild(cab); }
+        lista.appendChild(desenharItem(n, i));
       });
+    }
+
+    // Lâmpada de ideias (21/12/2026): o contador de sugestões pendentes vem junto com o sino.
+    function desenharIdeias(total) {
+      var c = document.querySelector('[data-ideias-contador]'), b = document.querySelector('[data-ideias-botao]');
+      if (!c || typeof total !== 'number') return;
+      c.hidden = total === 0; c.textContent = total > 99 ? '99+' : String(total);
+      if (b) { var r = 'Sugestões e melhorias' + (total ? ' (' + total + ' pendente' + (total > 1 ? 's' : '') + ')' : ''); b.title = r; b.setAttribute('aria-label', r); }
     }
 
     // "X" ou abrir o item: tira do sino deste usuário (rota notificacoes.dispensar) e atualiza o contador na hora.
@@ -585,7 +634,7 @@
       fetch(caixa.dataset.dispensar, { method: 'POST', body: corpo, keepalive: true, credentials: 'same-origin',
         headers: { 'X-CSRF-TOKEN': caixa.dataset.csrf || '', 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(function (d) { desenhar(d.itens || []); })
+        .then(function (d) { desenhar(d.itens || []); desenharIdeias(d.sugestoes); })
         .catch(function () { delete tirados[id]; });
     }
     lista.addEventListener('click', function (e) {
@@ -593,7 +642,8 @@
       if (!li) return;
       if (e.target.closest('[data-notificacao-excluir]')) {
         e.stopPropagation(); // o "X" mantém a janela do sino aberta (15/12/2026); abrir o item segue para o destino
-        var irmao = li.nextElementSibling || li.previousElementSibling, posicao = irmao && irmao.dataset.notificacaoId;
+        var vizinhos = Array.prototype.slice.call(lista.querySelectorAll('li[data-notificacao-id]')), k = vizinhos.indexOf(li);
+        var irmao = vizinhos[k + 1] || vizinhos[k - 1], posicao = irmao && irmao.dataset.notificacaoId;
         dispensar(li.dataset.notificacaoId, 'excluida');
         // Foco no item vizinho (ou no sino, se a lista ficou vazia), para quem usa o teclado continuar.
         var alvo = posicao && lista.querySelector('li[data-notificacao-id="' + (window.CSS && CSS.escape ? CSS.escape(posicao) : posicao) + '"] [data-notificacao-excluir]');
@@ -623,13 +673,13 @@
     function buscar() {
       fetch(caixa.dataset.url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(function (d) { desenhar(d.itens || []); avisar(d.itens || []); })
+        .then(function (d) { desenhar(d.itens || []); desenharIdeias(d.sugestoes); avisar(d.itens || []); })
         .catch(function () {});
     }
 
     var iniciais = [];
     try { iniciais = JSON.parse(caixa.querySelector('[data-notificacoes-dados]').textContent || '[]'); } catch (e) {}
-    atuais = iniciais;
+    desenhar(iniciais); // separadores por dia e "há N min" já na abertura da página
     avisar(iniciais);
     setInterval(buscar, 60000);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') buscar(); });
