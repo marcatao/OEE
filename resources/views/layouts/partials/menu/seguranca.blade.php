@@ -24,6 +24,7 @@
               @endif
               @if ($u->pode('seguranca_apis'))
                 @include('layouts.partials.menu-link', ['rota' => 'admin.apis', 'rotulo' => 'Controle de APIs', 'icone' => 'sinal', 'ativo' => 'admin.apis*'])
+                @include('layouts.partials.menu-link', ['rota' => 'admin.monitor-apis', 'rotulo' => 'Monitoramento de APIs', 'icone' => 'dashboard', 'ativo' => 'admin.monitor-apis*'])
               @endif
               @if ($u->pode('seguranca_sessoes'))
                 @include('layouts.partials.menu-link', ['rota' => 'cadastros.sessoes', 'rotulo' => 'Sessões ativas', 'icone' => 'sinal', 'ativo' => 'cadastros.sessoes*'])

@@ -25,7 +25,7 @@ final class ModuloAtual
         'webmaster' => ['Webmaster', ['webmaster.*']],
         'tecnologia' => ['Tecnologia', ['inventario-ti.*', 'estoque.*', 'painel-ti']],
         'seguranca' => ['Segurança', ['cadastros.*', 'admin.banco*', 'admin.aplicativo*', 'admin.teams*', 'admin.smtp*', 'admin.entra*', 'admin.portaria.*',
-            'admin.integra.*', 'admin.biblioteca.*', 'admin.iot.*', 'admin.centros-custo.*']],
+            'admin.integra.*', 'admin.biblioteca.*', 'admin.iot.*', 'admin.centros-custo.*', 'admin.apis*', 'admin.monitor-apis*']],
         // Recursos humanos (16/12/2026, pedido do usuário): Aniversariantes, Cardápio, Biblioteca, GRHNET e Igualdade salarial.
         'recursos-humanos' => ['Recursos Humanos', ['aniversariantes.*', 'cardapio.*', 'biblioteca.*', 'igualdade-salarial']],
         'ferramentaria' => ['Ferramentaria', ['ferramentaria.*']],

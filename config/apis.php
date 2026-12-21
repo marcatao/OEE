@@ -35,6 +35,31 @@ return [
             'autenticacao' => 'Pública: token assinado do formulário, armadilha contra robôs e limite por IP.',
             'consumidor' => 'Visitantes do site',
         ],
+        'monitor' => [
+            'nome' => 'Monitoramento de APIs (telemetria)',
+            'descricao' => 'As APIs monitoradas enviam os seus acessos e conferem as chaves de consumo emitidas no portal.',
+            'rotas' => 'api.monitor.',
+            'autenticacao' => 'Chave de telemetria da API (Authorization: Bearer alb_…), emitida em Segurança › Monitoramento de APIs.',
+            'consumidor' => 'APIs cadastradas no Monitoramento',
+        ],
+    ],
+
+    // Segurança › Monitoramento de APIs (21/12/2026): verificação ativa das APIs externas (App\Services\Seguranca\MonitorApis).
+    'monitor' => [
+        'timeout_maximo_s' => 30,
+        'user_agent' => 'Alumbra-Portal-Monitor/1.0',
+        'falhas_para_incidente' => 3,
+        'cert_alerta_dias' => 21,
+        // Segundos que o comando apis:verificar pode gastar por execução (o restante fica para o minuto seguinte).
+        'orcamento_s' => 50,
+        'telemetria_max_eventos' => 500,
+        // E-mails que recebem TODO alerta, além do responsável de cada API (separados por vírgula).
+        'alerta_emails' => array_values(array_filter(array_map('trim', explode(',', (string) env('APIS_ALERTA_EMAILS', ''))))),
+        // Retenção (dias; 0 = para sempre). A trilha de alterações (monitor_apis_eventos) nunca é apagada.
+        'dias_verificacoes' => (int) env('APIS_DIAS_VERIFICACOES', 90),
+        'dias_requisicoes' => (int) env('APIS_DIAS_REQUISICOES', 30),
+        // Destinos que o monitor nunca acessa (metadados de nuvem; 169.254.* também é recusado).
+        'hosts_bloqueados' => ['169.254.169.254', 'metadata.google.internal', '100.100.100.200', '[fd00:ec2::254]', 'fd00:ec2::254'],
     ],
 
     // Retenção (dias; 0 = guarda para sempre) do detalhe dos erros e dos contadores por hora. Comando apis:limpar (diário).

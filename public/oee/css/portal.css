@@ -4605,3 +4605,26 @@ dialog.aex-painel::backdrop { background:var(--fundo-escurecido); }
 .os-andamento-barra b { display:block; height:100%; background:var(--primaria); }
 /* Cadastro do usuário (21/12/2026): "Manutenção (produção)" começa a 2ª linha dos perfis, junto de Ferramentaria e Webmaster. */
 .perfis-areas .perfis-area-linha2 { grid-column-start:1; }
+
+/* ---------- Segurança › Monitoramento de APIs ---------- */
+.mon-topo { display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; flex-wrap:wrap; }
+.mon-topo h1 { margin-bottom:.25rem; }
+.mon-acoes { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-start; }
+.mon-etiquetas { display:inline-flex; gap:.35rem; vertical-align:middle; font-size:.8rem; }
+.mon-pequeno { font-size:.85rem; margin:.2rem 0; }
+.mon-duas { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap:1rem; }
+.mon-bloco { margin:.75rem 0 1rem; }
+.mon-bloco > summary { list-style:none; cursor:pointer; display:inline-flex; }
+.mon-bloco > summary::-webkit-details-marker { display:none; }
+.mon-form { margin-top:.75rem; padding:1rem; border:1px solid var(--borda); border-radius:10px; background:var(--fundo); align-items:end; }
+.mon-largo { grid-column:1 / -1; }
+.mon-check { flex-direction:row !important; align-items:center; gap:.45rem; }
+.mon-remover { margin-top:.5rem; }
+.mon-codigo { background:var(--fundo); border:1px solid var(--borda); border-radius:10px; padding:.85rem 1rem; overflow:auto; font-size:.85rem; line-height:1.45; }
+.mon-serie { display:flex; align-items:flex-end; gap:2px; height:4.5rem; padding:.35rem; border:1px solid var(--borda); border-radius:10px; background:var(--fundo); margin-bottom:.75rem; }
+.mon-serie i { flex:1; min-width:2px; background:var(--ok); border-radius:2px 2px 0 0; }
+.mon-serie i.falha { background:var(--erro); }
+.mon-incidente { border-bottom:1px solid var(--borda); padding:.45rem 0; }
+.mon-incidente p { margin:0 0 .35rem; }
+.mon-chave { display:flex; flex-direction:column; gap:.3rem; margin:1rem 0; }
+.mon-chave input { font-family:ui-monospace, Consolas, monospace; font-size:1rem; padding:.6rem .75rem; }

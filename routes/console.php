@@ -30,6 +30,7 @@ use App\Services\Protheus\AgendaSincronizacoes;
 use App\Services\Protheus\SincronizadorProtheus;
 use App\Services\RecursosHumanos\Aniversariantes;
 use App\Services\Seguranca\ControleApis;
+use App\Services\Seguranca\MonitorApis;
 use App\Services\Seguranca\PainelAcessos;
 use App\Services\Seguranca\SeparacaoGestaoRh;
 use App\Services\Site\AvisosSite;
@@ -300,8 +301,19 @@ Schedule::command('acessos:limpar-paginas')->dailyAt('03:23')->withoutOverlappin
 Artisan::command('apis:limpar', function () {
     $r = app(ControleApis::class)->limpar();
     $this->info('Controle de APIs: '.($r['erros'] ?? 'retenção desligada').' erro(s) e '.($r['uso'] ?? 'retenção desligada').' contador(es) por hora apagados.');
-})->purpose('Apaga os erros e os contadores de uso das APIs mais antigos que a retenção configurada');
+    // Monitoramento de APIs: só as verificações e os acessos recebidos antigos (incidentes e trilha ficam).
+    $m = app(MonitorApis::class)->limpar();
+    $this->info('Monitoramento de APIs: '.($m['verificacoes'] ?? 'retenção desligada').' verificação(ões) e '.($m['requisicoes'] ?? 'retenção desligada').' acesso(s) recebido(s) apagados.');
+})->purpose('Apaga os erros, contadores, verificações e acessos das APIs mais antigos que a retenção configurada');
 Schedule::command('apis:limpar')->dailyAt('03:37')->withoutOverlapping()->runInBackground();
+
+// Monitoramento de APIs (21/12/2026): verifica os endpoints vencidos (cada um no seu intervalo), os certificados TLS e
+// manda os e-mails dos alertas. Os avisos pelo Teams saem pelo teams:gatilhos (gatilho api_incidente).
+Artisan::command('apis:verificar {--api= : Código de uma API} {--todos : Ignora o intervalo de cada endpoint}', function () {
+    $r = app(MonitorApis::class)->verificarVencidos($this->option('api') ?: null, (bool) $this->option('todos'));
+    $this->info("Monitoramento de APIs: {$r['verificados']} verificação(ões), {$r['falhas']} com falha, {$r['emails']} e-mail(s) de alerta.");
+})->purpose('Verifica as APIs monitoradas (Segurança › Monitoramento de APIs)');
+Schedule::command('apis:verificar')->everyMinute()->withoutOverlapping(10)->runInBackground();
 
 // Preenche a situação (produzindo | parada) e a OP atual das máquinas pelo apontamento real mais recente de cada uma.
 // Opcional e só quando pedido: mexe em registros existentes (sem --confirmar só mostra).

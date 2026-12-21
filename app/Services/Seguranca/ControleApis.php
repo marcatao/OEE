@@ -151,6 +151,7 @@ class ControleApis
                 'autenticacao' => match (true) {
                     $mw->contains('aplicativo') => 'Token do app',
                     $mw->contains('integrador') => 'Token IoT',
+                    $api === 'monitor' => 'Chave de telemetria',
                     default => $api === 'teams' ? 'Token da Microsoft' : 'Pública',
                 },
                 'permissoes' => $depois('permissao:')->flatMap(fn ($p) => explode(',', $p))->unique()->values()->all(),

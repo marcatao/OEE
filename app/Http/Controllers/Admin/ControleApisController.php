@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\MonitorApis\ChaveApi;
 use App\Models\Usuario;
 use App\Services\Seguranca\ControleApis;
 use App\Services\Seguranca\PainelAcessos;
@@ -67,6 +68,7 @@ class ControleApisController extends Controller
                 'iot' => strlen((string) config('oee.iot.token')) >= 32 ? 'Token configurado no .env' : 'Sem IOT_TOKEN no .env (API desligada)',
                 'teams' => config('services.teams_bot.app_id') && config('services.teams_bot.segredo') ? 'Bot configurado' : 'Bot sem app_id/segredo no .env (desligado)',
                 'site' => 'Aberta a qualquer visitante',
+                'monitor' => ChaveApi::where('tipo', 'telemetria')->whereNull('revogada_em')->count().' chave(s) de telemetria emitida(s)',
             ],
         ]);
     }

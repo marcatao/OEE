@@ -13,6 +13,7 @@ use App\Models\Teams\GatilhoTeams;
 use App\Models\Teams\MensagemTeams;
 use App\Models\Usuario;
 use App\Services\Biblioteca\GestaoBiblioteca;
+use App\Services\Seguranca\MonitorApis;
 use App\Support\Formato;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -48,6 +49,15 @@ class GatilhosTeams
         'biblioteca_atrasos_semanal' => [
             'nome' => 'Livros atrasados (semanal)',
             'descricao' => 'Biblioteca: toda segunda às 08:00, a lista dos livros com devolução atrasada.',
+        ],
+        // Monitoramento de APIs (21/12/2026): incidentes das APIs externas e o resumo da semana.
+        'api_incidente' => [
+            'nome' => 'Incidente em API monitorada',
+            'descricao' => 'Monitoramento de APIs: avisa quando uma API cai (ou o certificado vence) e quando volta.',
+        ],
+        'api_resumo_semanal' => [
+            'nome' => 'Resumo semanal das APIs',
+            'descricao' => 'Monitoramento de APIs: toda segunda às 07:30, disponibilidade e pontos de atenção.',
         ],
         'falta_produto_atendida' => [
             'nome' => 'Falta de produto atendida ou alterada',
@@ -179,6 +189,8 @@ class GatilhosTeams
             'falta_produto_atendida' => $this->detectarFaltaAtendida($g),
             'biblioteca_pedido' => $this->detectarPedidoLivro($g),
             'biblioteca_atrasos_semanal' => $this->detectarAtrasosSemanal($g),
+            'api_incidente' => $this->detectarIncidenteApi($g),
+            'api_resumo_semanal' => $this->detectarResumoApis($g),
             default => GatilhosChamadosTeams::ehDoSolicitante($g->chave) ? $this->chamados->detectar($g, $this) : 0,
         };
     }
@@ -434,9 +446,57 @@ class GatilhosTeams
 
         return (int) (match ($chave) {
             'biblioteca_pedido' => Reserva::max('id'),
-            'biblioteca_atrasos_semanal' => 0,
+            'biblioteca_atrasos_semanal', 'api_resumo_semanal' => 0,
+            'api_incidente' => DB::table('monitor_apis_alertas')->max('id'),
             default => FaltaProduto::max('id'),
         } ?? 0);
+    }
+
+    /** Monitoramento de APIs: um aviso por alerta (incidente aberto ou API restabelecida) depois de ligar. */
+    private function detectarIncidenteApi(GatilhoTeams $g): int
+    {
+        $novos = 0;
+        $alertas = DB::table('monitor_apis_alertas')->where('id', '>', (int) $g->ultimo_id)->orderBy('id')->limit(200)->get();
+        foreach ($alertas as $a) {
+            $link = rescue(fn () => route('admin.monitor-apis.ver', (int) $a->api_id), null, false);
+            $novos += $this->criarAviso($g, 'alerta-'.$a->id, (int) $a->id, self::mensagem((string) $a->titulo, explode("\n", (string) $a->texto), $link));
+            $g->ultimo_id = max((int) $g->ultimo_id, (int) $a->id);
+        }
+        $g->save();
+
+        return $novos;
+    }
+
+    public const RESUMO_APIS_HORA = '07:30';
+
+    /** Toda segunda a partir das 07:30 (local), uma vez por semana, se houver API monitorada. */
+    private function detectarResumoApis(GatilhoTeams $g): int
+    {
+        $agora = now()->setTimezone((string) config('oee.fuso_exibicao'));
+        if ($agora->dayOfWeek !== 1 || $agora->format('H:i') < self::RESUMO_APIS_HORA
+            || ! DB::table('monitor_apis')->whereIn('situacao', ['ativa', 'depreciada'])->exists()) {
+            return 0;
+        }
+
+        return $this->criarAviso($g, 'resumo-apis-'.$agora->format('o-\WW'), 0, $this->textoResumoApis());
+    }
+
+    public function textoResumoApis(): string
+    {
+        $monitor = app(MonitorApis::class);
+        $geral = $monitor->resumo(null, 24 * 7);
+        $pontos = $monitor->pontosDeAtencao();
+        $linhas = [
+            '**Disponibilidade (7 dias):** '.($geral['disponibilidade'] !== null ? number_format($geral['disponibilidade'], 2, ',', '.').'%' : 'sem verificações'),
+            '**Latência p95:** '.($geral['p95'] !== null ? $geral['p95'].' ms' : '—'),
+            '**Incidentes abertos:** '.DB::table('monitor_apis_incidentes')->whereNull('fechado_em')->count(),
+            '**Pontos de atenção:** '.count($pontos),
+        ];
+        foreach (array_slice($pontos, 0, 15) as $p) {
+            $linhas[] = '• **'.$p['api'].':** '.$p['texto'];
+        }
+
+        return self::mensagem('Resumo semanal das APIs', $linhas, rescue(fn () => route('admin.monitor-apis'), null, false));
     }
 
     /** Pedidos de livro feitos depois de ligar (um aviso por pedido). */

@@ -65,6 +65,25 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   o detalhe em `erros_apis` (usuário, IP, mensagem do JSON). Suspender exige motivo; `controle_apis` (situação atual) +
   `controle_apis_historico`. Retenção `apis:limpar` (diário 03:37; `apis.dias_erros` 30, `apis.dias_uso` 400; só essas
   tabelas). API NOVA: acrescente em `config/apis.php` e, fora do grupo `api`, ponha `controle-api` na rota.
+- **Monitoramento de APIs** (Segurança › Monitoramento de APIs, `admin.monitor-apis*`, pedido do usuário em 21/12/2026:
+  o projeto "Gerenciador de APIs da Intranet" do claude.ai trazido para o portal; mesma permissão `seguranca_apis`;
+  emitir/revogar chave só `podeSeguranca()`): as APIs EXTERNAS (Protheus REST, Mercanet, site, portaria…), enquanto o
+  Controle de APIs cuida das que o portal oferece. Regra ÚNICA `App\Services\Seguranca\MonitorApis` (verificação,
+  incidentes, alertas, métricas, pontos de atenção, trilha, retenção) + `ChavesApis` (chaves e telemetria); modelos em
+  `App\Models\MonitorApis`; config `apis.monitor`. Cadastro `monitor_apis` (código, origem, ambiente, situação rascunho |
+  ativa | depreciada | desativada — desativada, nunca excluída —, criticidade, responsável = usuário do portal ou e-mail,
+  LGPD, documentação/OpenAPI; credencial do monitor CIFRADA pela APP_KEY, nunca volta para a tela). Endereço recusado se
+  não for http/https, tiver usuário/senha ou for metadados de nuvem/169.254.* (SSRF; também na hora de verificar, pelo
+  DNS). Comando `apis:verificar` (a cada minuto, orçamento `orcamento_s`): endpoints ATIVOS das APIs ativa/depreciada
+  no intervalo de cada um (`monitor_apis_endpoints`; removido = `excluido_em`), certificado TLS a cada 12 h; N falhas
+  seguidas (`falhas_para_incidente`) = incidente (um aberto por API + tipo + endpoint), fecha sozinho na recuperação;
+  certificado a `cert_alerta_dias` = incidente. Cada abertura/volta = linha em `monitor_apis_alertas` → gatilho do Teams
+  `api_incidente` (e `api_resumo_semanal`, segunda 07:30) + e-mail ao responsável e `APIS_ALERTA_EMAILS` pelo
+  `ServidorSmtp`, SÓ no comando (nunca na requisição). Chaves `alb_<8>_<40>` (`monitor_apis_chaves`: só o SHA-256; o valor
+  aparece UMA vez, resposta `no-store`; consumo nasce com 1 ano; revogar = `revogada_em`). API sem login
+  `/oee/api/monitor/v1/telemetria|chaves/validar` (`api.monitor.*`, no catálogo do Controle de APIs; chave de TELEMETRIA
+  da própria API; query string descartada). Trilha `monitor_apis_eventos` (sem segredos, nunca apagada); retenção no
+  `apis:limpar` (`dias_verificacoes` 90, `dias_requisicoes` 30). Testes: `MonitorApisTest`.
 - **Controle de logins e acessos** (Segurança, pedido do usuário em 26/11/2026; dados PESSOAIS): Painel de logins
   (`cadastros.painel-acessos`, `App\Services\Seguranca\PainelAcessos`: entradas por dia/hora no fuso local, recusas por
   motivo, ativos hoje = login, página ou app, páginas mais abertas, último uso de cada usuário ativo com "nunca entrou" e

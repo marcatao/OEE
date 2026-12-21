@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\ImportacaoIntegraController;
 use App\Http\Controllers\Admin\ImportacaoPortariaController;
 use App\Http\Controllers\Admin\LegendaController;
 use App\Http\Controllers\Admin\MaquinaController;
+use App\Http\Controllers\Admin\MonitorApisController;
 use App\Http\Controllers\Admin\SincronizacaoEntraController;
 use App\Http\Controllers\Admin\SmtpController;
 use App\Http\Controllers\Admin\TeamsController;
@@ -768,6 +769,27 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permissao:seguranca_apis')->prefix('admin/apis')->name('admin.apis')->group(function () {
         Route::get('/', [ControleApisController::class, 'index']);
         Route::post('situacao', [ControleApisController::class, 'situacao'])->name('.situacao');
+    });
+
+    // Segurança › Monitoramento de APIs (21/12/2026): APIs externas — verificação, incidentes, consumidores e chaves.
+    // Emitir/revogar chave: só o Administrador de Tecnologia (conferido no controlador).
+    Route::middleware('permissao:seguranca_apis')->prefix('admin/monitor-apis')->name('admin.monitor-apis')->group(function () {
+        Route::get('/', [MonitorApisController::class, 'index']);
+        Route::get('nova', [MonitorApisController::class, 'criar'])->name('.criar');
+        Route::post('/', [MonitorApisController::class, 'salvar'])->name('.salvar');
+        Route::get('{api}', [MonitorApisController::class, 'ver'])->whereNumber('api')->name('.ver');
+        Route::get('{api}/editar', [MonitorApisController::class, 'editar'])->whereNumber('api')->name('.editar');
+        Route::put('{api}', [MonitorApisController::class, 'atualizar'])->whereNumber('api')->name('.atualizar');
+        Route::post('{api}/verificar', [MonitorApisController::class, 'verificar'])->whereNumber('api')->name('.verificar');
+        Route::post('{api}/endpoints', [MonitorApisController::class, 'salvarEndpoint'])->whereNumber('api')->name('.endpoints.salvar');
+        Route::put('{api}/endpoints/{endpoint}', [MonitorApisController::class, 'atualizarEndpoint'])->whereNumber(['api', 'endpoint'])->name('.endpoints.atualizar');
+        Route::post('{api}/endpoints/{endpoint}/remover', [MonitorApisController::class, 'removerEndpoint'])->whereNumber(['api', 'endpoint'])->name('.endpoints.remover');
+        Route::post('incidentes/{incidente}/reconhecer', [MonitorApisController::class, 'reconhecer'])->whereNumber('incidente')->name('.incidentes.reconhecer');
+        Route::post('incidentes/{incidente}/encerrar', [MonitorApisController::class, 'encerrar'])->whereNumber('incidente')->name('.incidentes.encerrar');
+        Route::post('consumidores', [MonitorApisController::class, 'incluirConsumidor'])->name('.consumidores.incluir');
+        Route::put('consumidores/{consumidor}', [MonitorApisController::class, 'atualizarConsumidor'])->whereNumber('consumidor')->name('.consumidores.atualizar');
+        Route::post('chaves', [MonitorApisController::class, 'emitirChave'])->name('.chaves.emitir');
+        Route::post('chaves/{chave}/revogar', [MonitorApisController::class, 'revogarChave'])->whereNumber('chave')->name('.chaves.revogar');
     });
 
     Route::middleware('perfil:admin_tecnologia')->prefix('admin')->name('admin.')->group(function () {

@@ -8,6 +8,7 @@ use App\Http\Controllers\Aplicativo\MaquinasAplicativoController;
 use App\Http\Controllers\Aplicativo\OrdensServicoAplicativoController as OsApp;
 use App\Http\Controllers\Aplicativo\PerdasAplicativoController;
 use App\Http\Controllers\IntegradorIotController;
+use App\Http\Controllers\MonitorApisApiController;
 use App\Http\Controllers\TeamsBotController;
 use App\Services\Aplicativo\OrdensServicoAplicativo;
 use Illuminate\Support\Facades\Route;
@@ -139,3 +140,11 @@ Route::post('iot/apontamentos/processar', [IntegradorIotController::class, 'proc
 
 // Bot do Teams (avaliação da SS com botões, 18/12/2026): a Microsoft chama com o token dela (conferido no controlador).
 Route::post('teams/bot', [TeamsBotController::class, 'receber'])->middleware('throttle:240,1')->name('api.teams.bot');
+
+// Segurança › Monitoramento de APIs (21/12/2026): as APIs monitoradas enviam os seus acessos e conferem as chaves de
+// consumo emitidas no portal. Sem login: chave de TELEMETRIA da própria API (Authorization: Bearer), conferida no
+// controlador. /oee/api/monitor/v1/...
+Route::prefix('monitor/v1')->name('api.monitor.')->middleware('throttle:120,1')->group(function () {
+    Route::post('telemetria', [MonitorApisApiController::class, 'telemetria'])->name('telemetria');
+    Route::post('chaves/validar', [MonitorApisApiController::class, 'validar'])->name('chaves.validar');
+});

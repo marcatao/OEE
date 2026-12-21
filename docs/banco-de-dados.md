@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **195** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **204** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -1069,6 +1069,149 @@ erDiagram
         float(53) meta
         int pecas
         datetime atualizado_em
+    }
+    monitor_apis {
+        bigint id PK
+        nvarchar(60) codigo UK
+        nvarchar(150) nome
+        nvarchar(max) descricao
+        nvarchar(40) sistema_origem
+        nvarchar(20) ambiente
+        nvarchar(500) base_url
+        nvarchar(20) versao
+        nvarchar(20) situacao
+        nvarchar(10) criticidade
+        bigint responsavel_id FK
+        nvarchar(160) responsavel_email
+        nvarchar(20) auth_tipo
+        nvarchar(60) auth_cabecalho
+        nvarchar(max) auth_valor_cifrado
+        nvarchar(500) documentacao_url
+        nvarchar(500) openapi_url
+        bit dados_pessoais
+        bit validar_tls
+        smallint falhas_para_incidente
+        int limite_req_min
+        date descontinuacao_em
+        datetime cert_expira_em
+        datetime cert_verificado_em
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    monitor_apis_alertas {
+        bigint id PK
+        bigint incidente_id
+        bigint api_id
+        nvarchar(20) tipo
+        nvarchar(200) titulo
+        nvarchar(max) texto
+        datetime criado_em
+        datetime email_enviado_em
+        smallint email_tentativas
+        nvarchar(300) email_erro
+    }
+    monitor_apis_chaves {
+        bigint id PK
+        bigint api_id FK
+        bigint consumidor_id FK
+        nvarchar(12) tipo
+        nvarchar(150) descricao
+        nvarchar(16) prefixo UK
+        nvarchar(64) hash
+        nvarchar(300) escopos
+        datetime expira_em
+        datetime revogada_em
+        bigint revogada_por_id FK
+        datetime ultimo_uso_em
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    monitor_apis_consumidores {
+        bigint id PK
+        nvarchar(150) nome
+        nvarchar(20) tipo
+        nvarchar(120) contato_nome
+        nvarchar(160) contato_email
+        nvarchar(max) observacao
+        bit ativo
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    monitor_apis_endpoints {
+        bigint id PK
+        bigint api_id FK
+        nvarchar(7) metodo
+        nvarchar(300) caminho
+        nvarchar(200) descricao
+        bit monitorar
+        smallint status_esperado
+        smallint timeout_s
+        smallint intervalo_min
+        int latencia_alerta_ms
+        datetime ultima_verificacao_em
+        bit ultimo_ok
+        smallint falhas_seguidas
+        datetime excluido_em
+        bigint excluido_por_id FK
+        datetime criado_em
+        bigint criado_por_id FK
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    monitor_apis_eventos {
+        bigint id PK
+        bigint usuario_id FK
+        nvarchar(30) acao
+        nvarchar(40) entidade
+        bigint entidade_id
+        nvarchar(300) resumo
+        nvarchar(max) antes
+        nvarchar(max) depois
+        nvarchar(45) ip
+        datetime data_hora
+    }
+    monitor_apis_incidentes {
+        bigint id PK
+        bigint api_id FK
+        bigint endpoint_id
+        nvarchar(20) tipo
+        nvarchar(10) severidade
+        nvarchar(300) resumo
+        datetime aberto_em
+        datetime reconhecido_em
+        bigint reconhecido_por_id FK
+        datetime fechado_em
+        nvarchar(20) fechamento
+        bigint fechado_por_id FK
+        nvarchar(max) nota
+    }
+    monitor_apis_requisicoes {
+        bigint id PK
+        bigint api_id
+        bigint chave_id
+        datetime ocorrido_em
+        nvarchar(7) metodo
+        nvarchar(300) caminho
+        smallint status
+        int latencia_ms
+        nvarchar(45) ip
+        nvarchar(100) consumidor
+    }
+    monitor_apis_verificacoes {
+        bigint id PK
+        bigint endpoint_id
+        bigint api_id
+        datetime executado_em
+        smallint status_http
+        int latencia_ms
+        bit ok
+        nvarchar(400) erro
     }
     motivos_parada {
         bigint id PK
@@ -2862,6 +3005,16 @@ erDiagram
     calendarios |o--o{ maquinas : "calendario_id"
     maquinas ||--o{ metas_producao_horas : "maquina_id"
     ordens_producao ||--o{ metas_producao_horas : "ordem_producao_id"
+    usuarios |o--o{ monitor_apis : "responsavel_id"
+    monitor_apis ||--o{ monitor_apis_chaves : "api_id"
+    monitor_apis_consumidores |o--o{ monitor_apis_chaves : "consumidor_id"
+    usuarios |o--o{ monitor_apis_chaves : "revogada_por_id"
+    monitor_apis ||--o{ monitor_apis_endpoints : "api_id"
+    usuarios |o--o{ monitor_apis_endpoints : "excluido_por_id"
+    usuarios |o--o{ monitor_apis_eventos : "usuario_id"
+    monitor_apis ||--o{ monitor_apis_incidentes : "api_id"
+    usuarios |o--o{ monitor_apis_incidentes : "reconhecido_por_id"
+    usuarios |o--o{ monitor_apis_incidentes : "fechado_por_id"
     usuarios ||--o{ notificacoes_dispensadas : "usuario_id"
     usuarios ||--o{ operadores : "usuario_id"
     calendarios |o--o{ operadores : "calendario_id"
@@ -3165,6 +3318,15 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`maquinas`](#maquinas) | Mista | `id` | 46 | 9 |
 | [`metas_producao`](#metas_producao) | Sistema | `id` | 10 | 0 |
 | [`metas_producao_horas`](#metas_producao_horas) | Sistema | `id` | 10 | 2 |
+| [`monitor_apis`](#monitor_apis) | Sistema | `id` | 28 | 3 |
+| [`monitor_apis_alertas`](#monitor_apis_alertas) | Sistema | `id` | 10 | 0 |
+| [`monitor_apis_chaves`](#monitor_apis_chaves) | Sistema | `id` | 16 | 5 |
+| [`monitor_apis_consumidores`](#monitor_apis_consumidores) | Sistema | `id` | 11 | 2 |
+| [`monitor_apis_endpoints`](#monitor_apis_endpoints) | Sistema | `id` | 19 | 4 |
+| [`monitor_apis_eventos`](#monitor_apis_eventos) | Sistema | `id` | 10 | 1 |
+| [`monitor_apis_incidentes`](#monitor_apis_incidentes) | Sistema | `id` | 13 | 3 |
+| [`monitor_apis_requisicoes`](#monitor_apis_requisicoes) | Sistema | `id` | 10 | 0 |
+| [`monitor_apis_verificacoes`](#monitor_apis_verificacoes) | Sistema | `id` | 8 | 0 |
 | [`motivos_parada`](#motivos_parada) | Sistema | `id` | 10 | 2 |
 | [`movimentos_producao`](#movimentos_producao) | Protheus | `id` | 20 | 0 |
 | [`notas_entrada_compra`](#notas_entrada_compra) | Protheus | `id` | 22 | 0 |
@@ -4987,6 +5149,210 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_em` | `datetime` | sim |  |  |
 
 **Índices:** `metas_producao_horas_maquina_id_hora_inicio_ordem_producao_id_unique` único (maquina_id, hora_inicio, ordem_producao_id) · `metas_producao_horas_dia_maquina_id_index` (dia, maquina_id)
+
+### monitor_apis
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `codigo` | `nvarchar(60)` | não |  |  |
+| `nome` | `nvarchar(150)` | não |  |  |
+| `descricao` | `nvarchar(max)` | sim |  |  |
+| `sistema_origem` | `nvarchar(40)` | não |  |  |
+| `ambiente` | `nvarchar(20)` | não | `'producao'` |  |
+| `base_url` | `nvarchar(500)` | não |  |  |
+| `versao` | `nvarchar(20)` | sim |  |  |
+| `situacao` | `nvarchar(20)` | não | `'rascunho'` |  |
+| `criticidade` | `nvarchar(10)` | não | `'media'` |  |
+| `responsavel_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `responsavel_email` | `nvarchar(160)` | sim |  |  |
+| `auth_tipo` | `nvarchar(20)` | não | `'nenhuma'` |  |
+| `auth_cabecalho` | `nvarchar(60)` | sim |  |  |
+| `auth_valor_cifrado` | `nvarchar(max)` | sim |  |  |
+| `documentacao_url` | `nvarchar(500)` | sim |  |  |
+| `openapi_url` | `nvarchar(500)` | sim |  |  |
+| `dados_pessoais` | `bit` | não | `'0'` |  |
+| `validar_tls` | `bit` | não | `'1'` |  |
+| `falhas_para_incidente` | `smallint` | não | `'3'` |  |
+| `limite_req_min` | `int` | sim |  |  |
+| `descontinuacao_em` | `date` | sim |  |  |
+| `cert_expira_em` | `datetime` | sim |  |  |
+| `cert_verificado_em` | `datetime` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `monitor_apis_codigo_unique` único (codigo) · `monitor_apis_situacao_criticidade_index` (situacao, criticidade)
+
+### monitor_apis_alertas
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `incidente_id` | `bigint` | não |  |  |
+| `api_id` | `bigint` | não |  |  |
+| `tipo` | `nvarchar(20)` | não |  |  |
+| `titulo` | `nvarchar(200)` | não |  |  |
+| `texto` | `nvarchar(max)` | não |  |  |
+| `criado_em` | `datetime` | não |  |  |
+| `email_enviado_em` | `datetime` | sim |  |  |
+| `email_tentativas` | `smallint` | não | `'0'` |  |
+| `email_erro` | `nvarchar(300)` | sim |  |  |
+
+**Índices:** `monitor_apis_alertas_email_enviado_em_index` (email_enviado_em)
+
+### monitor_apis_chaves
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `api_id` | `bigint` | não |  | FK → `monitor_apis.id` |
+| `consumidor_id` | `bigint` | sim |  | FK → `monitor_apis_consumidores.id` |
+| `tipo` | `nvarchar(12)` | não | `'consumo'` |  |
+| `descricao` | `nvarchar(150)` | sim |  |  |
+| `prefixo` | `nvarchar(16)` | não |  |  |
+| `hash` | `nvarchar(64)` | não |  |  |
+| `escopos` | `nvarchar(300)` | sim |  |  |
+| `expira_em` | `datetime` | sim |  |  |
+| `revogada_em` | `datetime` | sim |  |  |
+| `revogada_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `ultimo_uso_em` | `datetime` | sim |  |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `monitor_apis_chaves_prefixo_unique` único (prefixo) · `monitor_apis_chaves_api_id_tipo_index` (api_id, tipo)
+
+### monitor_apis_consumidores
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `nome` | `nvarchar(150)` | não |  |  |
+| `tipo` | `nvarchar(20)` | não | `'sistema'` |  |
+| `contato_nome` | `nvarchar(120)` | sim |  |  |
+| `contato_email` | `nvarchar(160)` | sim |  |  |
+| `observacao` | `nvarchar(max)` | sim |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+### monitor_apis_endpoints
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `api_id` | `bigint` | não |  | FK → `monitor_apis.id` |
+| `metodo` | `nvarchar(7)` | não | `'GET'` |  |
+| `caminho` | `nvarchar(300)` | não |  |  |
+| `descricao` | `nvarchar(200)` | sim |  |  |
+| `monitorar` | `bit` | não | `'1'` |  |
+| `status_esperado` | `smallint` | não | `'200'` |  |
+| `timeout_s` | `smallint` | não | `'10'` |  |
+| `intervalo_min` | `smallint` | não | `'5'` |  |
+| `latencia_alerta_ms` | `int` | sim |  |  |
+| `ultima_verificacao_em` | `datetime` | sim |  |  |
+| `ultimo_ok` | `bit` | sim |  |  |
+| `falhas_seguidas` | `smallint` | não | `'0'` |  |
+| `excluido_em` | `datetime` | sim |  |  |
+| `excluido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `criado_em` | `datetime` | sim |  |  |
+| `criado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `monitor_apis_endpoints_monitorar_ultima_verificacao_em_index` (monitorar, ultima_verificacao_em)
+
+### monitor_apis_eventos
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `acao` | `nvarchar(30)` | não |  |  |
+| `entidade` | `nvarchar(40)` | não |  |  |
+| `entidade_id` | `bigint` | sim |  |  |
+| `resumo` | `nvarchar(300)` | sim |  |  |
+| `antes` | `nvarchar(max)` | sim |  |  |
+| `depois` | `nvarchar(max)` | sim |  |  |
+| `ip` | `nvarchar(45)` | sim |  |  |
+| `data_hora` | `datetime` | não |  |  |
+
+**Índices:** `monitor_apis_eventos_entidade_entidade_id_index` (entidade, entidade_id) · `monitor_apis_eventos_data_hora_index` (data_hora)
+
+### monitor_apis_incidentes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `api_id` | `bigint` | não |  | FK → `monitor_apis.id` |
+| `endpoint_id` | `bigint` | sim |  |  |
+| `tipo` | `nvarchar(20)` | não | `'disponibilidade'` |  |
+| `severidade` | `nvarchar(10)` | não | `'media'` |  |
+| `resumo` | `nvarchar(300)` | não |  |  |
+| `aberto_em` | `datetime` | não |  |  |
+| `reconhecido_em` | `datetime` | sim |  |  |
+| `reconhecido_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `fechado_em` | `datetime` | sim |  |  |
+| `fechamento` | `nvarchar(20)` | sim |  |  |
+| `fechado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `nota` | `nvarchar(max)` | sim |  |  |
+
+**Índices:** `monitor_apis_incidentes_api_id_fechado_em_index` (api_id, fechado_em)
+
+### monitor_apis_requisicoes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `api_id` | `bigint` | não |  |  |
+| `chave_id` | `bigint` | sim |  |  |
+| `ocorrido_em` | `datetime` | não |  |  |
+| `metodo` | `nvarchar(7)` | não |  |  |
+| `caminho` | `nvarchar(300)` | não |  |  |
+| `status` | `smallint` | não |  |  |
+| `latencia_ms` | `int` | sim |  |  |
+| `ip` | `nvarchar(45)` | sim |  |  |
+| `consumidor` | `nvarchar(100)` | sim |  |  |
+
+**Índices:** `monitor_apis_requisicoes_api_id_ocorrido_em_index` (api_id, ocorrido_em) · `monitor_apis_requisicoes_ocorrido_em_index` (ocorrido_em)
+
+### monitor_apis_verificacoes
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `endpoint_id` | `bigint` | não |  |  |
+| `api_id` | `bigint` | não |  |  |
+| `executado_em` | `datetime` | não |  |  |
+| `status_http` | `smallint` | sim |  |  |
+| `latencia_ms` | `int` | sim |  |  |
+| `ok` | `bit` | não |  |  |
+| `erro` | `nvarchar(400)` | sim |  |  |
+
+**Índices:** `monitor_apis_verificacoes_api_id_executado_em_index` (api_id, executado_em) · `monitor_apis_verificacoes_endpoint_id_executado_em_index` (endpoint_id, executado_em) · `monitor_apis_verificacoes_executado_em_index` (executado_em)
 
 ### motivos_parada
 
