@@ -4493,3 +4493,27 @@ body.tv-ferr { font-size:max(11px, .72vw); }
 .tr-area-ferramentaria { color:var(--ferramentaria); background:var(--ferramentaria-suave); }
 .tr-rodape { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; margin-top:.8rem; }
 .unidade-menu { display:inline-flex; gap:.6rem; align-items:center; flex-wrap:wrap; background:var(--primaria-suave); border-radius:999px; padding:.2rem .8rem; font-size:.85rem; margin:.2rem 0 .8rem; }
+
+/* ---------- Segurança › Controle de APIs ---------- */
+.api-cartoes { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap:1rem; }
+.api-cartao { border:1px solid var(--borda); border-radius:12px; padding:1rem 1.1rem; display:flex; flex-direction:column; gap:.75rem; background:var(--cartao); }
+.api-cartao.suspensa { border-color:var(--erro); }
+.api-cartao header { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
+.api-cartao h2 { margin:0; font-size:1.05rem; }
+.api-cartao > p { margin:0; }
+.api-dados { margin:0; display:grid; gap:.35rem; font-size:.86rem; }
+.api-dados div { display:grid; grid-template-columns:8.5rem 1fr; gap:.5rem; }
+.api-dados dt { color:var(--suave); }
+.api-dados dd { margin:0; min-width:0; overflow-wrap:anywhere; }
+.api-cartao .acoes { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-start; margin-top:auto; }
+.etiqueta.api-suspensa { color:var(--erro); background:var(--erro-suave); border-color:transparent; }
+.api-suspender { display:inline-block; }
+.api-suspender > summary { list-style:none; cursor:pointer; }
+.api-suspender > summary::-webkit-details-marker { display:none; }
+.api-suspender[open] > summary { background:var(--erro-suave); }
+.api-suspender-form { display:flex; flex-direction:column; gap:.5rem; margin-top:.5rem; padding:.75rem; border:1px solid var(--borda); border-radius:10px; background:var(--fundo); min-width:min(18rem, 80vw); }
+.api-suspender-form label { display:flex; flex-direction:column; gap:.3rem; font-size:.85rem; color:var(--suave); }
+@media (max-width: 40rem) { .api-dados div { grid-template-columns:1fr; gap:0; } }
+.api-cartao .numeros { grid-template-columns:repeat(auto-fit, minmax(min(100%, 6.25rem), 1fr)); gap:.5rem; }
+.api-cartao .numeros div { padding:.55rem .7rem; }
+.api-dados dt, .api-dados dd { margin:0; padding:0; line-height:1.4; align-self:start; }

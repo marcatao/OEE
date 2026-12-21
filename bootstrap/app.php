@@ -3,6 +3,7 @@
 use App\Http\Middleware\AutenticaAplicativo;
 use App\Http\Middleware\AutenticaIntegradorIot;
 use App\Http\Middleware\CabecalhosSeguranca;
+use App\Http\Middleware\ControleApi;
 use App\Http\Middleware\ExigePerfil;
 use App\Http\Middleware\ExigePermissao;
 use App\Http\Middleware\RaizDaSubpasta;
@@ -35,7 +36,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(CabecalhosSeguranca::class);
         // UsuarioAtivo derruba quem foi desativado; depois, cada página aberta vai para acessos_paginas (Segurança).
         $middleware->web(append: [UsuarioAtivo::class, RegistrarAcessoPagina::class]);
+        // Controle de APIs (Segurança): suspensão e contagem de cada chamada às APIs do catálogo (config/apis.php).
+        $middleware->api(prepend: [ControleApi::class]);
         $middleware->alias([
+            'controle-api' => ControleApi::class,
             'perfil' => ExigePerfil::class,
             'permissao' => ExigePermissao::class,
             'aplicativo' => AutenticaAplicativo::class,

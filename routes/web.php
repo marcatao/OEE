@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AplicativoController;
 use App\Http\Controllers\Admin\BancoController;
 use App\Http\Controllers\Admin\CalendarioController;
 use App\Http\Controllers\Admin\CentroCustoController;
+use App\Http\Controllers\Admin\ControleApisController;
 use App\Http\Controllers\Admin\DispositivoIotController;
 use App\Http\Controllers\Admin\EstruturaController;
 use App\Http\Controllers\Admin\ImportacaoBibliotecaController;
@@ -760,6 +761,12 @@ Route::middleware('auth')->group(function () {
             Route::post('sessoes/{chave}/encerrar', [SessaoController::class, 'encerrar'])->where('chave', '[0-9a-f]{64}')->name('sessoes.encerrar');
             Route::post('sessoes/celulares/{token}/revogar', [SessaoController::class, 'revogarCelular'])->whereNumber('token')->name('sessoes.revogar-celular');
         });
+    });
+
+    // Segurança › Controle de APIs (21/12/2026): catálogo, uso, erros e suspender/reativar (permissão restrita).
+    Route::middleware('permissao:seguranca_apis')->prefix('admin/apis')->name('admin.apis')->group(function () {
+        Route::get('/', [ControleApisController::class, 'index']);
+        Route::post('situacao', [ControleApisController::class, 'situacao'])->name('.situacao');
     });
 
     Route::middleware('perfil:admin_tecnologia')->prefix('admin')->name('admin.')->group(function () {

@@ -39,8 +39,8 @@ Route::name('site.')->group(function () use ($slug) {
 
     // Formulários do site tratados pelo portal (Webmaster): token do envio e currículo do Trabalhe conosco (o contato é o
     // contato/enviar acima). Sem sessão (sem CSRF): token assinado + armadilha + limite por IP (AppServiceProvider).
-    Route::get('site-api/formulario', [FormulariosSiteController::class, 'token'])->middleware('throttle:site-token')->name('api.token');
-    Route::post('site-api/curriculo', [FormulariosSiteController::class, 'curriculo'])->middleware('throttle:site-curriculo')->name('api.curriculo');
+    Route::get('site-api/formulario', [FormulariosSiteController::class, 'token'])->middleware(['controle-api', 'throttle:site-token'])->name('api.token');
+    Route::post('site-api/curriculo', [FormulariosSiteController::class, 'curriculo'])->middleware(['controle-api', 'throttle:site-curriculo'])->name('api.curriculo');
 
     // Tudo o que não é rota do site, em qualquer método: endereços antigos (301) e o 404 do site. Fora o /oee: lá o
     // Laravel responde como sempre (404 do portal, 405 para método errado).

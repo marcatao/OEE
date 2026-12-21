@@ -22,6 +22,9 @@
               @if ($u->pode('seguranca_paginas'))
                 @include('layouts.partials.menu-link', ['rota' => 'cadastros.acessos-paginas', 'rotulo' => 'Acesso às páginas', 'icone' => 'relatorio'])
               @endif
+              @if ($u->pode('seguranca_apis'))
+                @include('layouts.partials.menu-link', ['rota' => 'admin.apis', 'rotulo' => 'Controle de APIs', 'icone' => 'sinal', 'ativo' => 'admin.apis*'])
+              @endif
               @if ($u->pode('seguranca_sessoes'))
                 @include('layouts.partials.menu-link', ['rota' => 'cadastros.sessoes', 'rotulo' => 'Sessões ativas', 'icone' => 'sinal', 'ativo' => 'cadastros.sessoes*'])
               @endif

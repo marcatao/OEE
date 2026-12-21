@@ -1287,4 +1287,16 @@
       if (outro !== d) outro.open = false;
     });
   }, true);
+  // <input data-filtro-tabela="#tabela">: esconde as linhas cujo data-filtro-texto (ou texto) não contém o digitado.
+  document.addEventListener('input', function (e) {
+    var campo = e.target;
+    if (!campo.dataset || !campo.dataset.filtroTabela) return;
+    var tabela = document.querySelector(campo.dataset.filtroTabela);
+    if (!tabela) return;
+    var termo = campo.value.trim().toLowerCase();
+    tabela.querySelectorAll('tbody tr').forEach(function (linha) {
+      var texto = (linha.dataset.filtroTexto || linha.textContent).toLowerCase();
+      linha.hidden = termo !== '' && texto.indexOf(termo) === -1;
+    });
+  });
 })();

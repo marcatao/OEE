@@ -147,17 +147,20 @@ return [
         // Auditoria de acessos (17/12/2026): o que cada usuário abre e de onde vem cada acesso (só leitura; editar o
         // usuário continua só para o Administrador de Tecnologia).
         'seguranca_auditoria' => 'Segurança: auditoria de acessos (o que cada usuário abre e por quê: perfil, grupo, liberação direta)',
+        // Controle de APIs (21/12/2026): consultar as APIs que o portal oferece (endpoints, uso, erros) e suspender/reativar.
+        'seguranca_apis' => 'Segurança: controle de APIs (endpoints, uso, erros; suspender e reativar APIs)',
     ],
 
     // Explicação mostrada embaixo da permissão em Segurança › Grupos (e no cadastro do usuário), para o administrador
     // ver o que ela libera e quem pode tê-la.
     'permissoes_descricoes' => [
+        'seguranca_apis' => 'Abre Segurança › Controle de APIs: as APIs que o portal oferece (aplicativo, integrador IoT, bot do Teams, formulários do site), com os endpoints, o uso por dia, os erros (com usuário e IP) e o botão para SUSPENDER ou reativar uma API inteira ou um endpoint. Suspender derruba quem usa aquela API na hora. O Administrador de Tecnologia sempre tem; os outros só por grupo ou liberação direta (os administradores das áreas não têm pelo perfil).',
         'portaria_remover' => 'Remoções na Portaria (pedido do usuário em 14/12/2026): SÓ o Administrador de Tecnologia. Os operadores da portaria e os administradores das outras áreas não removem nem desativam nada cadastrado; nada é apagado do banco (desativado, ou STATUS 9 na nota fiscal) e o histórico continua nos relatórios. Também abre Portaria › Fornecedores das notas (corrigir o nome do fornecedor, com motivo; o CNPJ nunca muda). Marcar num grupo não libera para quem não tem o perfil Administrador de Tecnologia.',
     ],
 
     // Permissões que o "*" dos perfis de administrador de área NÃO cobre: só o Administrador de Tecnologia (que pode
     // tudo) ou quem as recebe num grupo ou direto no usuário (`usuario_permissoes`).
-    'permissoes_restritas' => ['seguranca_painel', 'seguranca_historico', 'seguranca_paginas', 'seguranca_sessoes', 'seguranca_auditoria', 'integra_moderar',
+    'permissoes_restritas' => ['seguranca_painel', 'seguranca_historico', 'seguranca_paginas', 'seguranca_sessoes', 'seguranca_auditoria', 'seguranca_apis', 'integra_moderar',
         'integra_publicar', // 17/12/2026: publicar no Integra só pelo perfil Gestão do Integra, grupo ou liberação direta (o * dos administradores não cobre)
         'sugestoes_gerenciar', 'webmaster_contato', 'webmaster_trabalhe'],
 

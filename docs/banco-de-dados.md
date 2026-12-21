@@ -3,7 +3,7 @@
 > Gerado por `php artisan banco:documentar` a partir das migrações (tipos do **SQL Server**). Não edite as
 > seções geradas: mude a migração e gere de novo. O trecho "Decisões e sugestões de modelagem" é mantido.
 
-- **191** tabelas do sistema e **6** de infraestrutura do Laravel.
+- **195** tabelas do sistema e **6** de infraestrutura do Laravel.
 - Origem: **Sistema OEE** (criada e mantida pelo portal), **Protheus** (copiada pela sincronização, só leitura no Protheus) ou
   **Mista** (parte dos campos vem do Protheus na primeira sincronização e o resto é do portal).
 - Todas as datas são gravadas em UTC. Cadastros têm auditoria (`criado_em`, `criado_por_id`, `atualizado_em`, `atualizado_por_id` → `usuarios`).
@@ -536,6 +536,22 @@ erDiagram
         decimal(18, moido_gerado
         decimal(18, sobra_final
     }
+    controle_apis {
+        bigint id PK
+        nvarchar(150) chave UK
+        bit ativo
+        nvarchar(300) motivo
+        datetime atualizado_em
+        bigint atualizado_por_id FK
+    }
+    controle_apis_historico {
+        bigint id PK
+        nvarchar(150) chave
+        bit ativo
+        nvarchar(300) motivo
+        datetime data_hora
+        bigint usuario_id FK
+    }
     dispositivos_iot {
         bigint id PK
         nvarchar(40) codigo UK
@@ -627,6 +643,19 @@ erDiagram
         nvarchar(20) situacao
         nvarchar(max) resumo
         nvarchar(1000) mensagem
+    }
+    erros_apis {
+        bigint id PK
+        datetime data_hora
+        nvarchar(20) api
+        nvarchar(150) rota
+        nvarchar(7) metodo
+        nvarchar(300) caminho
+        smallint status
+        int duracao_ms
+        bigint usuario_id FK
+        nvarchar(45) ip
+        nvarchar(300) mensagem
     }
     estoque_movimentacoes {
         bigint id PK
@@ -2633,6 +2662,17 @@ erDiagram
         datetime atualizado_em
         bigint atualizado_por_id FK
     }
+    uso_apis {
+        bigint id PK
+        datetime hora
+        nvarchar(20) api
+        nvarchar(150) rota
+        nvarchar(7) metodo
+        smallint faixa
+        int chamadas
+        bigint duracao_total_ms
+        int duracao_max_ms
+    }
     usuario_documentos {
         bigint id PK
         bigint usuario_id FK, UK
@@ -2766,6 +2806,7 @@ erDiagram
     usuarios |o--o{ consumos_materiais : "excluido_por_id"
     usuarios |o--o{ consumos_materiais : "aprovado_por_id"
     consumos_materiais ||--o{ consumos_materiais_itens : "consumo_material_id"
+    usuarios |o--o{ controle_apis_historico : "usuario_id"
     maquinas |o--o{ dispositivos_iot : "maquina_id"
     plantas ||--o{ edificacoes : "planta_id"
     usuarios |o--o{ entra_sincronizacao_agenda : "executar_agora_por_id"
@@ -2775,6 +2816,7 @@ erDiagram
     grupos |o--o{ entra_sincronizacao_mudancas : "grupo_id"
     usuarios |o--o{ entra_sincronizacao_mudancas : "feito_por_id"
     usuarios |o--o{ entra_sincronizacoes : "solicitado_por_id"
+    usuarios |o--o{ erros_apis : "usuario_id"
     estoque_produtos ||--o{ estoque_movimentacoes : "produto_id"
     ordens_servico |o--o{ estoque_movimentacoes : "ordem_servico_id"
     usuarios |o--o{ estoque_movimentacoes : "usuario_id"
@@ -3075,6 +3117,8 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`compras_pedido_tags`](#compras_pedido_tags) | Sistema | `id` | 10 | 3 |
 | [`consumos_materiais`](#consumos_materiais) | Sistema | `id` | 19 | 6 |
 | [`consumos_materiais_itens`](#consumos_materiais_itens) | Sistema | `id` | 12 | 1 |
+| [`controle_apis`](#controle_apis) | Sistema | `id` | 6 | 1 |
+| [`controle_apis_historico`](#controle_apis_historico) | Sistema | `id` | 6 | 1 |
 | [`dispositivos_iot`](#dispositivos_iot) | Sistema | `id` | 17 | 3 |
 | [`edificacoes`](#edificacoes) | Sistema | `id` | 10 | 3 |
 | [`empenhos_op`](#empenhos_op) | Protheus | `id` | 15 | 0 |
@@ -3082,6 +3126,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`entra_sincronizacao_historico`](#entra_sincronizacao_historico) | Sistema | `id` | 6 | 1 |
 | [`entra_sincronizacao_mudancas`](#entra_sincronizacao_mudancas) | Sistema | `id` | 10 | 4 |
 | [`entra_sincronizacoes`](#entra_sincronizacoes) | Sistema | `id` | 8 | 1 |
+| [`erros_apis`](#erros_apis) | Sistema | `id` | 11 | 1 |
 | [`estoque_movimentacoes`](#estoque_movimentacoes) | Sistema | `id` | 10 | 3 |
 | [`estoque_produtos`](#estoque_produtos) | Sistema | `id` | 13 | 2 |
 | [`estruturas_produto`](#estruturas_produto) | Protheus | `id` | 15 | 0 |
@@ -3221,6 +3266,7 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | [`titulos_pagar_compra`](#titulos_pagar_compra) | Sistema | `id` | 19 | 0 |
 | [`tokens_aplicativo`](#tokens_aplicativo) | Sistema | `id` | 8 | 1 |
 | [`turnos`](#turnos) | Sistema | `id` | 9 | 2 |
+| [`uso_apis`](#uso_apis) | Sistema | `id` | 9 | 0 |
 | [`usuario_documentos`](#usuario_documentos) | Sistema | `id` | 10 | 3 |
 | [`usuario_favoritos`](#usuario_favoritos) | Sistema | `id` | 5 | 1 |
 | [`usuario_perfis`](#usuario_perfis) | Sistema | `id` | 5 | 2 |
@@ -4060,6 +4106,36 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 
 **Índices:** `consumos_materiais_itens_consumo_material_id_produto_index` (consumo_material_id, produto)
 
+### controle_apis
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `chave` | `nvarchar(150)` | não |  |  |
+| `ativo` | `bit` | não | `'1'` |  |
+| `motivo` | `nvarchar(300)` | sim |  |  |
+| `atualizado_em` | `datetime` | sim |  |  |
+| `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `controle_apis_chave_unique` único (chave)
+
+### controle_apis_historico
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `chave` | `nvarchar(150)` | não |  |  |
+| `ativo` | `bit` | não |  |  |
+| `motivo` | `nvarchar(300)` | sim |  |  |
+| `data_hora` | `datetime` | não |  |  |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+
+**Índices:** `controle_apis_historico_chave_index` (chave) · `controle_apis_historico_data_hora_index` (data_hora)
+
 ### dispositivos_iot
 
 **Origem:** Sistema OEE · **Chave primária:** `id`
@@ -4202,6 +4278,26 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `mensagem` | `nvarchar(1000)` | sim |  |  |
 
 **Índices:** `entra_sincronizacoes_origem_iniciado_em_index` (origem, iniciado_em)
+
+### erros_apis
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `data_hora` | `datetime` | não |  |  |
+| `api` | `nvarchar(20)` | não |  |  |
+| `rota` | `nvarchar(150)` | não |  |  |
+| `metodo` | `nvarchar(7)` | não |  |  |
+| `caminho` | `nvarchar(300)` | não |  |  |
+| `status` | `smallint` | não |  |  |
+| `duracao_ms` | `int` | não | `'0'` |  |
+| `usuario_id` | `bigint` | sim |  | FK → `usuarios.id` |
+| `ip` | `nvarchar(45)` | sim |  |  |
+| `mensagem` | `nvarchar(300)` | sim |  |  |
+
+**Índices:** `erros_apis_api_data_hora_index` (api, data_hora) · `erros_apis_data_hora_index` (data_hora)
 
 ### estoque_movimentacoes
 
@@ -7254,6 +7350,24 @@ Mantido pelo agente `arquiteto-banco-dados`. Cada item diz se já foi aplicado o
 | `atualizado_por_id` | `bigint` | sim |  | FK → `usuarios.id` |
 
 **Índices:** `turnos_nome_unique` único (nome)
+
+### uso_apis
+
+**Origem:** Sistema OEE · **Chave primária:** `id`
+
+| Coluna | Tipo (SQL Server) | Nulo | Padrão | Chave |
+|---|---|---|---|---|
+| `id` | `bigint` | não |  | PK (identity) |
+| `hora` | `datetime` | não |  |  |
+| `api` | `nvarchar(20)` | não |  |  |
+| `rota` | `nvarchar(150)` | não |  |  |
+| `metodo` | `nvarchar(7)` | não |  |  |
+| `faixa` | `smallint` | não |  |  |
+| `chamadas` | `int` | não | `'0'` |  |
+| `duracao_total_ms` | `bigint` | não | `'0'` |  |
+| `duracao_max_ms` | `int` | não | `'0'` |  |
+
+**Índices:** `uso_apis_hora_rota_metodo_faixa_unique` único (hora, rota, metodo, faixa) · `uso_apis_api_hora_index` (api, hora)
 
 ### usuario_documentos
 

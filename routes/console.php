@@ -29,6 +29,7 @@ use App\Services\PecasProduzidas;
 use App\Services\Protheus\AgendaSincronizacoes;
 use App\Services\Protheus\SincronizadorProtheus;
 use App\Services\RecursosHumanos\Aniversariantes;
+use App\Services\Seguranca\ControleApis;
 use App\Services\Seguranca\PainelAcessos;
 use App\Services\Seguranca\SeparacaoGestaoRh;
 use App\Services\Site\AvisosSite;
@@ -294,6 +295,13 @@ Artisan::command('acessos:limpar-paginas', function () {
     $this->info($apagadas === null ? 'Retenção desligada (dias_retencao = 0): nada apagado.' : "Acessos às páginas apagados (fora da retenção): {$apagadas}.");
 })->purpose('Apaga os registros de páginas abertas mais antigos que a retenção configurada');
 Schedule::command('acessos:limpar-paginas')->dailyAt('03:23')->withoutOverlapping()->runInBackground();
+
+// Retenção do Controle de APIs: apaga SÓ os erros (apis.dias_erros) e os contadores por hora (apis.dias_uso) antigos.
+Artisan::command('apis:limpar', function () {
+    $r = app(ControleApis::class)->limpar();
+    $this->info('Controle de APIs: '.($r['erros'] ?? 'retenção desligada').' erro(s) e '.($r['uso'] ?? 'retenção desligada').' contador(es) por hora apagados.');
+})->purpose('Apaga os erros e os contadores de uso das APIs mais antigos que a retenção configurada');
+Schedule::command('apis:limpar')->dailyAt('03:37')->withoutOverlapping()->runInBackground();
 
 // Preenche a situação (produzindo | parada) e a OP atual das máquinas pelo apontamento real mais recente de cada uma.
 // Opcional e só quando pedido: mexe em registros existentes (sem --confirmar só mostra).

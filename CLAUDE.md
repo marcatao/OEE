@@ -55,6 +55,16 @@ SQL Server. Escreva código, textos de tela, comentários e mensagens de commit 
   unidades em que é solicitante; cadastros = `perfil:admin_producao,admin_tecnologia,
   admin_ferramentaria`. Use `Usuario::pode()`, `ehAdmin()`, `podeSeguranca()`, `temPerfil()`, `areasAdministradas()` e
   `App\Support\Unidades::areas()` (nunca escreva a lista de áreas fixa no código).
+- **Controle de APIs** (Segurança › Controle de APIs, `admin.apis`, pedido do usuário em 21/12/2026; permissão RESTRITA
+  `seguranca_apis`): as APIs que o portal OFERECE ficam em `config/apis.php` (catálogo por prefixo do NOME da rota:
+  `api.app.`, `api.iot.`, `api.teams.`, `site.api.`); os endpoints são lidos das rotas (`ControleApis::endpoints`: método,
+  endereço, token/perfil/permissão, throttle). Middleware `ControleApi` (prepend no grupo `api`; alias `controle-api` nas
+  rotas de API fora dele, como as do site) recusa com 503 `{"erro":"api_suspensa"}` a API (`api:x`) ou endpoint
+  (`rota:nome`) suspenso — antes do token e dos limites; cache `apis.segundos_cache` — e conta cada chamada em
+  `uso_apis` (UMA linha por hora+rota+método+faixa 2xx..5xx, update incremental; nunca uma linha por chamada) e, se 4xx/5xx,
+  o detalhe em `erros_apis` (usuário, IP, mensagem do JSON). Suspender exige motivo; `controle_apis` (situação atual) +
+  `controle_apis_historico`. Retenção `apis:limpar` (diário 03:37; `apis.dias_erros` 30, `apis.dias_uso` 400; só essas
+  tabelas). API NOVA: acrescente em `config/apis.php` e, fora do grupo `api`, ponha `controle-api` na rota.
 - **Controle de logins e acessos** (Segurança, pedido do usuário em 26/11/2026; dados PESSOAIS): Painel de logins
   (`cadastros.painel-acessos`, `App\Services\Seguranca\PainelAcessos`: entradas por dia/hora no fuso local, recusas por
   motivo, ativos hoje = login, página ou app, páginas mais abertas, último uso de cada usuário ativo com "nunca entrou" e
