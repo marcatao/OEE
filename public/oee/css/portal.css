@@ -5,7 +5,7 @@
   --erro:#b42318; --erro-suave:#fdecea; --ok:#067647; --ok-suave:#e3f6ec; --alerta:#b54708; --alerta-suave:#fef3e2;
   --prev-aberto:#1d5fa8; --prev-aberto-suave:#e6eef8; /* preventivas em aberto (azul = informação) */
   --protheus:#1d5fa8; --protheus-suave:#e6eef8; /* dados que vêm do Protheus */ --ferramentaria:#0f766e; --ferramentaria-suave:#dcf3ef; /* área Ferramentaria */ --aud-restrita:#6d28d9; --aud-restrita-suave:#f1eafe; /* Auditoria de acessos: página restrita (roxo) */
-  --menu:#0c2419; --menu-borda:#173a29; --menu-texto:#bfd4c7; --menu-secao:#7f9c8c; --menu-ativo:#13472f; --menu-hover:#123323; --menu-estrela:#f5c451;
+  --menu:#0c2419; --menu-borda:#173a29; --menu-texto:#bfd4c7; --menu-secao:#7f9c8c; --menu-ativo:#13472f; --menu-hover:#123323; --menu-estrela:#f5c451; --menu-aberto:rgba(143,224,181,.06); --menu-aberto-borda:rgba(143,224,181,.14); --menu-ativo-claro:rgba(143,224,181,.17); --menu-atual:#8fe0b5; --menu-atual-halo:rgba(63,179,122,.28);
   --branco:#ffffff; --sombra:0 1px 2px rgba(16,40,28,.06), 0 4px 16px rgba(16,40,28,.06);
   --sombra-forte:0 10px 30px rgba(16,40,28,.12);
   --heroi-inicio:#00663d; --heroi-fim:#087f4e; --heroi-texto:#ffffff; --heroi-suave:rgba(255,255,255,.8);
@@ -69,7 +69,7 @@
     --erro:#f97066; --erro-suave:#3a1714; --ok:#47cd89; --ok-suave:#12301f; --alerta:#fdb022; --alerta-suave:#33240b;
     --prev-aberto:#7cb2ee; --prev-aberto-suave:#14263a;
     --protheus:#7cb2ee; --protheus-suave:#14263a; --ferramentaria:#5fd4c4; --ferramentaria-suave:#10302c; --aud-restrita:#c4b5fd; --aud-restrita-suave:#2a2045;
-    --menu:#08110c; --menu-borda:#16251c; --menu-texto:#b2c7ba; --menu-secao:#6f8a7b; --menu-ativo:#17402c; --menu-hover:#10231a; --menu-estrela:#f5c451;
+    --menu:#08110c; --menu-borda:#16251c; --menu-texto:#b2c7ba; --menu-secao:#6f8a7b; --menu-ativo:#17402c; --menu-hover:#10231a; --menu-estrela:#f5c451; --menu-aberto:rgba(143,224,181,.05); --menu-aberto-borda:rgba(143,224,181,.12); --menu-ativo-claro:rgba(143,224,181,.16); --menu-atual:#8fe0b5; --menu-atual-halo:rgba(63,179,122,.28);
     --sombra:0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25); --sombra-forte:0 10px 30px rgba(0,0,0,.45);
     --heroi-inicio:#0b3d27; --heroi-fim:#106b43;
     --logo-filtro:brightness(0) invert(1); --trilha-medidor:#22302a;
@@ -94,7 +94,7 @@
   --erro:#f97066; --erro-suave:#3a1714; --ok:#47cd89; --ok-suave:#12301f; --alerta:#fdb022; --alerta-suave:#33240b;
   --prev-aberto:#7cb2ee; --prev-aberto-suave:#14263a;
   --protheus:#7cb2ee; --protheus-suave:#14263a; --ferramentaria:#5fd4c4; --ferramentaria-suave:#10302c; --aud-restrita:#c4b5fd; --aud-restrita-suave:#2a2045;
-  --menu:#08110c; --menu-borda:#16251c; --menu-texto:#b2c7ba; --menu-secao:#6f8a7b; --menu-ativo:#17402c; --menu-hover:#10231a; --menu-estrela:#f5c451;
+  --menu:#08110c; --menu-borda:#16251c; --menu-texto:#b2c7ba; --menu-secao:#6f8a7b; --menu-ativo:#17402c; --menu-hover:#10231a; --menu-estrela:#f5c451; --menu-aberto:rgba(143,224,181,.05); --menu-aberto-borda:rgba(143,224,181,.12); --menu-ativo-claro:rgba(143,224,181,.16); --menu-atual:#8fe0b5; --menu-atual-halo:rgba(63,179,122,.28);
   --sombra:0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25); --sombra-forte:0 10px 30px rgba(0,0,0,.45);
   --heroi-inicio:#0b3d27; --heroi-fim:#106b43;
   --logo-filtro:brightness(0) invert(1); --trilha-medidor:#22302a;
@@ -235,6 +235,30 @@ code { font-family:Consolas, "Cascadia Mono", monospace; font-size:.9em; }
   .menu-recolhido .menu-link > a { padding-right:0; }
   .menu-recolhido .menu-favoritos.fechado .menu-itens { display:block; }
 }
+
+/* Menu lateral mais claro de usar (pedido do usuário em 21/12/2026):
+   - o bloco ABERTO ganha um painel sutil (fundo um pouco mais claro e borda fina) e o título fica branco;
+   - o MÓDULO da página atual tem uma bolinha verde com halo no título e o título em verde-claro, mesmo fechado;
+   - a página selecionada é uma "pílula" clara com a barrinha verde arredondada e o ícone em verde-claro. */
+.menu-bloco { position:relative; border-radius:12px; transition:background-color .2s ease, box-shadow .2s ease; }
+.menu-bloco:not(.fechado), .menu-favoritos:not(.fechado) { background:var(--menu-aberto); box-shadow:inset 0 0 0 1px var(--menu-aberto-borda); padding:.05rem .15rem .4rem; margin-left:-.15rem; margin-right:-.15rem; }
+.menu-favoritos:not(.fechado) { border-radius:12px; border-bottom-color:transparent; }
+.menu-bloco:not(.fechado) > .menu-secao, .menu-favoritos:not(.fechado) > .menu-secao { color:var(--branco); margin-top:.3rem; }
+.menu-bloco:not(.fechado) > .menu-secao:hover { background:transparent; }
+.menu-bloco[data-modulo-atual] > .menu-secao { color:var(--menu-atual); }
+.menu-bloco[data-modulo-atual] > .menu-secao .menu-secao-texto::before { content:''; display:inline-block; width:.42rem; height:.42rem; margin-right:.5rem;
+  border-radius:50%; background:var(--destaque); box-shadow:0 0 0 3px var(--menu-atual-halo); vertical-align:.1em; }
+.menu-lateral nav a { transition:background-color .15s ease, color .15s ease; }
+.menu-lateral nav .menu-rotulo { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.menu-lateral nav a.ativo { position:relative; background:var(--menu-ativo-claro); color:var(--branco); font-weight:600; box-shadow:none; }
+.menu-lateral nav a.ativo::before { content:''; position:absolute; left:.15rem; top:24%; bottom:24%; width:3px; border-radius:3px; background:var(--destaque); }
+.menu-lateral nav a.ativo .icone { color:var(--menu-atual); }
+.menu-bloco:not(.fechado) .menu-subsecao { color:var(--menu-atual); opacity:.85; }
+@media (min-width: 53.8125em) {
+  .menu-recolhido .menu-bloco:not(.fechado), .menu-recolhido .menu-favoritos:not(.fechado) { background:none; box-shadow:none; padding:0; }
+  .menu-recolhido .menu-lateral nav a.ativo::before { left:0; }
+}
+@media (prefers-reduced-motion: reduce) { .menu-bloco, .menu-lateral nav a { transition:none; } }
 
 /* Área de trabalho em largura total (telas largas aproveitam o espaço); textos longos mantêm uma largura confortável. */
 main { width:100%; max-width:none; margin:0; padding:clamp(1rem, 1.6vw, 2rem) clamp(1rem, 2.2vw, 3rem) 3rem; }
