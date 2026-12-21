@@ -132,6 +132,11 @@ class MainActivity : ComponentActivity() {
         // Topo verde em todas as telas: ícones da barra de status sempre claros.
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         sessao = Sessao(this)
+        // Sessão encerrada com o app fechado (o portal recusou o token no serviço de alertas): mostra o motivo.
+        sessao.lerMotivoSaida()?.let {
+            java.io.File(filesDir, "maquinas").deleteRecursively()
+            mensagem = it
+        }
         usuario = if (sessao.token != null) sessao.usuario else null
         if (usuario != null) inicio = inicioGuardado()
         encerramento = EncerramentoPendente.de(sessao.encerramentoPendente)
@@ -627,6 +632,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // O serviço de alertas encerrou a sessão enquanto o app estava em segundo plano (token recusado).
+        if (usuario != null && sessao.token == null) perderAcesso(sessao.lerMotivoSaida().orEmpty())
         // Voltou da tela "Instalar apps desconhecidos": continua a atualização sozinho se a permissão foi dada.
         atualizacao?.takeIf { it.aguardandoPermissao }?.let {
             if (br.com.alumbra.oee.atualizacao.Atualizador.podeInstalar(this)) atualizarApp() else atualizacao = it.copy(aguardandoPermissao = false)

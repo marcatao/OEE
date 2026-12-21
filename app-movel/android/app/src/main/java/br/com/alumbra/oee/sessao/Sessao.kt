@@ -167,6 +167,17 @@ class Sessao(contexto: Context) {
         prefs.edit().clear().apply()
     }
 
+    /**
+     * O portal recusou o token com o app fechado (serviço de alertas): encerra a sessão aqui mesmo, para o celular não
+     * continuar chamando o portal com o token recusado, e guarda o motivo para a tela de entrada mostrar.
+     */
+    fun encerrarPorRecusa(motivo: String) {
+        prefs.edit().clear().putString("motivo_saida", motivo.ifBlank { "Entre de novo no aplicativo." }).apply()
+    }
+
+    /** Motivo de um encerramento feito com o app fechado (lido uma vez). */
+    fun lerMotivoSaida(): String? = prefs.getString("motivo_saida", null)?.also { prefs.edit().remove("motivo_saida").apply() }
+
     // --- Login pelo portal (como o PKCE): o segredo fica no celular; o portal recebe só o hash dele. ---
 
     fun novoVerificador(): String {

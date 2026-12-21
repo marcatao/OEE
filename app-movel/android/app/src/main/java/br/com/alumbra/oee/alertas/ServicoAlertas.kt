@@ -122,7 +122,13 @@ class ServicoAlertas : Service() {
             }
             // Escalonamento (0.31.0+): independe do app estar na frente e do "Silenciar" das SS; toca até "Ciente".
             if (usuario.alertaEscalonamento) {
-                runCatching { RepositorioEscalonamento { sessao.token }.pendentes() }.getOrNull()?.let { atualizarEscalonamento(it) }
+                try {
+                    atualizarEscalonamento(RepositorioEscalonamento { sessao.token }.pendentes())
+                } catch (e: ErroApi) {
+                    if (e.semAcesso) return encerrarPorRecusa(e)
+                } catch (e: Exception) {
+                    // Resposta inesperada: tenta de novo no próximo ciclo.
+                }
             }
             try {
                 if (usuario.alertaSs) {
@@ -137,10 +143,7 @@ class ServicoAlertas : Service() {
                     }
                 }
             } catch (e: ErroApi) {
-                if (e.semAcesso) {
-                    parar()
-                    return
-                }
+                if (e.semAcesso) return encerrarPorRecusa(e)
                 // Sem rede: tenta de novo no próximo ciclo.
             } catch (e: Exception) {
                 // Resposta inesperada: não deixa a vigia morrer; tenta de novo no próximo ciclo.
@@ -306,6 +309,19 @@ class ServicoAlertas : Service() {
             travaWifi = applicationContext.getSystemService(WifiManager::class.java).createWifiLock(modo, "oee:alertas")
                 .apply { setReferenceCounted(false); acquire() }
         }
+    }
+
+    /**
+     * O portal recusou o token (sessão vencida, revogada, fora do horário ou "Permite mobile" desmarcado): encerra a
+     * sessão no celular e desliga o despertador. Antes, só o serviço parava e o despertador o religava a cada 15 min
+     * com o mesmo token — um 401 atrás do outro no Controle de APIs.
+     */
+    private fun encerrarPorRecusa(e: ErroApi) {
+        Despertador.cancelar(this)
+        sessao.encerrarPorRecusa(e.message.orEmpty())
+        toqueEscalonamento?.cancel()
+        getSystemService(NotificationManager::class.java).cancel(ID_ESCALONAMENTO)
+        parar()
     }
 
     private fun parar() {

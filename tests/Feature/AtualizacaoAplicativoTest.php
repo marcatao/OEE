@@ -119,6 +119,25 @@ class AtualizacaoAplicativoTest extends TestCase
         $this->getJson('/oee/api/app/versao')->assertUnauthorized();
     }
 
+    public function test_download_do_apk_tem_limite_proprio_e_nao_conta_as_consultas_do_app(): void
+    {
+        $this->actingAs($this->adminTecnologia())->post(route('admin.aplicativo.store'), ['apk' => $this->upload()]);
+        auth()->logout();
+        $token = $this->tokenApp();
+        $api = fn (string $url) => $this->getJson('/oee/api/app/'.$url, ['Authorization' => 'Bearer '.$token]);
+
+        // O app consulta o portal o tempo todo: antes o limite de 10/min do APK usava o MESMO contador (429 sempre).
+        for ($i = 0; $i < 15; $i++) {
+            $api('versao?instalado=21')->assertOk();
+        }
+        $api('versao/apk')->assertOk();
+        for ($i = 0; $i < 9; $i++) {
+            $api('versao/apk')->assertOk();
+        }
+        $api('versao/apk')->assertStatus(429);
+        $api('versao?instalado=21')->assertOk(); // o limite do APK não trava o resto do app
+    }
+
     public function test_excluir_so_versao_desativada_apaga_o_arquivo_e_mantem_o_historico(): void
     {
         $admin = $this->adminTecnologia();

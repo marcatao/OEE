@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Route;
  * mesmas permissões e escopos de unidade das telas do portal.
  */
 Route::prefix('app')->name('api.app.')->group(function () {
-    Route::post('token', [ApiAplicativoController::class, 'token'])->middleware('throttle:20,1')->name('token');
+    Route::post('token', [ApiAplicativoController::class, 'token'])->middleware('throttle:20,1,app-token')->name('token');
 
     // Limite por usuário (depois do token): o app consulta a cada poucos segundos.
     Route::middleware(['aplicativo', 'throttle:300,1'])->group(function () {
@@ -27,12 +27,12 @@ Route::prefix('app')->name('api.app.')->group(function () {
         Route::post('sair', [ApiAplicativoController::class, 'sair'])->name('sair');
         // Atualização do app pelo portal (qualquer usuário logado no app): versão mais nova e o APK dela.
         Route::get('versao', [ApiAplicativoController::class, 'versao'])->name('versao');
-        Route::get('versao/apk', [ApiAplicativoController::class, 'apk'])->middleware('throttle:10,1')->name('versao.apk');
+        Route::get('versao/apk', [ApiAplicativoController::class, 'apk'])->middleware('throttle:10,1,app-apk')->name('versao.apk');
         // Início e perfil (app 0.27.0+): painéis, Integra, cardápio e a foto (também no Entra ID).
         Route::get('inicio', [InicioAplicativoController::class, 'index'])->name('inicio');
         Route::get('usuarios/{usuario}/foto', [InicioAplicativoController::class, 'foto'])->whereNumber('usuario')->name('usuarios.foto');
         Route::post('perfil', [InicioAplicativoController::class, 'salvarPerfil'])->name('perfil');
-        Route::post('perfil/foto', [InicioAplicativoController::class, 'salvarFoto'])->middleware('throttle:10,1')->name('perfil.foto');
+        Route::post('perfil/foto', [InicioAplicativoController::class, 'salvarFoto'])->middleware('throttle:10,1,app-foto')->name('perfil.foto');
         Route::middleware('permissao:integra')->group(function () {
             Route::get('integra/{postagem}', [InicioAplicativoController::class, 'postagem'])->whereNumber('postagem')->name('integra.show');
             Route::get('integra/imagens/{imagem}', [InicioAplicativoController::class, 'imagemIntegra'])->whereNumber('imagem')->name('integra.imagem');

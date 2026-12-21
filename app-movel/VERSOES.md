@@ -1,5 +1,14 @@
 # Versões do aplicativo
 
+## 0.32.1 (build 53)
+
+- CORREÇÃO — **Sessão vencida com o app fechado**: quando o portal recusa o acesso (sessão vencida, desconectada,
+  fora do horário ou "Permite mobile" desmarcado), o serviço de alertas encerra a sessão no celular e para de
+  consultar o portal. Antes ele voltava a cada 15 minutos com o acesso recusado. Ao abrir o app, aparece o motivo
+  na tela de entrada.
+- CORREÇÃO — **Baixar a atualização**: o download do APK não é mais recusado por "muitas tentativas" logo depois
+  de o app consultar o portal (correção no portal). Quando o portal pede para esperar, o aviso vem em português.
+
 ## 0.32.0 (build 52)
 
 - NOVO — **Avaliar SS: "Só salvar as alterações"**, junto de "Aprovar e gerar a OS" e "Cancelar SS" (igual ao portal):

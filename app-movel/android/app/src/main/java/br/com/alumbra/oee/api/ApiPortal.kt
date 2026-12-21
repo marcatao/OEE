@@ -15,6 +15,9 @@ data class ArquivoEnvio(val campo: String, val arquivo: java.io.File, val nome: 
 
 /** Chamadas à API do portal (/api/app/...). Sempre em JSON; o token vai em Authorization e em X-Token-App. */
 object ApiPortal {
+    /** 429 do portal (limite de chamadas por minuto): no lugar do "Too Many Attempts." do Laravel. */
+    private const val MUITAS_TENTATIVAS = "Muitas tentativas em pouco tempo. Aguarde um minuto e tente de novo."
+
 
     private val base = BuildConfig.PORTAL_URL.trimEnd('/') + "/api/app/"
 
@@ -49,6 +52,7 @@ object ApiPortal {
                     ?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val json = runCatching { JSONObject(texto) }.getOrElse { JSONObject() }
                 if (codigo == 401) throw ErroApi(json.optString("mensagem", "Entre de novo no aplicativo."), semAcesso = true)
+                if (codigo == 429) throw ErroApi(MUITAS_TENTATIVAS)
                 if (codigo !in 200..299) {
                     // Laravel: "mensagem" (nossa), "message" (abort/validação) e "errors" (campos).
                     val campos = json.optJSONObject("errors")?.let { e -> e.keys().asSequence().mapNotNull { e.optJSONArray(it)?.optString(0) }.firstOrNull() }
@@ -163,6 +167,7 @@ object ApiPortal {
             ?.bufferedReader()?.use { it.readText() }.orEmpty()
         val json = runCatching { JSONObject(texto) }.getOrElse { JSONObject() }
         if (codigo == 401) throw ErroApi(json.optString("mensagem", "Entre de novo no aplicativo."), semAcesso = true)
+        if (codigo == 429) throw ErroApi(MUITAS_TENTATIVAS)
         if (codigo == 413) throw ErroApi("Os anexos passaram do limite do portal. Tire alguns ou grave vídeos mais curtos.")
         if (codigo !in 200..299) {
             val campos = json.optJSONObject("errors")?.let { e -> e.keys().asSequence().mapNotNull { e.optJSONArray(it)?.optString(0) }.firstOrNull() }
@@ -195,6 +200,7 @@ object ApiPortal {
         try {
             val codigo = conexao.responseCode
             if (codigo == 401) throw ErroApi("Entre de novo no aplicativo.", semAcesso = true)
+            if (codigo == 429) throw ErroApi(MUITAS_TENTATIVAS)
             if (codigo !in 200..299) throw ErroApi("O portal não entregou o arquivo ($codigo).")
             val total = conexao.contentLengthLong
             destino.parentFile?.mkdirs()
