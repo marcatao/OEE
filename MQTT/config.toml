@@ -110,7 +110,7 @@ tabela = "dbo.dispositivos_iot"
 # chama POST {portal_url}/api/iot/apontamentos/processar. portal_token = IOT_TOKEN do .env do portal (pode vir da
 # variável de ambiente OEE_PORTAL_TOKEN em vez daqui). Vazio = desligado.
 portal_url = "https://www.alumbra.com.br/oee"
-portal_token = "tUjts3R9MtPtbjjRga34gif1OA1Y5AxnH7UPKIUqDVw="
+portal_token = ""
 unidade = "manutencao"           # manutencao | tecnologia | ambos (só na inserção)
 tipo = "contador"                # só na inserção
 
