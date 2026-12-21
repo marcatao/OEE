@@ -183,7 +183,7 @@
                   <input type="datetime-local" name="concluida_em" value="{{ old('concluida_em', now($fusoOs)->format('Y-m-d\TH:i')) }}"
                     max="{{ now($fusoOs)->format('Y-m-d\TH:i') }}" @if ($minConclusao) min="{{ \Carbon\CarbonImmutable::parse($minConclusao, 'UTC')->setTimezone($fusoOs)->format('Y-m-d\TH:i') }}" @endif
                     data-rotulo="Data/hora da conclusão"></label>
-                <small class="suave">Padrão = agora. Pode ser no passado (não antes da abertura da OS@if ($apontamentos->max('fim')) nem do fim do último apontamento@endif); nunca no futuro.</small>
+                <small class="suave">Padrão = agora. Pode ser no passado (não antes da abertura da OS{{ $apontamentos->max('fim') ? ' nem do fim do último apontamento' : '' }}); nunca no futuro.</small>
               </div>
             @endif
             <div class="os-acoes-linha">
